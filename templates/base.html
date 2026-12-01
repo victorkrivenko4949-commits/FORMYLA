@@ -37,6 +37,16 @@
       html:not(.katex-ready) body.has-math [data-katex] {
         visibility: hidden;
       }
+
+      /* Инлайновые формулы KaTeX нельзя рвать по строкам: внутри индексов
+         KaTeX ставит скрытый пробел нулевой ширины (vlist-s / ZWSP), на нём
+         браузер может перенести строку — и индекс отрывается от базы
+         («… = 2a» / «n+1 − …»). nowrap запрещает такие переносы везде
+         (тест, задачи дня, разборы). Длинные формулы на мобилке вместо
+         переноса прокручиваются — см. правило в css/mobile.css. */
+      .katex {
+        white-space: nowrap;
+      }
     </style>
     <!-- preload — браузер начинает качать ещё до парсинга остального HTML -->
     <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js">

@@ -582,6 +582,19 @@
         -webkit-overflow-scrolling: touch !important;
     }
 
+    /* Инлайновые формулы (base.html задаёт им white-space: nowrap, чтобы
+       индексы не отрывались от базы) теперь не переносятся по строкам —
+       поэтому включаем прокрутку: делаем .katex блочно-строчным, иначе
+       max-width/overflow-x выше не действуют на inline-элемент и длинная
+       формула вылезает за карточку. */
+    .katex {
+        display: inline-block !important;
+    }
+    /* Выключенные (display) формулы остаются блочными — центрирование. */
+    .katex-display > .katex {
+        display: block !important;
+    }
+
     /* Streak */
     .streak-num {
         font-size: 48px !important;
