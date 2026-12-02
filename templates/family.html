@@ -89,8 +89,8 @@
   .badge { font-family:var(--font-mono); font-size:.72rem; letter-spacing:.08em; padding:3px 10px; border-radius:999px; border:1px solid var(--hair-strong); color:var(--muted); white-space:nowrap; }
   .badge--ok { color:var(--gold); border-color:rgba(143,227,255,.35); }
   .badge--warn { color:var(--violet); border-color:rgba(167,139,250,.35); }
-  .mode-switch { display:inline-flex; border:1px solid var(--hair-strong); border-radius:4px; overflow:hidden; font-size:.82rem; }
-  .mode-switch span { padding:7px 14px; color:var(--muted); white-space:nowrap; }
+  .mode-switch { display:inline-flex; flex-wrap:wrap; border:1px solid var(--hair-strong); border-radius:4px; overflow:hidden; font-size:.8rem; }
+  .mode-switch span { padding:7px 11px; color:var(--muted); white-space:nowrap; }
   .mode-switch span.on { background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(99,102,241,.28)); color:var(--ink); font-weight:600; }
   .code-line { display:flex; align-items:center; gap:16px; margin-top:14px; padding:12px 16px; border:1px dashed rgba(143,227,255,.3); border-radius:6px; background:rgba(143,227,255,.05); flex-wrap:wrap; }
   .code-line .code { font-family:var(--font-mono); font-size:1.35rem; font-weight:500; letter-spacing:.35em; color:var(--gold); }
@@ -199,12 +199,12 @@
       <div class="kid">
         <div class="k-head"><span class="k-name">Максим</span><span class="badge badge--ok">место занято</span></div>
         <div class="k-meta">9 класс · готовится к «Ломоносову»</div>
-        <div class="mode-switch"><span class="on">Работяга · 6 дней</span><span>Спокойный · 3 дня</span></div>
+        <div class="mode-switch"><span class="on">Работяга · 6 дней</span><span>Спокойный · 3 дня</span><span>Лёгкий · 1 день</span></div>
       </div>
       <div class="kid">
         <div class="k-head"><span class="k-name">Соня</span><span class="badge badge--ok">место занято</span></div>
         <div class="k-meta">6 класс · задача дня, уровень 2 из 4</div>
-        <div class="mode-switch"><span>Работяга · 6 дней</span><span class="on">Спокойный · 3 дня</span></div>
+        <div class="mode-switch"><span>Работяга · 6 дней</span><span class="on">Спокойный · 3 дня</span><span>Лёгкий · 1 день</span></div>
       </div>
       <div class="kid">
         <div class="k-head"><span class="k-name">Свободное место</span><span class="badge badge--warn">ждёт ребёнка</span></div>
@@ -339,7 +339,7 @@
   <!-- 03 ТАРИФЫ -->
   <section>
     <div class="sec-head"><span class="sec-no">03 / ТАРИФЫ</span><h2 class="sec-title">Тарифы родителя</h2></div>
-    <p style="color:var(--muted); max-width:62ch; margin-bottom:24px;">Раздел тарифов внутри родительского кабинета: здесь только семейные пакеты. Ученические тарифы 500/800 ₽ родителю не показываются — они остаются у детей.</p>
+    <p style="color:var(--muted); max-width:62ch; margin-bottom:24px;">Раздел тарифов внутри родительского кабинета: здесь только семейные пакеты. Ученические тарифы 250/500/800 ₽ родителю не показываются — они остаются у детей.</p>
     <div class="tariffs">
       <div class="tariff">
         <div class="t-name">Один ребёнок</div>
@@ -397,7 +397,7 @@
       <div class="rule-row"><b>Покупает родитель</b><span>семейный тариф — в аккаунте родителя; ученические тарифы родителю по-прежнему недоступны</span></div>
       <div class="rule-row"><b>Место занимает подтверждённая связь</b><span>код или ник → подтверждение ребёнка → место занято; выход ребёнка возвращает место</span></div>
       <div class="rule-row"><b>Места живут с подпиской</b><span>отмена — доступ у всех детей до конца оплаченного периода, потом закрывается</span></div>
-      <div class="rule-row"><b>Режим — на карточке ребёнка</b><span>«Спокойный» 3 дня или «Работяга» 6 дней, переключается в один тап</span></div>
+      <div class="rule-row"><b>Режим — на карточке ребёнка</b><span>«Лёгкий» 1 день, «Спокойный» 3 дня или «Работяга» 6 дней, переключается в один тап</span></div>
       <div class="rule-row"><b>Личная подписка параллельно</b><span>доступ ребёнка — максимум из семейной и личной</span></div>
       <div class="rule-row"><b>Приватность не меняется</b><span>ответы и решения задач не видны никому, кроме ребёнка</span></div>
     </div>

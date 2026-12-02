@@ -82,8 +82,11 @@ if (!window.plCopyPay) {
         if (d && d.price_changed) { alert(d.error); location.reload(); return; }
         alert((d && d.error) || 'Не удалось создать оплату'); return;
       }
-      var text = 'Оплати, пожалуйста, мою подготовку на FORMYLA — ' + d.title + ', ' + d.amount +
-                 ' ₽ за 30 дней. Оплата картой или по СБП, вход на сайт не нужен:\n' + d.pay_url;
+      var text = d.upgrade
+                 ? ('Помоги, пожалуйста, перейти на тариф ' + d.title + ' на FORMYLA — доплата ' + d.amount +
+                    ' ₽ за оставшийся срок. Оплата картой или по СБП, вход на сайт не нужен:\n' + d.pay_url)
+                 : ('Оплати, пожалуйста, мою подготовку на FORMYLA — ' + d.title + ', ' + d.amount +
+                    ' ₽ за 30 дней. Оплата картой или по СБП, вход на сайт не нужен:\n' + d.pay_url);
       ta.value = text; box.hidden = false;
       var done = function () { st.textContent = '✓ Оплата скопирована — вставь её в сообщение родителю'; };
       var fail = function () { st.textContent = 'Выдели текст ниже и скопируй вручную'; ta.focus(); ta.select(); };

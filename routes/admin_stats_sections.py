@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 PLAN_PRICES = {  # ₽ в месяц для MRR
     'premium_monthly': 390, 'premium_yearly': 2790 / 12,
-    'premium_intense': 800, 'premium_calm': 500,
+    'premium_intense': 800, 'premium_calm': 500, 'premium_light': 250,
     'student_month': 490, 'student_year': 2990 / 12,
     'family_month': 890, 'teacher_month': 1990,
     'seat_one': 800, 'seat_start': 1500, 'seat_group': 3000, 'seat_kruzhok': 5000,
@@ -35,6 +35,7 @@ PLAN_PRICES = {  # ₽ в месяц для MRR
 }
 PLAN_TITLES = {
     'premium_intense': 'Работяга / мес (800 ₽)', 'premium_calm': 'Спокойный / мес (500 ₽)',
+    'premium_light': 'Лёгкий / мес (250 ₽)',
     'premium_monthly': 'Premium / мес (старый тариф)', 'premium_yearly': 'Premium / год (старый тариф)',
     'student_month': 'Ученик / мес', 'student_year': 'Ученик / год', 'family_month': 'Семья / мес',
     'teacher_month': 'Учитель / мес', 'probe_once': 'Пробник (разово)', 'sheet_once': 'PDF-листок (разово)',

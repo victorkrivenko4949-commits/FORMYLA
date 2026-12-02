@@ -708,18 +708,27 @@ def _yookassa_webhook_inner():
                 logger.warning("[yookassa_pay] auto_renew handle failed: %r", e)
             if not handled:
                 from routes.premium_pay import activate_premium_for_payment
-                activate_premium_for_payment(
+                act_res = activate_premium_for_payment(
                     user_id=int(user_id_raw), plan=item_code,
                     payment_id=payment_id, order_id=order_id)
-            # PREMIUM_GIFT_V1: для подарочных заказов (beneficiary_user_id)
-            # автопродление не подключаем — взрослый платит разово, а Premium
-            # получает ребёнок; подписка со списаниями не создаётся.
+                if (isinstance(act_res, dict)
+                        and not act_res.get("ok")
+                        and act_res.get("error") not in ("unknown plan", "partial_amount_mismatch")):
+                    return jsonify({"ok": False, "error": "activation_retry"}), 500
+            # PREMIUM_GIFT_V1 + PLAN_SWITCH_V1 (H6): для подарочных заказов
+            # (beneficiary_user_id) и разовых доплат апгрейда (premium_upgrade_orders)
+            # автопродление не подключаем — чтобы не создавать нежданное автосписание.
             try:
                 from routes.premium_pay import _beneficiary_of_order
                 gift_beneficiary = _beneficiary_of_order(order_id, payment_id)
             except Exception:  # noqa: BLE001
                 gift_beneficiary = None
-            if not gift_beneficiary:
+            try:
+                from services.plan_switch import get_upgrade_order
+                is_upgrade_order = bool(get_upgrade_order(order_id=order_id, payment_id=payment_id))
+            except Exception:  # noqa: BLE001
+                is_upgrade_order = False
+            if not gift_beneficiary and not is_upgrade_order:
                 try:
                     upsert_from_payment(int(user_id_raw), payment_id, item_code)
                 except Exception as e:  # noqa: BLE001

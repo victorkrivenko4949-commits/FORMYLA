@@ -46,7 +46,7 @@ PILOT_REVOKE_BETA_IDS = (1,)
 PILOT_REVOKE_BETA_EMAILS = ('viktorformulevitch@yandex.ru',)
 
 # Пилотные тарифы (см. services/subscription.py → PLAN_LIMITS)
-PILOT_PLANS = ('premium_intense', 'premium_calm')
+PILOT_PLANS = ('premium_intense', 'premium_calm', 'premium_light')
 
 # Тариф, который активируется пилотным аккаунтам по умолчанию (бета, без оплаты)
 PILOT_DEFAULT_PLAN = 'premium_intense'
@@ -164,7 +164,7 @@ def has_premium_access(user) -> bool:
             "SELECT 1 FROM subscriptions "
             "WHERE user_id = :uid AND status = 'active' "
             "  AND (expires_at IS NULL OR expires_at > :now) "
-            "  AND plan IN ('premium_intense', 'premium_calm') LIMIT 1"),
+            "  AND plan IN ('premium_intense', 'premium_calm', 'premium_light') LIMIT 1"),
             {'uid': uid, 'now': datetime.utcnow().isoformat()}).fetchone()
         return row is not None
     except Exception:  # noqa: BLE001
@@ -303,24 +303,22 @@ def ensure_pilot_subscriptions() -> bool:
 
 # ── Расписание занятий недели (для баннера пилота) ───────────────────────────
 
-def pilot_session_today(user_id: int) -> dict:
+def pilot_session_today(user_id: int, now: Optional[datetime] = None) -> dict:
     """Какое сегодня занятие по тарифу пилотного аккаунта.
 
-    «Работяга» (6 занятий): 1 пробник (последний день недели), 1 метод
-    (средний день), остальные дни — задачи дня. Вс — отдых.
-    «Спокойный» (3 занятия): метод раз в 2 недели (средний день нечётных
-    недель), пробник раз в 2 недели (последний день чётных недель).
+    «Работяга» (6 занятий): 1 метод (средний день), остальные дни — задачи дня. 1 выходной.
+    «Спокойный» (3 занятия): метод раз в 2 недели, остальные дни — задачи дня. 4 выходных.
+    «Лёгкий» (1 занятие): метод раз в 6 недель, остальные 5 недель — задачи дня. 6 выходных.
 
     PILOT_SCHEDULE_DAYS_V1 (03.11.2026): конкретные дни недели — ВЫБРАННЫЕ
     пользователем на /schedule (services/schedule_days.py). Пока выбор не
-    сделан — прежние расписания по умолчанию (Пн–Сб / Пн-Ср-Пт).
+    сделан — прежние расписания по умолчанию (Пн–Сб / Пн-Ср-Пт / Пн).
 
     Никогда не бросает. Возвращает dict(week, session_index, session_type,
     session_label, plan) или {'enabled': False}.
     """
     out = {'enabled': False}
     try:
-        from datetime import datetime, timedelta
         from services.subscription import get_subscription_service
         plan = get_subscription_service().get_user_plan(user_id)
         variant = plan.get('plan') if plan.get('is_premium') else None
@@ -335,7 +333,7 @@ def pilot_session_today(user_id: int) -> dict:
             chosen = None
 
         started = None
-        now = datetime.utcnow()
+        now = now or datetime.utcnow()
         try:
             from sqlalchemy import text as _t
             rows = __import__('models').db.session.execute(_t(
@@ -368,6 +366,8 @@ def pilot_session_today(user_id: int) -> dict:
             days_list = list(chosen)
         elif variant == 'premium_intense':
             days_list = [0, 1, 2, 3, 4, 5]   # Пн–Сб
+        elif variant == 'premium_light':
+            days_list = [0]                   # Пн (1 раз в неделю)
         else:
             days_list = [0, 2, 4]             # Пн/Ср/Пт
 
@@ -376,7 +376,7 @@ def pilot_session_today(user_id: int) -> dict:
             # только тест (5 задач) и задачи дня соответствующего уровня.
             # (См. план Premium: «на первой неделе нет пробника и методов».)
             # Диагностическая неделя — занятия только по дням расписания
-            if weekday == 6 or weekday not in days_list:
+            if weekday not in days_list:
                 session_type, session_index = 'rest', None
             else:
                 session_type, session_index = 'diagnostic', None
@@ -401,6 +401,20 @@ def pilot_session_today(user_id: int) -> dict:
                 pos = days_list.index(weekday) + 1  # 1..6
                 if pos == 3:
                     session_type = 'method'   # средний день (как Ср в дефолте)
+                else:
+                    session_type = 'tasks'
+                session_index = pos
+        elif variant == 'premium_light':
+            # «Лёгкий» (1 занятие/нед): тот же блок из 6 занятий растянут на
+            # 6 недель — метод 1 раз в 6 недель (1-е занятие блока),
+            # остальные 5 недель — задачи дня.
+            total = len(days_list)  # 1
+            if weekday not in days_list:
+                session_type, session_index = 'rest', None
+            else:
+                pos = days_list.index(weekday) + 1  # 1
+                if (week - 2) % 6 == 0:
+                    session_type = 'method'
                 else:
                     session_type = 'tasks'
                 session_index = pos
@@ -447,11 +461,14 @@ PREMIUM_LAUNCH_BODY = (
     "Что внутри: генератор чертежей, ИИ-тьютор-куратор, персональные задачи дня "
     "под конкретную олимпиаду (в каталоге их 12) и 102 метода — ключ к успеху.\n"
     "\n"
-    "Два формата:\n"
+    "Три формата:\n"
     "🔥 «Работяга» — 6 занятий в неделю (800 ₽/мес): 4 задачи дня, 1 метод и "
     "1 пробник реального варианта прошлых лет\n"
     "😌 «Спокойный» — 3 занятия в неделю (500 ₽/мес): то же самое, но в 2 раза "
     "медленнее\n"
+    "🌱 «Лёгкий» — 1 занятие в неделю (250 ₽/мес): та же программа, растянутая "
+    "в 3 раза спокойнее «Спокойного» и в 6 раз — «Работяги»\n"
+    "Между тарифами можно перейти в любой момент с доплатой только за оставшиеся дни.\n"
     "\n"
     "Подробнее и выбрать тариф: /subscribe"
 )

@@ -143,7 +143,7 @@ def test_pending_and_csrf(wapp):
     _student(client)
     d = _csrf(client)
     assert d['pending'] is True and d['offer'] is True and d['percent'] == 30
-    assert {p['amount'] for p in d['prices']} == {560, 350}
+    assert {p['amount'] for p in d['prices']} == {560, 350, 175}
     r = client.post('/api/wish-survey', json={'answer': LONG})
     assert r.status_code == 403
 
@@ -160,6 +160,7 @@ def test_long_answer_grants_discount_on_both_plans(wapp):
 
     assert plan_price('premium_intense', u.id) == {'base': 800, 'amount': 560, 'discount_pct': 30}
     assert plan_price('premium_calm', u.id) == {'base': 500, 'amount': 350, 'discount_pct': 30}
+    assert plan_price('premium_light', u.id) == {'base': 250, 'amount': 175, 'discount_pct': 30}
 
 
 def test_short_answer_no_discount_but_can_improve(wapp):

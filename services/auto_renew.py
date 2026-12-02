@@ -381,15 +381,35 @@ def handle_succeeded_payment(order_id: str, payment_id: str = None,
             return True
         ar_user, ar_plan, ar_price = renewal
 
+        # PLAN_SWITCH_V1 (B1): активируем именно тот тариф и ту сумму, которые
+        # фактически были списаны по этому order_id, а не текущие значения из
+        # premium_auto_renewals (ученик мог сменить тариф, пока автосписание
+        # было в статусе pending/unknown).
+        charged_plan, charged_price = ar_plan, float(ar_price)
+        try:
+            with db.session.begin_nested():
+                yp_row = db.session.execute(text(
+                    "SELECT item_code, amount_rub FROM yookassa_payments"
+                    " WHERE order_id = :oid LIMIT 1"
+                ), {'oid': order_id}).fetchone()
+            if yp_row:
+                yp_item = str(yp_row[0] or '')
+                if yp_item.startswith('premium'):
+                    charged_plan = yp_item
+                if yp_row[1] is not None:
+                    charged_price = float(yp_row[1])
+        except Exception as e:  # noqa: BLE001
+            logger.debug('[auto_renew] yookassa_payments lookup skipped order=%s: %r', order_id, e)
+
         # Продление: 30 дней от конца текущего периода (оплаченное не сгорает).
         # Подписка + следующий период + статус попытки фиксируются ОДНОЙ
         # транзакцией — упавший воркер не оставит «продлено, но не учтено».
         from services.subscription import get_subscription_service
         svc = get_subscription_service()
         svc.activate_premium(
-            user_id=ar_user, plan=ar_plan,
+            user_id=ar_user, plan=charged_plan,
             payment_id=f"yookassa:{payment_id or order_id}",
-            is_beta=False, amount_rub=float(ar_price),
+            is_beta=False, amount_rub=charged_price,
             starts_at=period_start, expires_at=period_end,
         )
         # Следующее списание — через 30 дней от нового конца периода.

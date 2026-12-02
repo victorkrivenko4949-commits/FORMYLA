@@ -200,9 +200,19 @@
 
 /* ── карточки тарифов ── */
 .sp-plans{
-  display:grid;grid-template-columns:repeat(2,1fr);gap:var(--s6);
+  display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s5);
 }
-@media (max-width:820px){.sp-plans{grid-template-columns:1fr}}
+@media (max-width:1020px){.sp-plans{grid-template-columns:1fr}}
+.sp-plan__switch-badge{
+  margin-top:var(--s3);padding:10px 12px;border-radius:10px;font-size:var(--text-xs);line-height:1.45;
+  background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.32);color:#bae6fd;
+}
+.sp-plan__switch-badge--cur{
+  background:rgba(52,211,153,.10);border-color:rgba(52,211,153,.35);color:#a7f3d0;
+}
+.sp-plan__switch-badge--free{
+  background:rgba(167,139,250,.10);border-color:rgba(167,139,250,.32);color:#ddd6fe;
+}
 .sp-plan{
   position:relative;border:1px solid var(--hair);border-radius:16px;
   background:rgba(13,20,38,.55);
@@ -491,7 +501,7 @@
         <p class="sp-hero__eyebrow">Тарифы</p>
         <h1 class="sp-hero__title">Выбери свою <span class="tld">формулу</span></h1>
         <p class="sp-hero__subtitle">Полная версия для подготовки к олимпиадам.</p>
-        <p class="sp-hero__desc">Два темпа занятий: «Работяга» — 6 занятий в неделю, включая пробник и метод; «Спокойный» — 3 занятия в неделю по 1,5 часа. Оба открывают ИИ-тьютора, куратора, генератор чертежей и все задачи платформы.</p>
+        <p class="sp-hero__desc">Три темпа занятий: «Работяга» — 6 занятий в неделю, «Спокойный» — 3 занятия в неделю и «Лёгкий» — 1 занятие в неделю (программа в 3–6 раз плавнее). Все три открывают ИИ-тьютора, куратора, генератор чертежей и все задачи платформы. Между тарифами можно переходить в любой момент — с доплатой только за оставшиеся дни.</p>
         <ul class="sp-hero__proof">
           {% if tgw.state == 'available' %}<li><b>Неделя Premium бесплатно</b> — за подписку на наш <a href="#" onclick="tgTrialOpen('hero');return false" style="color:inherit;text-decoration:underline">Telegram-канал</a></li>{% endif %}
           {% if trial_available and not is_parent_or_teacher %}<li><b>Пробный день бесплатно</b> — полный Premium на 24 часа</li>{% endif %}
@@ -518,7 +528,7 @@
           <text class="sp-fig-label" x="268" y="400">C</text>
           <text class="sp-fig-label sp-fig-label--gold" x="240" y="208">O</text>
           <text class="sp-fig-label" x="272" y="300">h</text>
-          <text class="sp-fig-label" x="60" y="462">800 ₽ · 500 ₽</text>
+          <text class="sp-fig-label" x="60" y="462">800 ₽ · 500 ₽ · 250 ₽</text>
         </svg>
       </figure>
     </div>
@@ -536,7 +546,7 @@
     <div class="sp-parent-note reveal">
       <span class="sp-parent-note__icon">👨‍👩‍👧</span>
       <h3>Оформите это в аккаунте ребёнка</h3>
-      <p>FORMYLA Premium — учебный инструмент ученика: подписка и пробный день оформляются в аккаунте ребёнка. Войдите в аккаунт ребёнка (или попросите его зайти) — там доступны оба тарифа и бесплатный пробный день.</p>
+      <p>FORMYLA Premium — учебный инструмент ученика: подписка и пробный день оформляются в аккаунте ребёнка. Войдите в аккаунт ребёнка (или попросите его зайти) — там доступны все три тарифа и бесплатный пробный день.</p>
     </div>
     {% else %}
 
@@ -562,8 +572,8 @@
     <div class="sp-tgweek reveal" id="spWishOffer">
       <div class="sp-tgweek__icon" aria-hidden="true">✍️</div>
       <div class="sp-tgweek__txt">
-        <b>Скидка 30% на оба тарифа</b>
-        <span>Ответь на один вопрос — «Что ты хочешь от Формулы?» (больше 30 символов) — и «Работяга» будет {{ wish.offer_intense }} ₽, «Спокойный» — {{ wish.offer_calm }} ₽.</span>
+        <b>Скидка 30% на любой тариф</b>
+        <span>Ответь на один вопрос — «Что ты хочешь от Формулы?» (больше 30 символов) — и «Работяга» будет {{ wish.offer_intense }} ₽, «Спокойный» — {{ wish.offer_calm }} ₽, «Лёгкий» — {{ wish.offer_light }} ₽.</span>
       </div>
       <button type="button" class="sp-tgweek__btn" onclick="window.ftWishOpen && window.ftWishOpen()">Ответить</button>
     </div>
@@ -581,7 +591,9 @@
     {% endif %}
 
     <div class="sp-plans">
+      {% set sq_map = switch_quotes or {} %}
       <!-- Работяга -->
+      {% set sq = sq_map.get('premium_intense') %}
       <article class="sp-plan sp-plan--hit reveal">
         <div class="sp-plan__tags">
           <span class="sp-plan__tag">Тариф 1 · Для готовых пахать</span>
@@ -589,7 +601,7 @@
         <h3>⚡ «Работяга»</h3>
         <p class="sp-plan__sub">Максимальный темп: шесть занятий в неделю, включая пробник и метод.</p>
         {% set wp = wish_prices.get('premium_intense') %}
-        <div class="sp-plan__price">{% if wp and wp.discount_pct %}<s style="opacity:.5;font-size:.6em;margin-right:6px;">{{ wp.base }} ₽</s>{{ wp.amount }} ₽{% else %}800 ₽{% endif %}<small> / месяц</small></div>
+        <div class="sp-plan__price">{% if wp and wp.discount_pct and not sq %}<s style="opacity:.5;font-size:.6em;margin-right:6px;">{{ wp.base }} ₽</s>{{ wp.amount }} ₽{% else %}800 ₽{% endif %}<small> / месяц</small></div>
         <div class="sp-plan__ledger">
           <div><span>Занятий</span><b>6 / неделю</b></div>
           <div><span>Пробник</span><b>1 / неделю</b></div>
@@ -597,7 +609,21 @@
           <div><span>Занятия — задачи дня</span><b>4 / неделю</b></div>
           <div><span>ИИ-тьютор · куратор · чертежи</span><b>✓</b></div>
         </div>
+        {% if sq and sq.mode == 'same' %}
+        <div class="sp-plan__switch-badge sp-plan__switch-badge--cur">✓ <b>Ваш текущий тариф</b> · активен до {{ sq.expires_human }} (осталось {{ sq.remaining_days }} {{ sq.remaining_days_word }})</div>
+        {% elif sq and sq.mode == 'upgrade' %}
+        <div class="sp-plan__switch-badge">Переход на оставшиеся <b>{{ sq.remaining_days }} {{ sq.remaining_days_word }}</b> (до {{ sq.expires_human }}): доплата <b>{{ sq.amount_rub }} ₽</b></div>
+        {% elif sq and sq.mode == 'downgrade' %}
+        <div class="sp-plan__switch-badge sp-plan__switch-badge--free">Переход <b>бесплатно</b> · срок до {{ sq.expires_human }} сохраняется</div>
+        {% endif %}
         <div class="sp-plan__btns">
+          {% if sq and sq.mode == 'same' %}
+          <a class="sp-btn sp-btn--trial" href="/schedule">К занятиям →</a>
+          {% elif sq and sq.mode == 'upgrade' %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_intense">Перейти за {{ sq.amount_rub }} ₽ →</a>
+          {% elif sq and sq.mode == 'downgrade' %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_intense">Перейти бесплатно →</a>
+          {% else %}
           {# 2026-11-01: пробный день — для всех, не только пилотов #}
           {% if trial_used %}
           <button class="sp-btn sp-btn--trial" disabled>Пробный день уже использован</button>
@@ -609,21 +635,23 @@
           {% else %}
           <span class="sp-btn sp-btn--primary" style="opacity:.5;cursor:default">Покупка откроется 3 ноября 2026</span>
           {% endif %}
+          {% endif %}
         </div>
-        {% if (is_pilot or open_sales) and not is_parent_or_teacher %}
+        {% if (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
         {% set pl_plan = 'premium_intense' %}{% set pl_id = 'sub-intense' %}
-        {% set _wp = wish_prices.get('premium_intense') %}{% set pl_amount = _wp.amount if _wp else 800 %}
+        {% set _wp = wish_prices.get('premium_intense') %}{% set pl_amount = sq.amount_rub if (sq and sq.mode == 'upgrade') else (_wp.amount if _wp else 800) %}
         {% include 'payments/_parent_paylink_button.html' %}
         {% endif %}
       </article>
 
       <!-- Спокойный -->
+      {% set sq = sq_map.get('premium_calm') %}
       <article class="sp-plan reveal">
         <div class="sp-plan__tags"><span class="sp-plan__tag">Тариф 2 · Без спешки</span></div>
         <h3>🌿 «Спокойный»</h3>
         <p class="sp-plan__sub">Полная версия без спешки: три занятия в неделю по 1,5 часа.</p>
         {% set wp = wish_prices.get('premium_calm') %}
-        <div class="sp-plan__price">{% if wp and wp.discount_pct %}<s style="opacity:.5;font-size:.6em;margin-right:6px;">{{ wp.base }} ₽</s>{{ wp.amount }} ₽{% else %}500 ₽{% endif %}<small> / месяц</small></div>
+        <div class="sp-plan__price">{% if wp and wp.discount_pct and not sq %}<s style="opacity:.5;font-size:.6em;margin-right:6px;">{{ wp.base }} ₽</s>{{ wp.amount }} ₽{% else %}500 ₽{% endif %}<small> / месяц</small></div>
         <div class="sp-plan__ledger">
           <div><span>Занятий</span><b>3 / неделю</b></div>
           <div><span>Пробник</span><b>1 / 2 недели</b></div>
@@ -631,7 +659,21 @@
           <div><span>Задачи дня и тесты</span><b>как у всех</b></div>
           <div><span>ИИ-тьютор · куратор · чертежи</span><b>✓</b></div>
         </div>
+        {% if sq and sq.mode == 'same' %}
+        <div class="sp-plan__switch-badge sp-plan__switch-badge--cur">✓ <b>Ваш текущий тариф</b> · активен до {{ sq.expires_human }} (осталось {{ sq.remaining_days }} {{ sq.remaining_days_word }})</div>
+        {% elif sq and sq.mode == 'upgrade' %}
+        <div class="sp-plan__switch-badge">Переход на оставшиеся <b>{{ sq.remaining_days }} {{ sq.remaining_days_word }}</b> (до {{ sq.expires_human }}): доплата <b>{{ sq.amount_rub }} ₽</b></div>
+        {% elif sq and sq.mode == 'downgrade' %}
+        <div class="sp-plan__switch-badge sp-plan__switch-badge--free">Переход <b>бесплатно</b> · срок до {{ sq.expires_human }} сохраняется</div>
+        {% endif %}
         <div class="sp-plan__btns">
+          {% if sq and sq.mode == 'same' %}
+          <a class="sp-btn sp-btn--trial" href="/schedule">К занятиям →</a>
+          {% elif sq and sq.mode == 'upgrade' %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_calm">Перейти за {{ sq.amount_rub }} ₽ →</a>
+          {% elif sq and sq.mode == 'downgrade' %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_calm">Перейти бесплатно →</a>
+          {% else %}
           {# 2026-11-01: пробный день — для всех, не только пилотов #}
           {% if trial_used %}
           <button class="sp-btn sp-btn--trial" disabled>Пробный день уже использован</button>
@@ -643,10 +685,60 @@
           {% else %}
           <span class="sp-btn sp-btn--primary" style="opacity:.5;cursor:default">Покупка откроется 3 ноября 2026</span>
           {% endif %}
+          {% endif %}
         </div>
-        {% if (is_pilot or open_sales) and not is_parent_or_teacher %}
+        {% if (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
         {% set pl_plan = 'premium_calm' %}{% set pl_id = 'sub-calm' %}
-        {% set _wp = wish_prices.get('premium_calm') %}{% set pl_amount = _wp.amount if _wp else 500 %}
+        {% set _wp = wish_prices.get('premium_calm') %}{% set pl_amount = sq.amount_rub if (sq and sq.mode == 'upgrade') else (_wp.amount if _wp else 500) %}
+        {% include 'payments/_parent_paylink_button.html' %}
+        {% endif %}
+      </article>
+
+      <!-- Лёгкий (1 раз в неделю) -->
+      {% set sq = sq_map.get('premium_light') %}
+      <article class="sp-plan reveal">
+        <div class="sp-plan__tags"><span class="sp-plan__tag">Тариф 3 · Раз в неделю</span></div>
+        <h3>🌱 «Лёгкий»</h3>
+        <p class="sp-plan__sub">В своём темпе: одно занятие в неделю — программа в 3 раза плавнее «Спокойного» и в 6 раз «Работяги».</p>
+        {% set wp = wish_prices.get('premium_light') %}
+        <div class="sp-plan__price">{% if wp and wp.discount_pct and not sq %}<s style="opacity:.5;font-size:.6em;margin-right:6px;">{{ wp.base }} ₽</s>{{ wp.amount }} ₽{% else %}250 ₽{% endif %}<small> / месяц</small></div>
+        <div class="sp-plan__ledger">
+          <div><span>Занятий</span><b>1 / неделю</b></div>
+          <div><span>Блок из 6 занятий</span><b>6 недель</b></div>
+          <div><span>Метод</span><b>1 / 6 недель</b></div>
+          <div><span>Задачи дня и тесты</span><b>как у всех</b></div>
+          <div><span>ИИ-тьютор · куратор · чертежи</span><b>✓</b></div>
+        </div>
+        {% if sq and sq.mode == 'same' %}
+        <div class="sp-plan__switch-badge sp-plan__switch-badge--cur">✓ <b>Ваш текущий тариф</b> · активен до {{ sq.expires_human }} (осталось {{ sq.remaining_days }} {{ sq.remaining_days_word }})</div>
+        {% elif sq and sq.mode == 'upgrade' %}
+        <div class="sp-plan__switch-badge">Переход на оставшиеся <b>{{ sq.remaining_days }} {{ sq.remaining_days_word }}</b> (до {{ sq.expires_human }}): доплата <b>{{ sq.amount_rub }} ₽</b></div>
+        {% elif sq and sq.mode == 'downgrade' %}
+        <div class="sp-plan__switch-badge sp-plan__switch-badge--free">Переход <b>бесплатно</b> · срок до {{ sq.expires_human }} сохраняется</div>
+        {% endif %}
+        <div class="sp-plan__btns">
+          {% if sq and sq.mode == 'same' %}
+          <a class="sp-btn sp-btn--trial" href="/schedule">К занятиям →</a>
+          {% elif sq and sq.mode == 'upgrade' %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_light">Перейти за {{ sq.amount_rub }} ₽ →</a>
+          {% elif sq and sq.mode == 'downgrade' %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_light">Перейти бесплатно →</a>
+          {% else %}
+          {% if trial_used %}
+          <button class="sp-btn sp-btn--trial" disabled>Пробный день уже использован</button>
+          {% else %}
+          <button class="sp-btn sp-btn--trial" onclick="startTrial('premium_light', this)">Пробный день бесплатно</button>
+          {% endif %}
+          {% if is_pilot or open_sales %}
+          <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_light">Выбрать «Лёгкий» →</a>
+          {% else %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.5;cursor:default">Покупка откроется 3 ноября 2026</span>
+          {% endif %}
+          {% endif %}
+        </div>
+        {% if (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
+        {% set pl_plan = 'premium_light' %}{% set pl_id = 'sub-light' %}
+        {% set _wp = wish_prices.get('premium_light') %}{% set pl_amount = sq.amount_rub if (sq and sq.mode == 'upgrade') else (_wp.amount if _wp else 250) %}
         {% include 'payments/_parent_paylink_button.html' %}
         {% endif %}
       </article>
@@ -784,6 +876,10 @@
         <div class="sp-faq__a"><p><b>Soft limit</b> — это честное использование (fair use). Для задач: до 500 в день, для AI-разборов: до 200 в месяц. Это защита от автоматизированного злоупотребления, а не реальное ограничение для обычного ученика.</p></div>
       </div>
       <div class="sp-faq__item">
+        <button class="sp-faq__q" type="button">Можно ли перейти на другой тариф в середине месяца? <span class="pm">+</span></button>
+        <div class="sp-faq__a"><p>Да. Если перейти на более интенсивный тариф (например, с «Лёгкого» на «Спокойный» или «Работягу»), нужно доплатить только разницу за оставшиеся дни — срок действия подписки сохранится. Переход на более спокойный тариф бесплатный, а выбрать новые дни занятий можно сразу после переключения.</p></div>
+      </div>
+      <div class="sp-faq__item">
         <button class="sp-faq__q" type="button">Мои данные сохранятся при смене тарифа? <span class="pm">+</span></button>
         <div class="sp-faq__a"><p>Да. История тестов, прогресс по темам и статистика не удаляются. При переходе с Premium на Free история старше 7 дней скрывается, но не удаляется — при возврате на Premium она снова станет доступна.</p></div>
       </div>
@@ -810,7 +906,7 @@
       </div>
       {% elif trial_used %}
       <h2 class="reveal">Пробный день {{ 'активен' if trial_active_until else 'уже использован' }}</h2>
-      <p class="reveal">Полный доступ возвращается с тарифом — выбери «Работяга» или «Спокойный».</p>
+      <p class="reveal">Полный доступ возвращается с тарифом — выбери «Работяга», «Спокойный» или «Лёгкий».</p>
       <div class="sp-cta__row reveal">
         <a class="a2btn a2btn--primary" href="#plans">Выбрать тариф →</a>
         <a class="a2btn a2btn--ghost" href="/about">Подробнее о платформе</a>
@@ -824,7 +920,7 @@
       </div>
       {% else %}
       <h2 class="reveal">Пробный день {{ 'активен' if trial_active_until else 'уже использован' }}</h2>
-      <p class="reveal">Полный доступ возвращается с тарифом — выбери «Работяга» или «Спокойный».</p>
+      <p class="reveal">Полный доступ возвращается с тарифом — выбери «Работяга», «Спокойный» или «Лёгкий».</p>
       <div class="sp-cta__row reveal">
         <a class="a2btn a2btn--primary" href="#plans">Выбрать тариф →</a>
         <a class="a2btn a2btn--ghost" href="/about">Подробнее о платформе</a>
@@ -836,7 +932,7 @@
 
   <!-- Липкая CTA-панель (только десктоп) -->
   <div class="sp-sticky" id="spSticky">
-    <span class="sp-sticky__text"><b>FORMYLA Premium</b> — {% if is_parent_or_teacher %}оформляется в аккаунте ребёнка{% elif trial_available %}от 500 ₽/мес · пробный день бесплатно{% elif is_pilot and trial_active_until %}пробный день активен{% elif is_pilot or open_sales %}от 500 ₽/мес{% else %}от 500 ₽/мес · старт 3 ноября 2026{% endif %}</span>
+    <span class="sp-sticky__text"><b>FORMYLA Premium</b> — {% if is_parent_or_teacher %}оформляется в аккаунте ребёнка{% elif trial_available %}от 250 ₽/мес · пробный день бесплатно{% elif is_pilot and trial_active_until %}пробный день активен{% elif is_pilot or open_sales %}от 250 ₽/мес{% else %}от 250 ₽/мес · старт 3 ноября 2026{% endif %}</span>
     <a class="a2btn a2btn--primary" href="#plans">{% if is_pilot or open_sales %}Выбрать тариф{% else %}К тарифам{% endif %}</a>
   </div>
 

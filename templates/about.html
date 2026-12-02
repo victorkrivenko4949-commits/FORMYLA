@@ -312,6 +312,45 @@
   .cell:first-child{border-top:none}
 }
 
+/* ── тарифы ── */
+.plans-grid{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--hair)}
+.plan-cell{
+  padding:var(--s6);border-left:1px solid var(--hair);
+  display:flex;flex-direction:column;gap:var(--s3);
+}
+.plan-cell:first-child{border-left:none}
+.plan-cell--accent{background:linear-gradient(180deg,rgba(56,189,248,.07),rgba(139,92,246,.04))}
+.plan-cell__tag{
+  font-family:var(--font-mono);font-size:var(--text-xs);letter-spacing:.14em;
+  text-transform:uppercase;color:var(--gold);
+}
+.plan-cell h3{
+  font-family:var(--font-display);font-size:var(--text-lg);font-weight:600;margin:0;
+}
+.plan-cell__price{
+  font-family:var(--font-mono);font-size:1.25rem;font-weight:600;color:var(--ink);
+}
+.plan-cell__price small{font-size:.75rem;font-weight:400;color:var(--muted)}
+.plan-cell p{color:var(--muted);font-size:var(--text-sm);margin:0}
+.plans-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--s6);flex-wrap:wrap;
+  margin-top:var(--s6);padding:var(--s5) var(--s6);
+  border:1px solid var(--hair);background:rgba(15,23,42,.45);
+}
+.plans-foot p{color:var(--muted);font-size:var(--text-sm);max-width:62ch;margin:0}
+.plans-foot p strong{color:var(--ink)}
+@media (max-width:980px){
+  .plans-grid{grid-template-columns:1fr 1fr}
+  .plan-cell{border-top:1px solid var(--hair)}
+  .plan-cell:nth-child(1),.plan-cell:nth-child(2){border-top:none}
+  .plan-cell:nth-child(odd){border-left:none}
+}
+@media (max-width:600px){
+  .plans-grid{grid-template-columns:1fr}
+  .plan-cell{border-left:none;border-top:1px solid var(--hair)}
+  .plan-cell:first-child{border-top:none}
+}
+
 /* ── FAQ ── */
 .faq{border-top:1px solid var(--hair)}
 .faq__item{border-bottom:1px solid var(--hair)}
@@ -742,10 +781,48 @@
     </div>
   </section>
 
-  <!-- ═══════════ 08 · FAQ ═══════════ -->
-  <section class="section" id="faq">
+  <!-- ═══════════ 08 · ТАРИФЫ ═══════════ -->
+  <section class="section" id="pricing">
     <div class="section__head reveal">
       <span class="section__no">§ 08</span>
+      <h2 class="section__title">Тарифы</h2>
+    </div>
+    <div class="plans-grid reveal">
+      <article class="plan-cell">
+        <span class="plan-cell__tag">Старт</span>
+        <h3>Бесплатный</h3>
+        <div class="plan-cell__price">0 ₽</div>
+        <p>1 задача дня в сутки, анкета и чат с куратором по математике и по сайту.</p>
+      </article>
+      <article class="plan-cell">
+        <span class="plan-cell__tag">1 занятие / нед</span>
+        <h3>🌱 Лёгкий</h3>
+        <div class="plan-cell__price">250 ₽ <small>/ 30 дней</small></div>
+        <p>Полный Premium в мягком темпе: 1 день занятий и 6 выходных, метод раз в 6 недель (в 3× плавнее «Спокойного» и в 6× — «Работяги»).</p>
+      </article>
+      <article class="plan-cell plan-cell--accent">
+        <span class="plan-cell__tag">3 занятия / нед</span>
+        <h3>🌿 Спокойный</h3>
+        <div class="plan-cell__price">500 ₽ <small>/ 30 дней</small></div>
+        <p>Сбалансированный ритм: 3 дня занятий и 4 выходных, метод раз в 2 недели. Все задачи, тьютор и каталог.</p>
+      </article>
+      <article class="plan-cell">
+        <span class="plan-cell__tag">6 занятий / нед</span>
+        <h3>⚡ Работяга</h3>
+        <div class="plan-cell__price">800 ₽ <small>/ 30 дней</small></div>
+        <p>Максимальный темп подготовки к ВсОШ: 6 дней занятий и 1 выходной, разбор нового метода каждую неделю.</p>
+      </article>
+    </div>
+    <div class="plans-foot reveal">
+      <p><strong>Переход между тарифами в любой момент:</strong> можно перейти на более интенсивный тариф с доплатой только за оставшиеся дни срока или переключиться на более спокойный бесплатно с сохранением даты окончания.</p>
+      <a class="a2btn a2btn--primary" href="/subscribe">Выбрать тариф →</a>
+    </div>
+  </section>
+
+  <!-- ═══════════ 09 · FAQ ═══════════ -->
+  <section class="section" id="faq">
+    <div class="section__head reveal">
+      <span class="section__no">§ 09</span>
       <h2 class="section__title">Частые вопросы</h2>
     </div>
     <div class="faq reveal">
@@ -785,12 +862,10 @@
         <button class="faq__q" type="button">Учитель: как добавить ученика? <span class="pm">+</span></button>
         <div class="faq__a"><div><p>Войдите в аккаунт учителя → раздел «👨‍🏫 Мои ученики» → создайте группу (или откройте существующую) → нажмите «Добавить ученика» и введите его никнейм. Ученик появится в группе, вы сможете открыть его профиль и видеть все решённые задачи, уровень и серию.</p></div></div>
       </div>
-      {% if is_pilot %}
       <div class="faq__item">
         <button class="faq__q" type="button">Сколько стоит FORMYLA.net? <span class="pm">+</span></button>
-        <div class="faq__a"><div><p>3 ноября запускается Premium: тариф «Работяга» — 800 ₽/мес (6 занятий в неделю) и «Спокойный» — 500 ₽/мес (3 занятия в неделю). Все детали — на странице «Подписка».</p></div></div>
+        <div class="faq__a"><div><p>Есть бесплатный доступ (1 задача в день и чат с куратором) и три тарифа Premium на 30 дней: «Лёгкий» — 250 ₽ (1 занятие в неделю, обучение растягивается в 3–6 раз), «Спокойный» — 500 ₽ (3 занятия в неделю) и «Работяга» — 800 ₽ (6 занятий в неделю). Между тарифами можно переходить в любой момент: повышение — с доплатой только за оставшиеся дни, переход на более спокойный — бесплатно с сохранением срока. Все детали — на странице <a href="/subscribe" style="color:var(--gold);text-decoration:underline;">«Подписка»</a>.</p></div></div>
       </div>
-      {% endif %}
       <div class="faq__item">
         <button class="faq__q" type="button">Есть ли мобильное приложение? <span class="pm">+</span></button>
         <div class="faq__a"><div><p>Нативного приложения пока нет, но сайт полностью адаптирован под смартфон. Отдельное приложение для iOS/Android — в планах на 2027 год.</p></div></div>
@@ -810,7 +885,7 @@
   <!-- ═══════════ TELEGRAM ═══════════ -->
   <section class="section" id="tg">
     <div class="section__head reveal">
-      <span class="section__no">§ 09</span>
+      <span class="section__no">§ 10</span>
       <h2 class="section__title">Присоединяйся</h2>
     </div>
     <p style="color:var(--muted);margin-bottom:var(--s5)">Подписывайся на наш Telegram-канал — там задачи дня, разборы олимпиад и анонсы новых фич.</p>

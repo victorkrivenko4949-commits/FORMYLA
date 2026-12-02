@@ -67,6 +67,35 @@
 }
 .pm-plan-switch a { color: #a78bfa; text-decoration: none; font-weight: 600; }
 .pm-plan-switch a:hover { text-decoration: underline; }
+.pm-switch-box {
+  margin: 14px 0 6px; padding: 14px 16px; border-radius: 14px; text-align: left;
+  background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.35);
+  color: #cfe8ff; font-size: .9em; line-height: 1.55;
+}
+.pm-switch-box b { color: #eaf3ff; }
+.pm-switch-box--free {
+  background: rgba(167,139,250,0.09); border-color: rgba(167,139,250,0.38); color: #e2d9ff;
+}
+.pm-switch-list {
+  margin-top: 16px; padding: 14px 16px; border-radius: 14px; text-align: left;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);
+}
+.pm-switch-list__title { font-size: .9em; font-weight: 700; color: #eaf3ff; margin-bottom: 10px; }
+.pm-switch-list__row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.07);
+}
+.pm-switch-list__row:first-of-type { border-top: none; padding-top: 0; }
+.pm-switch-list__info { font-size: .88em; color: #b9c8de; }
+.pm-switch-list__info b { color: #eaf3ff; }
+.pm-switch-list__btn {
+  flex: 0 0 auto; padding: 7px 12px; border-radius: 9px; text-decoration: none;
+  font-size: .84em; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+}
+.pm-switch-list__btn--free {
+  background: transparent; color: #c4b5fd; border: 1px solid rgba(167,139,250,0.45);
+}
 
 /* ── «Premium уже активен»: оплата недоступна ───────────────────────── */
 .pm-have-badge {
@@ -164,6 +193,26 @@
     </ul>
     <div class="pm-have-note">⚡ Оплачивать снова не нужно · 🛡 Когда срок подойдёт к концу, тариф можно оформить снова</div>
 
+    {% if switch_quote and switch_quote.mode == 'expiring_soon' %}
+    <div class="pm-ar-none">⏳ До окончания текущей подписки осталось меньше часа — смена тарифа недоступна. Дождитесь завершения и оформите нужный тариф на полные 30 дней.</div>
+    {% elif switch_options %}
+    <div class="pm-switch-list">
+      <div class="pm-switch-list__title">🔄 Перейти на другой тариф на оставшийся срок</div>
+      {% for opt in switch_options %}
+      <div class="pm-switch-list__row">
+        <div class="pm-switch-list__info">
+          <b>{{ opt.info.icon }} {{ opt.info.title }}</b> · {{ opt.info.price_rub }} ₽/мес<br>
+          <span>{% if opt.quote.mode == 'upgrade' %}Доплата {{ opt.quote.amount_rub }} ₽ за {{ opt.quote.remaining_days }} {{ opt.quote.remaining_days_word }}{% else %}Бесплатно · срок до {{ opt.quote.expires_human }} сохраняется{% endif %}</span>
+        </div>
+        <a class="pm-switch-list__btn {% if opt.quote.mode == 'downgrade' %}pm-switch-list__btn--free{% endif %}"
+           href="/payments/premium/checkout?plan={{ opt.plan }}{% if for_user %}&for_user={{ for_user }}{% endif %}">
+          {% if opt.quote.mode == 'upgrade' %}+{{ opt.quote.amount_rub }} ₽ →{% else %}Перейти →{% endif %}
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% if auto_renew and recurring_enabled %}
     <div class="pm-ar-box {% if not auto_renew.enabled %}off{% endif %}">
       <div class="pm-ar-title"><span class="dot">●</span> {% if auto_renew.enabled %}Автопродление включено{% else %}Автопродление отключено{% endif %}</div>
@@ -213,15 +262,36 @@
     </div>
     {% endif %}
 
-    {% set pay_amount = price.amount if price else info.price_rub %}
+    {% set is_upgrade = switch_quote and switch_quote.mode == 'upgrade' %}
+    {% set is_downgrade = switch_quote and switch_quote.mode == 'downgrade' %}
+    {% set pay_amount = switch_quote.amount_rub if is_upgrade else (0 if is_downgrade else (price.amount if price else info.price_rub)) %}
+
+    {% if is_upgrade %}
+    <div class="pm-switch-box">
+      🔄 <b>Смена тарифа:</b> {% if from_info %}{{ from_info.icon }} {{ from_info.title }}{% else %}{{ switch_quote.from_plan }}{% endif %} ({{ switch_quote.from_price }} ₽) → {{ info.icon }} {{ info.title }} ({{ switch_quote.to_price }} ₽)<br>
+      Осталось <b>{{ switch_quote.remaining_days }} {{ switch_quote.remaining_days_word }}</b> (до {{ switch_quote.expires_human }} UTC).
+      Доплата только за оставшийся срок: ({{ switch_quote.to_price }} − {{ switch_quote.from_price }}) × {{ switch_quote.remaining_days }} / 30 = <b>{{ pay_amount }} ₽</b>.
+      После оплаты срок действия сохранится, а дни занятий можно будет выбрать под новый темп.
+    </div>
+    {% elif is_downgrade %}
+    <div class="pm-switch-box pm-switch-box--free">
+      🔄 <b>Смена тарифа бесплатно:</b> {% if from_info %}{{ from_info.icon }} {{ from_info.title }}{% else %}{{ switch_quote.from_plan }}{% endif %} ({{ switch_quote.from_price }} ₽) → {{ info.icon }} {{ info.title }} ({{ switch_quote.to_price }} ₽)<br>
+      Срок действия до <b>{{ switch_quote.expires_human }} UTC</b> (осталось {{ switch_quote.remaining_days }} {{ switch_quote.remaining_days_word }}) сохранится полностью. Разница в стоимости не возвращается; после перехода выберите новые дни занятий.
+    </div>
+    {% endif %}
+
     <div class="pm-price-row">
-      {% if price and price.discount_pct %}
+      {% if not is_upgrade and not is_downgrade and price and price.discount_pct %}
       <s class="pm-price-old" style="opacity:.55;font-size:20px;margin-right:6px;">{{ price.base }} ₽</s>
       {% endif %}
       <span class="pm-price">{{ pay_amount }} ₽</span>
-      <span class="pm-price-note">в месяц · 30 дней полного доступа</span>
+      <span class="pm-price-note">
+        {% if is_upgrade %}доплата за оставшиеся {{ switch_quote.remaining_days }} {{ switch_quote.remaining_days_word }} · до {{ switch_quote.expires_human }}
+        {% elif is_downgrade %}бесплатный переход · срок до {{ switch_quote.expires_human }} сохраняется
+        {% else %}в месяц · 30 дней полного доступа{% endif %}
+      </span>
     </div>
-    {% if price and price.discount_pct %}
+    {% if not is_upgrade and not is_downgrade and price and price.discount_pct %}
     <div class="pm-gift-note" id="pmDiscountNote">
       🎉 Скидка {{ price.discount_pct }}% за ответ в опросе «Что ты хочешь от Формулы?» —
       {{ price.base }} ₽ → <b>{{ pay_amount }} ₽</b>. Действует на одну оплату.
@@ -236,15 +306,25 @@
       <li><b>102 олимпиадных метода</b> — ключ к успеху</li>
     </ul>
 
-    <button class="pm-pay-btn" id="pmPayBtn" onclick="pmPay()">
-      {% if beneficiary %}Оплатить {{ pay_amount }} ₽ для {{ beneficiary }}{% else %}Оплатить {{ pay_amount }} ₽{% endif %}
+    {% if is_downgrade %}
+    <button class="pm-pay-btn" id="pmSwitchBtn" onclick="pmSwitch()"
+            data-orig-label="{% if beneficiary %}Перевести {{ beneficiary }} на {{ info.title }} бесплатно{% else %}Перейти на {{ info.title }} бесплатно{% endif %}">
+      {% if beneficiary %}Перевести {{ beneficiary }} на {{ info.title }} бесплатно{% else %}Перейти на {{ info.title }} бесплатно{% endif %}
     </button>
+    {% else %}
+    <button class="pm-pay-btn" id="pmPayBtn" onclick="pmPay()"
+            data-orig-label="{% if is_upgrade %}{% if beneficiary %}Доплатить {{ pay_amount }} ₽ для {{ beneficiary }}{% else %}Доплатить {{ pay_amount }} ₽ и перейти{% endif %}{% else %}{% if beneficiary %}Оплатить {{ pay_amount }} ₽ для {{ beneficiary }}{% else %}Оплатить {{ pay_amount }} ₽{% endif %}{% endif %}">
+      {% if is_upgrade %}{% if beneficiary %}Доплатить {{ pay_amount }} ₽ для {{ beneficiary }}{% else %}Доплатить {{ pay_amount }} ₽ и перейти{% endif %}{% else %}{% if beneficiary %}Оплатить {{ pay_amount }} ₽ для {{ beneficiary }}{% else %}Оплатить {{ pay_amount }} ₽{% endif %}{% endif %}
+    </button>
+    {% endif %}
 
+    {% if not is_upgrade and not is_downgrade %}
     <div class="pm-trial-row">
       Или сначала — <a href="/subscribe">попробовать день бесплатно</a>
     </div>
+    {% endif %}
 
-    {% if not beneficiary %}
+    {% if not beneficiary and not is_downgrade %}
     {% set pl_plan = plan %}{% set pl_id = 'checkout' %}{% set pl_amount = pay_amount %}
     {% include 'payments/_parent_paylink_button.html' %}
     {% endif %}
@@ -252,25 +332,33 @@
     {% if beneficiary %}
     <div class="pm-plan-switch">
       Другой тариф:
-      {% if plan == 'premium_intense' %}
-      <a href="/payments/premium/checkout?plan=premium_calm&for_user={{ for_user }}">🌿 «Спокойный» — 500 ₽</a>
-      {% else %}
+      {% if plan != 'premium_intense' %}
       <a href="/payments/premium/checkout?plan=premium_intense&for_user={{ for_user }}">⚡ «Работяга» — 800 ₽</a>
+      {% endif %}
+      {% if plan != 'premium_calm' %}
+      {% if plan != 'premium_intense' %} · {% endif %}<a href="/payments/premium/checkout?plan=premium_calm&for_user={{ for_user }}">🌿 «Спокойный» — 500 ₽</a>
+      {% endif %}
+      {% if plan != 'premium_light' %}
+      · <a href="/payments/premium/checkout?plan=premium_light&for_user={{ for_user }}">🌱 «Лёгкий» — 250 ₽</a>
       {% endif %}
     </div>
     {% endif %}
 
-    {% if not cfg.configured %}
+    {% if not cfg.configured and not is_downgrade %}
     <div class="pm-demo-badge">
       Тестовый режим: оплата пройдёт без списания денег — для проверки работы кнопки
     </div>
     {% endif %}
 
+    {% if not is_downgrade %}
     <div class="pm-pay-notes">
-      <div>💳 Оплата через ЮKassa: Мир, Visa, Mastercard, СБП · ⚡ Premium открывается сразу после оплаты{% if beneficiary %} — у ученика {{ beneficiary }}{% endif %} · 🛡 Отменить можно в любой момент</div>
+      <div>💳 Оплата через ЮKassa: Мир, Visa, Mastercard, СБП · ⚡ {% if is_upgrade %}Новый тариф включается сразу после доплаты{% else %}Premium открывается сразу после оплаты{% endif %}{% if beneficiary %} — у ученика {{ beneficiary }}{% endif %} · 🛡 Отменить можно в любой момент</div>
     </div>
+    {% endif %}
 
-    {% if not beneficiary and recurring_enabled %}
+    {% if is_upgrade or is_downgrade %}
+    <div class="pm-ar-consent">🔄 <b>Срок подписки не сгорает:</b> доступ действует до {{ switch_quote.expires_human }} UTC.{% if is_downgrade %} Если позже захочешь вернуться на более интенсивный тариф, потребуется доплата разницы за оставшиеся дни.{% endif %}{% if auto_renew and auto_renew.enabled %} Если включено автопродление, следующее списание пройдёт уже по новому тарифу ({{ info.price_rub }} ₽ за 30 дней).{% endif %}</div>
+    {% elif not beneficiary and recurring_enabled %}
     <div class="pm-ar-consent">🔁 <b>Подписка с автопродлением:</b> {% if price and price.discount_pct %}сейчас {{ price.amount }} ₽ со скидкой, далее {% endif %}каждые 30 дней {{ info.price_rub }} ₽ будут списываться автоматически тем же способом оплаты. Отключить можно в любой момент одним нажатием — доступ сохранится до конца оплаченного периода.</div>
     {% elif not beneficiary %}
     <div class="pm-ar-consent">🕐 <b>Оплата за 30 дней, разовая:</b> по истечении срока тариф можно продлить снова на этой странице. Автопродление подключим позже — тогда способ оплаты сохранится и списания будут проходить сами.</div>
@@ -283,15 +371,17 @@
 
 {% if not already_premium %}
 <script>
+{% set _js_expected = switch_quote.amount_rub if (switch_quote and switch_quote.mode == 'upgrade') else (price.amount if price else info.price_rub) %}
 function pmPay() {
   var btn = document.getElementById('pmPayBtn');
+  var orig = btn.dataset.origLabel || btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Создаём платёж...';
   fetch('/payments/premium/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ plan: {{ plan | tojson }}, for_user: {{ for_user | tojson }},
-                           expected_amount: {{ (price.amount if price else info.price_rub) | tojson }} })
+                           expected_amount: {{ _js_expected | tojson }} })
   }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
     .then(function (res) {
       if (res.d && res.d.redirect) {
@@ -302,12 +392,39 @@ function pmPay() {
       } else {
         alert((res.d && res.d.error) || 'Не удалось создать платёж');
         btn.disabled = false;
-        btn.textContent = {% if beneficiary %}'Оплатить {{ price.amount if price else info.price_rub }} ₽ для {{ beneficiary }}'{% else %}'Оплатить {{ price.amount if price else info.price_rub }} ₽'{% endif %};
+        btn.textContent = orig;
       }
     }).catch(function () {
       alert('Ошибка сети');
       btn.disabled = false;
-      btn.textContent = {% if beneficiary %}'Оплатить {{ price.amount if price else info.price_rub }} ₽ для {{ beneficiary }}'{% else %}'Оплатить {{ price.amount if price else info.price_rub }} ₽'{% endif %};
+      btn.textContent = orig;
+    });
+}
+function pmSwitch() {
+  var btn = document.getElementById('pmSwitchBtn');
+  var orig = btn.dataset.origLabel || btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Переключаем тариф...';
+  fetch('/payments/premium/switch', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': {{ (csrf_token() if csrf_token is defined else '') | tojson }}
+    },
+    body: JSON.stringify({ plan: {{ plan | tojson }}, for_user: {{ for_user | tojson }} })
+  }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (res) {
+      if (res.ok && res.d && res.d.ok) {
+        window.location.href = res.d.redirect || '/schedule';
+      } else {
+        alert((res.d && res.d.error) || 'Не удалось сменить тариф');
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }).catch(function () {
+      alert('Ошибка сети');
+      btn.disabled = false;
+      btn.textContent = orig;
     });
 }
 </script>

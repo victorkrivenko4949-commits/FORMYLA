@@ -22,15 +22,15 @@
 <div class="pl-wrap">
   {% if status == 'succeeded' %}
     <div class="pl-badge">✓</div>
-    <h1>Оплата прошла — спасибо</h1>
-    <p>Premium {{ info.title }} открыт у ученика <b>{{ student }}</b>. Ему ничего делать не нужно — доступ уже в его аккаунте.</p>
+    <h1>{% if upgrade_order %}Тариф обновлён — спасибо{% else %}Оплата прошла — спасибо{% endif %}</h1>
+    <p>{% if upgrade_order %}Ученик <b>{{ student }}</b> переведён на тариф {{ info.title }} на оставшийся срок подписки. Доступ уже обновился в его аккаунте.{% else %}Premium {{ info.title }} открыт у ученика <b>{{ student }}</b>. Ему ничего делать не нужно — доступ уже в его аккаунте.{% endif %}</p>
     <div class="pl-card">
       <div class="row"><span>Тариф</span><b>{{ info.icon }} {{ info.title }}</b></div>
-      <div class="row"><span>Оплачено</span><b>{{ amount }} ₽</b></div>
+      <div class="row"><span>{% if upgrade_order %}Доплата{% else %}Оплачено{% endif %}</span><b>{{ amount }} ₽</b></div>
       <div class="row"><span>Ученик</span><b>{{ student }}</b></div>
       {% if expires %}<div class="row"><span>Доступ до</span><b>{{ expires }}</b></div>{% endif %}
     </div>
-    <p style="font-size:.88em">Чек ЮKassa придёт на почту, указанную при оплате. Автосписаний нет: оплата разовая, на 30 дней.</p>
+    <p style="font-size:.88em">Чек ЮKassa придёт на почту, указанную при оплате. Автосписаний нет: {% if upgrade_order %}разовая доплата за оставшиеся дни текущего периода{% else %}оплата разовая, на 30 дней{% endif %}.</p>
   {% elif status == 'canceled' %}
     <div class="pl-badge" style="border-color:rgba(248,113,113,.5)">✕</div>
     <h1>Оплата не прошла</h1>
