@@ -1219,3 +1219,51 @@ def test_h7_and_l3_duplicate_same_plan_upgrade_and_paylink_isolation(papp):
     ).scalar()
     assert sub_count == 1
 
+
+def test_light_plan_present_in_about_curator_and_marketing_pages(app):
+    """Тариф «Лёгкий» (250 ₽) и смена тарифов есть на /about, в кураторах и на промо-страницах."""
+    import json
+    from services.site_concierge import build_site_context_for_llm
+    from services.curator_chat import _guide_text
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    # 1. templates/about.html — тарифный блок id="pricing" и FAQ (не спрятан под is_pilot)
+    with open(os.path.join(root, 'templates', 'about.html'), encoding='utf-8') as f:
+        about_html = f.read()
+    assert 'id="pricing"' in about_html
+    assert 'Лёгкий' in about_html
+    assert '250 ₽' in about_html
+    assert '500 ₽' in about_html
+    assert '800 ₽' in about_html
+    assert 'Переход между тарифами' in about_html
+
+    # 2. Страницы family / teachers / demo / profile
+    for rel in ('templates/family.html', 'templates/teachers.html', 'templates/demo.html'):
+        with open(os.path.join(root, rel), encoding='utf-8') as f:
+            html = f.read()
+        assert 'Лёгкий · 1 день' in html, rel
+    with open(os.path.join(root, 'templates', 'profile.html'), encoding='utf-8') as f:
+        prof = f.read()
+    assert '«Лёгкий» (250 ₽' in prof
+
+    # 3. Куратор (curator_guide.md), куратор подготовки (site_concierge + curator_faq.json), site_kb.json
+    guide = _guide_text()
+    assert '«Лёгкий»: 250 ₽' in guide
+    assert '500 ₽' in guide and '800 ₽' in guide
+
+    llm_ctx = build_site_context_for_llm()
+    assert 'Лёгкий' in llm_ctx and '250 ₽' in llm_ctx
+    assert '/subscribe' in llm_ctx
+
+    with open(os.path.join(root, 'data', 'curator_faq.json'), encoding='utf-8') as f:
+        faq = json.load(f)
+    tariffs_faq = [q for q in faq.get('faq', []) if q.get('id') == 'faq_tariffs']
+    assert tariffs_faq and '250 ₽' in tariffs_faq[0]['answer'] and 'Лёгкий' in tariffs_faq[0]['answer']
+
+    with open(os.path.join(root, 'data', 'site_kb.json'), encoding='utf-8') as f:
+        kb = json.load(f)
+    pricing_kb = [e for e in kb if e.get('id') == 'pricing']
+    assert pricing_kb and '250 ₽' in pricing_kb[0]['answer'] and 'Лёгкий' in pricing_kb[0]['answer']
+
+

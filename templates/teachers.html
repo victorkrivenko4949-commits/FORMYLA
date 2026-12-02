@@ -74,8 +74,8 @@
   .badge--ok { color:var(--gold); border-color:rgba(143,227,255,.35); }
   .badge--warn { color:var(--violet); border-color:rgba(167,139,250,.35); }
   .badge--red { color:#fbbf24; border-color:rgba(251,191,36,.35); }
-  .mode-switch { display:inline-flex; border:1px solid var(--hair-strong); border-radius:4px; overflow:hidden; font-size:.82rem; }
-  .mode-switch span { padding:7px 14px; color:var(--muted); white-space:nowrap; }
+  .mode-switch { display:inline-flex; flex-wrap:wrap; border:1px solid var(--hair-strong); border-radius:4px; overflow:hidden; font-size:.8rem; }
+  .mode-switch span { padding:7px 11px; color:var(--muted); white-space:nowrap; }
   .mode-switch span.on { background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(99,102,241,.28)); color:var(--ink); font-weight:600; }
   .code-line { display:flex; align-items:center; gap:16px; margin-top:14px; padding:12px 16px; border:1px dashed rgba(143,227,255,.3); border-radius:6px; background:rgba(143,227,255,.05); flex-wrap:wrap; }
   .code-line .code { font-family:var(--font-mono); font-size:1.35rem; font-weight:500; letter-spacing:.35em; color:var(--gold); }
@@ -196,12 +196,12 @@
         <div class="kid">
           <div class="k-head"><span class="k-name">Артём</span><span class="badge badge--ok">место занято</span></div>
           <div class="k-meta">серия 9 дней · уровень 3 из 4</div>
-          <div class="mode-switch"><span class="on">Работяга · 6 дней</span><span>Спокойный · 3 дня</span></div>
+          <div class="mode-switch"><span class="on">Работяга · 6 дней</span><span>Спокойный · 3 дня</span><span>Лёгкий · 1 день</span></div>
         </div>
         <div class="kid">
           <div class="k-head"><span class="k-name">Даша</span><span class="badge badge--ok">место занято</span></div>
           <div class="k-meta">серия 4 дня · уровень 2 из 4</div>
-          <div class="mode-switch"><span>Работяга · 6 дней</span><span class="on">Спокойный · 3 дня</span></div>
+          <div class="mode-switch"><span>Работяга · 6 дней</span><span class="on">Спокойный · 3 дня</span><span>Лёгкий · 1 день</span></div>
         </div>
         <div class="kid">
           <div class="k-head"><span class="k-name">Свободных мест</span><span class="badge badge--warn">3 места</span></div>
@@ -336,7 +336,7 @@
   <!-- 03 ТАРИФЫ -->
   <section>
     <div class="sec-head"><span class="sec-no">03 / ТАРИФЫ</span><h2 class="sec-title">Тарифы учителя</h2></div>
-    <p style="color:var(--muted); max-width:62ch; margin-bottom:24px;">Раздел тарифов внутри учительского кабинета: здесь только групповые пакеты. Ученические тарифы 500/800 ₽ учителю не показываются — они остаются у учеников.</p>
+    <p style="color:var(--muted); max-width:62ch; margin-bottom:24px;">Раздел тарифов внутри учительского кабинета: здесь только групповые пакеты. Ученические тарифы 250/500/800 ₽ учителю не показываются — они остаются у учеников.</p>
     <div class="tariffs">
       <div class="tariff">
         <div class="t-name">Старт</div>

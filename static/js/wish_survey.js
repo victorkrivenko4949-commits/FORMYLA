@@ -109,7 +109,7 @@
     card.appendChild(title);
     if (d.offer) {
       card.appendChild(el('p', 'font-size:15px;margin:0 0 4px;color:var(--text,#e2e8f0);',
-        'Напиши честно, чего ждёшь от сайта. Ответ длиннее 30 символов — и ты получаешь скидку ' + d.percent + '% на Premium, на оба тарифа:'));
+        'Напиши честно, чего ждёшь от сайта. Ответ длиннее 30 символов — и ты получаешь скидку ' + d.percent + '% на любой тариф Premium:'));
       card.appendChild(priceList(d.prices));
     } else {
       card.appendChild(el('p', 'font-size:15px;margin:0;', 'Напиши, чего вы ждёте от сайта, — мы читаем каждый ответ.'));
