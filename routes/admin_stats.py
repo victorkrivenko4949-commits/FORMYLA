@@ -238,13 +238,13 @@ def premium_users() -> dict:
               (SELECT COUNT(*) FROM users WHERE id IN ({ids_in}){email_cond}) AS pilots,
               (SELECT COUNT(DISTINCT user_id) FROM subscriptions
                  WHERE status = 'active' AND (expires_at IS NULL OR expires_at > :now)
-                   AND plan IN ('premium_intense', 'premium_calm')) AS subscribed,
+                   AND plan IN ('premium_intense', 'premium_calm', 'premium_light')) AS subscribed,
               (SELECT COUNT(*) FROM (
                  SELECT id AS uid FROM users WHERE id IN ({ids_in}){email_cond}
                  UNION
                  SELECT user_id FROM subscriptions
                   WHERE status = 'active' AND (expires_at IS NULL OR expires_at > :now)
-                    AND plan IN ('premium_intense', 'premium_calm'))) AS total
+                    AND plan IN ('premium_intense', 'premium_calm', 'premium_light'))) AS total
         """, now=now_iso)
 
     rows = _rows(True) or _rows(False)   # нет колонки email → считаем только по id

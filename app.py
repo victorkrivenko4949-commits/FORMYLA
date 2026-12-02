@@ -13741,6 +13741,15 @@ def subscribe_page():
             'refund_policy': 'Возврат не производится после активации Premium-доступа.',
             'endpoint_hint': 'Нажмите «Выбрать «Спокойный»» на этой странице тарифов.',
         },
+        {
+            'name': 'Формула «Лёгкий» (месячная)',
+            'description': 'Полная версия FORMYLA.net в своём темпе: 1 занятие в неделю (программа растянута в 3 раза плавнее «Спокойного» и в 6 раз — «Работяги»), 1 метод раз в 6 недель, доступ к ИИ-тьютору, куратору и генератору чертежей.',
+            'price_rub': 250.00,
+            'duration_days': 30,
+            'delivery': 'Автоматическая активация Premium-доступа в личном кабинете сразу после оплаты (на 30 дней).',
+            'refund_policy': 'Возврат не производится после активации Premium-доступа.',
+            'endpoint_hint': 'Нажмите «Выбрать «Лёгкий»» на этой странице тарифов.',
+        },
     ]
     plan_expires_at = getattr(current_user, 'plan_expires_at', None)
     if plan_expires_at:
@@ -13760,46 +13769,55 @@ def subscribe_page():
             db.session.commit()
         except Exception:
             db.session.rollback()
+        now_iso = datetime.utcnow().isoformat()
         row = db.session.execute(_text(
             "SELECT expires_at FROM subscriptions WHERE user_id = :u "
-            "AND plan IN ('premium_intense','premium_calm') "
+            "AND plan IN ('premium_intense','premium_calm','premium_light') "
             "AND COALESCE(CAST(is_trial AS INTEGER),0) = 1 "
-            "AND status = 'active' AND expires_at > NOW() ORDER BY id DESC LIMIT 1"
-        ), {'u': current_user.id}).first()
+            "AND status = 'active' AND expires_at > :now ORDER BY id DESC LIMIT 1"
+        ), {'u': current_user.id, 'now': now_iso}).first()
         if row and row[0]:
             trial_active_until = str(row[0])[:16]
             trial_active_until_iso = str(row[0])
         used = db.session.execute(_text(
             "SELECT 1 FROM subscriptions WHERE user_id = :u "
-            "AND plan IN ('premium_intense','premium_calm') "
+            "AND plan IN ('premium_intense','premium_calm','premium_light') "
             "AND COALESCE(CAST(is_trial AS INTEGER),0) = 1 LIMIT 1"
         ), {'u': current_user.id}).first()
         trial_used = bool(used)
         row = db.session.execute(_text(
             "SELECT 1 FROM subscriptions WHERE user_id = :u "
             "AND status = 'active' AND cancelled_at IS NOT NULL "
-            "AND expires_at > NOW() LIMIT 1"
-        ), {'u': current_user.id}).first()
+            "AND expires_at > :now LIMIT 1"
+        ), {'u': current_user.id, 'now': now_iso}).first()
         sub_cancelled = bool(row)
     except Exception:
         pass
     # WISH_SURVEY_V1: скидка 30% за ответ в опросе — цены те же, что уйдут в ЮKassa.
     wish = {'answered': True, 'granted': False, 'available': False, 'used': False}
     wish_prices = {}
+    switch_quotes = {}
     if not is_parent_or_teacher:
         try:
             from routes.wish_survey import survey_state
             from routes.premium_pay import plan_price
             wish = survey_state(current_user.id)
             wish_prices = {code: plan_price(code, current_user.id)
-                           for code in ('premium_intense', 'premium_calm')}
+                           for code in ('premium_intense', 'premium_calm', 'premium_light')}
             from routes.wish_survey import discounted_rub
             wish['offer_intense'] = discounted_rub(wish_prices['premium_intense']['base'])
             wish['offer_calm'] = discounted_rub(wish_prices['premium_calm']['base'])
+            wish['offer_light'] = discounted_rub(wish_prices['premium_light']['base'])
         except Exception:
             app.logger.exception('subscribe: wish survey prices failed')
+        try:
+            from services.plan_switch import quotes_for_user
+            switch_quotes = quotes_for_user(current_user.id)
+        except Exception:
+            app.logger.exception('subscribe: plan switch quotes failed')
     return render_template('subscribe.html',
                            wish=wish, wish_prices=wish_prices,
+                           switch_quotes=switch_quotes,
                            current_plan=current_plan,
                            is_parent_or_teacher=is_parent_or_teacher,
                            plan_expires_at=plan_expires_at,
@@ -13954,23 +13972,24 @@ def api_subscribe_trial():
     # Ограничение «только пилотным» (24.10, до запуска 3 ноября) снято.
     data = request.get_json() or {}
     plan = data.get('plan', 'premium_intense')
-    if plan not in ('premium_intense', 'premium_calm'):
+    if plan not in ('premium_intense', 'premium_calm', 'premium_light'):
         return jsonify({'error': 'Неизвестный тариф'}), 400
     try:
         from sqlalchemy import text as _text
+        now_iso = datetime.utcnow().isoformat()
         # Уже есть активный Premium (пилотный или оплаченный)?
         active = db.session.execute(_text(
             "SELECT 1 FROM subscriptions WHERE user_id = :u AND status = 'active' "
             "AND plan LIKE 'premium%' AND "
             "((payment_id IS NOT NULL AND COALESCE(CAST(is_beta_access AS INTEGER),0)=0) "
-            " OR plan IN ('premium_intense','premium_calm')) AND expires_at > NOW()"
-        ), {'u': current_user.id}).first()
+            " OR plan IN ('premium_intense','premium_calm','premium_light')) AND expires_at > :now"
+        ), {'u': current_user.id, 'now': now_iso}).first()
         if active:
             return jsonify({'error': 'У вас уже активен Premium — пробный день не нужен'}), 409
         # Пробный день уже использован?
         used = db.session.execute(_text(
             "SELECT 1 FROM subscriptions WHERE user_id = :u "
-            "AND plan IN ('premium_intense','premium_calm') "
+            "AND plan IN ('premium_intense','premium_calm','premium_light') "
             "AND COALESCE(CAST(is_trial AS INTEGER),0) = 1 LIMIT 1"
         ), {'u': current_user.id}).first()
         if used:
@@ -14022,7 +14041,7 @@ def api_subscribe():
 
     # Пилотные тарифы — только пилотным аккаунтам, через SubscriptionService
     # (пишет строку в subscriptions + канонизирует users.current_plan).
-    if requested in ('premium_intense', 'premium_calm'):
+    if requested in ('premium_intense', 'premium_calm', 'premium_light'):
         from services.pilot import is_pilot_user
         if not is_pilot_user(current_user):
             return jsonify({'error': 'Тариф недоступен'}), 403

@@ -69,6 +69,21 @@ PLAN_LIMITS = {
         'display_name': 'Premium «Спокойный»',
         'sessions_per_week': 3,
     },
+    'premium_light': {
+        # «Лёгкий»: 250 ₽/мес, 1 занятие в неделю — та же программа из 6-уровневых
+        # блоков, растянутая в 3 раза относительно «Спокойного» и в 6 раз
+        # относительно «Работяги» (блок из 6 занятий = 6 недель).
+        'tasks_per_day': None,
+        'tasks_per_day_soft': None,
+        'ai_explanations_per_day': None,
+        'ai_explanations_per_month': 150,
+        'ai_max_tokens': 8000,
+        'history_days': None,
+        'price_rub': 250,
+        'duration_days': 30,
+        'display_name': 'Premium «Лёгкий»',
+        'sessions_per_week': 1,
+    },
     'premium_yearly': {
         'tasks_per_day': None,
         'tasks_per_day_soft': 500,
@@ -316,7 +331,7 @@ class SubscriptionService:
             user_id, plan,
             started_at.isoformat(), expires_at.isoformat(),
             payment_id,
-            amount_rub or (0 if is_beta else limits['price_rub']),
+            amount_rub if amount_rub is not None else (0 if is_beta else limits['price_rub']),
             bool(is_beta),
             bool(is_trial),
             now.isoformat(),

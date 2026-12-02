@@ -129,10 +129,10 @@
   {% if status == 'succeeded' %}
   <div class="pm-ok">
     <div class="pm-ok-hero">
-      <div class="pm-ok-badge">🎉</div>
-      <h1>Оплата прошла!</h1>
-      <div class="pm-ok-premium">Premium активирован</div>
-      <p class="pm-ok-sub">{% if beneficiary %}Полный доступ открыт ученику <b style="color:#eaf3ff;">{{ beneficiary }}</b>{% else %}Полный доступ уже открыт{% endif %}{% if expires %} — до {{ expires }} UTC{% endif %}</p>
+      <div class="pm-ok-badge">{% if refund_needed %}🛡{% elif upgrade_order %}🔄{% else %}🎉{% endif %}</div>
+      <h1>{% if refund_needed %}Ваш текущий тариф сохранён{% elif upgrade_order %}Тариф обновлён!{% else %}Оплата прошла!{% endif %}</h1>
+      <div class="pm-ok-premium">{% if refund_needed %}Более высокий или длительный тариф остался активным{% elif upgrade_order and upgrade_from_info %}{{ upgrade_from_info.title }} → {{ info.title }}{% else %}Premium активирован{% endif %}</div>
+      <p class="pm-ok-sub">{% if refund_needed %}Мы не стали понижать или сокращать действующую подписку{% if expires %} (активна до {{ expires }} UTC){% endif %}. Напишите в поддержку — вернём повторную доплату.{% elif beneficiary %}Полный доступ открыт ученику <b style="color:#eaf3ff;">{{ beneficiary }}</b>{% if expires %} — до {{ expires }} UTC{% endif %}{% if upgrade_order %} (оставшийся срок сохранён){% endif %}{% else %}Полный доступ уже открыт{% if expires %} — до {{ expires }} UTC{% endif %}{% if upgrade_order %} (оставшийся срок сохранён){% endif %}{% endif %}</p>
     </div>
 
     <div class="pm-ok-card">
@@ -145,7 +145,7 @@
         </div>
         <div class="pm-ok-plan-meta">
           <div class="price">{{ paid_amount or info.price_rub }} ₽</div>
-          <div class="term">30 дней</div>
+          <div class="term">{% if upgrade_order %}доплата за {{ upgrade_order.remaining_days }} дн.{% else %}30 дней{% endif %}</div>
         </div>
       </div>
       {% endif %}
@@ -196,7 +196,7 @@
     </div>
 
     <div class="pm-ok-actions">
-      <a class="pm-res-btn" href="/schedule">Перейти к задачам дня →</a>
+      <a class="pm-res-btn" href="/schedule">{% if upgrade_order %}Выбрать дни занятий →{% else %}Перейти к задачам дня →{% endif %}</a>
       <a class="pm-ok-secondary" href="/subscribe">Вернуться к тарифам</a>
     </div>
 

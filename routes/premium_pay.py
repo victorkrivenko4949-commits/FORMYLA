@@ -79,6 +79,20 @@ PLAN_INFO = {
             'ИИ-тьютор, куратор и генератор чертежей',
         ],
     },
+    'premium_light': {
+        'icon': '🌱',
+        'short': 'Лёгкий',
+        'title': 'Premium «Лёгкий»',
+        'price_rub': 250,
+        'tagline': 'Раз в неделю · в своём темпе',
+        'features': [
+            '1 занятие в неделю — без перегруза',
+            'Программа растянута в 3 раза мягче «Спокойного» и в 6 раз — «Работяги»',
+            '1 метод раз в 6 недель',
+            'Задачи дня, тесты и олимпиадный каталог — без ограничений',
+            'ИИ-тьютор, куратор и генератор чертежей',
+        ],
+    },
 }
 
 
@@ -297,9 +311,23 @@ def activate_premium_for_payment(user_id: int, plan: str,
     target_id = beneficiary_id or user_id
 
     # ОДНА транзакция: захват платежа → активация → единый commit.
-    # Падение активации откатывает и захват (paid_at), не оставляя
-    # «деньги получены, доступа нет» — повтор успешно докатит активацию.
+    # Падение активации (в т.ч. ошибка чтения premium_upgrade_orders, H2)
+    # откатывает и захват (paid_at), не оставляя «деньги получены, доступа нет» —
+    # повторный вебхук/возврат успешно докатит активацию.
     try:
+        from datetime import timedelta
+        from services.plan_switch import (
+            _as_dt,
+            _lock_user_row_pg,
+            apply_plan_switch_in_tx,
+            get_active_switchable_subscription,
+            get_upgrade_order,
+        )
+        # H2: fail-closed чтение метаданных апгрейда внутри транзакции.
+        upgrade_order = get_upgrade_order(
+            order_id=order_id, payment_id=payment_id, raise_on_error=True
+        )
+
         res = db.session.execute(text(
             "UPDATE yookassa_payments SET paid_at = :now"
             " WHERE (order_id = :oid OR payment_id = :pid) AND paid_at IS NULL"
@@ -316,12 +344,143 @@ def activate_premium_for_payment(user_id: int, plan: str,
                 return {'ok': True, 'already_applied': True}
             # Строки нет (легаси-платёж до фикса) — активируем без маркера.
 
+        pay_ref = f"yookassa:{payment_id}" if payment_id else f"order:{order_id}"
+        if (upgrade_order
+                and upgrade_order['to_plan'] == plan
+                and upgrade_order['user_id'] == target_id):
+            _lock_user_row_pg(target_id)
+            now_dt = datetime.utcnow()
+            target_exp = upgrade_order['target_expires_at']
+
+            # H3: проверяем, нет ли более новой/долгой активной подписки
+            # (например, за время оплаты сработало автопродление или купили новый месяц).
+            # Никогда не укорачиваем уже оплаченный срок!
+            active_rows = db.session.execute(text(
+                "SELECT id, plan, expires_at, is_beta_access, is_trial"
+                " FROM subscriptions"
+                " WHERE user_id = :u AND status = 'active'"
+                " ORDER BY id DESC"
+            ), {'u': int(target_id)}).fetchall()
+            longer_sub = None
+            for ar in active_rows:
+                ar_plan = str(ar[1] or '')
+                ar_exp = _as_dt(ar[2])
+                if not ar_plan.startswith('premium') or ar_exp is None or ar_exp <= now_dt:
+                    continue
+                if bool(ar[3]) or bool(ar[4]):  # бета/триал не блокируют
+                    continue
+                if ar_exp > target_exp + timedelta(minutes=5):
+                    if longer_sub is None or ar_exp > longer_sub['expires_at']:
+                        longer_sub = {'id': int(ar[0]), 'plan': ar_plan, 'expires_at': ar_exp}
+
+            if longer_sub is not None:
+                db.session.commit()
+                logger.error(
+                    '[premium_pay] REFUND_NEEDED stale upgrade user=%s order=%s'
+                    ' target_exp=%s existing_plan=%s existing_exp=%s',
+                    target_id, order_id, target_exp.isoformat(),
+                    longer_sub['plan'], longer_sub['expires_at'].isoformat(),
+                )
+                return {
+                    'ok': True,
+                    'result': {
+                        'plan': longer_sub['plan'],
+                        'expires_at': longer_sub['expires_at'].isoformat(),
+                        'kept_higher_plan': True,
+                        'refund_needed': True,
+                    },
+                    'target_user_id': target_id,
+                    'upgraded': False,
+                    'refund_needed': True,
+                }
+
+            # H7: защита от гонки двух вкладок / дублирующей оплаты того же или
+            # более низкого тарифа (>= вместо >): не перезаписываем и помечаем refund_needed.
+            cur_sub = get_active_switchable_subscription(
+                target_id, now=now_dt, allow_if_inflight_or_future=True
+            )
+            if (cur_sub
+                    and PLAN_INFO[cur_sub['plan']]['price_rub'] >= PLAN_INFO[plan]['price_rub']
+                    and cur_sub['expires_at'] >= target_exp - timedelta(minutes=1)):
+                db.session.commit()
+                logger.error(
+                    '[premium_pay] REFUND_NEEDED duplicate/lower upgrade user=%s'
+                    ' cur=%s order_plan=%s order=%s',
+                    target_id, cur_sub['plan'], plan, order_id,
+                )
+                return {
+                    'ok': True,
+                    'result': {
+                        'plan': cur_sub['plan'],
+                        'expires_at': cur_sub['expires_at'].isoformat(),
+                        'kept_higher_plan': True,
+                        'refund_needed': True,
+                    },
+                    'target_user_id': target_id,
+                    'upgraded': False,
+                    'refund_needed': True,
+                }
+
+            # H5: подарочный апгрейд (payer != target) НЕ трогает автопродление ученика.
+            # M5: при опоздавшей оплате начисляем оплаченные remaining_days.
+            result = apply_plan_switch_in_tx(
+                user_id=target_id,
+                new_plan=plan,
+                target_expires_at=target_exp,
+                payment_id=pay_ref,
+                amount_rub=price,
+                now=now_dt,
+                sync_auto_renew=(upgrade_order['payer_user_id'] == target_id),
+                min_days_if_late=upgrade_order['remaining_days'],
+            )
+            db.session.commit()
+            logger.info(
+                '[premium_pay] upgraded user=%s %s -> %s until %s (payer=%s, payment=%s)',
+                target_id, upgrade_order['from_plan'], plan,
+                result['expires_at'], user_id, payment_id,
+            )
+            return {'ok': True, 'result': result, 'target_user_id': target_id, 'upgraded': True}
+
+        # H2: дополнительная защита — частичная сумма без записи в
+        # premium_upgrade_orders и без подтверждённой скидки wish_discount_orders
+        # НЕ должна молча выдавать полный месяц (30 дней).
+        full_price = int(PLAN_INFO[plan]['price_rub'])
+        if price < full_price:
+            resolved_oid = order_id
+            if not resolved_oid and payment_id:
+                with db.session.begin_nested():
+                    r_oid = db.session.execute(text(
+                        "SELECT order_id FROM yookassa_payments WHERE payment_id = :pid LIMIT 1"
+                    ), {'pid': payment_id}).fetchone()
+                if r_oid and r_oid[0]:
+                    resolved_oid = str(r_oid[0])
+            discount_ok = False
+            if resolved_oid:
+                try:
+                    with db.session.begin_nested():
+                        w_row = db.session.execute(text(
+                            "SELECT amount_rub FROM wish_discount_orders"
+                            " WHERE order_id = :oid LIMIT 1"
+                        ), {'oid': resolved_oid}).fetchone()
+                    if w_row and int(round(float(w_row[0]))) == price:
+                        discount_ok = True
+                except Exception:  # noqa: BLE001
+                    pass
+            if not discount_ok:
+                db.session.rollback()
+                logger.error(
+                    '[premium_pay] FAIL-CLOSED partial amount=%s < full=%s'
+                    ' without upgrade/discount order user=%s plan=%s order=%s',
+                    price, full_price, target_id, plan, resolved_oid,
+                )
+                return {'ok': False, 'error': 'partial_amount_mismatch'}
+
         from services.subscription import get_subscription_service
         svc = get_subscription_service()
         result = svc.activate_premium(
             user_id=target_id,
             plan=plan,
-            payment_id=f"yookassa:{payment_id}" if payment_id else f"order:{order_id}",
+            payment_id=pay_ref,
             is_beta=False,
             amount_rub=price,
         )
@@ -371,12 +530,50 @@ def checkout():
             from services.user_helpers import display_name_from_email
             beneficiary = display_name_from_email(child.email)
 
-    # Premium уже активен — новую оплату не создаём (защита от двойной оплаты).
-    # Для подарка проверяем подписку РЕБЁНКА, а не платящего.
+    # Premium уже активен — проверяем возможность перехода на другой тариф
+    # с сохранением даты окончания текущей подписки (PLAN_SWITCH_V1).
+    # Для подарка проверяем подписку РЕБЁНКА, а не платящего; при этом
+    # родитель/учитель может только ПОВЫСИТЬ тариф ребёнка с доплатой (H4),
+    # но не понижать чужой тариф бесплатно.
+    target_id = beneficiary_id or current_user.id
     active = _active_premium(beneficiary_id)
+    from services.plan_switch import quote_plan_switch, quotes_for_user
+    switch_quote = quote_plan_switch(target_id, plan) if active else None
+    if beneficiary_id and switch_quote and switch_quote.get('mode') == 'downgrade':
+        switch_quote = None
+    allowed_switch_modes = ('upgrade',) if beneficiary_id else ('upgrade', 'downgrade')
+    raw_quotes = quotes_for_user(target_id) if active else {}
+    switch_options = [
+        {'plan': code, 'info': PLAN_INFO[code], 'quote': q}
+        for code in ('premium_light', 'premium_calm', 'premium_intense')
+        if (q := raw_quotes.get(code)) and q.get('mode') in allowed_switch_modes
+        and code in PLAN_INFO
+    ]
+
     if active:
         from services.auto_renew import get_auto_renewal
-        auto_renew = get_auto_renewal(beneficiary_id or current_user.id)
+        auto_renew = get_auto_renewal(target_id)
+        if switch_quote and switch_quote['mode'] in ('upgrade', 'downgrade'):
+            switch_price = {
+                'base': switch_quote['amount_rub'],
+                'amount': switch_quote['amount_rub'],
+                'discount_pct': 0,
+            }
+            return render_template(
+                'payments/premium_checkout.html',
+                plan=plan, info=info, cfg=cfg,
+                price=switch_price,
+                already_premium=False,
+                switch_quote=switch_quote,
+                switch_options=switch_options,
+                from_info=PLAN_INFO.get(switch_quote['from_plan']),
+                all_plans=PLAN_INFO,
+                auto_renew=auto_renew if not beneficiary_id else None,
+                recurring_enabled=_recurring_enabled(),
+                for_user=beneficiary_id,
+                beneficiary=beneficiary,
+            )
+
         active_plan_key = active.get('plan')
         active_info = PLAN_INFO.get(active_plan_key)
         expires = active.get('expires_at')
@@ -384,6 +581,9 @@ def checkout():
                                plan=plan, info=info, cfg=cfg,
                                price=plan_price(plan, current_user.id, gift=bool(beneficiary_id)),
                                already_premium=True,
+                               switch_quote=switch_quote,
+                               switch_options=switch_options,
+                               all_plans=PLAN_INFO,
                                premium_until=str(expires)[:16] if expires else None,
                                active_title=active_info['title'] if active_info else 'Premium',
                                active_icon=active_info['icon'] if active_info else '⭐',
@@ -396,6 +596,9 @@ def checkout():
     price = plan_price(plan, current_user.id, gift=bool(beneficiary_id))
     return render_template('payments/premium_checkout.html',
                            plan=plan, info=info, cfg=cfg, price=price,
+                           switch_quote=None,
+                           switch_options={},
+                           all_plans=PLAN_INFO,
                            auto_renew=_gar(current_user.id) if not beneficiary_id else None,
                            recurring_enabled=_recurring_enabled(),
                            for_user=beneficiary_id,
@@ -435,18 +638,38 @@ def create_payment():
     info = PLAN_INFO[plan]
     cfg = _yk_config()
 
-    # Premium уже активен — новую оплату не создаём (защита от двойной оплаты).
-    # Для подарка проверяем подписку РЕБЁНКА.
+    # Premium уже активен — разрешаем только оплату ПОВЫШЕНИЯ тарифа с доплатой
+    # за оставшиеся дни (PLAN_SWITCH_V1). В остальных случаях оплата закрыта.
+    target_id = beneficiary_id or current_user.id
+    switch_quote = None
     if _active_premium(beneficiary_id):
-        already_msg = ('У ученика уже активен Premium — повторная оплата не требуется.'
-                       if beneficiary_id else
-                       'У вас уже активен Premium — повторная оплата не требуется.')
-        return jsonify({'error': already_msg, 'already_premium': True}), 409
+        from services.plan_switch import quote_plan_switch
+        q = quote_plan_switch(target_id, plan)
+        if q and q['mode'] == 'upgrade':
+            switch_quote = q
+        elif q and q['mode'] == 'downgrade':
+            return jsonify({
+                'error': 'Переход на более спокойный тариф бесплатный — оплата не требуется.',
+                'use_free_switch': True,
+            }), 400
+        elif q and q['mode'] == 'expiring_soon':
+            return jsonify({
+                'error': 'Подписка истекает менее чем через час — скоро можно оформить новый тариф на полный месяц.',
+                'already_premium': True,
+            }), 409
+        else:
+            already_msg = ('У ученика уже активен Premium — повторная оплата не требуется.'
+                           if beneficiary_id else
+                           'У вас уже активен Premium — повторная оплата не требуется.')
+            return jsonify({'error': already_msg, 'already_premium': True}), 409
 
-    # WISH_SURVEY_V1: цену считает только сервер. Если человек видел другую
-    # сумму (скидка появилась/израсходована, пока страница была открыта) —
-    # платёж НЕ создаём, просим обновить страницу.
-    price = plan_price(plan, current_user.id, gift=bool(beneficiary_id))
+    # WISH_SURVEY_V1 / PLAN_SWITCH_V1: цену считает только сервер.
+    # Для апгрейда берём расчётную доплату за оставшиеся дни (скидка 30% за
+    # опрос не применяется к доплате и сохраняется для полной покупки).
+    if switch_quote:
+        price = {'base': switch_quote['amount_rub'], 'amount': switch_quote['amount_rub'], 'discount_pct': 0}
+    else:
+        price = plan_price(plan, current_user.id, gift=bool(beneficiary_id))
     amount = int(price['amount'])
     expected = data.get('expected_amount')
     if expected is not None:
@@ -460,12 +683,14 @@ def create_payment():
     amount_str = f"{amount}.00"
 
     # PARENT_PAYLINK_V1: повторное нажатие не плодит заказы — отдаём уже
-    # созданную недавно ссылку на тот же тариф и ту же сумму.
+    # созданную недавно ссылку на тот же тариф и ту же сумму (H7+L3: полные
+    # заказы и заказы апгрейда разделены по premium_upgrade_orders).
     if link_mode and cfg.get('configured'):
-        reuse = _recent_paylink(current_user.id, plan, amount)
+        reuse = _recent_paylink(current_user.id, plan, amount, switch_quote=switch_quote)
         if reuse:
             return jsonify({'ok': True, 'pay_url': reuse, 'redirect': reuse,
-                            'amount': amount, 'title': info['title'], 'reused': True})
+                            'amount': amount, 'title': info['title'],
+                            'upgrade': bool(switch_quote), 'reused': True})
     discount_note = f" (скидка {price['discount_pct']}%)" if price['discount_pct'] else ''
 
     order_id = uuid.uuid4().hex
@@ -491,6 +716,9 @@ def create_payment():
     # транзакции), здесь дублируем вызов явно перед вставкой.
     from routes.yookassa_pay import _ensure_tables
     _ensure_tables()
+    if switch_quote:
+        from services.plan_switch import ensure_tables as _ensure_switch_tables, record_upgrade_order
+        _ensure_switch_tables()
     try:
         db.session.execute(text(
             "INSERT INTO yookassa_payments "
@@ -502,7 +730,9 @@ def create_payment():
             'now': datetime.utcnow(),
             'ben': beneficiary_id,
         })
-        if price['discount_pct']:
+        if switch_quote:
+            record_upgrade_order(order_id, target_id, current_user.id, switch_quote)
+        elif price['discount_pct']:
             from routes.wish_survey import record_discount_order
             record_discount_order(order_id, current_user.id, plan, price['base'], amount)
         db.session.commit()
@@ -513,11 +743,15 @@ def create_payment():
 
     # ── Демо-режим (ЮKassa не настроена): платёж без списания ──────────
     if not cfg.get('configured'):
+        demo_pid = f"demo_{order_id[:12]}"
         try:
             db.session.execute(text(
                 "UPDATE yookassa_payments SET payment_id = :pid, status = 'succeeded' "
                 "WHERE order_id = :oid"
-            ), {'pid': f"demo_{order_id[:12]}", 'oid': order_id})
+            ), {'pid': demo_pid, 'oid': order_id})
+            if switch_quote:
+                from services.plan_switch import attach_payment_id
+                attach_payment_id(order_id, demo_pid)
             db.session.commit()
         except Exception as e:  # noqa: BLE001
             db.session.rollback()
@@ -527,12 +761,28 @@ def create_payment():
                                demo=1, _external=True)
             return jsonify({'ok': True, 'demo': True, 'order_id': order_id,
                             'pay_url': demo_url, 'redirect': demo_url,
-                            'amount': amount, 'title': info['title']})
+                            'amount': amount, 'title': info['title'],
+                            'upgrade': bool(switch_quote)})
         return jsonify({'ok': True, 'demo': True, 'order_id': order_id,
+                        'upgrade': bool(switch_quote),
                         'redirect': f"/payments/premium/return?order_id={order_id}&demo=1"})
 
     # ── Реальный платёж ЮKassa ──────────────────────────────────────────
     return_url = url_for('premium_pay.payment_return', order_id=order_id, _external=True)
+    if switch_quote:
+        from_short = PLAN_INFO[switch_quote['from_plan']]['short']
+        item_desc = (
+            f"Переход на {info['title']} с «{from_short}» "
+            f"({switch_quote['remaining_days']} {switch_quote['remaining_days_word']})"
+        )
+        upgrade_meta = {
+            "upgrade_from": switch_quote['from_plan'],
+            "remaining_days": str(switch_quote['remaining_days']),
+        }
+    else:
+        item_desc = f"{info['title']} (30 дней){discount_note}"
+        upgrade_meta = {}
+
     if link_mode:
         # Платит родитель по ссылке, Premium получает ученик (владелец заказа).
         # Возврат — на публичную страницу «Оплата прошла» (родитель не входит
@@ -543,12 +793,13 @@ def create_payment():
             "confirmation": {"type": "redirect",
                              "return_url": url_for('premium_pay.paylink_done',
                                                    order_id=order_id, _external=True)},
-            "description": f"{info['title']} на FORMYLA (30 дней){discount_note} для ученика @{nick_label}",
+            "description": f"{item_desc} на FORMYLA для ученика @{nick_label}",
             "metadata": {
                 "order_id": order_id,
                 "user_id": str(current_user.id),
                 "item": plan,
                 "via": "parent_link",
+                **upgrade_meta,
             },
         }
     elif beneficiary_id:
@@ -560,7 +811,7 @@ def create_payment():
             "capture": True,
             "confirmation": {"type": "redirect", "return_url": return_url},
             "description": (
-                f"{info['title']} на FORMYLA (30 дней){discount_note} для ученика @{gift_label} — "
+                f"{item_desc} на FORMYLA для ученика @{gift_label} — "
                 f"оплачивает @{nick_label}"
             ),
             "metadata": {
@@ -568,6 +819,7 @@ def create_payment():
                 "user_id": str(current_user.id),
                 "item": plan,
                 "for_user": str(beneficiary_id),
+                **upgrade_meta,
             },
         }
     else:
@@ -578,12 +830,14 @@ def create_payment():
             # save_payment_method=True отклоняется ЮKassa с ошибкой
             # 'This store can't make recurring payments', пока у магазина
             # не включена опция рекуррентных платежей (см. _recurring_enabled).
-            "save_payment_method": _recurring_enabled(),  # автопродление: ЮKassa сохранит способ оплаты
-            "description": f"{info['title']} на FORMYLA (30 дней){discount_note} — @{nick_label}",
+            # H6: для разовой доплаты апгрейда НЕ подключаем автопродление.
+            "save_payment_method": False if switch_quote else _recurring_enabled(),  # автопродление: ЮKassa сохранит способ оплаты
+            "description": f"{item_desc} на FORMYLA — @{nick_label}",
             "metadata": {
                 "order_id": order_id,
                 "user_id": str(current_user.id),
                 "item": plan,
+                **upgrade_meta,
             },
         }
     if cfg.get('send_receipt'):
@@ -592,7 +846,7 @@ def create_payment():
             payload["receipt"] = {
                 "customer": {"email": customer_email},
                 "items": [{
-                    "description": f"{info['title']} (30 дней){discount_note}",
+                    "description": item_desc,
                     "quantity": "1.00",
                     "amount": {"value": amount_str, "currency": "RUB"},
                     "vat_code": 1,
@@ -630,6 +884,9 @@ def create_payment():
             "UPDATE yookassa_payments SET payment_id = COALESCE(:pid, payment_id), "
             "status = :st, confirmation_url = :curl WHERE order_id = :oid"
         ), {'pid': payment_id, 'st': status, 'curl': confirmation_url, 'oid': order_id})
+        if switch_quote and payment_id:
+            from services.plan_switch import attach_payment_id
+            attach_payment_id(order_id, payment_id)
         db.session.commit()
     except Exception as e:  # noqa: BLE001
         db.session.rollback()
@@ -639,8 +896,53 @@ def create_payment():
         return jsonify({'error': 'ЮKassa не вернула ссылку на оплату'}), 502
     if link_mode:
         return jsonify({'ok': True, 'pay_url': confirmation_url, 'redirect': confirmation_url,
-                        'amount': amount, 'title': info['title']})
-    return jsonify({'ok': True, 'redirect': confirmation_url})
+                        'amount': amount, 'title': info['title'], 'upgrade': bool(switch_quote)})
+    return jsonify({'ok': True, 'redirect': confirmation_url, 'upgrade': bool(switch_quote)})
+
+
+# ── PLAN_SWITCH_V1: бесплатный переход на более спокойный тариф ───────────
+
+def _switch_csrf_ok() -> bool:
+    from services.security import validate_csrf
+    token = (request.headers.get('X-CSRF-Token')
+             or request.headers.get('X-CSRFToken')
+             or request.form.get('csrf_token'))
+    if not token and request.is_json:
+        token = (request.get_json(silent=True) or {}).get('csrf_token')
+    return validate_csrf(token or '')
+
+
+@premium_pay_bp.route('/payments/premium/switch', methods=['POST'])
+@login_required
+def switch_plan():
+    """Бесплатный переход на более лёгкий тариф с сохранением даты окончания.
+
+    M3: защищено CSRF-токеном.
+    H4: доступно только самому владельцу подписки (нельзя понизить чужой тариф).
+    """
+    if not _switch_csrf_ok():
+        return jsonify({'ok': False, 'error': 'Обновите страницу и попробуйте ещё раз.'}), 403
+
+    data = request.get_json(silent=True) or {}
+    plan = data.get('plan') or request.form.get('plan')
+    if plan not in PLAN_INFO:
+        return jsonify({'ok': False, 'error': 'Неизвестный тариф'}), 400
+
+    for_user = data.get('for_user') or request.form.get('for_user')
+    if _is_parent_or_teacher() or (for_user and str(for_user) != str(current_user.id)):
+        return jsonify({
+            'ok': False,
+            'error': 'Перейти на более лёгкий тариф может только сам ученик в своём аккаунте.',
+        }), 403
+
+    _pilot_or_404()
+
+    from services.plan_switch import execute_free_downgrade
+    res = execute_free_downgrade(current_user.id, plan)
+    if not res.get('ok'):
+        return jsonify({'ok': False, 'error': res.get('error', 'Не удалось сменить тариф')}), res.get('status', 400)
+
+    return jsonify({**res, 'redirect': '/schedule'})
 
 
 # ── PARENT_PAYLINK_V1: ссылка на оплату для родителя ──────────────────────
@@ -648,22 +950,66 @@ def create_payment():
 PAYLINK_REUSE_MINUTES = 30
 
 
-def _recent_paylink(user_id: int, plan: str, amount: int):
-    """Недавняя неоплаченная ссылка ЮKassa того же ученика/тарифа/суммы."""
+def _recent_paylink(user_id: int, plan: str, amount: int, switch_quote=None):
+    """Недавняя неоплаченная ссылка ЮKassa того же ученика/тарифа/суммы.
+
+    H7+L3: полные покупки никогда не переиспользуют апгрейд-ссылки, а повторное
+    создание ссылки на апгрейд переиспользует незавершённую ссылку того же
+    (source_subscription_id, to_plan, surcharge_rub) — без дублей заказов.
+    """
     try:
         from datetime import timedelta
-        row = db.session.execute(text(
-            "SELECT confirmation_url FROM yookassa_payments"
-            " WHERE user_id = :uid AND item_code = :item AND amount_rub = :amt"
-            " AND status = 'pending' AND paid_at IS NULL AND beneficiary_user_id IS NULL"
-            " AND confirmation_url IS NOT NULL AND created_at >= :since"
-            " AND confirmation_url NOT LIKE '%/payments/premium/return%'"
-            " ORDER BY created_at DESC LIMIT 1"
-        ), {'uid': user_id, 'item': plan, 'amt': float(amount),
-            'since': datetime.utcnow() - timedelta(minutes=PAYLINK_REUSE_MINUTES)}).fetchone()
-        return row[0] if row and row[0] else None
+        since = datetime.utcnow() - timedelta(minutes=PAYLINK_REUSE_MINUTES)
+        if switch_quote:
+            with db.session.begin_nested():
+                row = db.session.execute(text(
+                    "SELECT p.confirmation_url FROM yookassa_payments p"
+                    " JOIN premium_upgrade_orders u ON u.order_id = p.order_id"
+                    " WHERE p.user_id = :uid AND p.item_code = :item AND p.amount_rub = :amt"
+                    "   AND p.status = 'pending' AND p.paid_at IS NULL AND p.beneficiary_user_id IS NULL"
+                    "   AND p.confirmation_url IS NOT NULL AND p.created_at >= :since"
+                    "   AND p.confirmation_url NOT LIKE '%/payments/premium/return%'"
+                    "   AND u.source_subscription_id = :sid AND u.to_plan = :item"
+                    "   AND u.surcharge_rub = :surcharge"
+                    " ORDER BY p.created_at DESC LIMIT 1"
+                ), {
+                    'uid': user_id,
+                    'item': plan,
+                    'amt': float(amount),
+                    'since': since,
+                    'sid': int(switch_quote['source_subscription_id']),
+                    'surcharge': int(switch_quote['amount_rub']),
+                }).fetchone()
+            return row[0] if row and row[0] else None
+
+        # Обычная (не апгрейд) ссылка: исключаем любые заказы из premium_upgrade_orders
+        try:
+            with db.session.begin_nested():
+                row = db.session.execute(text(
+                    "SELECT p.confirmation_url FROM yookassa_payments p"
+                    " WHERE p.user_id = :uid AND p.item_code = :item AND p.amount_rub = :amt"
+                    "   AND p.status = 'pending' AND p.paid_at IS NULL AND p.beneficiary_user_id IS NULL"
+                    "   AND p.confirmation_url IS NOT NULL AND p.created_at >= :since"
+                    "   AND p.confirmation_url NOT LIKE '%/payments/premium/return%'"
+                    "   AND NOT EXISTS ("
+                    "       SELECT 1 FROM premium_upgrade_orders u WHERE u.order_id = p.order_id"
+                    "   )"
+                    " ORDER BY p.created_at DESC LIMIT 1"
+                ), {'uid': user_id, 'item': plan, 'amt': float(amount), 'since': since}).fetchone()
+            return row[0] if row and row[0] else None
+        except Exception:  # noqa: BLE001
+            # Если таблицы premium_upgrade_orders ещё нет — fallback на исходный запрос
+            with db.session.begin_nested():
+                row = db.session.execute(text(
+                    "SELECT confirmation_url FROM yookassa_payments"
+                    " WHERE user_id = :uid AND item_code = :item AND amount_rub = :amt"
+                    " AND status = 'pending' AND paid_at IS NULL AND beneficiary_user_id IS NULL"
+                    " AND confirmation_url IS NOT NULL AND created_at >= :since"
+                    " AND confirmation_url NOT LIKE '%/payments/premium/return%'"
+                    " ORDER BY created_at DESC LIMIT 1"
+                ), {'uid': user_id, 'item': plan, 'amt': float(amount), 'since': since}).fetchone()
+            return row[0] if row and row[0] else None
     except Exception:  # noqa: BLE001
-        db.session.rollback()
         return None
 
 
@@ -724,8 +1070,12 @@ def paylink_done():
     if p_status == 'succeeded':
         activate_premium_for_payment(student_id, plan, payment_id, order_id)
         expires = _top_premium_expires(student_id)
+    from services.plan_switch import get_upgrade_order
+    upgrade_order = get_upgrade_order(order_id=order_id, payment_id=payment_id)
+    from_info = PLAN_INFO.get(upgrade_order['from_plan']) if upgrade_order else None
     return render_template('payments/premium_paylink.html', status=p_status,
                            info=info, student=student, amount=amount,
+                           upgrade_order=upgrade_order, from_info=from_info,
                            expires=str(expires)[:10] if expires else None)
 
 
@@ -821,6 +1171,10 @@ def payment_return():
     plan = item_code if item_code in PLAN_INFO else None
     info = PLAN_INFO.get(plan) if plan else None
 
+    from services.plan_switch import get_upgrade_order
+    upgrade_order = get_upgrade_order(order_id=order_id, payment_id=payment_id)
+    from_info = PLAN_INFO.get(upgrade_order['from_plan']) if upgrade_order else None
+
     # Демо-режим: активируем сразу
     if demo and p_status == 'succeeded':
         from services.auto_renew import get_auto_renewal, upsert_from_payment, handle_succeeded_payment
@@ -834,13 +1188,18 @@ def payment_return():
             result = activate_premium_for_payment(current_user.id, plan, payment_id, order_id)
         expires = _top_premium_expires(target_id) or \
             ((result.get('result') or {}).get('expires_at') if result.get('ok') else None)
-        if plan and not beneficiary_id:
-            # Автопродление подключаем только для обычной (не подарочной)
-            # покупки — подарки не создают подписку со списаниями.
+        if plan and not beneficiary_id and not upgrade_order:
+            # Автопродление подключаем только для обычной (не подарочной и не
+            # апгрейдной, H6) покупки — подарки и доплата не создают автосписание.
             upsert_from_payment(current_user.id, payment_id, plan)
+        refund_needed = bool(
+            (result.get('result') or {}).get('refund_needed') or result.get('refund_needed')
+        )
         return render_template('payments/premium_result.html',
                                status='succeeded', info=info, plan=plan, paid_amount=paid_amount, demo=True,
                                expires=str(expires)[:16] if expires else None,
+                               upgrade_order=upgrade_order, upgrade_from_info=from_info, from_info=from_info,
+                               refund_needed=refund_needed,
                                auto_renew=get_auto_renewal(current_user.id) if not beneficiary_id else None,
                                recurring_enabled=_recurring_enabled(),
                                beneficiary=beneficiary_name)
@@ -866,19 +1225,25 @@ def payment_return():
         # Первый платёж активируется с атомарным захватом по paid_at —
         # повторное открытие старой ссылки не перепишет оплаченный срок.
         from services.auto_renew import get_auto_renewal, upsert_from_payment, handle_succeeded_payment
+        result = {}
         if plan and handle_succeeded_payment(order_id, payment_id, current_user.id, plan):
             expires = _top_premium_expires(target_id)
         else:
             result = activate_premium_for_payment(current_user.id, plan, payment_id, order_id)
             expires = _top_premium_expires(target_id) or \
                 ((result.get('result') or {}).get('expires_at') if result.get('ok') else None)
-        if plan and not beneficiary_id:
-            # Автопродление подключаем только для обычной (не подарочной)
-            # покупки — подарки не создают подписку со списаниями.
+        if plan and not beneficiary_id and not upgrade_order:
+            # Автопродление подключаем только для обычной (не подарочной и не
+            # апгрейдной, H6) покупки — подарки и доплата не создают автосписание.
             upsert_from_payment(current_user.id, payment_id, plan)
+        refund_needed = bool(
+            (result.get('result') or {}).get('refund_needed') or result.get('refund_needed')
+        )
         return render_template('payments/premium_result.html',
                                status='succeeded', info=info, plan=plan, paid_amount=paid_amount,
                                expires=str(expires)[:16] if expires else None,
+                               upgrade_order=upgrade_order, upgrade_from_info=from_info, from_info=from_info,
+                               refund_needed=refund_needed,
                                auto_renew=get_auto_renewal(current_user.id) if not beneficiary_id else None,
                                recurring_enabled=_recurring_enabled(),
                                beneficiary=beneficiary_name)

@@ -28,6 +28,7 @@ TABLE_NAME = 'user_schedule_days'
 PILOT_SCHEDULE_REQUIRED = {
     'premium_intense': 6,   # «Работяга»
     'premium_calm': 3,      # «Спокойный»
+    'premium_light': 1,     # «Лёгкий» (1 раз в неделю)
 }
 
 WEEKDAY_LABELS = ['Понедельник', 'Вторник', 'Среда', 'Четверг',

@@ -164,7 +164,7 @@ def _pilot_variant(user_id: int) -> Optional[str]:
         rows = db.session.execute(text(
             "SELECT id, plan, started_at, expires_at FROM subscriptions "
             "WHERE user_id = :uid AND status = 'active' "
-            "  AND plan IN ('premium_intense', 'premium_calm') "
+            "  AND plan IN ('premium_intense', 'premium_calm', 'premium_light') "
             "ORDER BY id DESC"),
             {'uid': int(user_id)}).fetchall()
         if not rows:
@@ -198,7 +198,7 @@ def _chosen_days(user_id: int, variant: Optional[str]) -> Optional[List[int]]:
     Пн–Сб для intense, Пн/Ср/Пт для calm. Тариф неизвестен → None
     (все дни считаются днями занятий — прежнее поведение).
     """
-    if variant not in ('premium_intense', 'premium_calm'):
+    if variant not in ('premium_intense', 'premium_calm', 'premium_light'):
         return None
     try:
         from services.schedule_days import days_for_plan
@@ -208,8 +208,11 @@ def _chosen_days(user_id: int, variant: Optional[str]) -> Optional[List[int]]:
     except Exception:
         pass
     # выбора ещё нет — дефолт тарифа
-    return ([0, 1, 2, 3, 4, 5] if variant == 'premium_intense'
-            else [0, 2, 4])
+    if variant == 'premium_intense':
+        return [0, 1, 2, 3, 4, 5]
+    if variant == 'premium_light':
+        return [0]
+    return [0, 2, 4]
 
 
 def _is_rest_day(user_id: int) -> bool:
@@ -381,7 +384,7 @@ def _premium_started_at(user_id: int):
         rows = db.session.execute(text(
             "SELECT started_at FROM subscriptions "
             "WHERE user_id = :uid AND status IN ('active', 'superseded') "
-            "AND plan IN ('premium_intense', 'premium_calm')"
+            "AND plan IN ('premium_intense', 'premium_calm', 'premium_light')"
         ), {'uid': int(user_id)}).fetchall()
         grace_now = datetime.utcnow() + timedelta(seconds=5)
         started_dates = []

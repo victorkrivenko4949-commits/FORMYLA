@@ -188,7 +188,7 @@ def install(app):
         if not is_test_user(current_user):
             abort(403)
         plan = request.values.get('plan', 'premium_intense')
-        if plan not in ('premium_intense', 'premium_calm'):
+        if plan not in ('premium_intense', 'premium_calm', 'premium_light'):
             abort(400)
         error = ''
         if request.method == 'POST':
@@ -258,7 +258,7 @@ def install(app):
                 abort(403)
             if request.path.endswith('/checkout') and current_user.email == RESERVED_EMAIL:
                 plan = request.args.get('plan', 'premium_intense')
-                if plan not in ('premium_intense', 'premium_calm'):
+                if plan not in ('premium_intense', 'premium_calm', 'premium_light'):
                     plan = 'premium_intense'
                 return redirect('/payment-test/email?plan=' + plan)
             if request.path.endswith('/create'):

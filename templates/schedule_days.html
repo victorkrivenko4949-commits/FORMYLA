@@ -183,8 +183,8 @@
       <h1>Выберите дни занятий</h1>
     </div>
     <div class="sd-plan">
-      Ваш тариф — <b>{{ plan_title }}</b>: {{ need }} {{ 'дня' if need == 3 else 'дней' }} в неделю.
-      Отметьте подходящие дни — расписание занятий подстроится под них.
+      Ваш тариф — <b>{{ plan_title }}</b>: {{ need }} {{ 'день' if need == 1 else ('дня' if need in (2, 3, 4) else 'дней') }} в неделю.
+      {% if need == 1 %}Отметьте подходящий день — программа будет идти в спокойном темпе раз в неделю.{% else %}Отметьте подходящие дни — расписание занятий подстроится под них.{% endif %}
     </div>
 
     <div class="sd-error" id="sdError"></div>
@@ -236,6 +236,13 @@
       el.classList.remove('on');
       el.setAttribute('aria-checked', 'false');
     } else {
+      if (NEED === 1 && selected.size >= 1) {
+        selected.clear();
+        days.forEach(function (other) {
+          other.classList.remove('on');
+          other.setAttribute('aria-checked', 'false');
+        });
+      }
       selected.add(d);
       el.classList.add('on');
       el.setAttribute('aria-checked', 'true');

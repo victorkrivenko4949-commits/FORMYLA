@@ -128,7 +128,7 @@ def _paid_expires_at(user_id: int, now: datetime) -> Optional[datetime]:
                 (payment_id IS NOT NULL
                  AND COALESCE(CAST(is_beta_access AS INTEGER), 0) = 0
                  AND COALESCE(CAST(is_trial AS INTEGER), 0) = 0)
-                OR plan IN ('premium_intense', 'premium_calm')
+                OR plan IN ('premium_intense', 'premium_calm', 'premium_light')
               )
               AND {cond}
         """), {'u': user_id, 'now': now_n.isoformat(sep=' ')}).first()

@@ -51,7 +51,7 @@ def _active_pilot_plan(user_id: int):
             "SELECT plan FROM subscriptions "
             "WHERE user_id = :uid AND status = 'active' "
             "  AND (expires_at IS NULL OR expires_at > :now) "
-            "  AND plan IN ('premium_intense', 'premium_calm') "
+            "  AND plan IN ('premium_intense', 'premium_calm', 'premium_light') "
             "ORDER BY id DESC LIMIT 1"),
             {'uid': int(user_id),
              'now': datetime.utcnow().isoformat()}).fetchone()
@@ -78,6 +78,7 @@ def schedule_page():
     plan_titles = {
         'premium_intense': 'Работяга',
         'premium_calm': 'Спокойный',
+        'premium_light': 'Лёгкий',
     }
     return render_template(
         'schedule_days.html',
@@ -107,6 +108,6 @@ def schedule_save():
         return jsonify({'ok': True, 'redirect': '/daily_tasks'})
 
     need = required_days_count(plan)
+    day_word = 'день' if need == 1 else ('дня' if need in (2, 3, 4) else 'дней')
     return jsonify({'ok': False,
-                    'error': f'Нужно выбрать ровно {need} '
-                             f'{"дня" if need == 3 else "дней"}'}), 400
+                    'error': f'Нужно выбрать ровно {need} {day_word}'}), 400

@@ -111,7 +111,7 @@ def set_days(user_id: int, days: Any) -> Dict[str, Any]:
         plan = _pilot_variant(user_id)
         need = required_days_count(plan) if plan else None
         if need is None:
-            return _fail('Дни занятий выбираются только на тарифах «Работяга» и «Спокойный».')
+            return _fail('Дни занятий выбираются только на тарифах «Работяга», «Спокойный» и «Лёгкий».')
         try:
             vals = sorted({int(d) for d in (days or [])})
         except (TypeError, ValueError):
