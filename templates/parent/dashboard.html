@@ -215,10 +215,12 @@
         <div class="quick-actions">
             {% if seat and seat.can_add %}
             <a href="#add-child" class="qa-btn primary">➕ Добавить ребёнка</a>
-            {% elif seat and seat.sub %}
+            {% elif not subscription_purchases_disabled %}
+            {% if seat and seat.sub %}
             <a href="/tariffs/parent" class="qa-btn primary">➕ Расширить тариф</a>
             {% else %}
             <a href="/demo" class="qa-btn primary">➕ Добавить ребёнка</a>
+            {% endif %}
             {% endif %}
             <a href="/tariffs/parent" class="qa-btn">Тарифы</a>
             <a href="#support" class="qa-btn support">💬 Поддержка</a>
@@ -285,12 +287,19 @@
         {% else %}
         <div class="card" style="text-align: center; padding: 48px 24px;">
             <h2 style="justify-content: center;">У вас пока нет привязанных детей</h2>
+            {% if subscription_purchases_disabled %}
+            <p style="color: var(--muted); margin: 0 auto 14px; max-width: 480px; line-height: 1.6;">
+                <strong style="color: var(--text);">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}.</strong><br>
+                {{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}
+            </p>
+            {% else %}
             <p style="color: var(--muted); margin: 0 auto 20px; max-width: 460px; line-height: 1.6;">
                 Подключайте детей по подписке: привязка по никнейму, статистика по каждому
                 ребёнку и Premium-доступ. Как это будет работать — на отдельной странице.
             </p>
             <a href="/demo" style="display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border-radius: 12px; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 16px;">Добавить ребёнка →</a>
             <div style="margin-top: 12px;"><a href="/payments/seats/checkout" style="color: var(--muted); font-size: 13px; text-decoration: none;">Уже знаю, как работает — сразу к оплате →</a></div>
+            {% endif %}
         </div>
         {% endif %}
         {% if pending_children %}
@@ -357,7 +366,7 @@
                     <span class="premium-active-badge" title="Premium уже активен">
                         ⭐ Premium активен{% if c.premium.expires_at %} до {{ c.premium.expires_at }}{% endif %}
                     </span>
-                    {% else %}
+                    {% elif not subscription_purchases_disabled %}
                     {# TARIFFS_SECTIONS_V1 (07.11.2026): большая кнопка покупки —
                        подарочный Premium для этого ребёнка (for_user). #}
                     <a href="/payments/premium/checkout?plan=premium_intense&for_user={{ c.id }}" class="buy-btn">
@@ -371,7 +380,7 @@
                     <span class="premium-active-badge" title="Premium уже активен">
                         ⭐ Premium активен{% if c.premium.expires_at %} до {{ c.premium.expires_at }}{% endif %}
                     </span>
-                    {% else %}
+                    {% elif not subscription_purchases_disabled %}
                     <a href="/payments/premium/checkout?plan=premium_intense&for_user={{ c.id }}" class="buy-btn">
                         Купить подписку
                     </a>
@@ -401,13 +410,14 @@
         <div class="card" style="border: 1px dashed rgba(56,189,248,0.45); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
             <div>
                 <div style="font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 4px;">
-                    {% if seat and seat.sub %}Места закончились — {{ seat.used }} из {{ seat.seats }}{% else %}Добавление детей — по подписке{% endif %}
+                    {% if subscription_purchases_disabled %}{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}{% elif seat and seat.sub %}Места закончились — {{ seat.used }} из {{ seat.seats }}{% else %}Добавление детей — по подписке{% endif %}
                 </div>
                 <div style="font-size: 13px; color: var(--muted); line-height: 1.5;">
                     Подключённые дети продолжают заниматься как раньше.
-                    {% if seat and seat.sub %}Расширьте тариф, чтобы добавить ещё.{% else %}Ещё одного ребёнка можно добавить после оформления подписки.{% endif %}
+                    {% if subscription_purchases_disabled %}{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным.' }}{% elif seat and seat.sub %}Расширьте тариф, чтобы добавить ещё.{% else %}Ещё одного ребёнка можно добавить после оформления подписки.{% endif %}
                 </div>
             </div>
+            {% if not subscription_purchases_disabled %}
             {% if seat and seat.sub %}
             <a href="/payments/seats/checkout?upgrade=1" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 12px; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; white-space: nowrap;">Расширить тариф →</a>
             {% else %}
@@ -415,6 +425,7 @@
                 <a href="/demo" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 12px; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; white-space: nowrap;">Добавить ребёнка →</a>
                 <a href="/payments/seats/checkout" style="color: var(--muted); font-size: 13px; text-decoration: none; white-space: nowrap;">Сразу к оплате →</a>
             </div>
+            {% endif %}
             {% endif %}
         </div>
         {% endif %}

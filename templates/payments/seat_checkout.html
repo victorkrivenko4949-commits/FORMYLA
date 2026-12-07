@@ -113,8 +113,23 @@
 {% endblock %}
 
 {% block content %}
+{% set _purchases_off = purchases_disabled or subscription_purchases_disabled %}
 <div class="sc-wrap">
   <a class="sc-back" href="{{ cabinet }}">← {{ 'Мои ученики' if role == 'teacher' else 'Мои дети' }}</a>
+  {% if _purchases_off %}
+  <div class="sc-card" id="scPurchasesDisabled">
+    <h1 class="sc-h">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</h1>
+    <p class="sc-lead" style="margin-bottom:18px;">
+      {{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}
+    </p>
+    {% if gate.sub %}
+    <div class="sc-after ok" style="margin-bottom:18px;">
+      Сейчас у вас активна подписка «{{ gate.sub.title }}»: <b>{{ gate.seats }} {{ 'место' if gate.seats == 1 else ('места' if gate.seats in (2,3,4) else 'мест') }}</b>, занято <b>{{ gate.used }}</b>, действует до <b>{{ gate.sub.expires_at.strftime('%d.%m.%Y') }}</b>.
+    </div>
+    {% endif %}
+    <a class="sc-btn" style="display:block;text-align:center;text-decoration:none;" href="{{ cabinet }}">Вернуться в кабинет →</a>
+  </div>
+  {% else %}
   <div class="sc-card">
     <h1 class="sc-h">Подписка на места</h1>
     <p class="sc-lead">
@@ -176,8 +191,10 @@
       <div>🕐 Оплата разовая, на 30 дней — автопродление не подключается, карта не сохраняется</div>
     </div>
   </div>
+  {% endif %}
 </div>
 
+{% if not _purchases_off %}
 <script>
 var SC_PLANS = {{ plans | tojson }};
 var SC_CUR_SEATS = {{ cur_seats | tojson }};
@@ -282,4 +299,5 @@ function scPay() {
 
 scRenderAfter(scFind(scPlan));
 </script>
+{% endif %}
 {% endblock %}

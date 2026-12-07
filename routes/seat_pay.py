@@ -353,13 +353,24 @@ def checkout():
     base = max(cur_exp, now) if cur_exp else now
     expires_preview = (base + timedelta(days=30)).strftime('%d.%m.%Y')
 
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    purchases_disabled = subscription_purchases_disabled()
+
     return render_template('payments/seat_checkout.html',
                            plan=plan, info=info, cfg=cfg, gate=gate,
                            plans=plans, recommended=recommended,
                            cur_seats=cur_seats, expires_preview=expires_preview,
                            used_word=seats_word(gate['used']),
                            role=role,
-                           cabinet='/teacher' if role == 'teacher' else '/parent')
+                           cabinet='/teacher' if role == 'teacher' else '/parent',
+                           purchases_disabled=purchases_disabled,
+                           subscription_purchases_disabled=purchases_disabled,
+                           free_transition_title=SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+                           free_transition_notice=SUBSCRIPTION_PURCHASES_DISABLED_NOTICE)
 
 
 # ── Создание платежа ─────────────────────────────────────────────────────
@@ -367,6 +378,17 @@ def checkout():
 @seat_pay_bp.route('/payments/seats/create', methods=['POST'])
 @login_required
 def create_payment():
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    if subscription_purchases_disabled():
+        return jsonify({
+            'ok': False,
+            'code': 'purchases_disabled',
+            'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        }), 403
+
     data = request.get_json(silent=True) or {}
     plan = resolve_seat_plan(data.get('plan') or request.form.get('plan') or '')
     role = getattr(current_user, 'role', 'student') or 'student'

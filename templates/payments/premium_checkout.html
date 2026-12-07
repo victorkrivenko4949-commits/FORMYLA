@@ -174,6 +174,8 @@
 {% endblock %}
 
 {% block content %}
+{% set _purchases_off = purchases_disabled or subscription_purchases_disabled %}
+{% set _is_downgrade_mode = switch_quote and switch_quote.mode == 'downgrade' %}
 <div class="pm-pay-wrap">
   <a class="pm-back" href="/subscribe">‹ Все тарифы</a>
 
@@ -184,6 +186,13 @@
     <div class="pm-have-premium">{{ active_title }}</div>
     <p class="pm-have-sub">{% if beneficiary %}У {{ beneficiary }} полный доступ уже открыт{% if premium_until %} до {{ premium_until }} UTC{% endif %} — повторная оплата не требуется{% else %}Повторная оплата не требуется — полный доступ уже открыт{% if premium_until %} до {{ premium_until }} UTC{% endif %}{% endif %}</p>
 
+    {% if _purchases_off %}
+    <div class="pm-gift-note" style="text-align:left;">
+      <b>{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</b><br>
+      {{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}
+    </div>
+    {% endif %}
+
     <ul class="pm-have-feats" style="text-align:left;">
       {% for f in info.features %}
       <li><span class="chk">✓</span><span>{{ f }}</span></li>
@@ -191,14 +200,23 @@
       <li><span class="chk">✓</span><span><b>Задачи дня под твою олимпиаду</b> — выбор из 12 в каталоге</span></li>
       <li><span class="chk">✓</span><span><b>102 олимпиадных метода</b> — ключ к успеху</span></li>
     </ul>
-    <div class="pm-have-note">⚡ Оплачивать снова не нужно · 🛡 Когда срок подойдёт к концу, тариф можно оформить снова</div>
+    <div class="pm-have-note">{% if _purchases_off %}⚡ Оплачивать снова не нужно · Через месяц всё на FORMYLA.net станет бесплатным{% else %}⚡ Оплачивать снова не нужно · 🛡 Когда срок подойдёт к концу, тариф можно оформить снова{% endif %}</div>
 
-    {% if switch_quote and switch_quote.mode == 'expiring_soon' %}
+    {% set _visible_switch_opts = [] %}
+    {% if switch_options %}
+      {% for opt in switch_options %}
+        {% if (not _purchases_off) or (opt.quote.mode == 'downgrade') %}
+          {% set _ = _visible_switch_opts.append(opt) %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+
+    {% if switch_quote and switch_quote.mode == 'expiring_soon' and not _purchases_off %}
     <div class="pm-ar-none">⏳ До окончания текущей подписки осталось меньше часа — смена тарифа недоступна. Дождитесь завершения и оформите нужный тариф на полные 30 дней.</div>
-    {% elif switch_options %}
+    {% elif _visible_switch_opts %}
     <div class="pm-switch-list">
       <div class="pm-switch-list__title">🔄 Перейти на другой тариф на оставшийся срок</div>
-      {% for opt in switch_options %}
+      {% for opt in _visible_switch_opts %}
       <div class="pm-switch-list__row">
         <div class="pm-switch-list__info">
           <b>{{ opt.info.icon }} {{ opt.info.title }}</b> · {{ opt.info.price_rub }} ₽/мес<br>
@@ -213,7 +231,17 @@
     </div>
     {% endif %}
 
-    {% if auto_renew and recurring_enabled %}
+    {% if _purchases_off %}
+      {% if auto_renew and auto_renew.enabled %}
+      <div class="pm-ar-box">
+        <div class="pm-ar-title"><span class="dot">●</span> Автопродление отключено на стороне сервиса</div>
+        <div class="pm-ar-sub">Автоматические списания приостановлены: через месяц FORMYLA.net станет полностью бесплатной. При желании можно дополнительно выключить переключатель ниже.</div>
+        <button class="pm-ar-btn" data-ar-enabled="1" onclick="pmAutoRenew(this)">Отключить автопродление</button>
+      </div>
+      {% else %}
+      <div class="pm-ar-none">🔁 Автопродление неактивно — списаний не будет, через месяц FORMYLA.net станет полностью бесплатной.</div>
+      {% endif %}
+    {% elif auto_renew and recurring_enabled %}
     <div class="pm-ar-box {% if not auto_renew.enabled %}off{% endif %}">
       <div class="pm-ar-title"><span class="dot">●</span> {% if auto_renew.enabled %}Автопродление включено{% else %}Автопродление отключено{% endif %}</div>
       <div class="pm-ar-sub">
@@ -242,6 +270,17 @@
     <div class="pm-have-actions">
       <a class="pm-pay-btn" style="text-decoration:none;display:block;width:auto;" href="/schedule">Перейти к задачам дня →</a>
       <a class="pm-have-secondary" href="/subscribe">Вернуться к тарифам</a>
+    </div>
+  </div>
+
+  {% elif _purchases_off and not _is_downgrade_mode %}
+  <div class="pm-pay-card" style="text-align:center;" id="pmPurchasesDisabled">
+    <div class="pm-have-badge">✨</div>
+    <h1 style="margin:0 0 10px;font-size:1.5em;color:#eaf3ff;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</h1>
+    <p class="pm-have-sub" style="margin-bottom:20px;">{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}</p>
+    <div class="pm-have-actions">
+      <a class="pm-pay-btn" style="text-decoration:none;display:block;width:auto;" href="/daily_tasks/">Перейти к задачам дня →</a>
+      <a class="pm-have-secondary" href="/subscribe">Вернуться на страницу тарифов</a>
     </div>
   </div>
 

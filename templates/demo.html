@@ -167,6 +167,12 @@
 </div>
 
 <div class="wrap">
+  {% if subscription_purchases_disabled %}
+  <div id="demoFreeTransitionBanner" style="margin:0 0 22px;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(56,189,248,0.12));border:1px solid rgba(52,211,153,0.45);color:#ecfdf5;line-height:1.55;">
+    <div style="font-weight:700;font-size:1.02rem;margin-bottom:4px;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</div>
+    <div style="font-size:.9rem;opacity:.92;">{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}</div>
+  </div>
+  {% endif %}
 
   <!-- ═══════════ ТЕКУЩИЙ КАБИНЕТ ═══════════ -->
   <div id="cabinetView">
@@ -264,6 +270,9 @@ var role = 'teacher';
    кнопка оплаты ведёт на реальное оформление через ЮKassa. Аноним видит демо. #}
 var REAL_PAY = {% if current_user.is_authenticated and current_user.role in ('teacher', 'parent') %}true{% else %}false{% endif %};
 var REAL_PLAN = {% if current_user.is_authenticated and current_user.role == 'teacher' %}'seat_start'{% elif current_user.is_authenticated and current_user.role == 'parent' %}'seat_one'{% else %}''{% endif %};
+var PURCHASES_DISABLED = {% if subscription_purchases_disabled %}true{% else %}false{% endif %};
+var FREE_TRANSITION_TITLE = {{ (free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной') | tojson }};
+var FREE_TRANSITION_NOTICE = {{ (free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.') | tojson }};
 
 var DATA = {
   teacher: {
@@ -411,6 +420,11 @@ function openPay(title, price, what) {
 }
 function closePay() { document.getElementById('payOverlay').classList.remove('open'); }
 function payGo() {
+  if (PURCHASES_DISABLED) {
+    var p = document.querySelector('.pay-card');
+    p.innerHTML = '<div class="pay-eyebrow">FORMYLA · ПОДПИСКИ</div><div class="pay-title">' + FREE_TRANSITION_TITLE + '</div><div class="pay-row" style="border:none; color:var(--muted); font-size:.92rem; line-height:1.55;">' + FREE_TRANSITION_NOTICE + '</div><div class="pay-actions" style="margin-top:20px;"><button class="btn btn--ghost" onclick="location.reload()">Закрыть</button></div>';
+    return;
+  }
   if (REAL_PAY) {
     window.location.href = '/payments/seats/checkout';  // тариф подберётся по занятым местам
     return;

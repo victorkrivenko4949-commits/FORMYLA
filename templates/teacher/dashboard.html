@@ -241,28 +241,32 @@
             <div class="cta-sub">
                 Мест: {{ seat.seats }} · занято {{ seat.used }} ·
                 действует до {{ seat.sub.expires_at.strftime('%d.%m.%Y') }}.
-                {% if seat.can_add %}Добавляйте учеников внутри группы — свободно {{ seat.seats - seat.used }}.{% else %}Места закончились — расширьте тариф, оплата занимает минуту.{% endif %}
+                {% if seat.can_add %}Добавляйте учеников внутри группы — свободно {{ seat.seats - seat.used }}.{% elif subscription_purchases_disabled %}Покупка и расширение подписок отключены — через месяц FORMYLA.net станет полностью бесплатной.{% else %}Места закончились — расширьте тариф, оплата занимает минуту.{% endif %}
             </div>
         </div>
+        {% if not subscription_purchases_disabled %}
         {% if seat.can_add %}
         <a href="/payments/seats/checkout?upgrade=1" class="btn-add-students" style="background: linear-gradient(135deg, #22c55e, #0ea5a4);">Продлить или расширить →</a>
         {% else %}
         <a href="/payments/seats/checkout?upgrade=1" class="btn-add-students" style="background: linear-gradient(135deg, #22c55e, #0ea5a4);">Расширить тариф →</a>
         {% endif %}
+        {% endif %}
     </div>
     {% else %}
     <div class="add-cta-card">
         <div>
-            <div class="cta-title">Добавление учеников — по подписке</div>
+            <div class="cta-title">{% if subscription_purchases_disabled %}{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}{% else %}Добавление учеников — по подписке{% endif %}</div>
             <div class="cta-sub">
                 Уже добавленные ученики продолжают заниматься как раньше.
-                Новых учеников можно подключить после оформления подписки — от 800 ₽ за 30 дней.
+                {% if subscription_purchases_disabled %}{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным.' }}{% else %}Новых учеников можно подключить после оформления подписки — от 800 ₽ за 30 дней.{% endif %}
             </div>
         </div>
+        {% if not subscription_purchases_disabled %}
         <div style="display: flex; flex-direction: column; gap: 8px; align-items: center;">
             <a href="/demo" class="btn-add-students">Добавить учеников →</a>
             <a href="/payments/seats/checkout" style="color: #8fa3c0; font-size: 13px; text-decoration: none; white-space: nowrap;">Сразу к оплате →</a>
         </div>
+        {% endif %}
     </div>
     {% endif %}
 
