@@ -787,6 +787,12 @@
       <span class="section__no">§ 08</span>
       <h2 class="section__title">Тарифы</h2>
     </div>
+    {% if subscription_purchases_disabled %}
+    <div class="reveal" id="aboutFreeTransitionBanner" style="margin-bottom:24px;padding:18px 22px;border-radius:14px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(56,189,248,0.12));border:1px solid rgba(52,211,153,0.45);color:#ecfdf5;line-height:1.55;">
+      <div style="font-weight:700;font-size:1.05em;margin-bottom:4px;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</div>
+      <div style="opacity:.92;">{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}</div>
+    </div>
+    {% endif %}
     <div class="plans-grid reveal">
       <article class="plan-cell">
         <span class="plan-cell__tag">Старт</span>
@@ -815,7 +821,7 @@
     </div>
     <div class="plans-foot reveal">
       <p><strong>Переход между тарифами в любой момент:</strong> можно перейти на более интенсивный тариф с доплатой только за оставшиеся дни срока или переключиться на более спокойный бесплатно с сохранением даты окончания.</p>
-      <a class="a2btn a2btn--primary" href="/subscribe">Выбрать тариф →</a>
+      <a class="a2btn a2btn--primary" href="/subscribe">{% if subscription_purchases_disabled %}Подробнее о переходе →{% else %}Выбрать тариф →{% endif %}</a>
     </div>
   </section>
 
@@ -864,7 +870,7 @@
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Сколько стоит FORMYLA.net? <span class="pm">+</span></button>
-        <div class="faq__a"><div><p>Есть бесплатный доступ (1 задача в день и чат с куратором) и три тарифа Premium на 30 дней: «Лёгкий» — 250 ₽ (1 занятие в неделю, обучение растягивается в 3–6 раз), «Спокойный» — 500 ₽ (3 занятия в неделю) и «Работяга» — 800 ₽ (6 занятий в неделю). Между тарифами можно переходить в любой момент: повышение — с доплатой только за оставшиеся дни, переход на более спокойный — бесплатно с сохранением срока. Все детали — на странице <a href="/subscribe" style="color:var(--gold);text-decoration:underline;">«Подписка»</a>.</p></div></div>
+        <div class="faq__a"><div><p>{% if subscription_purchases_disabled %}<strong>{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}.</strong> {{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }} Ранее действовали {% else %}Есть {% endif %}бесплатный доступ (1 задача в день и чат с куратором) и три тарифа Premium на 30 дней: «Лёгкий» — 250 ₽ (1 занятие в неделю, обучение растягивается в 3–6 раз), «Спокойный» — 500 ₽ (3 занятия в неделю) и «Работяга» — 800 ₽ (6 занятий в неделю). Между тарифами можно переходить в любой момент: повышение — с доплатой только за оставшиеся дни, переход на более спокойный — бесплатно с сохранением срока. Все детали — на странице <a href="/subscribe" style="color:var(--gold);text-decoration:underline;">«Подписка»</a>.</p></div></div>
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Есть ли мобильное приложение? <span class="pm">+</span></button>

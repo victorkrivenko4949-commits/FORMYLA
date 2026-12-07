@@ -550,6 +550,19 @@ def checkout():
         and code in PLAN_INFO
     ]
 
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    purchases_disabled = subscription_purchases_disabled()
+    common_notice = dict(
+        purchases_disabled=purchases_disabled,
+        subscription_purchases_disabled=purchases_disabled,
+        free_transition_title=SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        free_transition_notice=SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+
     if active:
         from services.auto_renew import get_auto_renewal
         auto_renew = get_auto_renewal(target_id)
@@ -572,6 +585,7 @@ def checkout():
                 recurring_enabled=_recurring_enabled(),
                 for_user=beneficiary_id,
                 beneficiary=beneficiary,
+                **common_notice,
             )
 
         active_plan_key = active.get('plan')
@@ -590,7 +604,8 @@ def checkout():
                                auto_renew=auto_renew if not beneficiary_id else None,
                                recurring_enabled=_recurring_enabled(),
                                for_user=beneficiary_id,
-                               beneficiary=beneficiary)
+                               beneficiary=beneficiary,
+                               **common_notice)
 
     from services.auto_renew import get_auto_renewal as _gar
     price = plan_price(plan, current_user.id, gift=bool(beneficiary_id))
@@ -602,7 +617,8 @@ def checkout():
                            auto_renew=_gar(current_user.id) if not beneficiary_id else None,
                            recurring_enabled=_recurring_enabled(),
                            for_user=beneficiary_id,
-                           beneficiary=beneficiary)
+                           beneficiary=beneficiary,
+                           **common_notice)
 
 
 # ── Создание платежа ───────────────────────────────────────────────────────
@@ -610,6 +626,17 @@ def checkout():
 @premium_pay_bp.route('/payments/premium/create', methods=['POST'])
 @login_required
 def create_payment():
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    if subscription_purchases_disabled():
+        return jsonify({
+            'ok': False,
+            'code': 'purchases_disabled',
+            'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        }), 403
+
     data = request.get_json(silent=True) or {}
     plan = data.get('plan') or request.form.get('plan') or 'premium_intense'
     if plan not in PLAN_INFO:
@@ -1114,6 +1141,17 @@ def toggle_auto_renew():
         new_state = data['enabled']
     else:
         new_state = not bool(ar.get('enabled'))
+    if new_state:
+        from services.pilot import (
+            subscription_purchases_disabled,
+            SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        )
+        if subscription_purchases_disabled():
+            return jsonify({
+                'ok': False,
+                'code': 'purchases_disabled',
+                'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+            }), 403
     if new_state and not ar.get('payment_method_id'):
         return jsonify({'error': 'Некуда списывать: сохраните способ оплаты при оплате тарифа.'}), 400
     if set_enabled(current_user.id, new_state):

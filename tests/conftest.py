@@ -27,6 +27,11 @@ import pytest
 os.environ.setdefault('PAYWALL_ENABLED', '0')
 os.environ.setdefault('PAYWALL_MODE', 'off')
 os.environ.setdefault('FREE_LIMITS_DISABLED', '1')
+# Покупка подписок в проде отключена по умолчанию (см. services/pilot.py).
+# В существующих тестах оплаты флаг по умолчанию ВЫКЛЮЧЕН, чтобы не ломать
+# сценарии биллинга; поведение при отключённых покупках проверяется отдельно
+# в tests/test_subscription_purchases_disabled.py.
+os.environ.setdefault('SUBSCRIPTION_PURCHASES_DISABLED', '0')
 
 import app as _real_app_module
 

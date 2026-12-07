@@ -424,12 +424,23 @@ def teacher_group_add_student(gid: int):
         abort(404)
 
     from routes.seat_pay import seat_gate
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
     gate = seat_gate(current_user.id, 'teacher')
     if gate['sub'] is None:
+        if subscription_purchases_disabled():
+            flash(SUBSCRIPTION_PURCHASES_DISABLED_NOTICE, 'error')
+            return redirect(url_for('parent_teacher.teacher_group_view', gid=gid))
         flash('Добавление учеников — по подписке. Как это работает — '
               'на странице «Как это будет работать».', 'error')
         return redirect('/demo')
     if not gate['can_add']:
+        if subscription_purchases_disabled():
+            flash(f'Места закончились: {gate["used"]} из {gate["seats"]}. '
+                  f'{SUBSCRIPTION_PURCHASES_DISABLED_NOTICE}', 'error')
+            return redirect(url_for('parent_teacher.teacher_group_view', gid=gid))
         flash(f'Места закончились: {gate["used"]} из {gate["seats"]}. '
               'Выберите тариф крупнее — места добавятся сразу после оплаты.', 'error')
         return redirect('/payments/seats/checkout?upgrade=1')
@@ -723,12 +734,22 @@ def _tariff_plans():
 def teacher_tariffs():
     _require_role('teacher')
     from routes.seat_pay import SEAT_PLANS, seat_gate
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    purchases_disabled = subscription_purchases_disabled()
     return render_template(
         'tariffs/teacher.html',
         students=_tariff_students_for_teacher(),
         plans=_tariff_plans(),
         seat_plans=[{'key': k, **v} for k, v in SEAT_PLANS.items()],
         seat=seat_gate(current_user.id, 'teacher'),
+        purchases_disabled=purchases_disabled,
+        subscription_purchases_disabled=purchases_disabled,
+        free_transition_title=SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        free_transition_notice=SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
     )
 
 
@@ -737,12 +758,22 @@ def teacher_tariffs():
 def parent_tariffs():
     _require_role('parent')
     from routes.seat_pay import SEAT_PLANS, seat_gate
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    purchases_disabled = subscription_purchases_disabled()
     return render_template(
         'tariffs/parent.html',
         children=_tariff_children_for_parent(),
         plans=_tariff_plans(),
         seat_plans=[{'key': k, **v} for k, v in SEAT_PLANS.items()],
         seat=seat_gate(current_user.id, 'parent'),
+        purchases_disabled=purchases_disabled,
+        subscription_purchases_disabled=purchases_disabled,
+        free_transition_title=SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+        free_transition_notice=SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
     )
 
 
@@ -1425,12 +1456,23 @@ def parent_bind_child():
     """
     _require_role('parent')
     from routes.seat_pay import seat_gate
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
     gate = seat_gate(current_user.id, 'parent')
     if gate['sub'] is None:
+        if subscription_purchases_disabled():
+            flash(SUBSCRIPTION_PURCHASES_DISABLED_NOTICE, 'error')
+            return redirect(url_for('parent_teacher.parent_dashboard'))
         flash('Добавление ребёнка — по подписке. Как это работает — '
               'на странице «Как это будет работать».', 'error')
         return redirect('/demo')
     if not gate['can_add']:
+        if subscription_purchases_disabled():
+            flash(f'Места закончились: {gate["used"]} из {gate["seats"]}. '
+                  f'{SUBSCRIPTION_PURCHASES_DISABLED_NOTICE}', 'error')
+            return redirect(url_for('parent_teacher.parent_dashboard'))
         flash(f'Места закончились: {gate["used"]} из {gate["seats"]}. '
               'Выберите тариф крупнее — места добавятся сразу после оплаты.', 'error')
         return redirect('/payments/seats/checkout?upgrade=1')

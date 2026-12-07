@@ -148,9 +148,16 @@
 
 {% block content %}
 {% set popup_role = 'parent' %}
+{% set _purchases_off = purchases_disabled or subscription_purchases_disabled %}
 <div class="tariffs-page">
     <a href="/parent" class="tariffs-back">← Мои гении (дети)</a>
     <h1>Тарифы для родителей</h1>
+    {% if _purchases_off %}
+    <div id="tariffsFreeTransitionBanner" style="background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(56,189,248,0.12)); border: 1px solid rgba(52,211,153,0.45); border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; color: #ecfdf5; line-height: 1.55;">
+        <div style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</div>
+        <div style="font-size: 14px; opacity: 0.92;">{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}</div>
+    </div>
+    {% endif %}
     <div class="tariffs-sub">
         Подписка открывает места для детей — статистика каждого ребёнка
         в вашем кабинете, а в каждое место включён Premium «Работяга»:
@@ -161,7 +168,7 @@
     {% if seat and seat.sub %}
     <div style="background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.35); border-radius: 14px; padding: 14px 18px; margin-bottom: 20px; font-size: 14px; color: #86efac;">
         ⭐ Подписка «{{ seat.sub.title }}» активна: мест {{ seat.seats }}, занято {{ seat.used }},
-        до {{ seat.sub.expires_at.strftime('%d.%m.%Y') }}. Новая оплата продлит срок, мест станет максимум из двух тарифов.
+        до {{ seat.sub.expires_at.strftime('%d.%m.%Y') }}.{% if not _purchases_off %} Новая оплата продлит срок, мест станет максимум из двух тарифов.{% endif %}
     </div>
     {% endif %}
 
@@ -176,18 +183,28 @@
             <ul>
                 {% for f in p.features %}<li>{{ f }}</li>{% endfor %}
             </ul>
+            {% if _purchases_off %}
+            <span style="display: block; text-align: center; padding: 11px 16px; border-radius: 10px; background: rgba(148,163,184,0.14); border: 1px solid rgba(148,163,184,0.3); color: #cbd5e1; font-weight: 600; font-size: 13.5px;">
+                Покупка отключена · скоро бесплатно
+            </span>
+            {% else %}
             <a href="/payments/seats/checkout?plan={{ p.key }}"
                style="display: block; text-align: center; padding: 11px 16px; border-radius: 10px; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 14px;">
                 Купить · {{ p.price_rub }} ₽
             </a>
+            {% endif %}
         </div>
         {% endfor %}
     </div>
 
     <div class="tariffs-list-title">Premium для отдельного ребёнка</div>
     <div class="tariffs-sub" style="margin-bottom: 14px;">
+        {% if _purchases_off %}
+        Покупка новых подписок отключена — через месяц полный доступ откроется для всех детей бесплатно.
+        {% else %}
         Платите вы — полный доступ открывается у ребёнка сразу после оплаты.
         Автопродление не подключается.
+        {% endif %}
     </div>
 
     <div class="plan-cards">
@@ -212,6 +229,10 @@
             {% if c.premium %}
             <span class="premium-active-badge" title="Premium уже активен">
                 ⭐ Premium{% if c.premium.expires_at %} до {{ c.premium.expires_at }}{% endif %}
+            </span>
+            {% elif _purchases_off %}
+            <span style="padding: 8px 14px; border-radius: 10px; background: rgba(148,163,184,0.14); border: 1px solid rgba(148,163,184,0.3); color: #cbd5e1; font-weight: 600; font-size: 13px;">
+                Скоро бесплатно
             </span>
             {% else %}
             <a class="buy-premium-btn"

@@ -465,12 +465,24 @@
     </div>
   </div>
 
+  <!-- Banner: отключение покупки подписок (переход на бесплатную версию) -->
+  {% if subscription_purchases_disabled %}
+  <div class="sp-banner" id="spFreeTransitionBanner">
+    <div class="sp-banner__inner reveal" style="border-color:rgba(104,211,145,.45);background:linear-gradient(135deg,rgba(16,185,129,.16),rgba(56,189,248,.10));text-align:left;padding:18px 22px;">
+      <div style="font-size:1.12rem;font-weight:700;color:#eaf6ff;margin-bottom:6px;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</div>
+      <div style="line-height:1.55;">{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}</div>
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Banner: переход с закрытого раздела (paywall) -->
   {% set _from_feature = request.args.get('feature') or '' %}
   {% if _from_feature %}
   <div class="sp-banner">
     <div class="sp-banner__inner reveal">
-      {% if _from_feature == 'Куратор' %}
+      {% if subscription_purchases_disabled %}
+      🔒 Раздел <b>«{{ _from_feature }}»</b> сейчас открыт по действующей подписке. Покупка новых подписок отключена — через месяц весь функционал FORMYLA.net станет бесплатным.
+      {% elif _from_feature == 'Куратор' %}
       💬 <b>Куратор</b> сейчас доступен только пилотным аккаунтам — скоро откроется в Premium. Тарифы ниже.
       {% else %}
       🔒 Раздел <b>«{{ _from_feature }}»</b> сейчас недоступен в бесплатной версии. Откройте его с Premium — тарифы ниже.
@@ -479,12 +491,14 @@
   </div>
   {% endif %}
 
+  {% if not subscription_purchases_disabled %}
   <!-- баннер бесплатной версии -->
   <div class="sp-banner">
     <div class="sp-banner__inner reveal">
       <b>В бесплатной версии — 1 задача в день.</b> Адаптивный тест, каталог методов, генератор чертежей и ИИ-тьютор откроются с Premium — тарифы ниже.
     </div>
   </div>
+  {% endif %}
 
   <!-- PAYMENTS_DOC_V1: анонс платной версии — единый баннер выше (даты и статус бесплатного периода) -->
 
@@ -506,12 +520,22 @@
           {% if tgw.state == 'available' %}<li><b>Неделя Premium бесплатно</b> — за подписку на наш <a href="#" onclick="tgTrialOpen('hero');return false" style="color:inherit;text-decoration:underline">Telegram-канал</a></li>{% endif %}
           {% if trial_available and not is_parent_or_teacher %}<li><b>Пробный день бесплатно</b> — полный Premium на 24 часа</li>{% endif %}
           <li>Бесплатный тариф: <b>1 задача в день</b> — без карты и подписки</li>
+          {% if subscription_purchases_disabled %}
+          <li><b>Покупка подписок отключена</b> — через месяц всё на FORMYLA.net станет бесплатным</li>
+          <li>Действующие подписки работают до конца оплаченного срока, автосписаний не будет</li>
+          {% else %}
           <li>Отмена в любой момент, <b>история и прогресс сохраняются</b></li>
           <li>Оплата картой или СБП через <b>ЮKassa</b></li>
+          {% endif %}
         </ul>
         <div class="sp-cta-row">
+          {% if subscription_purchases_disabled %}
+          <a class="a2btn a2btn--primary" href="/daily_tasks/">Перейти к задачам →</a>
+          <a class="a2btn a2btn--ghost" href="#included">Что откроется бесплатно</a>
+          {% else %}
           <a class="a2btn a2btn--primary" href="#plans">Выбрать тариф →</a>
           <a class="a2btn a2btn--ghost" href="#included">Что входит</a>
+          {% endif %}
         </div>
       </div>
 
@@ -564,6 +588,7 @@
     {% endif %}
 
     {# WISH_SURVEY_V1: скидка 30% за ответ «Что ты хочешь от Формулы?» #}
+    {% if not subscription_purchases_disabled %}
     {% if wish.available %}
     <div class="sp-trial sp-trial--active" id="spWishDiscount">
       🎉 <strong>Твоя скидка 30% активна</strong> — применится автоматически на одну оплату любого тарифа.
@@ -577,6 +602,7 @@
       </div>
       <button type="button" class="sp-tgweek__btn" onclick="window.ftWishOpen && window.ftWishOpen()">Ответить</button>
     </div>
+    {% endif %}
     {% endif %}
 
     {% if tgw.state == 'available' %}
@@ -611,7 +637,7 @@
         </div>
         {% if sq and sq.mode == 'same' %}
         <div class="sp-plan__switch-badge sp-plan__switch-badge--cur">✓ <b>Ваш текущий тариф</b> · активен до {{ sq.expires_human }} (осталось {{ sq.remaining_days }} {{ sq.remaining_days_word }})</div>
-        {% elif sq and sq.mode == 'upgrade' %}
+        {% elif sq and sq.mode == 'upgrade' and not subscription_purchases_disabled %}
         <div class="sp-plan__switch-badge">Переход на оставшиеся <b>{{ sq.remaining_days }} {{ sq.remaining_days_word }}</b> (до {{ sq.expires_human }}): доплата <b>{{ sq.amount_rub }} ₽</b></div>
         {% elif sq and sq.mode == 'downgrade' %}
         <div class="sp-plan__switch-badge sp-plan__switch-badge--free">Переход <b>бесплатно</b> · срок до {{ sq.expires_human }} сохраняется</div>
@@ -620,7 +646,11 @@
           {% if sq and sq.mode == 'same' %}
           <a class="sp-btn sp-btn--trial" href="/schedule">К занятиям →</a>
           {% elif sq and sq.mode == 'upgrade' %}
+          {% if subscription_purchases_disabled %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.55;cursor:default">Покупка отключена · через месяц бесплатно</span>
+          {% else %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_intense">Перейти за {{ sq.amount_rub }} ₽ →</a>
+          {% endif %}
           {% elif sq and sq.mode == 'downgrade' %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_intense">Перейти бесплатно →</a>
           {% else %}
@@ -630,14 +660,16 @@
           {% else %}
           <button class="sp-btn sp-btn--trial" onclick="startTrial('premium_intense', this)">Пробный день бесплатно</button>
           {% endif %}
-          {% if is_pilot or open_sales %}
+          {% if subscription_purchases_disabled %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.55;cursor:default">Покупка отключена · через месяц бесплатно</span>
+          {% elif is_pilot or open_sales %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_intense">Выбрать «Работяга» →</a>
           {% else %}
           <span class="sp-btn sp-btn--primary" style="opacity:.5;cursor:default">Покупка откроется 3 ноября 2026</span>
           {% endif %}
           {% endif %}
         </div>
-        {% if (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
+        {% if not subscription_purchases_disabled and (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
         {% set pl_plan = 'premium_intense' %}{% set pl_id = 'sub-intense' %}
         {% set _wp = wish_prices.get('premium_intense') %}{% set pl_amount = sq.amount_rub if (sq and sq.mode == 'upgrade') else (_wp.amount if _wp else 800) %}
         {% include 'payments/_parent_paylink_button.html' %}
@@ -661,7 +693,7 @@
         </div>
         {% if sq and sq.mode == 'same' %}
         <div class="sp-plan__switch-badge sp-plan__switch-badge--cur">✓ <b>Ваш текущий тариф</b> · активен до {{ sq.expires_human }} (осталось {{ sq.remaining_days }} {{ sq.remaining_days_word }})</div>
-        {% elif sq and sq.mode == 'upgrade' %}
+        {% elif sq and sq.mode == 'upgrade' and not subscription_purchases_disabled %}
         <div class="sp-plan__switch-badge">Переход на оставшиеся <b>{{ sq.remaining_days }} {{ sq.remaining_days_word }}</b> (до {{ sq.expires_human }}): доплата <b>{{ sq.amount_rub }} ₽</b></div>
         {% elif sq and sq.mode == 'downgrade' %}
         <div class="sp-plan__switch-badge sp-plan__switch-badge--free">Переход <b>бесплатно</b> · срок до {{ sq.expires_human }} сохраняется</div>
@@ -670,7 +702,11 @@
           {% if sq and sq.mode == 'same' %}
           <a class="sp-btn sp-btn--trial" href="/schedule">К занятиям →</a>
           {% elif sq and sq.mode == 'upgrade' %}
+          {% if subscription_purchases_disabled %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.55;cursor:default">Покупка отключена · через месяц бесплатно</span>
+          {% else %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_calm">Перейти за {{ sq.amount_rub }} ₽ →</a>
+          {% endif %}
           {% elif sq and sq.mode == 'downgrade' %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_calm">Перейти бесплатно →</a>
           {% else %}
@@ -680,14 +716,16 @@
           {% else %}
           <button class="sp-btn sp-btn--trial" onclick="startTrial('premium_calm', this)">Пробный день бесплатно</button>
           {% endif %}
-          {% if is_pilot or open_sales %}
+          {% if subscription_purchases_disabled %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.55;cursor:default">Покупка отключена · через месяц бесплатно</span>
+          {% elif is_pilot or open_sales %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_calm">Выбрать «Спокойный» →</a>
           {% else %}
           <span class="sp-btn sp-btn--primary" style="opacity:.5;cursor:default">Покупка откроется 3 ноября 2026</span>
           {% endif %}
           {% endif %}
         </div>
-        {% if (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
+        {% if not subscription_purchases_disabled and (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
         {% set pl_plan = 'premium_calm' %}{% set pl_id = 'sub-calm' %}
         {% set _wp = wish_prices.get('premium_calm') %}{% set pl_amount = sq.amount_rub if (sq and sq.mode == 'upgrade') else (_wp.amount if _wp else 500) %}
         {% include 'payments/_parent_paylink_button.html' %}
@@ -711,7 +749,7 @@
         </div>
         {% if sq and sq.mode == 'same' %}
         <div class="sp-plan__switch-badge sp-plan__switch-badge--cur">✓ <b>Ваш текущий тариф</b> · активен до {{ sq.expires_human }} (осталось {{ sq.remaining_days }} {{ sq.remaining_days_word }})</div>
-        {% elif sq and sq.mode == 'upgrade' %}
+        {% elif sq and sq.mode == 'upgrade' and not subscription_purchases_disabled %}
         <div class="sp-plan__switch-badge">Переход на оставшиеся <b>{{ sq.remaining_days }} {{ sq.remaining_days_word }}</b> (до {{ sq.expires_human }}): доплата <b>{{ sq.amount_rub }} ₽</b></div>
         {% elif sq and sq.mode == 'downgrade' %}
         <div class="sp-plan__switch-badge sp-plan__switch-badge--free">Переход <b>бесплатно</b> · срок до {{ sq.expires_human }} сохраняется</div>
@@ -720,7 +758,11 @@
           {% if sq and sq.mode == 'same' %}
           <a class="sp-btn sp-btn--trial" href="/schedule">К занятиям →</a>
           {% elif sq and sq.mode == 'upgrade' %}
+          {% if subscription_purchases_disabled %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.55;cursor:default">Покупка отключена · через месяц бесплатно</span>
+          {% else %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_light">Перейти за {{ sq.amount_rub }} ₽ →</a>
+          {% endif %}
           {% elif sq and sq.mode == 'downgrade' %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_light">Перейти бесплатно →</a>
           {% else %}
@@ -729,14 +771,16 @@
           {% else %}
           <button class="sp-btn sp-btn--trial" onclick="startTrial('premium_light', this)">Пробный день бесплатно</button>
           {% endif %}
-          {% if is_pilot or open_sales %}
+          {% if subscription_purchases_disabled %}
+          <span class="sp-btn sp-btn--primary" style="opacity:.55;cursor:default">Покупка отключена · через месяц бесплатно</span>
+          {% elif is_pilot or open_sales %}
           <a class="sp-btn sp-btn--primary" href="/payments/premium/checkout?plan=premium_light">Выбрать «Лёгкий» →</a>
           {% else %}
           <span class="sp-btn sp-btn--primary" style="opacity:.5;cursor:default">Покупка откроется 3 ноября 2026</span>
           {% endif %}
           {% endif %}
         </div>
-        {% if (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
+        {% if not subscription_purchases_disabled and (is_pilot or open_sales) and not is_parent_or_teacher and (not sq or sq.mode == 'upgrade') %}
         {% set pl_plan = 'premium_light' %}{% set pl_id = 'sub-light' %}
         {% set _wp = wish_prices.get('premium_light') %}{% set pl_amount = sq.amount_rub if (sq and sq.mode == 'upgrade') else (_wp.amount if _wp else 250) %}
         {% include 'payments/_parent_paylink_button.html' %}
@@ -745,7 +789,11 @@
     </div>
 
     <div class="sp-free-row reveal">
+      {% if subscription_purchases_disabled %}
+      <p><b>Через месяц всё станет бесплатным:</b> покупка подписок отключена. Пока идёт переход, действуют уже оплаченные подписки и бесплатный доступ (1 задача в день, чат с куратором, пробный день).</p>
+      {% else %}
       <p><b>Бесплатный тариф:</b> 1 задача в день — остаётся доступен всегда, карта не нужна; тест, методы, генератор чертежей и ИИ-тьютор — по Premium.</p>
+      {% endif %}
       <p class="sp-plan__note" style="margin:0">Пробный день — 1 день полного Premium, один раз на аккаунт. Неделя за подписку на Telegram-канал — 7 дней, тоже один раз.</p>
     </div>
     {% endif %}

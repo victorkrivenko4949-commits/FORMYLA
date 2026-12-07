@@ -492,6 +492,12 @@
     <!-- ── Доступ ── -->
     <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: 24px 30px; border-radius: var(--radius-lg); border: 1px solid rgba(56,189,248,0.3); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); margin-bottom: 30px; text-align: center;">
         <h3 style="color: var(--text-main); margin-bottom: 12px;">💳 Подписка и тарифы FORMYLA</h3>
+        {% if subscription_purchases_disabled %}
+        <div id="profileFreeTransitionBanner" style="margin-bottom: 12px; padding: 12px 15px; border-radius: 10px; background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(56,189,248,0.12)); border: 1px solid rgba(52,211,153,0.45); color: #ecfdf5; font-size: 0.94em; line-height: 1.5;">
+            <strong>{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</strong><br>
+            {{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}
+        </div>
+        {% endif %}
         <p style="color: var(--text-soft); margin-bottom: 0;">
             Бесплатно доступна 1 задача дня в сутки и чат с куратором.
             В Premium на 30 дней — три темпа на выбор: <strong style="color: #86efac;">«Лёгкий» (250 ₽, 1 занятие/нед)</strong>,

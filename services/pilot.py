@@ -20,6 +20,7 @@ id в БД. Используется, чтобы открыть покупку �
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -56,6 +57,25 @@ PILOT_DEFAULT_PLAN = 'premium_intense'
 # аккаунтам. False возвращает ограничение «до старта» — тогда чекаут
 # снова открыт только пилотам (и подаркам для детей).
 PILOT_OPEN_SALES = True
+
+# Отключение покупки подписок перед переходом на полностью бесплатную версию:
+# по умолчанию True (в проде покупка новых подписок и платных апгрейдов
+# отключена; действующие подписки продолжают работать до конца оплаченного
+# срока). Чтобы временно вернуть покупки, задайте SUBSCRIPTION_PURCHASES_DISABLED=0.
+SUBSCRIPTION_PURCHASES_DISABLED_TITLE = 'Через месяц FORMYLA.net станет полностью бесплатной'
+SUBSCRIPTION_PURCHASES_DISABLED_NOTICE = (
+    'Покупка подписок отключена: через месяц весь функционал FORMYLA.net '
+    'станет бесплатным. Действующие подписки продолжают работать до конца '
+    'оплаченного срока.'
+)
+
+
+def subscription_purchases_disabled() -> bool:
+    """True — покупка новых подписок и платных расширений отключена."""
+    raw = os.environ.get('SUBSCRIPTION_PURCHASES_DISABLED')
+    if raw is None or not raw.strip():
+        return True
+    return raw.strip().lower() not in ('0', 'false', 'no', 'off')
 
 
 # ── Хелперы ─────────────────────────────────────────────────────────────────

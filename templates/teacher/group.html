@@ -409,13 +409,14 @@
     <div class="add-paywall" style="background: var(--surface); border: 1px dashed rgba(56,189,248,0.45); border-radius: 14px; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
         <div>
             <div style="font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 4px;">
-                {% if seat and seat.sub %}Места закончились — {{ seat.used }} из {{ seat.seats }}{% else %}Добавление учеников — по подписке{% endif %}
+                {% if subscription_purchases_disabled %}{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}{% elif seat and seat.sub %}Места закончились — {{ seat.used }} из {{ seat.seats }}{% else %}Добавление учеников — по подписке{% endif %}
             </div>
             <div style="font-size: 13px; color: var(--muted); line-height: 1.5;">
                 Уже добавленные ученики продолжают заниматься как раньше.
-                {% if seat and seat.sub %}Расширьте тариф, чтобы добавить ещё.{% else %}Новых учеников можно подключить после оформления подписки.{% endif %}
+                {% if subscription_purchases_disabled %}{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным.' }}{% elif seat and seat.sub %}Расширьте тариф, чтобы добавить ещё.{% else %}Новых учеников можно подключить после оформления подписки.{% endif %}
             </div>
         </div>
+        {% if not subscription_purchases_disabled %}
         {% if seat and seat.sub %}
         <a href="/payments/seats/checkout?upgrade=1" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 12px; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; white-space: nowrap;">Расширить тариф →</a>
         {% else %}
@@ -423,6 +424,7 @@
             <a href="/demo" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 12px; background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 15px; white-space: nowrap;">Добавить учеников →</a>
             <a href="/payments/seats/checkout" style="color: var(--muted); font-size: 13px; text-decoration: none; white-space: nowrap;">Сразу к оплате →</a>
         </div>
+        {% endif %}
         {% endif %}
     </div>
     {% endif %}
@@ -521,7 +523,7 @@
                     <div class="premium-active-badge" title="Premium уже активен">
                         ⭐ Premium{% if s.premium.expires_at %} до {{ s.premium.expires_at }}{% endif %}
                     </div>
-                    {% else %}
+                    {% elif not subscription_purchases_disabled %}
                     {# TARIFFS_SECTIONS_V1 (07.11.2026): большая кнопка покупки —
                        подарочный Premium для этого ученика (for_user). #}
                     <a href="/payments/premium/checkout?plan=premium_intense&for_user={{ s.id }}"

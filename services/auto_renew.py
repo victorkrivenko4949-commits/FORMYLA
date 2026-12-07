@@ -454,6 +454,9 @@ def run_renewal_job() -> dict:
     """
     if os.environ.get('PREMIUM_AUTORENEW_ENABLED', '0') != '1':
         return {'skipped': 'disabled_by_env'}
+    from services.pilot import subscription_purchases_disabled
+    if subscription_purchases_disabled():
+        return {'skipped': 'purchases_disabled'}
     ensure_tables()
     cfg = _yk_cfg()
     if not cfg.get('configured'):

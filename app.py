@@ -13850,6 +13850,24 @@ def _is_premium_plan(plan_value):
 def _inject_subscription_flags():
     """Глобальные флаги is_premium / is_pilot / pilot_session / is_free_user
     для шаблонов. is_free_user — бесплатник (видит предложения Premium)."""
+    _purchases_disabled = True
+    _free_title = 'Через месяц FORMYLA.net станет полностью бесплатной'
+    _free_notice = (
+        'Покупка подписок отключена: через месяц весь функционал FORMYLA.net '
+        'станет бесплатным. Действующие подписки продолжают работать до конца '
+        'оплаченного срока.'
+    )
+    try:
+        from services.pilot import (
+            subscription_purchases_disabled,
+            SUBSCRIPTION_PURCHASES_DISABLED_TITLE,
+            SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        )
+        _purchases_disabled = subscription_purchases_disabled()
+        _free_title = SUBSCRIPTION_PURCHASES_DISABLED_TITLE
+        _free_notice = SUBSCRIPTION_PURCHASES_DISABLED_NOTICE
+    except Exception:
+        pass
     try:
         if current_user.is_authenticated:
             from services.pilot import (is_pilot_user, pilot_session_today,
@@ -13872,6 +13890,9 @@ def _inject_subscription_flags():
                 'open_sales': bool(PILOT_OPEN_SALES),
                 'pilot_session': session,
                 'is_free_user': not has_paid,
+                'subscription_purchases_disabled': _purchases_disabled,
+                'free_transition_title': _free_title,
+                'free_transition_notice': _free_notice,
             }
     except Exception:
         pass
@@ -13882,7 +13903,10 @@ def _inject_subscription_flags():
         _open_sales = False
     return {'is_premium': False, 'is_pilot': False, 'has_premium': False,
             'open_sales': _open_sales, 'pilot_session': None,
-            'is_free_user': False}
+            'is_free_user': False,
+            'subscription_purchases_disabled': _purchases_disabled,
+            'free_transition_title': _free_title,
+            'free_transition_notice': _free_notice}
 
 
 @app.context_processor
@@ -14031,6 +14055,17 @@ def api_subscribe():
     аккаунтам из services/pilot.py — проверка на сервере.
     В users.current_plan всегда сохраняем КАНОНИЧЕСКОЕ 'premium'.
     """
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    if subscription_purchases_disabled():
+        return jsonify({
+            'ok': False,
+            'code': 'purchases_disabled',
+            'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        }), 403
+
     data = request.get_json() or {}
     requested = data.get('plan', 'premium_monthly')
 

@@ -77,7 +77,11 @@ def _allowed_emails() -> set:
 
 def create_allowed_for(user) -> bool:
     """Если задан список BILLING_ALLOWED_EMAILS — оплата только для этих email (независимо от
-    BILLING_CREATE_ENABLED). Пустой список (BILLING_ALLOWED_EMAILS='') — старое поведение по флагу."""
+    BILLING_CREATE_ENABLED). Пустой список (BILLING_ALLOWED_EMAILS='') — старое поведение по флагу.
+    При отключённой покупке подписок (SUBSCRIPTION_PURCHASES_DISABLED) всегда False."""
+    from services.pilot import subscription_purchases_disabled
+    if subscription_purchases_disabled():
+        return False
     allowed = _allowed_emails()
     if allowed:
         email = (getattr(user, 'email', '') or '').strip().lower()
@@ -93,6 +97,12 @@ def create_order(user, plan_code: str, return_url_for: Callable[[str], str]) -> 
     Повтор после тайм-аута переиспользует заказ в статусе created (тот же ключ).
     user_id / child_user_id / сумма из браузера сюда не попадают по построению.
     """
+    from services.pilot import (
+        subscription_purchases_disabled,
+        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+    )
+    if subscription_purchases_disabled():
+        raise BillingDisabled(SUBSCRIPTION_PURCHASES_DISABLED_NOTICE)
     if not create_allowed_for(user):
         raise BillingDisabled('Оплата временно недоступна.')
     product = get_product(plan_code)

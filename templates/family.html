@@ -163,6 +163,12 @@
 {% endblock %}
 {% block content %}
 <div class="wrap">
+  {% if subscription_purchases_disabled %}
+  <div id="familyFreeTransitionBanner" style="margin:0 0 22px;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(56,189,248,0.12));border:1px solid rgba(52,211,153,0.45);color:#ecfdf5;line-height:1.55;">
+    <div style="font-weight:700;font-size:1.02rem;margin-bottom:4px;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</div>
+    <div style="font-size:.9rem;opacity:.92;">{{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }}</div>
+  </div>
+  {% endif %}
 
 
   <!-- HERO -->

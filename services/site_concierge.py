@@ -398,6 +398,17 @@ def build_site_context_for_llm() -> str:
     lines += [
         "",
         "Ключевые факты (не выдумывай другие):",
+    ]
+    try:
+        from services.pilot import (
+            subscription_purchases_disabled,
+            SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        )
+        if subscription_purchases_disabled():
+            lines.append(f"  • ВАЖНО (актуальный статус оплаты): {SUBSCRIPTION_PURCHASES_DISABLED_NOTICE}")
+    except Exception:
+        pass
+    lines += [
         "  • Бесплатный доступ: 1 задача дня в сутки и чат с куратором.",
         "  • Тарифы Premium на 30 дней (полный доступ ко всем разделам, задачам дня, 102 методам, ИИ-тьютору и каталогу): «Лёгкий» — 250 ₽ (1 занятие/нед, программа растянута в 3–6 раз), «Спокойный» — 500 ₽ (3 занятия/нед), «Работяга» — 800 ₽ (6 занятий/нед).",
         "  • Переход между тарифами на /subscribe: на более интенсивный — с доплатой только за оставшиеся дни срока; на более спокойный — бесплатно с сохранением даты окончания.",
