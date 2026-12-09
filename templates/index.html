@@ -208,6 +208,7 @@
         </div>
 
         <div class="mhome-list">
+          {% if current_user.is_authenticated and current_user.is_admin %}
           <a href="{{ url_for('olympiads') }}" class="mhome-row">
             <span class="mhome-row-icon"></span>
             <span class="mhome-row-text">
@@ -216,6 +217,7 @@
             </span>
             <span class="mhome-row-chev">›</span>
           </a>
+          {% endif %}
           <a href="{{ url_for('olympiad.methods') }}" class="mhome-row">
             <span class="mhome-row-icon">🆕</span>
             <span class="mhome-row-text">

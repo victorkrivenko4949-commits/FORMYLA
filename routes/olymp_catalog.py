@@ -17,12 +17,15 @@ Endpoints:
   POST /olymp-catalog/api/tutor/prepare                — v4-pro заранее разбирает задачу (кэш)
   POST /olymp-catalog/api/tutor/chat                   — диалог с тьютором по задаче
 
-Доступ: каталог открыт ВСЕМ авторизованным пользователям (OLYMP_CATALOG_USERS
-по умолчанию "*"). Чтобы вернуть закрытый белый список — задайте
-OLYMP_CATALOG_USERS="lavrik,victor" (перечисление логинов/email/ников через запятую).
-Пункт меню «🗂 Каталог задач олимпиад» теперь показывается всем авторизованным;
-OLYMP_CATALOG_NAV=0 отключает. ИИ-тьютор каталога по-прежнему закрыт paywall
-Premium (method_week/paywall.py) — это отдельная от доступа к задачам модель.
+Доступ: раздел «Каталог олимпиад» УБРАН с сайта для всех, кроме админ-аккаунта
+(user.is_admin). Ни обычные пользователи, ни Premium, ни белый список по нику
+его не видят: страницы отдают 403, пункт меню не вставляется. Чтобы вернуть
+доступ — OLYMP_CATALOG_USERS="lavrik,victor" (перечисление логинов/email/ников
+через запятую) или OLYMP_CATALOG_USERS="*" (всем авторизованным).
+Пункт меню «🗂 Каталог задач олимпиад» показывается только тем, кому доступен
+сам раздел; OLYMP_CATALOG_NAV=0 отключает его совсем. ИИ-тьютор каталога
+по-прежнему закрыт paywall Premium (method_week/paywall.py) — это отдельная
+от доступа к задачам модель.
 Скрытые олимпиады: OLYMP_CATALOG_HIDE (по умолчанию "other"). Чистка данных: OLYMP_CATALOG_CLEAN=0 отключает.
 
 V3.5: «День N» показываем только там, где внутри одного (год, этап) реально больше одного дня
@@ -41,7 +44,7 @@ import re
 import time
 from collections import OrderedDict
 
-from flask import (Blueprint, Response, abort, jsonify, redirect, render_template, request,
+from flask import (Blueprint, Response, abort, jsonify, render_template, request,
                    send_from_directory, url_for)
 from flask_login import current_user
 
@@ -73,9 +76,10 @@ _CLEAN = os.environ.get("OLYMP_CATALOG_CLEAN", "1").strip() not in ("0", "false"
 # ----------------------------------------------------------------------------
 
 def _allowed_users() -> set:
-    # "*" (дефолт) — каталог открыт всем авторизованным пользователям.
-    # Явный список логинов/email/ников возвращает старое поведение белого списка.
-    raw = os.environ.get("OLYMP_CATALOG_USERS", "*")
+    # Дефолт — пусто: каталог видит только админ-аккаунт (user.is_admin).
+    # "*" — вернуть открытый доступ всем авторизованным пользователям.
+    # Явный список логинов/email/ников — белый список (админ виден всегда).
+    raw = os.environ.get("OLYMP_CATALOG_USERS", "")
     return {x.strip().lower() for x in raw.split(",") if x.strip()}
 
 
@@ -95,9 +99,19 @@ def _user_identities(user) -> set:
 
 
 def is_catalog_user(user) -> bool:
+    """Кому виден раздел «Каталог олимпиад».
+
+    По умолчанию — только админ-аккаунт (user.is_admin, см. models.User):
+    раздел убран с сайта абсолютно для всех остальных ролей, включая
+    Premium и белый список по нику. Дополнительно можно выдать доступ
+    явным списком OLYMP_CATALOG_USERS="login,email" или открыть всем
+    авторизованным через OLYMP_CATALOG_USERS="*".
+    """
     try:
         if not getattr(user, "is_authenticated", False):
             return False
+        if bool(getattr(user, "is_admin", False)):
+            return True
         allowed = _allowed_users()
         if "*" in allowed:
             return True
@@ -111,17 +125,17 @@ def catalog_access_required(f):
     def wrapped(*args, **kwargs):
         wants_json = request.path.startswith(URL_PREFIX + "/api/")
         if not current_user.is_authenticated:
+            # Анониму тоже 404: раздела на сайте нет, светить его нечем.
             if wants_json:
-                return jsonify(ok=False, error="auth_required"), 401
-            try:
-                return redirect(url_for("login", next=request.path))
-            except Exception:  # noqa: BLE001
-                abort(401)
+                return jsonify(ok=False, error="not_found"), 404
+            abort(404)
         if not is_catalog_user(current_user):
-            logger.warning("[olymp_catalog] forbidden for user id=%s", getattr(current_user, "id", "?"))
+            # Раздел убран с сайта для всех, кроме админа: отдаём 404,
+            # чтобы не афишировать существование закрытого каталога.
+            logger.info("[olymp_catalog] hidden for user id=%s", getattr(current_user, "id", "?"))
             if wants_json:
-                return jsonify(ok=False, error="forbidden"), 403
-            return render_template("olymp_catalog/denied.html"), 403
+                return jsonify(ok=False, error="not_found"), 404
+            abort(404)
         return f(*args, **kwargs)
     return wrapped
 
