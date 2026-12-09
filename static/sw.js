@@ -12,7 +12,7 @@
  * Отдаётся по адресу /sw.js (routes/pwa.py) со scope «/».
  * При серьёзных изменениях статики поднимите CACHE_VERSION.
  */
-var CACHE_VERSION = 'formyla-v3';
+var CACHE_VERSION = 'formyla-v4';
 var STATIC_CACHE = CACHE_VERSION + '-static';
 var OFFLINE_URL = '/offline';
 var PRECACHE = [
@@ -20,6 +20,9 @@ var PRECACHE = [
   '/static/style.css',
   '/static/css/nav.css',
   '/static/css/mobile.css',
+  '/static/css/theme.css',
+  '/static/css/theme-compat.css',
+  '/static/js/theme.js',
   '/static/logo.png',
   '/static/android-chrome-192x192.png',
   '/static/android-chrome-512x512.png'

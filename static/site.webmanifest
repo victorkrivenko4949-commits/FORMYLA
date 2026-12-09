@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "theme_color": "#0f172a",
-  "background_color": "#0f172a",
+  "theme_color": "#f4f7fc",
+  "background_color": "#f4f7fc",
   "categories": ["education"],
   "launch_handler": { "client_mode": "navigate-existing" },
   "protocol_handlers": [

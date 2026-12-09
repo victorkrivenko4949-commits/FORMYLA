@@ -511,6 +511,24 @@
     </div>
     <!-- ── /Доступ ── -->
 
+    <!-- Оформление: светлая / тёмная тема -->
+    <div class="theme-switch-card" id="themeSwitch">
+        <h2>🎨 Оформление</h2>
+        <p class="theme-switch-hint">
+            По умолчанию сайт открывается в светлой теме. Тёмная — для вечера и слабого
+            света: переключите здесь, и выбор запомнится на этом устройстве.
+        </p>
+        <div class="theme-switch" role="group" aria-label="Тема оформления">
+            <button type="button" class="theme-switch__btn" data-theme-set="light" aria-pressed="true">
+                ☀️ Светлая
+            </button>
+            <button type="button" class="theme-switch__btn" data-theme-set="dark" aria-pressed="false">
+                🌙 Тёмная
+            </button>
+        </div>
+        <div class="theme-switch-status" data-theme-status>Сейчас включена светлая тема.</div>
+    </div>
+
     <!-- Привязанные аккаунты -->
     <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: 30px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); margin-bottom: 30px;">
         <h2 style="color: var(--accent-2); margin-bottom: 20px; font-size: 1.5em;">
