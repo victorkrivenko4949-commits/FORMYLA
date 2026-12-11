@@ -159,6 +159,36 @@
   footer { border-top:1px solid var(--hair); padding:28px 0 48px; font-family:var(--font-mono); font-size:.75rem; color:var(--faint); letter-spacing:.08em; text-align:center; }
 
   .tscroll { overflow-x:auto; }
+
+  /* ── Светлая тема: локальная палитра ─────────────────────────────── */
+  html[data-theme="light"] {
+    --bg:#eef2f9; --bg-raise:#ffffff; --bg-deep:#f6f9fd;
+    --ink:#101828; --muted:#46556e; --faint:#64748b;
+    --gold:#0369a1; --violet:#6d28d9; --sky:#0369a1;
+    --hair:rgba(16,24,40,.12); --hair-strong:rgba(16,24,40,.24);
+  }
+  html[data-theme="light"] body {
+    background-color:var(--bg);
+    background-image:
+      radial-gradient(ellipse 80% 34% at 50% -4%, rgba(3,105,161,.05), transparent 62%),
+      repeating-linear-gradient(0deg, transparent 0 31px, rgba(16,24,40,.03) 31px 32px),
+      repeating-linear-gradient(90deg, transparent 0 31px, rgba(16,24,40,.03) 31px 32px);
+  }
+  html[data-theme="light"] .btn--primary,
+  html[data-theme="light"] .t-badge {
+    background:linear-gradient(135deg,#0369a1,#4f46e5); color:#fff;
+  }
+  html[data-theme="light"] .btn--ghost { color:var(--muted) !important; }
+  html[data-theme="light"] .btn--ghost:hover { color:var(--gold) !important; border-color:var(--gold); }
+  html[data-theme="light"] .badge--ok { border-color:rgba(3,105,161,.35); }
+  html[data-theme="light"] .badge--warn { border-color:rgba(109,40,217,.3); }
+  html[data-theme="light"] .bar-row.low .b-val { color:#b45309; }
+  html[data-theme="light"] .code-line,
+  html[data-theme="light"] .join-code { border-color:rgba(3,105,161,.3); background:rgba(3,105,161,.04); }
+  html[data-theme="light"] .tour-note { border-color:rgba(109,40,217,.3); background:rgba(109,40,217,.05); }
+  html[data-theme="light"] .bar-track { background:rgba(16,24,40,.08); }
+  html[data-theme="light"] .buy-bar { border-color:rgba(3,105,161,.25); background:linear-gradient(135deg, rgba(3,105,161,.06), rgba(79,70,229,.07)); }
+  html[data-theme="light"] .tariff--best { border-color:rgba(3,105,161,.45); box-shadow:0 0 0 1px rgba(3,105,161,.12), 0 12px 40px rgba(79,70,229,.12); }
 </style>
 {% endblock %}
 {% block content %}
