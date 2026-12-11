@@ -62,6 +62,32 @@ textarea.answer-input { resize: vertical; min-height: 100px; font-family: inheri
 .final-card .action-row { margin-top: 24px; }
 
 .error-msg { padding: 16px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.25); border-radius: 10px; color: #e86a62; }
+
+/* ── Светлая тема ─────────────────────────────────────────────── */
+html[data-theme="light"] .probe-card { background: #ffffff; border-color: rgba(15,23,42,.10); }
+html[data-theme="light"] .probe-header h1 { color: #0f172a; }
+html[data-theme="light"] .probe-header .sub { color: #52607a; }
+html[data-theme="light"] .probe-progress { color: #475569; }
+html[data-theme="light"] .progress-bar { background: rgba(15,23,42,.08); }
+html[data-theme="light"] .task-text { background: #f6f9fd; border-color: rgba(15,23,42,.08); }
+html[data-theme="light"] .answer-label { color: #52607a; }
+html[data-theme="light"] .answer-input,
+html[data-theme="light"] .solution-method-body textarea.solution-textarea { background: #ffffff; border-color: rgba(15,23,42,.18); color: #0f172a; }
+html[data-theme="light"] .solution-method-tabs { border-color: rgba(15,23,42,.12); }
+html[data-theme="light"] .solution-method-tab { background: rgba(15,23,42,.04); color: #52607a; }
+html[data-theme="light"] .solution-method-tab.active { background: rgba(76,125,255,.12); color: #1d4ed8; }
+html[data-theme="light"] .photo-upload-area { border-color: rgba(15,23,42,.20); background: rgba(15,23,42,.03); }
+html[data-theme="light"] .photo-upload-text { color: #52607a; }
+html[data-theme="light"] .photo-remove-btn { color: #b91c1c; }
+html[data-theme="light"] .submit-btn { color: #ffffff; }
+html[data-theme="light"] .next-btn { color: #ffffff; background: linear-gradient(135deg, #16a34a, #0f766e); }
+html[data-theme="light"] .verdict-explain { color: #475569; }
+html[data-theme="light"] .verdict-correct .verdict-text { color: #15803d; }
+html[data-theme="light"] .verdict-partial .verdict-text { color: #b45309; }
+html[data-theme="light"] .verdict-wrong .verdict-text { color: #b91c1c; }
+html[data-theme="light"] .final-card .big-number { color: #15803d; }
+html[data-theme="light"] .final-card .comparison { color: #52607a; }
+html[data-theme="light"] .error-msg { color: #b91c1c; }
 </style>
 {% endblock %}
 

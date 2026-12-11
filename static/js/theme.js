@@ -2,26 +2,18 @@
    theme.js — темы оформления FORMYLA.
 
    • Светлая тема — основная.
-   • Тёмная включается вручную: в профиле (карточка «Оформление») или из
-     предложения, которое показывается на 1-м, 6-м, 11-м… заходе.
+   • Тёмная включается вручную: в профиле (карточка «Оформление») или в
+     настройках. Никаких всплывающих предложений — только осознанный выбор.
    • Выбор запоминается в localStorage, поэтому сайт и приложение (PWA)
      открываются сразу в нужной теме, без «мигания».
 
    Ключи localStorage:
-     formyla_theme        — 'light' | 'dark' (что показывать)
-     formyla_theme_choice — 'manual' (выбрал вручную) | 'declined' (не предлагать)
-                            отсутствует — предложение ещё актуально
-     formyla_visits       — счётчик заходов для расписания 1, 6, 11, …
+     formyla_theme — 'light' | 'dark' (что показывать)
    ========================================================================== */
 (function () {
   'use strict';
 
   var THEME_KEY = 'formyla_theme';
-  var CHOICE_KEY = 'formyla_theme_choice';
-  var VISITS_KEY = 'formyla_visits';
-  var SESSION_KEY = 'formyla_visit_counted';
-  var OFFER_EVERY = 5;          // предлагаем на 1, 6, 11, 16…
-  var OFFER_DELAY_MS = 2600;    // не перебиваем первую загрузку страницы
 
   var root = document.documentElement;
   var metaThemeColor = document.querySelector('meta[name="theme-color"]');
@@ -33,9 +25,6 @@
   }
   function write(key, value) {
     try { window.localStorage.setItem(key, value); } catch (e) {}
-  }
-  function drop(key) {
-    try { window.localStorage.removeItem(key); } catch (e) {}
   }
 
   function normalize(theme) {
@@ -64,9 +53,8 @@
     }
   }
 
-  /* Пользователь сам выбрал тему: больше не предлагаем. */
+  /* Пользователь сам выбрал тему. */
   function setByUser(theme) {
-    write(CHOICE_KEY, 'manual');
     apply(theme);
     track('theme_set_manual', theme);
   }
@@ -94,137 +82,6 @@
     } catch (e) {}
   }
 
-  /* ── Счётчик заходов: один заход = одна сессия браузера ─────────────── */
-  function countVisit() {
-    var already = null;
-    try { already = window.sessionStorage.getItem(SESSION_KEY); } catch (e) {}
-    if (already) {
-      var known = parseInt(read(VISITS_KEY) || '0', 10);
-      return isNaN(known) ? 0 : known;
-    }
-    try { window.sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
-
-    var visits = parseInt(read(VISITS_KEY) || '0', 10);
-    if (isNaN(visits) || visits < 0) visits = 0;
-    visits += 1;
-    write(VISITS_KEY, String(visits));
-    return visits;
-  }
-
-  function shouldOffer(visits) {
-    if (!visits || visits < 1) return false;
-    if ((visits - 1) % OFFER_EVERY !== 0) return false;   // 1, 6, 11, 16…
-    if (current() === 'dark') return false;               // уже тёмная
-    var choice = read(CHOICE_KEY);
-    if (choice === 'manual' || choice === 'declined') return false;
-    return true;
-  }
-
-  /* Не перекрываем чужие модалки, которые уже открыты и видны. */
-  function isVisible(el) {
-    if (!el) return false;
-    if (el.getAttribute('aria-hidden') === 'true') return false;
-    if (!el.getClientRects().length) return false;
-    var cs = window.getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
-    return parseFloat(cs.opacity || '1') > 0.05;
-  }
-
-  function somethingElseIsOpen() {
-    var selectors = [
-      '#paywallOverlay.active',
-      '.progress-modal-overlay.active',
-      '.modal-overlay.active',
-      '.modal.active',
-      '[role="dialog"][aria-modal="true"]'
-    ];
-    for (var i = 0; i < selectors.length; i++) {
-      var found = document.querySelectorAll(selectors[i]);
-      for (var j = 0; j < found.length; j++) {
-        if (found[j].closest && found[j].closest('#themeOfferOverlay')) continue;
-        if (isVisible(found[j])) return true;
-      }
-    }
-    return false;
-  }
-
-  function buildOffer() {
-    var overlay = document.createElement('div');
-    overlay.className = 'theme-offer-overlay';
-    overlay.id = 'themeOfferOverlay';
-    overlay.innerHTML =
-      '<div class="theme-offer" role="dialog" aria-modal="true" aria-labelledby="themeOfferTitle">' +
-        '<div class="theme-offer__icon" aria-hidden="true">🌙</div>' +
-        '<h2 class="theme-offer__title" id="themeOfferTitle">Включить тёмную тему?</h2>' +
-        '<p class="theme-offer__text">Днём удобнее светлая, вечером — тёмная. ' +
-          'Можно переключить в любой момент в профиле.</p>' +
-        '<div class="theme-offer__preview" aria-hidden="true">' +
-          '<div class="theme-offer__swatch theme-offer__swatch--light">Светлая</div>' +
-          '<div class="theme-offer__swatch theme-offer__swatch--dark">Тёмная</div>' +
-        '</div>' +
-        '<div class="theme-offer__actions">' +
-          '<button type="button" class="theme-offer__btn theme-offer__btn--primary" data-theme-offer="on">Включить тёмную</button>' +
-          '<button type="button" class="theme-offer__btn theme-offer__btn--ghost" data-theme-offer="later">Не сейчас</button>' +
-          '<button type="button" class="theme-offer__btn theme-offer__btn--link" data-theme-offer="never">Больше не предлагать</button>' +
-        '</div>' +
-      '</div>';
-
-    overlay.addEventListener('click', function (ev) {
-      var target = ev.target;
-      var action = target && target.getAttribute && target.getAttribute('data-theme-offer');
-      if (!action) {
-        if (ev.target === overlay) closeOffer('later');
-        return;
-      }
-      if (action === 'on') {
-        write(CHOICE_KEY, 'manual');
-        apply('dark');
-        track('theme_offer_accepted');
-        closeOffer('on');
-      } else if (action === 'never') {
-        write(CHOICE_KEY, 'declined');
-        track('theme_offer_declined_forever');
-        closeOffer('never');
-      } else {
-        closeOffer('later');
-      }
-    });
-
-    document.body.appendChild(overlay);
-    return overlay;
-  }
-
-  var offerTimer = null;
-
-  function closeOffer(reason) {
-    var overlay = document.getElementById('themeOfferOverlay');
-    if (!overlay) return;
-    overlay.classList.remove('is-open');
-    window.setTimeout(function () {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    }, 220);
-    document.removeEventListener('keydown', onOfferKeydown, true);
-    if (reason === 'later') track('theme_offer_later');
-  }
-
-  function onOfferKeydown(ev) {
-    if (ev.key === 'Escape') closeOffer('later');
-  }
-
-  function maybeOffer(visits) {
-    if (!shouldOffer(visits)) return;
-    offerTimer = window.setTimeout(function () {
-      if (somethingElseIsOpen()) {
-        // Кто-то уже показывает окно — не мешаем, попробуем при следующем заходе.
-        return;
-      }
-      var overlay = buildOffer();
-      overlay.classList.add('is-open');
-      document.addEventListener('keydown', onOfferKeydown, true);
-      track('theme_offer_shown');
-    }, OFFER_DELAY_MS);
-  }
-
   /* ── Правка инлайн-цветов ─────────────────────────────────────────────
      Часть страниц красит блоки прямо в разметке и в JS: `background:#0d1826`,
      `color:#eaf0fa`. В светлой теме такие места остаются тёмными. Здесь мы
@@ -236,11 +93,11 @@
   var observedRoot = null;
   var observer = null;
   var pendingScan = 0;
-  var SKIP_SEL = '#themeOfferOverlay, .katex, [data-theme-keep-colors]';
+  var SKIP_SEL = '.katex, [data-theme-keep-colors]';
 
   function parseColor(value) {
     if (!value) return null;
-    var m = value.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)\s*(?:[,/]\s*([\d.]+)\s*)?\)$/i);
+    var m = value.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)\s*(?:[\/,]\s*([\d.]+)\s*)?\)$/i);
     if (m) {
       return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
     }
@@ -378,14 +235,7 @@
   window.FormylaTheme = {
     get: current,
     set: apply,
-    setByUser: setByUser,
-    resetOffer: function () { drop(CHOICE_KEY); },
-    openOffer: function () {
-      if (document.getElementById('themeOfferOverlay')) return;
-      var overlay = buildOffer();
-      overlay.classList.add('is-open');
-      document.addEventListener('keydown', onOfferKeydown, true);
-    }
+    setByUser: setByUser
   };
 
   /* Кнопки-переключатели на страницах (профиль, настройки). */
@@ -405,11 +255,6 @@
   function init() {
     apply(current(), { persist: false, announce: false });
     syncControls(current());
-
-    var visits = countVisit();
-    // В iframe (доска, просмотрщики) предложение не показываем.
-    var standalone = window.top === window.self;
-    if (standalone) maybeOffer(visits);
   }
 
   if (document.readyState === 'loading') {
