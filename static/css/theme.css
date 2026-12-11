@@ -912,3 +912,66 @@ html[data-theme="light"] #fm .card,
 html[data-theme="light"] #fm .panel {
     border-color: var(--border-mid);
 }
+
+/* ── 12. Точечные правки контраста светлой темы (2026-12-11) ────────────
+   Жёлтые/пастельные акценты, оставшиеся от тёмной палитры, на белом
+   фоне читаются плохо (контраст < 3:1). Здесь — тёмные аналоги тех же
+   оттенков. Тёмная тема не затронута. */
+
+/* Пункт «Куратор» в шапке: янтарный для тёмной, тёмно-янтарный для светлой */
+.nav .nav-item.nav-curator { color: #f4b942; }
+.nav .nav-item.nav-curator:hover { color: #ffd479; }
+html[data-theme="light"] .nav .nav-item.nav-curator { color: #a16207; }
+html[data-theme="light"] .nav .nav-item.nav-curator:hover { color: #7c4a03; }
+
+/* Кнопка «Уведомления» (инжектится админ-скриптом с инлайн-стилями) */
+html[data-theme="light"] #navAdminNoticesLink {
+    color: #9b7427 !important;
+    background: rgba(244, 185, 66, .18) !important;
+    border-color: rgba(180, 131, 32, .4) !important;
+}
+
+/* Блок «Открыть долги» на задачах дня: #fbbf24 -> тёмный янтарь.
+   daily_tasks_about.css красит его с !important, поэтому тоже !important. */
+html[data-theme="light"] .page-daily-tasks .dt-debt-block {
+    border-color: rgba(180, 131, 32, .38);
+    background: rgba(251, 191, 36, .08);
+}
+html[data-theme="light"] .page-daily-tasks .dt-debt-toggle-btn { color: #9b7427 !important; }
+html[data-theme="light"] .page-daily-tasks .dt-debt-toggle-btn::before { color: rgba(155, 116, 39, .8); }
+html[data-theme="light"] .page-daily-tasks .dt-debt-toggle-arrow { color: rgba(155, 116, 39, .8) !important; }
+html[data-theme="light"] .page-daily-tasks .dt-debt-title { color: #9b7427; }
+html[data-theme="light"] .page-daily-tasks .dt-debt-item-days { color: #9b7427 !important; }
+html[data-theme="light"] .page-daily-tasks .dt-debt-body { border-top-color: rgba(180, 131, 32, .25); }
+html[data-theme="light"] .page-daily-tasks .dt-debt-group { border-color: rgba(180, 131, 32, .3); }
+
+/* Профиль: яркие подписи тарифов и цифры серии оставлены тёмной палитрой —
+   на белом почти не видны. Тёмные аналоги тех же цветов. */
+html[data-theme="light"] strong[style*="#86efac"] { color: #15803d !important; }
+html[data-theme="light"] strong[style*="#38bdf8"] { color: #0369a1 !important; }
+html[data-theme="light"] strong[style*="#f4b942"] { color: #9b7427 !important; }
+html[data-theme="light"] #longestStreak { color: #a16207 !important; }
+
+/* Серия дней: крупная зелёная цифра — тёмно-зелёная в светлой теме */
+html[data-theme="light"] .profile-streak-value,
+html[data-theme="light"] div[style*="color: #38ef7d"] { color: #0f9d63 !important; }
+
+/* Календарь олимпиад: бирюзовые/красные статусы тёмной палитры на белом —
+   тёмные аналоги. Цвет каждой олимпиады (inline --accent) сохраняем, но
+   текстовые его употребления затемняем через color-mix. */
+html[data-theme="light"] .opc-header h1 span { color: #0d9488; }
+html[data-theme="light"] .opc-decide-col.open h3 { color: #0f766e; }
+html[data-theme="light"] .opc-decide-col.closed h3 { color: #b91c1c; }
+html[data-theme="light"] .opc-badge.open { background: rgba(13, 148, 136, .12); color: #0f766e; }
+html[data-theme="light"] .opc-badge.closed { background: rgba(220, 38, 38, .10); color: #b91c1c; }
+html[data-theme="light"] .opc-details ul.mistakes li::marker { color: #b91c1c; }
+@supports (color: color-mix(in srgb, red, blue)) {
+    html[data-theme="light"] .opc-stage-row.reg .opc-stage-num {
+        color: color-mix(in srgb, var(--accent) 55%, #0f172a);
+        border-color: color-mix(in srgb, var(--accent) 55%, #0f172a);
+    }
+}
+
+/* Попап «Как работает личная подготовка»: бирюзовые бейдж/номера шагов */
+html[data-theme="light"] .hw-badge { background: rgba(13, 148, 136, .12); color: #0f766e; }
+html[data-theme="light"] .hw-num { background: rgba(13, 148, 136, .12); color: #0f766e; }

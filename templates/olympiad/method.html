@@ -1,9 +1,23 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FORMYLA.net — 102 метода олимпиадной математики</title>
+<script>
+/* Тема оформления: синхронизируемся с сайтом (ключ formyla_theme в localStorage).
+   Скрипт стоит до CSS, чтобы страница не мигала. Страница автономная (без base.html),
+   поэтому читаем тему сами. */
+(function () {
+  try {
+    var saved = localStorage.getItem('formyla_theme');
+    var theme = saved === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+    document.documentElement.style.backgroundColor = theme === 'dark' ? '#070c18' : '#f4f7fc';
+  } catch (e) {}
+})();
+</script>
 <script>
 MathJax = {
   tex: { inlineMath: [['$','$']], displayMath: [['$$','$$']] },
@@ -18,6 +32,14 @@ MathJax = {
   --border: #121f3c; --text: #e6ebf7; --text-dim: #8c9abc;
   --accent: #4c7dff; --accent2: #6b95ff; --green: #3ecf8e;
   --orange: #e5ac3a; --red: #e86a62;
+}
+/* Светлая тема: те же переменные, светлые значения.
+   Тёмная (по умолчанию выше) не изменилась. */
+html[data-theme="light"] {
+  --bg: #f4f7fc; --surface: #ffffff; --surface2: #f0f4fb;
+  --border: #d7e0ee; --text: #0f172a; --text-dim: #64748b;
+  --accent: #2563eb; --accent2: #1d4ed8; --green: #0f9d63;
+  --orange: #b07818; --red: #d34a3f;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
@@ -106,6 +128,22 @@ header .subtitle { color: #e6ebf7; font-size: 14px; margin-top: 4px; }
 #atlas-tutor-send { padding: 0 18px; border: none; border-radius: 10px; background: #4c7dff; color: #fff; font-weight: 600; cursor: pointer; font-size: 14px; }
 #atlas-tutor-send:disabled { opacity: 0.5; cursor: not-allowed; }
 .atlas-typing { align-self: flex-start; color: var(--text-dim); font-size: 13px; padding: 8px 12px; }
+
+/* ── Светлая тема: жёстко прописанные тёмные цвета из тёмной палитры ── */
+html[data-theme="light"] .diff-1, html[data-theme="light"] .diff-2 { background: #e8eef9; color: #0f766e; }
+html[data-theme="light"] .diff-3 { background: #e9edf8; color: #92600a; }
+html[data-theme="light"] .diff-4, html[data-theme="light"] .diff-5 { background: #f3e4e4; color: #b3352b; }
+html[data-theme="light"] .relation-chip.prereq { background: #e8eef9; color: #1d4ed8; }
+html[data-theme="light"] .relation-chip.leads { background: #e2f6ee; color: #0f7a4d; }
+html[data-theme="light"] .relation-chip { border-color: var(--border); color: var(--text); }
+html[data-theme="light"] header { box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12); }
+html[data-theme="light"] #atlas-tutor-panel { border-color: #d7e0ee; box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18); }
+html[data-theme="light"] #atlas-tutor-ctx { border-bottom-color: #d7e0ee; }
+html[data-theme="light"] .atlas-msg.bot { background: #f0f4fb; color: #0f172a; border-color: #d7e0ee; }
+html[data-theme="light"] .atlas-msg.bot .katex { color: #0f172a; }
+html[data-theme="light"] #atlas-tutor-input-row { border-top-color: #d7e0ee; }
+html[data-theme="light"] #atlas-tutor-input { background: #ffffff; color: #0f172a; border-color: #d7e0ee; }
+html[data-theme="light"] .field.example { border-color: rgba(37, 99, 235, 0.45); }
 </style>
 </head>
 <body>
