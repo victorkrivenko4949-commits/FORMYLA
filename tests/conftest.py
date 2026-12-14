@@ -32,6 +32,9 @@ os.environ.setdefault('FREE_LIMITS_DISABLED', '1')
 # сценарии биллинга; поведение при отключённых покупках проверяется отдельно
 # в tests/test_subscription_purchases_disabled.py.
 os.environ.setdefault('SUBSCRIPTION_PURCHASES_DISABLED', '0')
+# Старые сценарии оплаты проверяют прежний режим. Бесплатный режим и
+# поведение без переменных окружения проверяются отдельно в test_free_access.
+os.environ.setdefault('FORMYLA_FREE_ACCESS', '0')
 
 import app as _real_app_module
 

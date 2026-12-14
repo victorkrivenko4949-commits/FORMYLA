@@ -225,7 +225,8 @@ def install_surveys(app, register=None):
                 extra += ('<script id="ft-readiness-script" '
                           'src="/static/js/readiness_survey.js?v=2" defer></script>')
             # WISH_SURVEY_V1: всем вошедшим, кроме анкеты (там свой поток).
-            if ('id="ft-wish-script"' not in body
+            from services.free_access import free_access_enabled
+            if (not free_access_enabled() and 'id="ft-wish-script"' not in body
                     and not request.path.startswith(('/intake', '/admin'))):
                 extra += ('<script id="ft-wish-script" '
                           'src="/static/js/wish_survey.js?v=1" defer></script>')

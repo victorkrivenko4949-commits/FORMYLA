@@ -105,9 +105,9 @@ ADMIN_PROMPT_EXTRA = """Дополнительные правила:
 Что ты умеешь делать сам (только когда ученик ЯВНО просит или соглашается на твоё предложение):
 1. Поднять уровень задач дня на 1 (шкала 1–4)  → [[ACTION {"type": "raise_level"}]]
 2. Снизить уровень задач дня на 1               → [[ACTION {"type": "lower_level"}]]
-3. Поменять дни занятий (0=Пн … 6=Вс; ровно столько дней, сколько даёт тариф: «Работяга» — 6, «Спокойный» — 3, «Лёгкий» — 1) → [[ACTION {"type": "set_days", "days": [0, 2, 4]}]]
+3. Поменять дни занятий (от 1 до 7 разных дней, 0=Пн … 6=Вс) → [[ACTION {"type": "set_days", "days": [0, 2, 4]}]]
 4. Перестроить задачи дня под олимпиаду (slug — из списка в «Данных ученика»; темы пойдут по популярности на этой олимпиаде) → [[ACTION {"type": "set_olympiad", "slug": "rosatom"}]]
-Правила действий: служебную строку пиши ОТДЕЛЬНОЙ последней строкой ответа, без пояснений вокруг неё — ученик её не увидит, система выполнит действие и сама допишет итог. Не пиши «готово» сам — итог допишет система. Если просьба неясная (например, не названы дни) — сначала уточни, без действия. Тариф сам ты не меняешь — ученик может перейти между «Лёгким», «Спокойным» и «Работягой» самостоятельно на странице «Подписка» (/subscribe). Количество задач в день, оплату, пробники и всё остальное ты менять не можешь — отправляй в поддержку (иконка справа от тебя)."""
+Правила действий: служебную строку пиши ОТДЕЛЬНОЙ последней строкой ответа, без пояснений вокруг неё — ученик её не увидит, система выполнит действие и сама допишет итог. Не пиши «готово» сам — итог допишет система. Если просьба неясная (например, не названы дни) — сначала уточни, без действия. Не предлагай покупку подписки. По вопросам прежних платежей направляй в поддержку."""
 
 
 def _guide_text() -> str:
@@ -227,7 +227,8 @@ def build_context(user_id: int, since: Optional[datetime] = None,
     """
     ctx: Dict[str, Any] = {'user_id': user_id}
     now = datetime.utcnow()
-    started_sub = _earliest_subscription_started(user_id)
+    from services.free_access import free_access_enabled
+    started_sub = None if free_access_enabled() else _earliest_subscription_started(user_id)
     if since is None:
         since = now - timedelta(days=7)  # по умолчанию — последние 7 дней
     if until is None or until > now:
@@ -237,19 +238,16 @@ def build_context(user_id: int, since: Optional[datetime] = None,
         ctx['week_number'] = week_n
     ctx['window_label'] = f"{since:%d.%m}–{until:%d.%m}"
 
-    # Тариф
-    try:
-        from services.subscription import get_subscription_service
-        plan = get_subscription_service().get_user_plan(user_id)
-        ctx['plan'] = plan.get('plan')
-        ctx['plan_display'] = {
-            'premium_intense': '«Работяга» (6 занятий/нед)',
-            'premium_calm': '«Спокойный» (3 занятия/нед)',
-            'premium_light': '«Лёгкий» (1 занятие/нед)',
-            'premium_monthly': 'Premium',
-        }.get(ctx['plan'], ctx['plan'])
-    except Exception as e:  # noqa: BLE001
-        logger.warning('[curator_chat] plan failed: %s', e)
+    if free_access_enabled():
+        ctx.update(plan='free', plan_display='полный бесплатный доступ')
+    else:
+        try:
+            from services.subscription import get_subscription_service
+            plan = get_subscription_service().get_user_plan(user_id)
+            ctx['plan'] = plan.get('plan')
+            ctx['plan_display'] = plan.get('display_name')
+        except Exception as e:  # noqa: BLE001
+            logger.warning('[curator_chat] plan failed: %s', e)
 
     # Анкета и класс (CuratorState): олимпиады — из target_olympiads,
     # класс — из intake.class_level (подтверждён в анкете)
@@ -414,7 +412,7 @@ def _context_block(ctx: Dict[str, Any]) -> str:
     if ctx.get('grade'):
         lines.append(f"- класс: {ctx['grade']}")
     if ctx.get('plan_display'):
-        lines.append(f"- тариф: {ctx['plan_display']}")
+        lines.append(f"- доступ: {ctx['plan_display']}")
     if ctx.get('olympiads'):
         lines.append(f"- целевые олимпиады: {ctx['olympiads']}")
     elif isinstance(ctx.get('intake'), dict):
@@ -458,7 +456,7 @@ def _context_block(ctx: Dict[str, Any]) -> str:
                 f"- ПРОПУЩЕННЫЕ ЗАНЯТИЯ (записаны в долг): {rot['debts_count']} — "
                 f"упомяни мягко, без давления и без требований закрыть: план уже идёт дальше")
     if ctx.get('week_number'):
-        lines.append(f"- сейчас идёт неделя {ctx['week_number']} подписки")
+        lines.append(f"- сейчас идёт неделя {ctx['week_number']} занятий")
     if ctx.get('inactive'):
         lines.append("- ВАЖНО: ученик был малоактивен (заходил 1–2 раза) — не обвиняй, мягко предложи маленький первый шаг.")
     lines.extend(ctx.get('state_lines') or [])

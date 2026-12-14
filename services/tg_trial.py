@@ -302,6 +302,9 @@ def _drop_cache() -> None:
 def get_state(user) -> dict:
     """Состояние для UI. Считается один раз за запрос (flask.g): шаблон base.html
     и страница /subscribe спрашивают его оба, в БД это 2 запроса, не 4."""
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        return {'state': 'hidden'}
     try:
         from flask import g
         cached = g.get(_G_KEY)
@@ -424,6 +427,9 @@ def _remember_telegram(user, tg_id: str) -> None:
 
 def claim_week(user, tg_auth: Optional[dict] = None) -> dict:
     """Проверить подписку и выдать неделю. Возвращает {'expires_at': iso}."""
+    from services.free_access import FREE_NOTICE, free_access_enabled
+    if free_access_enabled():
+        raise TgTrialError('free_access', FREE_NOTICE, 403)
     from models_tg_trial import TgTrialGrant
 
     state = get_state(user)

@@ -199,6 +199,9 @@ def apply_limits(user, now: Optional[datetime] = None) -> bool:
       человек остаётся в группе для анализа;
     - ошибка назначения → False (fail-open).
     """
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        return False
     m = mode()
     if m not in ('experiment', 'rollout'):
         # off: предпросмотр для админов (PAYWALL_PREVIEW_ADMINS=1),

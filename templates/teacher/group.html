@@ -403,7 +403,7 @@
     </form>
     <div class="add-hint">
         Ученик получит уведомление «Подтвердить, что вы хотите его добавить» — в группе он появится только после согласия.
-        Мест по подписке: {{ seat.seats }}, занято {{ seat.used }}.
+        {% if not seat.unlimited %}Мест по подписке: {{ seat.seats }}, занято {{ seat.used }}.{% endif %}
     </div>
     {% else %}
     <div class="add-paywall" style="background: var(--surface); border: 1px dashed rgba(56,189,248,0.45); border-radius: 14px; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">

@@ -9,6 +9,7 @@ Works with two DB connection types:
 
 import logging
 import os
+from services.free_access import free_access_enabled
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -218,6 +219,12 @@ class SubscriptionService:
             is_beta = bool(self._row_get(row, 'is_beta_access', 0))
 
         limits = PLAN_LIMITS.get(plan_key, PLAN_LIMITS['free'])
+        if free_access_enabled():
+            # История подписок остаётся фактической, условия доступа едины.
+            limits = dict(PLAN_LIMITS['free'], tasks_per_day=None,
+                          ai_explanations_per_day=None, history_days=None,
+                          ai_max_tokens=PLAN_LIMITS['premium_intense']['ai_max_tokens'],
+                          display_name='Полный бесплатный доступ')
         return {
             'plan': plan_key,
             'display_name': limits['display_name'],
@@ -231,6 +238,8 @@ class SubscriptionService:
     # ── Check feature limits ──────────────────────────────────────────────────
 
     def can_use_feature(self, user_id: int, feature: str) -> tuple:
+        if free_access_enabled():
+            return True, ''
         plan_info = self.get_user_plan(user_id)
         plan_key = plan_info['plan']
         limits = plan_info['limits']

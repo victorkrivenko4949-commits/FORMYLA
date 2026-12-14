@@ -212,7 +212,8 @@ def _price_lines():
 @wish_survey_bp.get('/api/wish-survey/pending')
 @login_required
 def pending():
-    if getattr(current_user, 'is_guest', False):
+    from services.free_access import free_access_enabled
+    if free_access_enabled() or getattr(current_user, 'is_guest', False):
         response = jsonify(pending=False)
     else:
         state = survey_state(current_user.id)
@@ -232,6 +233,9 @@ def pending():
 @wish_survey_bp.post('/api/wish-survey')
 @login_required
 def answer():
+    from services.free_access import FREE_NOTICE, free_access_enabled
+    if free_access_enabled():
+        return jsonify(ok=False, error=FREE_NOTICE), 403
     if getattr(current_user, 'is_guest', False):
         abort(403)
     supplied = request.headers.get('X-Wish-CSRF', '')

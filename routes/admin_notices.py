@@ -321,6 +321,8 @@ def admin_delete(nid: int):
 def api_pending():
     if not _is_real_user():
         return jsonify({'pending': False})
+    from services.free_access import free_access_enabled
+    free = free_access_enabled()
     _ensure_table()
     # 2026-10-23: превью для пилотных аккаунтов — им показываются и
     # запланированные НЕАКТИВНЫЕ анонсы (например, анонс Premium от
@@ -339,11 +341,12 @@ def api_pending():
                 "  (n.active = :a AND (n.activate_at IS NULL OR n.activate_at <= NOW()))"
                 "  OR (:pilot AND n.active = FALSE AND n.activate_at IS NOT NULL)"
                 ") "
+                "AND (NOT :free OR COALESCE(n.link_url, '') NOT LIKE '/subscribe%') "
                 "AND NOT EXISTS ("
                 "  SELECT 1 FROM site_notice_seen s "
                 "  WHERE s.user_id = :u AND s.notice_key = 'admin:' || CAST(n.id AS TEXT)) "
                 "ORDER BY n.id ASC LIMIT 1"
-            ), {'u': current_user.id, 'a': True, 'pilot': _pilot}).mappings().first()
+            ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free}).mappings().first()
         else:
             row = db.session.execute(text(
                 "SELECT n.id, n.title, n.body, n.link_url, n.link_text FROM admin_notices n "
@@ -351,11 +354,12 @@ def api_pending():
                 "  (n.active = :a AND (n.activate_at IS NULL OR n.activate_at <= :now))"
                 "  OR (:pilot AND n.active = 0 AND n.activate_at IS NOT NULL)"
                 ") "
+                "AND (NOT :free OR COALESCE(n.link_url, '') NOT LIKE '/subscribe%') "
                 "AND NOT EXISTS ("
                 "  SELECT 1 FROM site_notice_seen s "
                 "  WHERE s.user_id = :u AND s.notice_key = 'admin:' || CAST(n.id AS TEXT)) "
                 "ORDER BY n.id ASC LIMIT 1"
-            ), {'u': current_user.id, 'a': True, 'pilot': _pilot,
+            ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free,
                 'now': datetime.utcnow()}).mappings().first()
     except Exception as e:  # noqa: BLE001
         db.session.rollback()

@@ -99,10 +99,10 @@ def create_order(user, plan_code: str, return_url_for: Callable[[str], str]) -> 
     """
     from services.pilot import (
         subscription_purchases_disabled,
-        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        purchase_notice,
     )
     if subscription_purchases_disabled():
-        raise BillingDisabled(SUBSCRIPTION_PURCHASES_DISABLED_NOTICE)
+        raise BillingDisabled(purchase_notice())
     if not create_allowed_for(user):
         raise BillingDisabled('Оплата временно недоступна.')
     product = get_product(plan_code)

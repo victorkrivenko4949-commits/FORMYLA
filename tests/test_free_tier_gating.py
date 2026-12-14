@@ -151,13 +151,14 @@ def test_daily_tasks_stay_open_for_free(free_tier_app):
 def test_premium_user_passes_paywall(free_tier_app):
     """Premium-подписчик проходит paywall без редиректа."""
     _mk_root(free_tier_app)
-    from datetime import datetime
+    from datetime import datetime, timedelta
     from models import db
     from services.subscription import get_subscription_service
     u = _mk_user(free_tier_app, 'gate5@x.invalid')
     get_subscription_service().activate_premium(
         u.id, payment_id='ft1', is_beta=False, amount_rub=490,
-        starts_at=datetime(2026, 10, 1), expires_at=datetime(2026, 12, 1))
+        starts_at=datetime.utcnow() - timedelta(days=1),
+        expires_at=datetime.utcnow() + timedelta(days=29))
     db.session.commit()
     c = _client(free_tier_app, u)
     assert c.get('/probniks').status_code == 200
@@ -199,12 +200,15 @@ def test_free_user_gets_one_task_per_day(free_tier_app):
     assert used2 == used1
 
 
-def test_daily_tasks_limit_screen_one_task(free_tier_app):
+def test_daily_tasks_limit_screen_one_task(free_tier_app, monkeypatch):
     """После 1 решённой задачи бесплатник видит экран лимита (не редирект)."""
     _mk_root(free_tier_app)
     u = _mk_user(free_tier_app, 'gate7@x.invalid')
     day = limits.usage_date()
     assert limits.try_consume(u.id, 'free_tasks', 1, n=1, day=day) is True
+    # Без набора маршрут возвращает резерв и повторяет выдачу. Проверяем
+    # именно исчерпанный лимит: резерв не вернулся, нового набора нет.
+    monkeypatch.setattr(limits, 'refund', lambda *args, **kwargs: None)
     c = _client(free_tier_app, u)
     r = c.get('/daily_tasks/')
     txt = r.get_data(as_text=True)

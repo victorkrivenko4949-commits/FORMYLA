@@ -1,6 +1,7 @@
 import re
 import markdown as md_lib
 from flask import Flask, render_template, request, abort, redirect, session, jsonify, url_for, flash, send_from_directory
+from services.free_access import FREE_NOTICE, free_access_enabled
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user, user_logged_in
 from flask_mail import Mail, Message
 from utils.math_answer_utils import compare_math_answers
@@ -3552,6 +3553,8 @@ def force_schedule_selection():
     страницы/телефона. Гейт «падает открытым»: при ошибке БД пропускаем
     (никогда не запираем пользователя из-за сбоя).
     """
+    if free_access_enabled():
+        return
     path = request.path
 
     # Только реальные пользователи (гость/аноним — их уже встретил логин-гейт)
@@ -13708,6 +13711,8 @@ def api_progress(user_id):
 @login_required
 def subscribe_page():
     """Страница выбора тарифа."""
+    if free_access_enabled():
+        return redirect('/about#pricing')
     current_plan = current_user.current_plan or 'free'
     # TARIFFS_SECTIONS_V1 (07.11.2026, владелец): у родителя и учителя
     # СВОИ разделы тарифов — /tariffs/parent и /tariffs/teacher (покупка
@@ -13850,6 +13855,13 @@ def _is_premium_plan(plan_value):
 def _inject_subscription_flags():
     """Глобальные флаги is_premium / is_pilot / pilot_session / is_free_user
     для шаблонов. is_free_user — бесплатник (видит предложения Premium)."""
+    if free_access_enabled():
+        return {
+            'free_access': True, 'is_free_user': False, 'open_sales': False,
+            'subscription_purchases_disabled': True, 'free_transition_notice': FREE_NOTICE,
+            'has_premium': current_user.is_authenticated, 'is_premium': False,
+            'is_pilot': False, 'pilot_session': None,
+        }
     _purchases_disabled = True
     _free_title = 'Через месяц FORMYLA.net станет полностью бесплатной'
     _free_notice = (
@@ -13984,6 +13996,8 @@ def api_subscribe_trial():
     и сайт предлагает оплатить. Пробный день не выдаётся, если уже есть
     активный Premium.
     """
+    if free_access_enabled():
+        return jsonify(ok=False, code='free_access', error=FREE_NOTICE), 403
     if getattr(current_user, 'is_guest', False):
         return jsonify({'error': 'Недоступно для гостей'}), 403
     # 2026-11-02 (владелец): родитель и учитель (роль из первого вопроса
@@ -14057,13 +14071,13 @@ def api_subscribe():
     """
     from services.pilot import (
         subscription_purchases_disabled,
-        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        purchase_notice,
     )
     if subscription_purchases_disabled():
         return jsonify({
             'ok': False,
             'code': 'purchases_disabled',
-            'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+            'error': purchase_notice(),
         }), 403
 
     data = request.get_json() or {}
@@ -14231,24 +14245,32 @@ def about_page():
 @app.route('/mockups')
 def mockups_page():
     """Оглавление макетов новых подписок (учитель / семья)."""
+    if free_access_enabled():
+        return redirect('/about#pricing')
     return render_template('mockups.html')
 
 
 @app.route('/teachers')
 def teachers_mockup_page():
     """Макет кабинета учителя: подписка на группу — места, тарифы, статистика."""
+    if free_access_enabled():
+        return redirect('/teacher' if getattr(current_user, 'role', None) == 'teacher' else '/about#pricing')
     return render_template('teachers.html')
 
 
 @app.route('/family')
 def family_mockup_page():
     """Макет кабинета родителя: семейная подписка — места, тарифы, статистика."""
+    if free_access_enabled():
+        return redirect('/parent' if getattr(current_user, 'role', None) == 'parent' else '/about#pricing')
     return render_template('family.html')
 
 
 @app.route('/demo')
 def demo_page():
     """Интерактивное демо: как будет работать подписка (учитель / родитель)."""
+    if free_access_enabled():
+        return redirect('/about#pricing')
     return render_template('demo.html')
 
 

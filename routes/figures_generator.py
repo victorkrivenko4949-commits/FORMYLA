@@ -22,6 +22,7 @@ from datetime import datetime
 from threading import Lock
 
 import requests
+from services.free_access import free_access_enabled
 from typing import Any
 from flask import (
     Blueprint,
@@ -214,7 +215,9 @@ def _rate_check() -> tuple[bool, int]:
             pass
         if uid is None:
             return True, 0
-        cutoff = datetime.utcnow() - timedelta(seconds=RATE_LIMIT_WINDOW)
+        # В бесплатном режиме оставляем только защиту от серии запросов.
+        window = min(60, RATE_LIMIT_WINDOW) if free_access_enabled() else RATE_LIMIT_WINDOW
+        cutoff = datetime.utcnow() - timedelta(seconds=window)
         count = FigureBuildJob.query.filter(
             FigureBuildJob.user_id == uid,
             FigureBuildJob.created_at >= cutoff,
@@ -225,11 +228,11 @@ def _rate_check() -> tuple[bool, int]:
                 FigureBuildJob.created_at >= cutoff,
             ).order_by(FigureBuildJob.created_at).first()
             if earliest and earliest.created_at:
-                retry_after = int(RATE_LIMIT_WINDOW - (
+                retry_after = int(window - (
                     datetime.utcnow() - earliest.created_at
                 ).total_seconds()) + 1
                 return False, max(retry_after, 1)
-            return False, int(RATE_LIMIT_WINDOW)
+            return False, int(window)
         return True, 0
     except Exception as e:
         logger.error("[figures_gen] rate check DB error: %s", e)
@@ -502,7 +505,7 @@ def _charge_credit(job_id: int) -> tuple[bool, str]:
 
     Двойной вызов не списывает дважды: CAS видит credit_charged уже = 1.
     """
-    if not FIGURE_CREDITS_ENFORCED:
+    if free_access_enabled() or not FIGURE_CREDITS_ENFORCED:
         logger.info(
             "[figures_gen] FIGURE_CREDITS_BYPASSED: job %d — списание отключено",
             job_id,
@@ -2742,7 +2745,7 @@ def start_build():
         }), 400
 
     # Check credits (пропускаем — генерация бесплатна по клику).
-    credits = _get_figure_credits(current_user)
+    credits = None if free_access_enabled() else _get_figure_credits(current_user)
 
     # Check API key
     api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
@@ -2795,7 +2798,7 @@ def start_build():
         job_priority = 0
         if getattr(current_user, 'email', '') == BATCH_SERVICE_EMAIL:
             job_priority = BATCH_PRIORITY
-        elif hasattr(current_user, 'has_active_subscription'):
+        elif not free_access_enabled() and hasattr(current_user, 'has_active_subscription'):
             try:
                 if current_user.has_active_subscription():
                     job_priority = 1
@@ -2894,7 +2897,7 @@ def job_status(job_id):
         }
         if job.status == "done":
             resp["svg"] = job.svg_path or ""
-            resp["credits_remaining"] = _get_figure_credits(current_user)
+            resp["credits_remaining"] = None if free_access_enabled() else _get_figure_credits(current_user)
             resp["figures_built"] = getattr(current_user, "figures_built", 0) or 0
             resp["has_aux"] = bool(job.has_aux)
             resp["aux_svg"] = job.aux_svg_path if job.has_aux else None
@@ -2903,7 +2906,7 @@ def job_status(job_id):
             resp["aux_fail_reason"] = job.aux_fail_reason
         elif job.status == "failed":
             resp["error"] = job.error or "Построение не удалось."
-            resp["credits"] = _get_figure_credits(current_user)
+            resp["credits"] = None if free_access_enabled() else _get_figure_credits(current_user)
             # error_code: первое слово из job.error, если оно похоже на код LLM_*.
             err = job.error or ""
             code = err.split(":", 1)[0].strip() if err else ""
@@ -2963,7 +2966,7 @@ def queue_status():
 
     # Determine priority level for this user
     user_priority = 0
-    if hasattr(current_user, 'has_active_subscription'):
+    if not free_access_enabled() and hasattr(current_user, 'has_active_subscription'):
         try:
             if current_user.has_active_subscription():
                 user_priority = 1

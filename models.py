@@ -356,7 +356,8 @@ class User(UserMixin, db.Model):
 
     def has_access(self):
         """True, если пробный день или Premium активны (см. resolve_access)."""
-        return self.is_trial_active() or self.has_active_subscription()
+        from services.free_access import free_access_for
+        return free_access_for(self) or self.is_trial_active() or self.has_active_subscription()
 
 
 class OAuthAccount(db.Model):

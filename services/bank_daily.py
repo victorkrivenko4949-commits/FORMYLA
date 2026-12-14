@@ -305,6 +305,7 @@ def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = 
         .order_by(BankIssue.id.asc())
         .all()
     )
+    previous = []
     if prior:
         task_ids = [int(p.task_id) for p in prior]
         tasks = (
@@ -314,22 +315,31 @@ def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = 
         )
         by_id = {t.id: t for t in tasks}
         ordered = [by_id[tid] for tid in task_ids if tid in by_id]
-        logger.info("build_daily_set: user=%d date=%s повторный вызов, отдаём %d задач",
-                    user_id, target_date, len(ordered))
-        return {
-            "items": ordered,
-            "plan_missing": False,
-            "bank_exhausted": False,
-            "bank_empty": bank_empty,
-            "week_number": week_number,
-            "subtopics": week_subtopics,
-        }
+        # Дополняем только урезанную выдачу по тому же плану. Ответы и
+        # номера старых задач не трогаем, пробники с практикой не смешиваем.
+        from services.free_access import free_access_enabled
+        if (free_access_enabled() and max_items is None
+                and len(ordered) == len(prior) < TASKS_PER_SUBTOPIC * len(week_subtopics)
+                and all(p.subtopic in week_subtopics for p in prior)):
+            previous = ordered
+        else:
+            return {
+                "items": ordered,
+                "plan_missing": False,
+                "bank_exhausted": False,
+                "bank_empty": bank_empty,
+                "week_number": week_number,
+                "subtopics": week_subtopics,
+            }
 
     bank_exhausted = False
     items: List[DailyTaskBank] = []
     for subtopic in week_subtopics:
+        missing = TASKS_PER_SUBTOPIC - sum(t.subtopic == subtopic for t in previous)
+        if missing <= 0:
+            continue
         level = user_level(user_id, subtopic)
-        tasks, exhausted = pick_tasks(user_id, subtopic, level, TASKS_PER_SUBTOPIC)
+        tasks, exhausted = pick_tasks(user_id, subtopic, level, missing)
         items.extend(tasks)
         if exhausted:
             bank_exhausted = True
@@ -360,7 +370,7 @@ def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = 
     db.session.commit()
 
     return {
-        "items": items,
+        "items": previous + items,
         "plan_missing": False,
         "bank_exhausted": bank_exhausted,
         "bank_empty": bank_empty,

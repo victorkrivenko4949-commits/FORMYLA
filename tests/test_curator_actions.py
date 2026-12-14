@@ -61,7 +61,7 @@ def test_guide_in_system_prompt(app):
     msgs = curator_chat._system_messages({'user_id': 1, 'admin_features': True})
     joined = '\n'.join(m['content'] for m in msgs)
     assert 'Справка FORMYLA' in joined
-    assert '500 ₽' in joined and '800 ₽' in joined      # тарифы из гайда
+    assert 'доступны бесплатно' in joined and '₽' not in joined
     assert 'иконку поддержки' in joined                  # куда отправлять
     assert 'set_days' in joined and 'raise_level' in joined
 

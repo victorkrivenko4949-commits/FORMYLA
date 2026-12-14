@@ -49,7 +49,8 @@ def _current_probnik_lesson(user_id: int) -> Optional[Dict[str, Any]]:
     """
     try:
         from services.pilot import is_pilot_user
-        if not is_pilot_user(user_id):
+        from services.free_access import free_access_for
+        if not free_access_for(user_id) and not is_pilot_user(user_id):
             return None
     except Exception:  # noqa: BLE001
         return None

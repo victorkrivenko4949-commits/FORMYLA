@@ -163,13 +163,11 @@ _ROUTER_SYSTEM_PROMPT_TEMPLATE = """Ты — диспетчер AI-помощн�
 
 ОГРАНИЧЕНИЯ для action=free:
    • Не выдумывай цены, фичи, обещания. Опирайся только на факты:
-     – Бесплатно: 1 задача дня в сутки и чат с куратором.
-     – Premium на 30 дней (полный доступ — задачи дня, 102 метода, ИИ-тьютор, куратор, каталог олимпиад): «Лёгкий» — 250 ₽ (1 занятие/нед), «Спокойный» — 500 ₽ (3 занятия/нед), «Работяга» — 800 ₽ (6 занятий/нед).
-     – Между тарифами можно переходить в любой момент на /subscribe: повышение — с доплатой только за оставшиеся дни, переход на более спокойный — бесплатно с сохранением даты окончания.
+     – Все учебные функции бесплатны. Подписка не нужна, автосписания отключены. Дни занятий можно менять на /schedule.
      – 7 ИИ-агентов: алгебра, геометрия, теория чисел, комбинаторика, движение, логика, стратегия.
      – База: задачи ВсОШ-9 прошлых лет, разобранные по 102 методам.
      – Поддержка — Telegram-бот по ссылке внизу /about.
-   • Допустимые URL: /, /about, /about#pricing, /about#unique, /about#support, /subscribe, /schedule,
+   • Допустимые URL: /, /about, /about#pricing, /about#unique, /about#support, /schedule,
      /daily, /probniks, /problems, /olympiads, /olympiads/courses, /olympiads/methods,
      /olympiad-prep, /profile, /section/algebra, /section/geometry,
      /leaderboard, /chat, /friends.
@@ -267,7 +265,7 @@ _REDIRECT_TUTOR_ANSWER = (
     "Я помогаю только по сайту FORMYLA.net."
 )
 _OFFTOPIC_ANSWER = (
-    "Я помощник по сайту FORMYLA.net: тарифы, разделы, как начать, как готовиться к олимпиадам. "
+    "Я помощник по сайту FORMYLA.net: разделы, как начать, как готовиться к олимпиадам. "
     "Если хотел другое — попробуй переформулировать вопрос про сам сервис."
 )
 _FALLBACK_ACTIONS = [
@@ -399,25 +397,16 @@ def build_site_context_for_llm() -> str:
         "",
         "Ключевые факты (не выдумывай другие):",
     ]
-    try:
-        from services.pilot import (
-            subscription_purchases_disabled,
-            SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
-        )
-        if subscription_purchases_disabled():
-            lines.append(f"  • ВАЖНО (актуальный статус оплаты): {SUBSCRIPTION_PURCHASES_DISABLED_NOTICE}")
-    except Exception:
-        pass
+    from services.pilot import purchase_notice, subscription_purchases_disabled
+    if subscription_purchases_disabled():
+        lines.append(f"  • Статус оплаты: {purchase_notice()}")
     lines += [
-        "  • Бесплатный доступ: 1 задача дня в сутки и чат с куратором.",
-        "  • Тарифы Premium на 30 дней (полный доступ ко всем разделам, задачам дня, 102 методам, ИИ-тьютору и каталогу): «Лёгкий» — 250 ₽ (1 занятие/нед, программа растянута в 3–6 раз), «Спокойный» — 500 ₽ (3 занятия/нед), «Работяга» — 800 ₽ (6 занятий/нед).",
-        "  • Переход между тарифами на /subscribe: на более интенсивный — с доплатой только за оставшиеся дни срока; на более спокойный — бесплатно с сохранением даты окончания.",
         "  • 7 ИИ-агентов: алгебра, геометрия, теория чисел, комбинаторика, движение, логика, стратегия.",
         "  • База: задачи ВсОШ-9 прошлых лет (муниципальный, региональный, заключительный этапы), разобраны по 102 методам.",
         "  • Поддержка — Telegram-бот, ссылка внизу /about.",
         "",
         "Реальные страницы (ссылайся только на существующие):",
-        "  /, /about, /about#pricing, /about#unique, /about#support, /subscribe, /schedule, /daily, /daily_tasks,",
+        "  /, /about, /about#pricing, /about#unique, /about#support, /schedule, /daily, /daily_tasks,",
         "  /prep/coach, /probniks, /problems, /olympiads, /olympiads/methods,",
         "  /olympiad-prep, /profile, /section/algebra, /section/geometry,",
         "  /leaderboard, /chat, /friends, /insights, /intake, /adaptive_test_simple.",

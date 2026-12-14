@@ -13,6 +13,7 @@ Key flows (CONFIRM_LINK_V1):
   (accepted-связь / accepted-участие в группе) и если ученик не скрыл прогресс.
 """
 from __future__ import annotations
+from services.free_access import free_access_enabled
 
 import json
 from datetime import date, datetime, timedelta
@@ -228,6 +229,8 @@ def _premium_brief(user_id: int):
     Возвращает {'plan': ..., 'expires_at': 'YYYY-MM-DD'} или None.
     Кэш-запросов нет — страниц с детьми/группами немного, запрос лёгкий.
     """
+    if free_access_enabled():
+        return None
     try:
         from services.seat_premium import seat_premium_enabled, sync_child_seat_premium
         if seat_premium_enabled():
@@ -429,7 +432,7 @@ def teacher_group_add_student(gid: int):
         SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
     )
     gate = seat_gate(current_user.id, 'teacher')
-    if gate['sub'] is None:
+    if gate['sub'] is None and not gate['can_add']:
         if subscription_purchases_disabled():
             flash(SUBSCRIPTION_PURCHASES_DISABLED_NOTICE, 'error')
             return redirect(url_for('parent_teacher.teacher_group_view', gid=gid))
@@ -635,8 +638,8 @@ def parent_dashboard():
         legacy_nick = getattr(current_user, 'child_email', None)
         return render_template(
             'parent/dashboard.html',
-            invite_code=invite_code if seat['sub'] else None,
-            invite_link=invite_link if seat['sub'] else None,
+            invite_code=invite_code if seat['sub'] or seat['can_add'] else None,
+            invite_link=invite_link if seat['sub'] or seat['can_add'] else None,
             children=[],
             pending_children=[
                 {'nickname': c.nickname, 'created_at': p.created_at}
@@ -661,8 +664,8 @@ def parent_dashboard():
 
     return render_template(
         'parent/dashboard.html',
-        invite_code=invite_code if (seat['sub'] or child_cards) else None,
-        invite_link=invite_link if (seat['sub'] or child_cards) else None,
+        invite_code=invite_code if (seat['sub'] or seat['can_add'] or child_cards) else None,
+        invite_link=invite_link if (seat['sub'] or seat['can_add'] or child_cards) else None,
         children=child_cards,
         pending_children=[
             {'nickname': c.nickname, 'created_at': p.created_at}
@@ -733,6 +736,8 @@ def _tariff_plans():
 @login_required
 def teacher_tariffs():
     _require_role('teacher')
+    if free_access_enabled():
+        return redirect('/teacher')
     from routes.seat_pay import SEAT_PLANS, seat_gate
     from services.pilot import (
         subscription_purchases_disabled,
@@ -757,6 +762,8 @@ def teacher_tariffs():
 @login_required
 def parent_tariffs():
     _require_role('parent')
+    if free_access_enabled():
+        return redirect('/parent')
     from routes.seat_pay import SEAT_PLANS, seat_gate
     from services.pilot import (
         subscription_purchases_disabled,
@@ -1202,6 +1209,8 @@ def _seat_block_reason(owner_id: int, role: str) -> str | None:
     """
     from routes.seat_pay import seat_gate
     gate = seat_gate(owner_id, role)
+    if gate['can_add']:
+        return None
     if gate['sub'] is None:
         if role == 'teacher':
             return ('У учителя пока нет активной подписки на группу — '
@@ -1461,7 +1470,7 @@ def parent_bind_child():
         SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
     )
     gate = seat_gate(current_user.id, 'parent')
-    if gate['sub'] is None:
+    if gate['sub'] is None and not gate['can_add']:
         if subscription_purchases_disabled():
             flash(SUBSCRIPTION_PURCHASES_DISABLED_NOTICE, 'error')
             return redirect(url_for('parent_teacher.parent_dashboard'))

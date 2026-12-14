@@ -161,6 +161,9 @@ def _pilot_variant(user_id: int) -> Optional[str]:
     Предпочитает уже начавшуюся подписку (started_at <= now) над будущим
     отложенным продлением, чтобы тариф не сбивался до даты начала продления.
     """
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        return 'free'
     try:
         rows = db.session.execute(text(
             "SELECT id, plan, started_at, expires_at FROM subscriptions "
@@ -199,7 +202,7 @@ def _chosen_days(user_id: int, variant: Optional[str]) -> Optional[List[int]]:
     Пн–Сб для intense, Пн/Ср/Пт для calm. Тариф неизвестен → None
     (все дни считаются днями занятий — прежнее поведение).
     """
-    if variant not in ('premium_intense', 'premium_calm', 'premium_light'):
+    if variant not in ('free', 'premium_intense', 'premium_calm', 'premium_light'):
         return None
     try:
         from services.schedule_days import days_for_plan
@@ -209,6 +212,8 @@ def _chosen_days(user_id: int, variant: Optional[str]) -> Optional[List[int]]:
     except Exception:
         pass
     # выбора ещё нет — дефолт тарифа
+    if variant == 'free':
+        return list(range(7))
     if variant == 'premium_intense':
         return [0, 1, 2, 3, 4, 5]
     if variant == 'premium_light':
@@ -381,6 +386,20 @@ def _premium_started_at(user_id: int):
     active/superseded, игнорируя будущие отложенные продления/бонусы, чтобы
     не получать отрицательный «день -19 из 7» (баг 15.11.2026).
     """
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        # Неделя диагностики начинается с первого занятия, а не с покупки.
+        # Без истории сегодня будет практика, а не внезапная замена задач методом.
+        from flask import has_request_context, request
+        # План запрашивает дату отдельно для каждой из семи карточек.
+        cache = request.environ.setdefault('formyla.lesson_start', {}) if has_request_context() else {}
+        if user_id in cache:
+            return cache[user_id]
+        first = db.session.execute(text(
+            f"SELECT MIN(assigned_date) FROM {TABLE_NAME} WHERE user_id = :uid"
+        ), {'uid': int(user_id)}).scalar()
+        cache[user_id] = _parse_dt(first) or datetime.utcnow()
+        return cache[user_id]
     try:
         rows = db.session.execute(text(
             "SELECT started_at FROM subscriptions "

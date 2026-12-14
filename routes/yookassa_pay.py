@@ -380,6 +380,9 @@ def save_config():
 def buy_diamond():
     if not is_diamond_buyer(current_user):
         abort(403)
+    from services.free_access import FREE_NOTICE, free_access_enabled
+    if free_access_enabled():
+        return jsonify(ok=False, code='free_access', error=FREE_NOTICE), 403
     _ensure_tables()
     cfg = get_yookassa_config()
     if not cfg["configured"]:

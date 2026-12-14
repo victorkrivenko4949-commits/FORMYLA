@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS, как в services/pilot.py). Дни недели �
 from __future__ import annotations
 
 import json
+from services.free_access import free_access_enabled
 import logging
 from datetime import datetime
 from typing import List, Optional
@@ -44,23 +45,23 @@ def required_days_count(plan: str) -> Optional[int]:
 def _ensure_table() -> None:
     """Ленивое создание таблицы (идемпотентно, безопасно при гонке)."""
     try:
+        from flask import current_app
         from models import db
         from sqlalchemy import text
-        db.session.execute(text(
-            f"CREATE TABLE IF NOT EXISTS {TABLE_NAME} ("
-            "  user_id INTEGER PRIMARY KEY,"
-            "  days TEXT NOT NULL,"
-            "  plan VARCHAR(40),"
-            # CURRENT_TIMESTAMP работает и в Postgres, и в SQLite
-            "  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"))
-        db.session.commit()
+        if current_app.extensions.get('schedule_days_ready'):
+            return
+        # Чтение расписания не должно фиксировать изменения текущего урока.
+        with db.engine.begin() as conn:
+            conn.execute(text(
+                f"CREATE TABLE IF NOT EXISTS {TABLE_NAME} ("
+                "  user_id INTEGER PRIMARY KEY,"
+                "  days TEXT NOT NULL,"
+                "  plan VARCHAR(40),"
+                "  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"))
+        current_app.extensions['schedule_days_ready'] = True
     except Exception as e:  # noqa: BLE001
         logger.warning('[schedule_days] ensure table failed: %r', e)
-        try:
-            from models import db
-            db.session.rollback()
-        except Exception:
-            pass
+        raise
 
 
 def _valid_days(days) -> Optional[List[int]]:
@@ -110,10 +111,11 @@ def save_user_days(user_id: int, days, plan: str = None) -> bool:
     странице и сможет повторить — гейт его не выпустит).
     """
     need = required_days_count(plan) if plan else None
-    if need is None:
+    flexible = plan == 'free' and free_access_enabled()
+    if not flexible and need is None:
         return False  # выбор дней только для пилотных тарифов
     vals = _valid_days(days)
-    if vals is None or len(vals) != need:
+    if vals is None or (not flexible and len(vals) != need):
         return False
     try:
         from models import db
@@ -149,6 +151,8 @@ def days_for_plan(user_id: int, plan: str) -> Optional[List[int]]:
     «Спокойный» — 3 дня, а стал «Работяга» — нужно 6), выбор считается
     устаревшим → None (гейт попросит выбрать заново).
     """
+    if plan == 'free' and free_access_enabled():
+        return get_user_days(user_id) or list(range(7))
     need = required_days_count(plan)
     if need is None:
         return None
