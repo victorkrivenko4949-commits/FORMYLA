@@ -14,6 +14,16 @@ bp = Blueprint("geoexact", __name__, url_prefix="/geometry/draw",
 # In-memory rate-limit для распознавания фото: ≤ 20 фото/час на пользователя.
 _PHOTO_RATE_LIMIT = {}
 
+# Vision-модели, которые отвечают HTTP 400 на параметр thinking: повторно его
+# не шлём. Объявление потерялось при слиянии 94c8509 (18.11.2026), и каждое
+# распознавание фото падало с NameError → HTML-страница 500 → у пользователя
+# «Ошибка сервера. Попробуйте позже.».
+_VISION_THINKING_UNSUPPORTED: set = set()
+
+# Общий бюджет распознавания фото, секунды. Цепочка движков без него могла
+# идти минутами, а nginx обрывает запрос раньше (504 без JSON).
+_PHOTO_BUDGET_SEC = 55.0
+
 
 # Промпт распознавания: полный текст условия, формулы в LaTeX.
 # В конвейер уходит эта версия, а пользователь видит её без LaTeX
@@ -66,6 +76,34 @@ def private(response):
         response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def _json_error(e):
+    """Ошибки раздела — всегда JSON с понятным текстом.
+
+    Общие обработчики приложения отдают HTML (JSON — только для /api/),
+    и draw.js показывал вместо причины безликое «Ошибка сервера».
+    """
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException) and (e.code or 500) < 500:
+        messages = {404: "Задание не найдено или уже удалено.",
+                    405: "Неподдерживаемый запрос.",
+                    413: "Слишком большой запрос."}
+        return jsonify(error=messages.get(e.code, e.description or "Некорректный запрос.")), e.code
+    import traceback
+    import uuid
+    err_id = uuid.uuid4().hex[:8]
+    original = getattr(e, "original_exception", None) or e
+    current_app.logger.error("[geoexact %s] %s %s: %s\n%s", err_id, request.method,
+                             request.path, type(original).__name__,
+                             "".join(traceback.format_exception(original)))
+    return jsonify(error="Ошибка сервера. Попробуйте ещё раз через минуту.",
+                   error_id=err_id), 500
+
+
+for _code in (400, 404, 405, 413, 500):
+    bp.register_error_handler(_code, _json_error)
+bp.register_error_handler(Exception, _json_error)
 
 
 @bp.get("/")
@@ -316,13 +354,26 @@ def recognize_photo():
 
     log = current_app.logger
     errors = []
+    try:
+        budget = float(os.environ.get("GEOEXACT_PHOTO_BUDGET_SEC") or _PHOTO_BUDGET_SEC)
+    except ValueError:
+        budget = _PHOTO_BUDGET_SEC
+    deadline = time.monotonic() + budget
+
+    def _left(read):
+        """Таймаут очередного движка в пределах общего бюджета; None — бюджет исчерпан."""
+        rest = deadline - time.monotonic()
+        if rest < 8:
+            return None
+        return (min(15, rest / 2), min(read, rest))
 
     # ── Шаг 1: DeepSeek vision (основной распознаватель) ────────────────
     if ds_key:
         model = os.getenv("DEEPSEEK_VISION_MODEL",
                           "deepseek-v4-flash-vision-exp").strip()
         text, err = _vision_request("https://api.deepseek.com/v1/chat/completions",
-                                    ds_key, model, mime, img_b64, thinking_off=True)
+                                    ds_key, model, mime, img_b64, thinking_off=True,
+                                    timeout=_left(60) or (5, 8))
         if text:
             return jsonify(text=text, engine="deepseek_vision")
         errors.append(f"deepseek {model}: {err}")
@@ -335,8 +386,12 @@ def recognize_photo():
         for model in env_models or ["google/gemini-3-flash-preview",
                                     "google/gemini-3.7-flash",
                                     "google/gemini-2.5-flash"]:
+            timeout = _left(50)
+            if timeout is None:
+                errors.append("время распознавания истекло")
+                break
             text, err = _vision_request("https://openrouter.ai/api/v1/chat/completions",
-                                        or_key, model, mime, img_b64, timeout=(15, 50))
+                                        or_key, model, mime, img_b64, timeout=timeout)
             if text:
                 return jsonify(text=text, engine="openrouter_gemini")
             errors.append(f"openrouter {model}: {err}")
@@ -349,8 +404,12 @@ def recognize_photo():
         base = (os.environ.get("GEMINI_API_BASE") or "https://api.odirouter.ai/v1").strip().rstrip("/")
         env_model = (os.environ.get("GEMINI_VISION_MODEL") or "").strip()
         for model in ([env_model] if env_model else ["gemini-3.8-flash", "gemini-3.7-flash"]):
+            timeout = _left(60)
+            if timeout is None:
+                errors.append("время распознавания истекло")
+                break
             text, err = _vision_request(f"{base}/chat/completions",
-                                        gm_key, model, mime, img_b64)
+                                        gm_key, model, mime, img_b64, timeout=timeout)
             if text:
                 return jsonify(text=text, engine="gemini_vision")
             errors.append(f"odirouter {model}: {err}")
