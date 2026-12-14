@@ -478,7 +478,8 @@ def method_detail(method_code):
         from flask_login import current_user
         if getattr(current_user, "is_authenticated", False):
             from services.pilot import is_pilot_user
-            if is_pilot_user(current_user.id):
+            from services.free_access import free_access_for
+            if free_access_for(current_user) or is_pilot_user(current_user.id):
                 # эффективный метод недели: существующий сет (источник задач)
                 # либо метод недели по плану
                 from method_week.catalog import method_for_week, week_set_method
@@ -545,4 +546,3 @@ def method_task(method_task_id):
     return render_template('olympiad/method_task.html', task=t,
                            has_aux=has_aux, aux_svg_path=aux_svg_path,
                            aux_reason=aux_reason)
-

@@ -11,10 +11,7 @@ def test_hourly_limit_11th_request(app, auth_client):
     from models import db, FigureBuildJob
     from datetime import datetime, timedelta
 
-    # Register the figures_gen blueprint to enable the /start route
-    from routes.figures_generator import figures_gen_bp
-    app.register_blueprint(figures_gen_bp)
-
+    # Обработчик /start уже зарегистрирован в общей фикстуре app.
     # Create 10 jobs that were created within the last hour
     for i in range(10):
         job = FigureBuildJob(

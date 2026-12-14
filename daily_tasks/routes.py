@@ -456,14 +456,15 @@ def get_daily_tasks():
     # ── SESSION_PLAN_V1: план 6 занятий и долги — на ЛЮБОМ варианте
     # дашборда (ранние возвраты ниже тоже рендерят этот шаблон).
     # Не-пилотам — {'active': False}, карточка не показывается.
-    _session_ctx = _session_plan_ctx(user_id)
+    _teacher = getattr(current_user, "role", "student") == "teacher"
+    _session_ctx = {"active": False} if _teacher else _session_plan_ctx(user_id)
 
     # День метода по плану 6 занятий (пилоты): срез-тест не требуется,
     # задачи дня не блокируем «Сначала — тест» (владелец, 26.10).
     _method_day = False
     try:
         from curator.session_plan import is_method_day as _ismd
-        _method_day = bool(_ismd(user_id))
+        _method_day = not _teacher and bool(_ismd(user_id))
     except Exception:
         logger.exception("is_method_day failed")
 
@@ -495,7 +496,7 @@ def get_daily_tasks():
 
     # ── TEACHER: задачи дня — практика учеников; учителю набор не выдаётся,
     # лимиты и цикл куратора для роли teacher не трогаем вообще. ──────────
-    if getattr(current_user, "role", "student") == "teacher":
+    if _teacher:
         data = {
             "status": "teacher",
             "daily_set_id": None,
@@ -663,6 +664,15 @@ def get_daily_tasks():
     # тест недоступен (не пилот, без активной Premium-подписки/пробного дня),
     # задачи дня тестом НЕ блокируем — выдаём задачи как обычно.
     _test_required = can_take_theme_test(current_user)
+    from services.free_access import free_access_enabled
+    if free_access_enabled() and (_test_required or _method_day):
+        # При переходе на новый план не прячем уже выданный набор за тестом.
+        from models import BankIssue
+        if (DailyTaskSet.query.filter_by(user_id=user_id, target_date=today)
+                .filter(DailyTaskSet.status.in_(('ready', 'partial'))).first()
+                or BankIssue.query.filter_by(user_id=user_id, issued_date=today).first()):
+            _test_required = False
+            _method_day = False
     cycle_info = {}
     blocked = False
     blocked_theme_title = None

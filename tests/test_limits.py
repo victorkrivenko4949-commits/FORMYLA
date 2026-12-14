@@ -245,6 +245,9 @@ def test_daily_tasks_limit_screen_and_reopen(lapp, monkeypatch):
     # исчерпали дневной лимит (3 задачи)
     day = limits.usage_date()
     limits.try_consume(u.id, 'free_tasks', 3, n=3, day=day)
+    # Имитируем исчерпанный резерв без возможности вернуть его.
+    # Иначе при отсутствии набора срабатывает восстановление выдачи.
+    monkeypatch.setattr(limits, 'refund', lambda *args, **kwargs: None)
     r2 = c.get('/daily_tasks/')
     txt2 = r2.get_data(as_text=True)
     assert r2.status_code == 402

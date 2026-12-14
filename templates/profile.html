@@ -394,7 +394,7 @@
     <!-- ── YOOKASSA_DIAMOND_V2: значок алмаза 💎 за 10 ₽ (только админам victor/lavrik) ── -->
     {% set diamond_admin_nicks = ['victor', 'victorkrivenko', 'lavrik'] %}
     {% set is_diamond_admin = current_user.is_authenticated and ((current_user.nickname or '')|lower in diamond_admin_nicks) %}
-    {% if is_diamond_admin %}
+    {% if is_diamond_admin and not free_access %}
     <div id="yookassa-card" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.92)); backdrop-filter: blur(12px); padding: 26px 30px; border-radius: var(--radius-lg); border: 1px solid rgba(56, 189, 248, 0.45); box-shadow: 0 10px 36px rgba(56, 189, 248, 0.15); margin-bottom: 30px;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
             <h2 style="color: #38bdf8; margin: 0; font-size: 1.45em; display: flex; align-items: center; gap: 10px;">
@@ -490,6 +490,15 @@
     {% endif %}
 
     <!-- ── Доступ ── -->
+    {% if free_access %}
+    {% if user_role not in ('teacher', 'parent') %}
+    <div class="theme-switch-card">
+        <h2>Расписание занятий</h2>
+        <p class="theme-switch-hint">Можно заниматься каждый день или выбрать удобные дни недели.</p>
+        <a href="/schedule" style="color:var(--text-main);text-decoration:underline;">Настроить расписание</a>
+    </div>
+    {% endif %}
+    {% else %}
     <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: 24px 30px; border-radius: var(--radius-lg); border: 1px solid rgba(56,189,248,0.3); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); margin-bottom: 30px; text-align: center;">
         <h3 style="color: var(--text-main); margin-bottom: 12px;">💳 Подписка и тарифы FORMYLA</h3>
         {% if subscription_purchases_disabled %}
@@ -510,6 +519,7 @@
         </a>
     </div>
     <!-- ── /Доступ ── -->
+    {% endif %}
 
     <!-- Оформление: светлая / тёмная тема -->
     <div class="theme-switch-card" id="themeSwitch">
@@ -991,4 +1001,3 @@ function cancelSubscription() {
 </script>
 <script src="{{ url_for('static', filename='js/streak_how.js') }}?v={{ asset_version }}"></script>
 {% endblock %}
-

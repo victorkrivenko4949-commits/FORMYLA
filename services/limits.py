@@ -102,7 +102,8 @@ def _disabled_env() -> bool:
 
 def limits_active(user, now: Optional[datetime] = None) -> bool:
     """Лимит действует: доступ free И эксперимент включил лимиты."""
-    if _disabled_env():
+    from services.free_access import free_access_enabled
+    if free_access_enabled() or _disabled_env():
         return False
     try:
         from services.access import resolve_access
@@ -236,6 +237,10 @@ def daily_context(user, now: Optional[datetime] = None) -> dict:
     """Единый контекст лимитов для get_daily_tasks и шаблонов."""
     active = limits_active(user, now=now)
     day = usage_date(now)
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        return dict(active=False, tasks_limit=None, ai_limit=None, tasks_remaining=None,
+                    ai_remaining=None, resets_at=None, usage_date=day, upgrade_url=None)
     tasks_limit = free_tasks_per_day()
     ai_limit = free_ai_per_day()
     uid = getattr(user, 'id', None) or 0

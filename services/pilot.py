@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import os
+from services.free_access import FREE_NOTICE, free_access_enabled, free_access_for
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -70,8 +71,14 @@ SUBSCRIPTION_PURCHASES_DISABLED_NOTICE = (
 )
 
 
+def purchase_notice() -> str:
+    return FREE_NOTICE if free_access_enabled() else SUBSCRIPTION_PURCHASES_DISABLED_NOTICE
+
+
 def subscription_purchases_disabled() -> bool:
     """True — покупка новых подписок и платных расширений отключена."""
+    if free_access_enabled():
+        return True
     raw = os.environ.get('SUBSCRIPTION_PURCHASES_DISABLED')
     if raw is None or not raw.strip():
         return True
@@ -170,7 +177,7 @@ def has_premium_access(user) -> bool:
 
     Безопасен для анонимов (None → False). Ошибки БД → False.
     """
-    if is_pilot_user(user):
+    if free_access_for(user) or is_pilot_user(user):
         return True
     uid = getattr(user, 'id', None) or user
     try:
@@ -215,7 +222,7 @@ def can_take_theme_test(user) -> bool:
     Бесплатным аккаунтам тест закрыт; задачи дня при этом тестом
     не блокируются (см. daily_tasks/routes.py, pick_daily_set).
     """
-    if is_pilot_user(user):
+    if free_access_for(user) or is_pilot_user(user):
         return True
     try:
         if user is None:
@@ -239,7 +246,7 @@ def ensure_pilot_subscriptions() -> bool:
     Атомарность: успешный commit → True; любая ошибка → rollback и False.
     Никогда не бросает исключение наружу (пилот не должен ронять старт).
     """
-    if not PILOT_ENABLED:
+    if free_access_enabled() or not PILOT_ENABLED:
         return False
     try:
         from models import db as _models_db
@@ -338,6 +345,8 @@ def pilot_session_today(user_id: int, now: Optional[datetime] = None) -> dict:
     session_label, plan) или {'enabled': False}.
     """
     out = {'enabled': False}
+    if free_access_enabled():
+        return out
     try:
         from services.subscription import get_subscription_service
         plan = get_subscription_service().get_user_plan(user_id)
@@ -503,6 +512,8 @@ def ensure_premium_launch_notice() -> bool:
     ограничение пилота «всё в двух аккаунтах».
     Никогда не бросает. Возвращает True, если заметка создана сейчас.
     """
+    if free_access_enabled():
+        return False
     try:
         from models import db
         from sqlalchemy import text

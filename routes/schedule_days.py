@@ -44,6 +44,9 @@ def _active_pilot_plan(user_id: int):
     Один SQL-запрос к subscriptions — как get_user_plan, но без
     загрузки лимитов: гейт и страница должны быть лёгкими.
     """
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        return 'free'
     try:
         from datetime import datetime
         from sqlalchemy import text
@@ -66,12 +69,12 @@ def _active_pilot_plan(user_id: int):
 def schedule_page():
     plan = _active_pilot_plan(current_user.id)
     need = required_days_count(plan)
-    if need is None:
+    if need is None and plan != 'free':
         # Нет активного пилотного тарифа — выбирать нечего
         return redirect('/daily_tasks')
 
     chosen = days_for_plan(current_user.id, plan)
-    if chosen:
+    if chosen and plan != 'free':
         # Дни уже выбраны под этот тариф — на страницу выбора не возвращаем
         return redirect('/daily_tasks')
 
@@ -84,6 +87,7 @@ def schedule_page():
         'schedule_days.html',
         plan=plan,
         plan_title=plan_titles.get(plan, plan),
+        chosen=chosen or [],
         need=need,
         weekdays=[{'i': i, 'label': WEEKDAY_LABELS[i],
                    'short': WEEKDAY_SHORT[i]} for i in range(7)],
@@ -94,7 +98,7 @@ def schedule_page():
 @login_required
 def schedule_save():
     plan = _active_pilot_plan(current_user.id)
-    if required_days_count(plan) is None:
+    if plan != 'free' and required_days_count(plan) is None:
         return jsonify({'ok': False,
                         'error': 'Активный пилотный тариф не найден'}), 400
 
@@ -106,6 +110,8 @@ def schedule_save():
 
     if save_user_days(current_user.id, days, plan):
         return jsonify({'ok': True, 'redirect': '/daily_tasks'})
+    if plan == 'free':
+        return jsonify(ok=False, error='Выберите от одного до семи разных дней недели.'), 400
 
     need = required_days_count(plan)
     day_word = 'день' if need == 1 else ('дня' if need in (2, 3, 4) else 'дней')

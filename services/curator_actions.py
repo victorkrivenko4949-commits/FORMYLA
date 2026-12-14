@@ -110,13 +110,15 @@ def set_days(user_id: int, days: Any) -> Dict[str, Any]:
         from services.schedule_days import required_days_count, save_user_days
         plan = _pilot_variant(user_id)
         need = required_days_count(plan) if plan else None
-        if need is None:
+        if plan != 'free' and need is None:
             return _fail('Дни занятий выбираются только на тарифах «Работяга», «Спокойный» и «Лёгкий».')
         try:
             vals = sorted({int(d) for d in (days or [])})
         except (TypeError, ValueError):
             vals = []
-        if len(vals) != need or any(d < 0 or d > 6 for d in vals):
+        if plan == 'free' and (not vals or any(d < 0 or d > 6 for d in vals)):
+            return _fail('Назови дни недели, в которые хочешь заниматься.')
+        if (plan != 'free' and len(vals) != need) or any(d < 0 or d > 6 for d in vals):
             return {'ok': False,
                     'message': f'ℹ️ На твоём тарифе нужно выбрать ровно {need} '
                                f'дн. занятий — назови их, и я поменяю.'}
@@ -354,7 +356,7 @@ def state_lines(user_id: int, grade: Optional[int]) -> List[str]:
         days = _chosen_days(user_id, plan) if plan else None
         if days:
             lines.append('- дни занятий: ' + ', '.join(WEEKDAYS_SHORT[d] for d in days)
-                         + f' (на тарифе нужно ровно {required_days_count(plan)})')
+                         + ('' if plan == 'free' else f' (на тарифе нужно ровно {required_days_count(plan)})'))
     except Exception:
         pass
     try:

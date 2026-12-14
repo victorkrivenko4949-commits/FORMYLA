@@ -67,7 +67,8 @@ def paywall_active(today: Optional[date] = None) -> bool:
     # ВКЛЮЧЁН по умолчанию (28.10.2026): бесплатные пользователи видят
     # закрытые разделы и лимит задач дня. PAYWALL_ENABLED=0 — аварийное
     # отключение без деплоя.
-    if not _env_bool('PAYWALL_ENABLED', True):
+    from services.free_access import free_access_enabled
+    if free_access_enabled() or not _env_bool('PAYWALL_ENABLED', True):
         return False
     start = os.environ.get('PAYWALL_START_DATE', '2026-10-01').strip()
     try:
@@ -92,6 +93,9 @@ def user_has_paid_access(user) -> bool:
     """
     if user is None or not getattr(user, 'is_authenticated', False):
         return False
+    from services.free_access import free_access_for
+    if free_access_for(user):
+        return True
     uid = getattr(user, 'id', None)
     email = (getattr(user, 'email', '') or '').strip().lower()
     admin_emails = {e.strip().lower() for e in os.environ.get('ADMIN_EMAILS', '').split(',') if e.strip()}

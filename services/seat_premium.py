@@ -45,6 +45,9 @@ _last_check: dict = {}
 
 
 def seat_premium_enabled() -> bool:
+    from services.free_access import free_access_enabled
+    if free_access_enabled():
+        return False
     return os.environ.get('SEAT_PREMIUM_ENABLED', '1').strip().lower() \
         in ('1', 'true', 'yes', 'on')
 
@@ -112,6 +115,8 @@ def sync_child_seat_premium(child_id: int) -> str:
     Возвращает: 'activated' | 'extended' | 'ok' | 'own' | 'revoked' |
     'none' | 'error'. Никогда не бросает.
     """
+    if not seat_premium_enabled():
+        return 'none'
     now = datetime.utcnow()
     try:
         owners = _eligible_owners(child_id, now)
@@ -203,6 +208,8 @@ def sync_all_seat_premiums() -> int:
     не заходившие после привязки, сразу получили seat-Premium в БД.
     Никогда не бросает.
     """
+    if not seat_premium_enabled():
+        return 0
     now = datetime.utcnow()
     ids = set()
     queries = (

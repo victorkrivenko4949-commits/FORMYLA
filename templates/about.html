@@ -339,6 +339,8 @@
 }
 .plans-foot p{color:var(--muted);font-size:var(--text-sm);max-width:62ch;margin:0}
 .plans-foot p strong{color:var(--ink)}
+#freeAccess{background:var(--bg-raise)}
+#freeAccess p+p{margin-top:var(--s3)}
 @media (max-width:980px){
   .plans-grid{grid-template-columns:1fr 1fr}
   .plan-cell{border-top:1px solid var(--hair)}
@@ -785,8 +787,23 @@
   <section class="section" id="pricing">
     <div class="section__head reveal">
       <span class="section__no">§ 08</span>
-      <h2 class="section__title">Тарифы</h2>
+      <h2 class="section__title">{% if free_access %}FORMYLA.net полностью бесплатна{% else %}Тарифы{% endif %}</h2>
     </div>
+    {% if free_access %}
+    <div class="plans-foot reveal" id="freeAccess">
+      <div>
+      <p>Решайте задачи, проходите тесты и пробники, разбирайте решения с ИИ-тьютором. Все учебные инструменты доступны сразу, без подписки и пробного периода.</p>
+      <p>Родители и учителя могут добавлять детей и учеников без ограничения по числу мест.</p>
+      </div>
+      {% if current_user.role == 'parent' %}
+      <a class="a2btn a2btn--primary" href="/parent">Открыть кабинет родителя</a>
+      {% elif current_user.role == 'teacher' %}
+      <a class="a2btn a2btn--primary" href="/teacher">Открыть кабинет учителя</a>
+      {% else %}
+      <a class="a2btn a2btn--primary" href="/daily_tasks">Открыть задачи дня</a>
+      {% endif %}
+    </div>
+    {% else %}
     {% if subscription_purchases_disabled %}
     <div class="reveal" id="aboutFreeTransitionBanner" style="margin-bottom:24px;padding:18px 22px;border-radius:14px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(56,189,248,0.12));border:1px solid rgba(52,211,153,0.45);color:#ecfdf5;line-height:1.55;">
       <div style="font-weight:700;font-size:1.05em;margin-bottom:4px;">{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}</div>
@@ -823,6 +840,7 @@
       <p><strong>Переход между тарифами в любой момент:</strong> можно перейти на более интенсивный тариф с доплатой только за оставшиеся дни срока или переключиться на более спокойный бесплатно с сохранением даты окончания.</p>
       <a class="a2btn a2btn--primary" href="/subscribe">{% if subscription_purchases_disabled %}Подробнее о переходе →{% else %}Выбрать тариф →{% endif %}</a>
     </div>
+    {% endif %}
   </section>
 
   <!-- ═══════════ 09 · FAQ ═══════════ -->
@@ -870,7 +888,11 @@
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Сколько стоит FORMYLA.net? <span class="pm">+</span></button>
+        {% if free_access %}
+        <div class="faq__a"><div><p>Нисколько. Платить за занятия не нужно. Если вы оформляли подписку раньше, новых списаний не будет. Прогресс сохранится.</p></div></div>
+        {% else %}
         <div class="faq__a"><div><p>{% if subscription_purchases_disabled %}<strong>{{ free_transition_title or 'Через месяц FORMYLA.net станет полностью бесплатной' }}.</strong> {{ free_transition_notice or 'Покупка подписок отключена: через месяц весь функционал FORMYLA.net станет бесплатным. Действующие подписки продолжают работать до конца оплаченного срока.' }} Ранее действовали {% else %}Есть {% endif %}бесплатный доступ (1 задача в день и чат с куратором) и три тарифа Premium на 30 дней: «Лёгкий» — 250 ₽ (1 занятие в неделю, обучение растягивается в 3–6 раз), «Спокойный» — 500 ₽ (3 занятия в неделю) и «Работяга» — 800 ₽ (6 занятий в неделю). Между тарифами можно переходить в любой момент: повышение — с доплатой только за оставшиеся дни, переход на более спокойный — бесплатно с сохранением срока. Все детали — на странице <a href="/subscribe" style="color:var(--gold);text-decoration:underline;">«Подписка»</a>.</p></div></div>
+        {% endif %}
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Есть ли мобильное приложение? <span class="pm">+</span></button>

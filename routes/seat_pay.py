@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from services.free_access import free_access_enabled
 import uuid
 from datetime import datetime, timedelta
 
@@ -228,6 +229,9 @@ def seats_used(user_id: int, role: str) -> int:
 
 def seat_gate(user_id: int, role: str) -> dict:
     """Всё для шаблонов и маршрутов: подписка + лимит мест."""
+    if free_access_enabled():
+        return {'sub': None, 'used': seats_used(user_id, role), 'seats': None,
+                'unlimited': True, 'can_add': True}
     sub = active_seat_sub(user_id)
     used = seats_used(user_id, role)
     return {
@@ -323,6 +327,8 @@ def checkout():
     role = getattr(current_user, 'role', 'student') or 'student'
     if role not in ('teacher', 'parent'):
         abort(404)
+    if free_access_enabled():
+        return redirect('/' + role)
     gate = seat_gate(current_user.id, role)
     cur_seats = gate['sub']['seats'] if gate['sub'] else 0
     if gate['sub'] or gate['used']:
@@ -380,13 +386,13 @@ def checkout():
 def create_payment():
     from services.pilot import (
         subscription_purchases_disabled,
-        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        purchase_notice,
     )
     if subscription_purchases_disabled():
         return jsonify({
             'ok': False,
             'code': 'purchases_disabled',
-            'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+            'error': purchase_notice(),
         }), 403
 
     data = request.get_json(silent=True) or {}

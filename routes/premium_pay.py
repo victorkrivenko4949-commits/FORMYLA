@@ -33,6 +33,7 @@ PREMIUM_GIFT_V1 (01.11.2026): покупка Premium РОДИТЕЛЕМ или �
 import json
 import logging
 import os
+from services.free_access import FREE_NOTICE, free_access_enabled
 import uuid
 from datetime import datetime
 
@@ -501,6 +502,8 @@ def activate_premium_for_payment(user_id: int, plan: str,
 @premium_pay_bp.route('/payments/premium/checkout', methods=['GET'])
 @login_required
 def checkout():
+    if free_access_enabled():
+        return redirect('/about#pricing')
     # TARIFFS_SECTIONS_V1 (07.11.2026): родитель и учитель покупают Premium
     # только подарочно для ученика (for_user). Без for_user — редирект на
     # их собственный раздел тарифов.
@@ -628,13 +631,13 @@ def checkout():
 def create_payment():
     from services.pilot import (
         subscription_purchases_disabled,
-        SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+        purchase_notice,
     )
     if subscription_purchases_disabled():
         return jsonify({
             'ok': False,
             'code': 'purchases_disabled',
-            'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+            'error': purchase_notice(),
         }), 403
 
     data = request.get_json(silent=True) or {}
@@ -947,6 +950,8 @@ def switch_plan():
     M3: защищено CSRF-токеном.
     H4: доступно только самому владельцу подписки (нельзя понизить чужой тариф).
     """
+    if free_access_enabled():
+        return jsonify(ok=False, code='free_access', error=FREE_NOTICE), 403
     if not _switch_csrf_ok():
         return jsonify({'ok': False, 'error': 'Обновите страницу и попробуйте ещё раз.'}), 403
 
@@ -1144,13 +1149,13 @@ def toggle_auto_renew():
     if new_state:
         from services.pilot import (
             subscription_purchases_disabled,
-            SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+            purchase_notice,
         )
         if subscription_purchases_disabled():
             return jsonify({
                 'ok': False,
                 'code': 'purchases_disabled',
-                'error': SUBSCRIPTION_PURCHASES_DISABLED_NOTICE,
+                'error': purchase_notice(),
             }), 403
     if new_state and not ar.get('payment_method_id'):
         return jsonify({'error': 'Некуда списывать: сохраните способ оплаты при оплате тарифа.'}), 400

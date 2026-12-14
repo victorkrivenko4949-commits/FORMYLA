@@ -185,6 +185,9 @@ def install(app):
         return same_origin(request.headers.get('Origin') or request.headers.get('Referer'), request.host_url)
 
     def email_page():
+        from services.free_access import free_access_enabled
+        if free_access_enabled():
+            return redirect('/about#pricing')
         if not is_test_user(current_user):
             abort(403)
         plan = request.values.get('plan', 'premium_intense')
@@ -232,6 +235,9 @@ def install(app):
 
     @app.before_request
     def payment_test_hook():
+        from services.free_access import free_access_enabled
+        if free_access_enabled():
+            return None
         if request.endpoint == 'login' and request.method == 'POST' and os.environ.get('PAYMENT_TEST_LOGIN_DISABLED') != '1':
             value = (request.form.get('email') or '').strip()
             if value and '@' not in value and len(value) <= 128:

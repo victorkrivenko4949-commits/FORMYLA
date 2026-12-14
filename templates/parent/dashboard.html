@@ -222,7 +222,7 @@
             <a href="/demo" class="qa-btn primary">➕ Добавить ребёнка</a>
             {% endif %}
             {% endif %}
-            <a href="/tariffs/parent" class="qa-btn">Тарифы</a>
+            {% if not free_access %}<a href="/tariffs/parent" class="qa-btn">Тарифы</a>{% endif %}
             <a href="#support" class="qa-btn support">💬 Поддержка</a>
         </div>
     </div>
@@ -395,7 +395,7 @@
         <div class="card add-anchor" id="add-child">
             <h2>Добавить ещё ребёнка</h2>
             <p style="color: var(--muted); margin-bottom: 16px;">
-                Мест по подписке: {{ seat.seats }}, занято {{ seat.used }}.
+                {% if not seat.unlimited %}Мест по подписке: {{ seat.seats }}, занято {{ seat.used }}.{% endif %}
                 Укажите никнейм — ребёнок подтвердит привязку сам.
             </p>
             <form method="POST" action="/parent/bind-child">

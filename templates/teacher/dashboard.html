@@ -229,11 +229,12 @@
         <h1>👨‍🏫 Мои ученики</h1>
         <div class="quick-actions">
             <a href="#create-group" class="qa-btn primary">➕ Создать группу</a>
-            <a href="/tariffs/teacher" class="qa-btn">Тарифы</a>
+            {% if not free_access %}<a href="/tariffs/teacher" class="qa-btn">Тарифы</a>{% endif %}
             <a href="#support" class="qa-btn support">💬 Поддержка</a>
         </div>
     </div>
 
+    {% if not free_access %}
     {% if seat and seat.sub %}
     <div class="add-cta-card" style="border-style: solid; border-color: rgba(34,197,94,0.4);">
         <div>
@@ -270,6 +271,7 @@
     </div>
     {% endif %}
 
+    {% endif %}
     <div class="how-card">
         <div class="step-row"><span class="step">1</span><span class="step-text">Создайте <b>группу</b> и отправьте ученикам код приглашения — они вступят сами.</span></div>
         <div class="step-row"><span class="step">2</span><span class="step-text">Или <b>добавьте ученика по никнейму</b> внутри группы — ученику придёт уведомление, и он должен <b>подтвердить</b> приглашение.</span></div>
@@ -310,10 +312,16 @@
     {% else %}
         <div class="empty-state">
             <div class="empty-title">У вас пока нет учеников</div>
+            {% if free_access %}
+            Создайте группу и пригласите учеников по коду или никнейму.
+            <br>
+            <a href="#create-group" class="btn-add-students">Создать группу</a>
+            {% else %}
             Создайте группу и подключите первых учеников — как это работает,
             покажем на отдельной странице.
             <br>
             <a href="/demo" class="btn-add-students">Добавить учеников →</a>
+            {% endif %}
         </div>
     {% endif %}
 

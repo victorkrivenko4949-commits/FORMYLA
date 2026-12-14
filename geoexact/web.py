@@ -40,10 +40,12 @@ def init_app(app):
     # автоматически при первом старте (create_all идемпотентен),
     # иначе любой запрос падает с 500 если забыть manage init-db.
     init_db(engine)
+    from services.free_access import free_access_enabled
+    free = free_access_enabled()
     app.extensions["geoexact"] = Queue(
         engine,
-        per_hour=os.environ.get("GEOEXACT_PER_HOUR", "0"),
-        per_day=os.environ.get("GEOEXACT_PER_DAY", "0"),
+        per_hour=0 if free else os.environ.get("GEOEXACT_PER_HOUR", "0"),
+        per_day=0 if free else os.environ.get("GEOEXACT_PER_DAY", "0"),
         daily_usd=os.environ.get("GEOEXACT_DAILY_USD", "0"),
         queue_size=os.environ.get("GEOEXACT_QUEUE_SIZE", "8"),
     )

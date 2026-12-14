@@ -183,8 +183,12 @@
       <h1>Выберите дни занятий</h1>
     </div>
     <div class="sd-plan">
+      {% if plan == 'free' %}
+      Отметьте любые дни занятий. Расписание можно менять в любое время.
+      {% else %}
       Ваш тариф — <b>{{ plan_title }}</b>: {{ need }} {{ 'день' if need == 1 else ('дня' if need in (2, 3, 4) else 'дней') }} в неделю.
       {% if need == 1 %}Отметьте подходящий день — программа будет идти в спокойном темпе раз в неделю.{% else %}Отметьте подходящие дни — расписание занятий подстроится под них.{% endif %}
+      {% endif %}
     </div>
 
     <div class="sd-error" id="sdError"></div>
@@ -199,21 +203,23 @@
       {% endfor %}
     </div>
 
-    <div class="sd-counter" id="sdCounter">Выбрано <b>0</b> из {{ need }}</div>
+    <div class="sd-counter" id="sdCounter">Выбрано <b>0</b> из {{ need or 7 }}</div>
 
     <button class="sd-btn" id="sdSave" disabled>
       Сохранить и начать заниматься
     </button>
 
     <div class="sd-note">
-      Выбор можно будет поменять позже, а пока — выберите дни, чтобы продолжить.
+      {% if plan == 'free' %}<a href="/daily_tasks">Вернуться без изменений</a>
+      {% else %}Выбор можно будет поменять позже, а пока — выберите дни, чтобы продолжить.{% endif %}
     </div>
   </div>
 </div>
 
 <script>
 (function () {
-  var NEED = {{ need }};
+  var NEED = {{ need | tojson }};
+  var chosen = {{ chosen | default([]) | tojson }};
   var days = document.querySelectorAll('.sd-day');
   var counter = document.getElementById('sdCounter');
   var counterB = counter.querySelector('b');
@@ -222,10 +228,14 @@
   var selected = new Set();
   var saving = false;
 
+  function valid() {
+    return NEED === null ? selected.size > 0 : selected.size === NEED;
+  }
+
   function update() {
     counterB.textContent = selected.size;
-    counter.classList.toggle('done', selected.size === NEED);
-    saveBtn.disabled = selected.size !== NEED;
+    counter.classList.toggle('done', valid());
+    saveBtn.disabled = !valid();
     errBox.style.display = 'none';
   }
 
@@ -251,6 +261,7 @@
   }
 
   days.forEach(function (el) {
+    if (chosen.includes(Number(el.dataset.day))) toggle(el);
     el.addEventListener('click', function () { toggle(el); });
     el.addEventListener('keydown', function (e) {
       if (e.key === ' ' || e.key === 'Enter') {
@@ -261,7 +272,7 @@
   });
 
   saveBtn.addEventListener('click', function () {
-    if (saving || selected.size !== NEED) return;
+    if (saving || !valid()) return;
     saving = true;
     saveBtn.disabled = true;
     saveBtn.textContent = 'Сохраняем…';
@@ -279,7 +290,7 @@
           errBox.style.display = 'block';
           saving = false;
           saveBtn.textContent = 'Сохранить и начать заниматься';
-          saveBtn.disabled = selected.size !== NEED;
+          saveBtn.disabled = !valid();
         }
       })
       .catch(function () {
@@ -287,7 +298,7 @@
         errBox.style.display = 'block';
         saving = false;
         saveBtn.textContent = 'Сохранить и начать заниматься';
-        saveBtn.disabled = selected.size !== NEED;
+        saveBtn.disabled = !valid();
       });
   });
 })();

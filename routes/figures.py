@@ -14,10 +14,13 @@ from __future__ import annotations
 
 import logging
 
+from services.free_access import FREE_NOTICE, free_access_enabled
+
 from flask import (
     Blueprint,
     Response,
     jsonify,
+    redirect,
     render_template,
     request,
 )
@@ -71,7 +74,8 @@ def _credit_balance_response(user) -> dict:
     if user is None or not getattr(user, "is_authenticated", False):
         return {"credits": 0, "authenticated": False}
     return {
-        "credits": _get_figure_credits(user),
+        "credits": None if free_access_enabled() else _get_figure_credits(user),
+        "unlimited": free_access_enabled(),
         "authenticated": True,
         "figures_built": getattr(user, "figures_built", 0) or 0,
     }
@@ -95,6 +99,8 @@ def figures_page():
 @figures_bp.route("/pricing", methods=["GET"])
 def pricing_page():
     """Figure credit packages page."""
+    if free_access_enabled():
+        return redirect("/geometry/draw/")
     balance = _credit_balance_response(current_user)
     return render_template(
         "pricing.html",
@@ -106,6 +112,8 @@ def pricing_page():
 @figures_bp.route("/payment-stub", methods=["GET"])
 def payment_stub_page():
     """Payment stub — payment coming soon."""
+    if free_access_enabled():
+        return redirect("/geometry/draw/")
     package_id = request.args.get("package", "p10")
     pkg = next((p for p in FIGURE_PACKAGES if p["id"] == package_id), FIGURE_PACKAGES[0])
     return render_template("payment_stub.html", package=pkg)
@@ -155,6 +163,8 @@ def api_figures_purchase():
     Тело: {package: 'p10'|'p30'|'p100'}.
     Начисляет кредиты пользователю и пишет запись в журнал транзакций.
     """
+    if free_access_enabled():
+        return jsonify(ok=False, code="free_access", error=FREE_NOTICE), 403
     data = request.get_json(silent=True) or {}
     package_id = (data.get("package") or "p30").strip()
     pkg = next((p for p in FIGURE_PACKAGES if p["id"] == package_id), None)
@@ -197,6 +207,8 @@ def api_figures_purchase():
 @figures_bp.route("/api/figures/subscribe-email", methods=["POST"])
 def api_subscribe_email():
     """Save email from payment stub 'notify me when ready' form."""
+    if free_access_enabled():
+        return jsonify(ok=False, code="free_access", error=FREE_NOTICE), 403
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip()
     if not email or "@" not in email or len(email) > 200:
@@ -384,7 +396,8 @@ def fig_recognize_photo():
             uid = None
         if uid is None:
             return jsonify({"error": "Требуется авторизация."}), 401
-        hour_bucket = datetime.utcnow().strftime("%Y-%m-%dT%H")
+        burst_only = free_access_enabled()
+        hour_bucket = datetime.utcnow().strftime("%Y-%m-%dT%H:%M" if burst_only else "%Y-%m-%dT%H")
         row = PhotoRecognizeRequest.query.filter_by(
             user_id=uid, hour_bucket=hour_bucket,
         ).first()
@@ -396,7 +409,8 @@ def fig_recognize_photo():
         if row.count >= 10:
             db.session.rollback()
             return jsonify({
-                "error": "Превышен лимит распознавания фото: не более 10 запросов в час.",
+                "error": ("Слишком много запросов подряд. Повторите через минуту."
+                          if burst_only else "Превышен лимит распознавания фото: не более 10 запросов в час."),
             }), 429
         row.count += 1
         db.session.commit()

@@ -485,5 +485,4 @@ def test_site_concierge_context_mentions_disabled_purchases(monkeypatch):
     ctx = build_site_context_for_llm()
     assert 'Покупка подписок отключена' in ctx
     assert 'через месяц' in ctx
-    assert 'Лёгкий' in ctx
-    assert '250 ₽' in ctx
+    assert '250 ₽' not in ctx

@@ -525,8 +525,8 @@ let _tutorLoading = false; // true while AI is thinking (3 dots)
 // (Функция «Проверить решение» временно отключена)
 
 // LIMIT: ограничение числа сообщений в чате тьютора.
-const TUTOR_MESSAGE_LIMIT = 8;
-const TUTOR_WARN_START = 5;   // предупреждаем, начиная с 5-го сообщения
+const TUTOR_MESSAGE_LIMIT = {{ 'Infinity' if free_access else '8' }};
+const TUTOR_WARN_START = {{ 'Infinity' if free_access else '5' }};
 let _tutorUserMsgCount = 0;   // сколько сообщений пользователь уже отправил
 
 function _tutorRemaining() {

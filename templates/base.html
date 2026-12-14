@@ -232,11 +232,11 @@
             {% set parent_only = current_user.is_authenticated and current_user.role == 'parent' %}
             {% if current_user.is_authenticated and current_user.role == 'teacher' %}
             <a href="/teacher" class="nav-item">👨‍🏫 Мои ученики</a>
-            <a href="/tariffs/teacher" class="nav-item">💳 Тарифы</a>
+            {% if not free_access %}<a href="/tariffs/teacher" class="nav-item">💳 Тарифы</a>{% endif %}
             {% endif %}
             {% if parent_only %}
             <a href="/parent" class="nav-item">👨‍👩‍👧 Мои гении (дети)</a>
-            <a href="/tariffs/parent" class="nav-item">💳 Тарифы</a>
+            {% if not free_access %}<a href="/tariffs/parent" class="nav-item">💳 Тарифы</a>{% endif %}
             {% endif %}
 
             {% if not parent_only %}
@@ -373,10 +373,12 @@
                 <span class="drawer-link-icon">👨‍🏫</span>
                 Мои ученики
             </a>
+            {% if not free_access %}
             <a href="/tariffs/teacher" class="drawer-link">
                 <span class="drawer-link-icon">💳</span>
                 Тарифы
             </a>
+            {% endif %}
             <div class="drawer-divider"></div>
             {% endif %}
             {% if parent_only %}
@@ -384,10 +386,12 @@
                 <span class="drawer-link-icon">👨‍👩‍👧</span>
                 Мои гении (дети)
             </a>
+            {% if not free_access %}
             <a href="/tariffs/parent" class="drawer-link">
                 <span class="drawer-link-icon">💳</span>
                 Тарифы
             </a>
+            {% endif %}
             <div class="drawer-divider"></div>
             {% endif %}
             {% if not parent_only %}
@@ -427,7 +431,7 @@
 
         <!-- Footer: auth actions -->
         <div class="drawer-footer">
-            {% if current_user.is_authenticated and not current_user.is_guest and not parent_only %}
+            {% if current_user.is_authenticated and not current_user.is_guest and not parent_only and not free_access %}
             <a href="{{ url_for('subscribe_page') }}" class="drawer-link">
                 <span class="drawer-link-icon">💳</span>
                 Тарифы и платные услуги
@@ -769,7 +773,7 @@
     <!-- Dropdown навигация -->
     <script src="{{ url_for('static', filename='js/nav.js') }}?v={{ asset_version }}"></script>
     <!-- Paywall модалка (должна быть до api.js) -->
-    <script src="{{ url_for('static', filename='js/paywall.js') }}?v={{ asset_version }}"></script>
+    {% if not free_access %}<script src="{{ url_for('static', filename='js/paywall.js') }}?v={{ asset_version }}"></script>{% endif %}
     <!-- API wrapper с автоматическим перехватом 403 -->
     <script src="{{ url_for('static', filename='js/api.js') }}?v={{ asset_version }}"></script>
     <script src="{{ url_for('static', filename='js/profile_sync.js') }}?v={{ asset_version }}"></script>
@@ -1040,7 +1044,7 @@
         {# TG_TRIAL_WEEK: «Неделя Premium за подписку на ТГ» — полоска + окно ВСЕМ ученикам
            (у кого уже Premium — +7 дней к сроку). Скрыто тем, кто неделю уже получил,
            родителям/учителям и без бота. ?tg_week=preview — предпросмотр для админа. #}
-        {% include 'partials/tg_trial_week.html' %}
+        {% if not free_access %}{% include 'partials/tg_trial_week.html' %}{% endif %}
     {% endif %}
     <div style="text-align:center;padding:12px 0;font-size:11px;color:var(--muted);">build {{ build_commit_short }}</div>
 </body>
