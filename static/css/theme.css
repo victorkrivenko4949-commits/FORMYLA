@@ -2,7 +2,7 @@
    FORMYLA — темы оформления.
 
    Светлая тема — основная (по умолчанию). Тёмная включается вручную:
-   в профиле или через предложение «Тёмная тема» (1-й, 6-й, 11-й заход).
+   в профиле или в настройках.
 
    Файл подключается последним, чтобы перекрывать style.css и
    css/formyla_dark.css. Все правила светлой темы ограничены
@@ -525,150 +525,6 @@ html[data-theme="light"] .progress-modal-header {
     border-bottom-color: var(--theme-border-soft);
 }
 
-/* ── 10. Предложение тёмной темы (модалка theme.js) ───────────────────── */
-
-.theme-offer-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 100000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(7, 12, 24, .55);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity .2s ease, visibility .2s ease;
-}
-.theme-offer-overlay.is-open {
-    opacity: 1;
-    visibility: visible;
-}
-
-.theme-offer {
-    width: 100%;
-    max-width: 420px;
-    background: var(--theme-surface, #fff);
-    color: var(--theme-text, #0f172a);
-    border: 1px solid var(--theme-border, #d7e0ee);
-    border-radius: 20px;
-    padding: 26px 24px 20px;
-    box-shadow: 0 24px 64px rgba(15, 23, 42, .28);
-    transform: translateY(10px) scale(.98);
-    transition: transform .22s ease;
-    font-family: 'Satoshi', system-ui, -apple-system, sans-serif;
-}
-.theme-offer-overlay.is-open .theme-offer {
-    transform: translateY(0) scale(1);
-}
-
-.theme-offer__icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    margin-bottom: 14px;
-    background: linear-gradient(135deg, rgba(109, 74, 255, .16), rgba(14, 143, 216, .16));
-}
-
-.theme-offer__title {
-    margin: 0 0 8px;
-    font-size: 21px;
-    font-weight: 800;
-    line-height: 1.25;
-}
-
-.theme-offer__text {
-    margin: 0 0 18px;
-    font-size: 14.5px;
-    line-height: 1.5;
-    color: var(--theme-muted, #5a6b85);
-}
-
-.theme-offer__preview {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 18px;
-}
-.theme-offer__swatch {
-    flex: 1;
-    border-radius: 12px;
-    padding: 10px 12px;
-    font-size: 12px;
-    font-weight: 700;
-    border: 1px solid var(--theme-border-soft, #e4eaf4);
-}
-.theme-offer__swatch--light {
-    background: #ffffff;
-    color: #0f172a;
-}
-.theme-offer__swatch--dark {
-    background: #0e1830;
-    color: #e6ebf7;
-    border-color: #1c2b4f;
-}
-
-.theme-offer__actions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-.theme-offer__btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    padding: 12px 18px;
-    border-radius: 12px;
-    border: none;
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
-}
-.theme-offer__btn:active {
-    transform: translateY(1px);
-}
-.theme-offer__btn--primary {
-    background: linear-gradient(135deg, #1c2b4f, #0b1220);
-    color: #ffffff;
-    box-shadow: 0 8px 20px rgba(15, 23, 42, .22);
-}
-.theme-offer__btn--primary:hover {
-    box-shadow: 0 10px 26px rgba(15, 23, 42, .28);
-}
-.theme-offer__btn--ghost {
-    background: transparent;
-    color: var(--theme-muted, #5a6b85);
-    border: 1px solid var(--theme-border-soft, #e4eaf4);
-}
-.theme-offer__btn--ghost:hover {
-    background: rgba(15, 23, 42, .04);
-}
-.theme-offer__btn--link {
-    background: transparent;
-    color: var(--theme-muted, #5a6b85);
-    font-weight: 600;
-    font-size: 13px;
-    padding: 6px;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
-
-@media (max-width: 420px) {
-    .theme-offer {
-        padding: 22px 18px 16px;
-    }
-    .theme-offer__title {
-        font-size: 19px;
-    }
 }
 
 /* ── 11. Переключатель темы в профиле ─────────────────────────────────── */
@@ -764,20 +620,148 @@ html[data-theme="dark"] .theme-switch__btn[aria-pressed="true"] {
    светлыми, полупрозрачный белый текст — обычным серым.
    ---------------------------------------------------------------------- */
 
-/* Кнопки: в style.css им принудительно задан белый текст */
-html[data-theme="light"] button {
+/* Кнопки: в style.css им принудительно задан белый текст. В светлой теме
+   у обычных кнопок — тёмный текст, у градиентных — белый, но светлые
+   концы градиентов затемняются отдельными правилами ниже. */
+html[data-theme="light"] button:not([style*="linear-gradient"]) {
     color: var(--text-main) !important;
 }
 html[data-theme="light"] .btn,
 html[data-theme="light"] .btn-primary,
 html[data-theme="light"] .btn-solve,
-html[data-theme="light"] .daily-nav-link,
 html[data-theme="light"] .mhome-btn--primary,
-html[data-theme="light"] .theme-offer__btn--primary,
 html[data-theme="light"] .pw-btn-primary,
 html[data-theme="light"] button[style*="linear-gradient"],
 html[data-theme="light"] a[style*="linear-gradient"] {
     color: #ffffff !important;
+}
+
+/* Жёлтые и янтарные градиенты слишком светлые для белого текста */
+html[data-theme="light"] a[style*="#fc0"],
+html[data-theme="light"] button[style*="#fc0"],
+html[data-theme="light"] a[style*="#F4B942"],
+html[data-theme="light"] button[style*="#F4B942"],
+html[data-theme="light"] a[style*="#f4b942"],
+html[data-theme="light"] button[style*="#f4b942"],
+html[data-theme="light"] a[style*="#d99a1f"],
+html[data-theme="light"] button[style*="#d99a1f"] {
+    color: #1a1205 !important;
+}
+
+/* Инлайн-градиенты со светлыми концами затемняем, чтобы белый текст читался */
+html[data-theme="light"] [style*="linear-gradient(135deg, #38bdf8"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#38bdf8"],
+html[data-theme="light"] [style*="linear-gradient(90deg, #38bdf8"],
+html[data-theme="light"] [style*="linear-gradient(90deg,#38bdf8"],
+html[data-theme="light"] [style*="linear-gradient(120deg, #38bdf8"],
+html[data-theme="light"] [style*="linear-gradient(120deg,#38bdf8"] {
+    background-image: linear-gradient(135deg, #0369a1, #4f46e5) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #11998e"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#11998e"],
+html[data-theme="light"] [style*="linear-gradient(135deg, #38ef7d"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#38ef7d"] {
+    background-image: linear-gradient(135deg, #0f766e, #16a34a) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #22c55e"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#22c55e"] {
+    background-image: linear-gradient(135deg, #16a34a, #15803d) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #2dd4bf"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#2dd4bf"] {
+    background-image: linear-gradient(135deg, #0d9488, #0f766e) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #6c5ce7"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#6c5ce7"] {
+    background-image: linear-gradient(135deg, #4c1d95, #1d4ed8) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #4f6cff"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#4f6cff"] {
+    background-image: linear-gradient(135deg, #3730a3, #0d9488) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #f59e0b"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#f59e0b"] {
+    background-image: linear-gradient(135deg, #d97706, #dc2626) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, #10b981"],
+html[data-theme="light"] [style*="linear-gradient(135deg,#10b981"] {
+    background-image: linear-gradient(135deg, #047857, #065f46) !important;
+}
+
+/* Пастельные акценты (#7dd3fc, #f9a8d4, #c4b5fd) на светлом фоне
+   не читаются — заменяем на тёмные оттенки тех же тонов */
+html[data-theme="light"] [style*="color:#7dd3fc"],
+html[data-theme="light"] [style*="color: #7dd3fc"],
+html[data-theme="light"] [style*="color:#8fd3f4"],
+html[data-theme="light"] [style*="color: #8fd3f4"],
+html[data-theme="light"] [style*="color:rgb(125, 211, 252)"],
+html[data-theme="light"] [style*="color: rgb(125, 211, 252)"] {
+    color: #0369a1 !important;
+}
+html[data-theme="light"] [style*="color:#f9a8d4"],
+html[data-theme="light"] [style*="color: #f9a8d4"],
+html[data-theme="light"] [style*="color:rgb(249, 168, 212)"],
+html[data-theme="light"] [style*="color: rgb(249, 168, 212)"] {
+    color: #be185d !important;
+}
+html[data-theme="light"] [style*="color:#c4b5fd"],
+html[data-theme="light"] [style*="color: #c4b5fd"],
+html[data-theme="light"] [style*="color:rgb(196, 181, 253)"],
+html[data-theme="light"] [style*="color: rgb(196, 181, 253)"] {
+    color: #6d28d9 !important;
+}
+
+/* Те же градиенты после пересериализации style-атрибута браузером
+   (theme.js переписывает цвета, и hex превращается в rgb()) */
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(56, 189, 248)"],
+html[data-theme="light"] [style*="linear-gradient(90deg, rgb(56, 189, 248)"],
+html[data-theme="light"] [style*="linear-gradient(120deg, rgb(56, 189, 248)"] {
+    background-image: linear-gradient(135deg, #0369a1, #4f46e5) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(17, 153, 142)"],
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(56, 239, 125)"] {
+    background-image: linear-gradient(135deg, #0f766e, #16a34a) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(34, 197, 94)"] {
+    background-image: linear-gradient(135deg, #16a34a, #15803d) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(45, 212, 191)"] {
+    background-image: linear-gradient(135deg, #0d9488, #0f766e) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(108, 92, 231)"] {
+    background-image: linear-gradient(135deg, #4c1d95, #1d4ed8) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(79, 108, 255)"],
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(94, 234, 212)"] {
+    background-image: linear-gradient(135deg, #3730a3, #0d9488) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(245, 158, 11)"] {
+    background-image: linear-gradient(135deg, #d97706, #dc2626) !important;
+}
+html[data-theme="light"] [style*="linear-gradient(135deg, rgb(16, 185, 129)"] {
+    background-image: linear-gradient(135deg, #047857, #065f46) !important;
+}
+
+/* Янтарный текст (#f4b942, #f59e0b, #fbbf24) на светлом фоне блёклый */
+html[data-theme="light"] [style*="color:#F4B942"],
+html[data-theme="light"] [style*="color:#f4b942"],
+html[data-theme="light"] [style*="color: #F4B942"],
+html[data-theme="light"] [style*="color: #f4b942"],
+html[data-theme="light"] [style*="color:#f59e0b"],
+html[data-theme="light"] [style*="color: #f59e0b"],
+html[data-theme="light"] [style*="color:#fbbf24"],
+html[data-theme="light"] [style*="color: #fbbf24"],
+html[data-theme="light"] [style*="color:#ffd700"],
+html[data-theme="light"] [style*="color: #ffd700"],
+html[data-theme="light"] [style*="color:rgb(244, 185, 66)"],
+html[data-theme="light"] [style*="color: rgb(244, 185, 66)"],
+html[data-theme="light"] [style*="color:rgb(245, 158, 11)"],
+html[data-theme="light"] [style*="color: rgb(245, 158, 11)"],
+html[data-theme="light"] [style*="color:rgb(251, 191, 36)"],
+html[data-theme="light"] [style*="color: rgb(251, 191, 36)"],
+html[data-theme="light"] [style*="color:rgb(255, 215, 0)"],
+html[data-theme="light"] [style*="color: rgb(255, 215, 0)"] {
+    color: #b45309 !important;
 }
 
 /* Тёмные инлайн-плашки → светлые панели */
