@@ -180,11 +180,18 @@
   async function jsonResponse(response) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const msg = data.error || (response.status === 401
-        ? "Войдите в аккаунт и обновите страницу." : "Ошибка сервера. Попробуйте позже.");
+      const code = response.status;
+      const msg = data.error || (code === 401 ? "Войдите в аккаунт и обновите страницу."
+        : code === 502 || code === 503 || code === 504
+          ? "Сервер не ответил вовремя (код " + code + "). Попробуйте ещё раз через минуту."
+          : "Ошибка сервера (код " + code + "). Попробуйте позже.");
       // Сервер может прислать detail с причиной (например, отказ vision-модели
       // при распознавании фото) — показываем её, чтобы не ходить в логи.
-      throw new Error(data.detail ? msg + " Причина: " + data.detail : msg);
+      const error = new Error(data.detail ? msg + " Причина: " + data.detail
+        : data.error_id ? msg + " Код ошибки: " + data.error_id : msg);
+      // 5xx при опросе готовности — обычно перезапуск сервера: опрос повторит.
+      error.transient = code >= 500;
+      throw error;
     }
     return data;
   }
@@ -236,9 +243,22 @@
     polling = true; el("resume").hidden = true;
     const isSolution = activeJob === solutionJob;
     try {
+      let misses = 0;
       for (let i = 0; i < 620; i++) {
-        const data = await jsonResponse(await fetch(api + "/" + activeJob,
-          {credentials: "same-origin", cache: "no-store"}));
+        let data;
+        try {
+          data = await jsonResponse(await fetch(api + "/" + activeJob,
+            {credentials: "same-origin", cache: "no-store"}));
+          misses = 0;
+        } catch (error) {
+          // Задание живёт в БД сервера: короткий сбой связи или перезапуск
+          // сервера (502/504, обрыв сети) не должен обрывать ожидание чертежа.
+          const transient = error.transient || error instanceof TypeError;
+          if (!transient || ++misses > 10) throw error;
+          status("Связь с сервером прервалась, ждём ответа… " + jobClock());
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          continue;
+        }
         if (data.age_sec != null) setJobAge(data.age_sec);
         if (data.status === "done" || data.status === "failed") {
           if (data.result?.kind === "solution") {
