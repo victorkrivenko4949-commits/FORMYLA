@@ -23,7 +23,7 @@ import logging
 import time
 from datetime import datetime, date, timedelta
 
-from flask import Blueprint, jsonify, request, render_template, abort
+from flask import Blueprint, jsonify, redirect, request, render_template, abort
 from flask_login import current_user, login_required
 from sqlalchemy import text
 
@@ -382,6 +382,9 @@ def drawings_count(user_id: int) -> int:
 @login_required
 def drawings_history():
     """«Мои чертежи» — все сгенерированные пользователем чертежи."""
+    from services.drawing_access import drawing_generator_allowed
+    if not drawing_generator_allowed(current_user):
+        return redirect("/")
     ensure_tables()
     rows = _db().session.execute(text(
         'SELECT id, job_id, problem_text, with_aux, svg, svg_base, measured, created_at '

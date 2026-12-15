@@ -86,6 +86,9 @@ def _credit_balance_response(user) -> dict:
 @figures_bp.route("/figures", methods=["GET"])
 def figures_page():
     """Render the figure vitrine page."""
+    from services.drawing_access import drawing_generator_allowed
+    if not drawing_generator_allowed(current_user):
+        return redirect("/")
     balance = _credit_balance_response(current_user)
     import os
     return render_template(
@@ -100,7 +103,7 @@ def figures_page():
 def pricing_page():
     """Figure credit packages page."""
     if free_access_enabled():
-        return redirect("/geometry/draw/")
+        return redirect("/")
     balance = _credit_balance_response(current_user)
     return render_template(
         "pricing.html",
@@ -113,7 +116,7 @@ def pricing_page():
 def payment_stub_page():
     """Payment stub — payment coming soon."""
     if free_access_enabled():
-        return redirect("/geometry/draw/")
+        return redirect("/")
     package_id = request.args.get("package", "p10")
     pkg = next((p for p in FIGURE_PACKAGES if p["id"] == package_id), FIGURE_PACKAGES[0])
     return render_template("payment_stub.html", package=pkg)
@@ -311,6 +314,9 @@ def aux_daily(item_id: int):
 @login_required
 def api_figures_build():
     """Delegate to figures_generator.start_build()."""
+    from services.drawing_access import drawing_generator_allowed
+    if not drawing_generator_allowed(current_user):
+        return jsonify({"error": "Раздел недоступен."}), 404
     from routes.figures_generator import start_build as _start_build
     return _start_build()
 
@@ -358,6 +364,9 @@ def aux_method(method_task_id: int):
 @login_required
 def figures_history():
     """History page — all completed figure builds for the current user."""
+    from services.drawing_access import drawing_generator_allowed
+    if not drawing_generator_allowed(current_user):
+        return redirect("/")
     from models import FigureBuildJob
     jobs = (
         FigureBuildJob.query
