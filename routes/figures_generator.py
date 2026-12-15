@@ -28,6 +28,7 @@ from flask import (
     Blueprint,
     current_app,
     jsonify,
+    redirect,
     render_template,
     request,
 )
@@ -2710,6 +2711,9 @@ def generate_page():
     выключатель PAYWALL_ENABLED=0), а не отдельной проверкой. Пробный день
     и Premium paywall пропускает: resolve_access видит их как платный доступ.
     """
+    from services.drawing_access import drawing_generator_allowed
+    if not drawing_generator_allowed(current_user):
+        return redirect("/")
     return render_template("figures_generate.html")
 
 
@@ -2717,6 +2721,9 @@ def generate_page():
 @login_required
 def start_build():
     """Create a background figure build job. Returns job_id immediately."""
+    from services.drawing_access import drawing_generator_allowed
+    if not drawing_generator_allowed(current_user):
+        return jsonify({"error": "Раздел недоступен."}), 404
     # Rate limit
     allowed, retry_after = _rate_check()
     if not allowed:

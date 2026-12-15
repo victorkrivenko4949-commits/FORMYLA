@@ -18,6 +18,7 @@ from geoexact import web
 class _User(UserMixin):
     id = "7"
     is_guest = False
+    is_admin = True
 
 
 class _Queue:
@@ -30,11 +31,15 @@ class _Queue:
 
 @pytest.fixture
 def client(monkeypatch):
+    return _client(monkeypatch, _User())
+
+
+def _client(monkeypatch, user):
     app = Flask(__name__)
     app.secret_key = "test"
     app.extensions["geoexact"] = _Queue()
     login = LoginManager(app)
-    login.request_loader(lambda request: _User())
+    login.request_loader(lambda request: user)
 
     @app.errorhandler(500)
     def html_500(e):  # как в app.py: HTML-страница для не-/api/ путей
@@ -50,6 +55,7 @@ def client(monkeypatch):
     for key in ("OPENROUTER_API_KEY", "GEMINI_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
+    monkeypatch.delenv("DRAWING_GENERATOR_PUBLIC", raising=False)
     web._PHOTO_RATE_LIMIT.clear()
     return app.test_client()
 
@@ -107,3 +113,24 @@ def test_missing_job_is_json_404(client):
     r = client.get("/geometry/draw/jobs/" + "0" * 32)
     assert r.status_code == 404
     assert r.get_json()["error"]
+
+
+class _Student(_User):
+    is_admin = False
+
+
+def test_generator_hidden_from_non_admin(monkeypatch):
+    student = _client(monkeypatch, _Student())
+    r = student.get("/geometry/draw/")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    r = student.post("/geometry/draw/jobs", json={"problem": "В треугольнике ABC найдите угол C."})
+    assert r.status_code == 404
+    assert r.get_json()["error"] == "Раздел недоступен."
+
+
+def test_generator_can_be_reopened_by_env(monkeypatch):
+    student = _client(monkeypatch, _Student())
+    monkeypatch.setenv("DRAWING_GENERATOR_PUBLIC", "1")
+    r = student.get("/geometry/draw/jobs/" + "0" * 32)
+    assert r.status_code == 404
+    assert r.get_json()["error"] != "Раздел недоступен."

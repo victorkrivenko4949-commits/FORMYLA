@@ -5,8 +5,9 @@ Uses F0 fixtures (app, auth_client).
 """
 
 
-def test_hourly_limit_11th_request(app, auth_client):
+def test_hourly_limit_11th_request(app, auth_client, monkeypatch):
     """Create 10 jobs in the last hour, then the 11th gets 429."""
+    monkeypatch.setenv('DRAWING_GENERATOR_PUBLIC', '1')
     import json
     from models import db, FigureBuildJob
     from datetime import datetime, timedelta

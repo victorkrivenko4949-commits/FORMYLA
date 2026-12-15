@@ -147,11 +147,11 @@ def test_old_links_and_tutor(disabled_app, test_user):
         assert main.subscribe_page().location == '/about#pricing'
         assert 'TUTOR_MESSAGE_LIMIT = Infinity' in render_template('tutor_widget.html')
     assert client.get('/payments/premium/checkout').location == '/about#pricing'
-    assert client.get('/payment-stub').location == '/geometry/draw/'
+    assert client.get('/payment-stub').location == '/'
     # В тестовом приложении /pricing перекрыт заглушкой conftest.
     from routes.figures import pricing_page
     with disabled_app.test_request_context('/pricing'):
-        assert pricing_page().location == '/geometry/draw/'
+        assert pricing_page().location == '/'
     assert client.get('/api/figures/balance').json['unlimited']
 
 

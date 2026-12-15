@@ -3,7 +3,7 @@ import os
 import re
 import time
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request
 from flask_login import current_user, login_required
 
 from .jobs import Queue, QueueFull, clean_history, init_db, make_engine
@@ -67,6 +67,12 @@ def guard():
     if (not current_user.is_authenticated or getattr(current_user, "is_guest", False)) and request.endpoint != "geoexact.static":
         return jsonify(error="Войдите в аккаунт."), 401
     if request.endpoint != "geoexact.static":
+        # Генератор скрыт с сайта и открыт только в админ-разделе.
+        from services.drawing_access import drawing_generator_allowed
+        if not drawing_generator_allowed(current_user):
+            if request.endpoint == "geoexact.page":
+                return redirect("/")
+            return jsonify(error="Раздел недоступен."), 404
         current_app.extensions["geoexact"].ensure_started()
 
 

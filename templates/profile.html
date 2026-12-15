@@ -386,6 +386,11 @@
             <a href="/admin/support" style="padding: 12px 24px; background: rgba(167,139,250,0.15); color: #a78bfa; border: 1px solid rgba(167,139,250,0.4); border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; display: inline-block;">
                 💬 Чат поддержки
             </a>
+            {% if current_user.is_admin %}
+            <a href="/geometry/draw/" style="padding: 12px 24px; background: rgba(251,191,36,0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.4); border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; display: inline-block;">
+                📐 Генератор чертежей
+            </a>
+            {% endif %}
         </div>
     </div>
     {% endif %}
