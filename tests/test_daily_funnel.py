@@ -138,3 +138,34 @@ def test_no_writes_or_database_creation(snapshot):
     with pytest.raises(FileNotFoundError), read_only(missing):
         pass
     assert not missing.exists()
+
+def test_answer_returns_are_not_page_visits(snapshot):
+    result = stats(snapshot)
+    returned = result['answer_returns_among_d0_answerers_msk']
+    # Student 2 answered on D1 at midnight MSK, 3 only viewed the site.
+    assert returned['d1'] == {'n': 1, 'eligible': 2, 'pct': 50.0}
+    assert returned['d7'] == {'n': 0, 'eligible': 1, 'pct': 0.0}
+    assert result['returns_among_d0_active_msk']['d7']['n'] == 1
+    assert stats(snapshot, exclude_ids=[2])['answer_returns_among_d0_answerers_msk']['d1']['n'] == 0
+
+
+def test_cross_storage_answer_returns_deduplicate_and_cover_last_cohort_day(snapshot):
+    db = sqlite3.connect(snapshot)
+    db.executescript("""
+        DELETE FROM site_time_sections;
+        INSERT INTO daily_task_items VALUES
+            (20, '2026-12-07 21:00:00', 0), (20, '2026-12-08 02:00:00', 1);
+        INSERT INTO bank_issues VALUES
+            (2, '2026-12-07 23:00:00', '2026-12-07 23:10:00', 1);
+    """)
+    db.close()
+    with read_only(snapshot) as conn:
+        def through(ts):
+            return report(conn, date(2026, 12, 1), date(2026, 12, 1), as_of=ts)
+        pending = through(datetime(2026, 12, 8, 20, 59, tzinfo=timezone.utc))
+        final = through(datetime(2026, 12, 8, 21, 0, tzinfo=timezone.utc))
+    key = 'answer_returns_among_d0_answerers_msk'
+    assert pending[key]['d7'] == {'n': 0, 'eligible': 0, 'pct': None}
+    assert final[key]['d7'] == {'n': 1, 'eligible': 1, 'pct': 100.0}
+    assert final['returns_among_d0_active_msk']['d7'] is None
+    assert final['activation_24h']['solved']['n'] == 0

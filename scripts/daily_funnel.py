@@ -14,6 +14,9 @@ python scripts/daily_funnel.py --postgres --start 2026-12-01 --end 2026-12-15
 CTR считается по ученикам с показом кнопки, затем кликом в первые 24 ч.
 D1/D7 — среди активных в день создания доля тех, у кого снова было активное
 время на сайте ровно на 1-й/7-й календарный день. Учитываем только полные дни.
+Отдельный ряд answer_returns_among_d0_answerers_msk учитывает только
+дни с отправкой ответа, среди ответивших в день создания. Время ответа
+берём из сохранённой записи, при перезаписи раннюю попытку можно потерять.
 Пустые или отсутствующие журналы наблюдений дают null. На интервалах с
 отключённым сбором или пропусками в журналах метрики могут быть занижены.
 """
@@ -70,6 +73,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         raise ValueError('Ожидается start <= end <= сегодня (МСК)')
     params = {
         'lo': datetime.combine(start, datetime.min.time()) - MSK,
+        'return_stop': min(now, datetime.combine(end + 8 * DAY, datetime.min.time()) - MSK),
         'hi': min(now, datetime.combine(end + DAY, datetime.min.time()) - MSK),
         'stop': min(now, datetime.combine(end + 2 * DAY, datetime.min.time()) - MSK),
     }
@@ -99,18 +103,23 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     # Оба источника хранят итог проверки на самой задаче. Не считаем
     # неудачную генерацию без задач или повторный ответ отдельным учеником.
     bank, sets, answered, correct = set(), set(), set(), set()
+    answer_days = set()
     for uid, source, issued, answer, ok in rows("""
         SELECT s.id, 'bank', b.created_at, b.answered_at, b.is_correct
         FROM students s JOIN bank_issues b ON b.user_id = s.id
-        WHERE b.created_at < :stop OR b.answered_at < :stop
+        WHERE b.created_at < :stop OR b.answered_at < :return_stop
         UNION ALL
         SELECT s.id, 'set', d.generated_at, i.answered_at, i.is_correct
         FROM students s JOIN daily_task_sets d ON d.user_id = s.id
         JOIN daily_task_items i ON i.daily_set_id = d.id
-        WHERE d.generated_at < :stop OR i.answered_at < :stop
+        WHERE d.generated_at < :stop OR i.answered_at < :return_stop
     """):
         if in_window(uid, issued):
             (bank if source == 'bank' else sets).add(uid)
+        if uid in signup and answer is not None:
+            timestamp = _utc(answer)
+            if signup[uid] <= timestamp < now:
+                answer_days.add((uid, (timestamp + MSK).date()))
         if in_window(uid, answer):
             answered.add(uid)
             if ok:
@@ -163,23 +172,29 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                        cta_yes_among_shown=_rate(len(yes), len(shown)),
                        cta_later_among_shown=_rate(len(later), len(shown)))
 
+    def return_rates(days):
+        starters = {(uid, (ts + MSK).date()) for uid, ts in signup.items()
+                    if (uid, (ts + MSK).date()) in days}
+        result = {}
+        for offset in (1, 7):
+            complete = {(uid, day + offset * DAY) for uid, day in starters
+                        if day + offset * DAY < today}
+            result[f'd{offset}'] = _rate(len(days & complete), len(complete))
+        return result
+
     retention = {'d1': None, 'd7': None}
     if 'site_time_sections' in tables:
-        active = {(uid, str(day)) for uid, day in rows("""
+        active = {(uid, date.fromisoformat(str(day))) for uid, day in rows("""
             SELECT s.id, a.day FROM students s JOIN site_time_sections a ON a.user_id = s.id
             WHERE a.section = 'general' AND a.seconds > 0
         """)}
         if active:
-            day_zero = {uid: (ts + MSK).date() for uid, ts in signup.items()
-                        if (uid, str((ts + MSK).date())) in active}
-            for offset in (1, 7):
-                complete = {(uid, str(day + offset * DAY)) for uid, day in day_zero.items()
-                            if day + offset * DAY < today}
-                retention[f'd{offset}'] = _rate(len(active & complete), len(complete))
+            retention = return_rates(active)
 
     return {'start_msk': str(start), 'end_msk': str(end), 'as_of_utc': now.isoformat() + 'Z',
             'created_student_accounts': len(accounts), 'with_recorded_login': len(signup),
-            'activation_24h': metrics, 'returns_among_d0_active_msk': retention}
+            'activation_24h': metrics, 'returns_among_d0_active_msk': retention,
+            'answer_returns_among_d0_answerers_msk': return_rates(answer_days)}
 
 
 def main():
