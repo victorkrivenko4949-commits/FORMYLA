@@ -178,7 +178,9 @@ def build() -> Dict:
         per_grade: Dict[int, collections.Counter] = collections.defaultdict(collections.Counter)
         totals: Dict[int, int] = collections.Counter()
         for t in tasks:
-            if t.get('garbled'):
+            if (t.get('garbled') or t.get('status') == 'needs_review'
+                    or not (t.get('text') or '').strip()
+                    or (t.get('answer') or '').strip().casefold().startswith('критерии')):
                 continue
             text = t.get('text') or ''
             for g in _grades_of(t.get('grade')):

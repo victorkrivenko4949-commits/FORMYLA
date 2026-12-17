@@ -329,6 +329,17 @@
 </div>
 
 <div class="opd-content" style="--accent: {{ olympiad.color_hex }};">
+    {% if focus_grade %}
+    <div class="opd-section">
+        <h2>Задачи дня · {{ focus_grade }} класс</h2>
+        <p>Будем подбирать темы тренировок с учётом этой олимпиады. Начатое занятие сохранится.</p>
+        <form method="post" action="{{ url_for('daily_tasks.choose_focus') }}">
+            <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">
+            <input type="hidden" name="slug" value="{{ olympiad.slug }}">
+            <button type="submit" class="opd-btn opd-btn-primary">Выбрать для задач дня</button>
+        </form>
+    </div>
+    {% endif %}
     <!-- Описание -->
     <div class="opd-section">
         <h2> Описание</h2>

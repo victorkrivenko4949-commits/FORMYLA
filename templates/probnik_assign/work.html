@@ -128,7 +128,8 @@ details.pa-det summary { cursor: pointer; font-weight: 700; color: #a5b4fc; font
         <span class="pa-score {{ t.verdict or '' }}">{% if t.score is none %}не проверено{% else %}{{ t.score }} / {{ t.max_score }}{% endif %}</span>
       {% endif %}
     </div>
-    <div class="pa-text task-text">{{ t.text }}</div>
+    {% from '_olympiad_statement.html' import statement %}
+    {{ statement(t.statement_image, t.text, 'pa-text task-text') }}
     {% for f in t.fig_statement %}<img class="pa-fig" src="{{ f }}" alt="Чертёж к задаче {{ t.num }}" loading="lazy">{% endfor %}
 
     {% if a.status == 'started' and is_owner %}

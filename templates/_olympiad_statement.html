@@ -1,0 +1,11 @@
+{% macro statement(url, text, css, markdown=False) %}
+  {% if url %}
+    <a href="{{ url }}" target="_blank" rel="noopener" title="Открыть в полном размере">
+      <img src="{{ url }}" alt="Условие задачи. Нажми, чтобы увеличить"
+           style="display:block;width:100%;max-width:100%;height:auto;background:white;border-radius:6px">
+    </a>
+    <details style="margin-top:8px"><summary style="cursor:pointer">Текст условия</summary>
+  {% endif %}
+  <div class="{{ css }}">{% if markdown %}{{ text | md_render }}{% else %}{{ text }}{% endif %}</div>
+  {% if url %}</details>{% endif %}
+{% endmacro %}

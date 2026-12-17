@@ -115,7 +115,8 @@ def candidate_variants(slug: str, grade: Optional[int],
     Порядок: свежий год → старый; при равенстве — где все решения
     официальные; затем по номеру варианта.
     """
-    from services.real_probnik import _load_catalog
+    from services.real_probnik import _load_catalog, usable_variant
+    from services.real_probnik import statement_image_url
     tasks = _load_catalog(slug) or []
     groups: Dict[Tuple, List[Dict[str, Any]]] = {}
     for t in tasks:
@@ -143,18 +144,14 @@ def candidate_variants(slug: str, grade: Optional[int],
     for key, vt in groups.items():
         y, rnd, g, var, tags = key
         bases = [_NUM_RE.match(str(t['num'])).group(1) for t in vt]
-        if len(vt) < 3 or len(set(bases)) != len(bases):
-            continue
-        if any(not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
-               for t in vt):
-            continue
-        if any(t.get('status') == 'needs_review' for t in vt):
+        if not usable_variant(slug, y, rnd, g, vt):
             continue
         snap = []
         for base, t in sorted(zip(bases, vt), key=lambda p: _nat(p[0])):
             snap.append({
                 'num': base,
                 'uid': t.get('uid'),
+                'statement_image': statement_image_url(t),
                 'text': (t.get('text') or '').strip(),
                 'solution': (t.get('solution') or '').strip(),
                 'answer': (t.get('answer') or '').strip(),

@@ -726,7 +726,7 @@ def top_up_undersized_set_for_paid(user) -> int:
 
         from daily_tasks.formyla_bank import get_tasks as _fb_get
         new_tasks = _fb_get(grade, bank_topic, bank_level, count=missing,
-                            user_id=user.id, exclude_texts=exclude_texts)
+                            user_id=user.id, exclude_texts=exclude_texts, use_plan_grade=True)
         if not new_tasks:
             logger.warning(
                 '[daily_tasks] top-up set #%s: банк пуст для grade=%s '

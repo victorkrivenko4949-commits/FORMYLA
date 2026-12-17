@@ -211,7 +211,17 @@ def get_probnik_day_data(user_id: int, today) -> Optional[Dict[str, Any]]:
         label += f' · {probnik.season_year}'
     if probnik.grade:
         label += f' · {probnik.grade} класс'
+    from services.real_probnik import figures_for_variant
+    figures = figures_for_variant(code)
     for it in items:
+        pos = it['position']
+        if 1 <= pos <= len(tasks):
+            fig = figures.get(str(tasks[pos - 1].number), {})
+            it['statement_image'] = fig.get('statement_image')
+            it['condition_figures'] = [f['url'] for f in fig.get('condition', [])]
+            it['solution_figures'] = [f['url'] for f in fig.get('solution', [])]
+            if it['condition_figures']:
+                it['figure_url'] = it['condition_figures'][0]
         it['subtopic'] = label
         it['topic'] = label
 

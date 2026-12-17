@@ -45,7 +45,7 @@ ONCE_EVENTS = ('signup', 'intake_done', 'first_task_solved')
 # события, которые можно присылать с клиента через /api/ev
 CLIENT_EVENTS = ('intake_done', 'first_task_solved', 'limit_hit', 'paywall_view',
                  'subscribe_view', 'founder_offer_click', 'mock_start', 'mock_complete',
-                 'daily_tasks_start_yes', 'daily_tasks_start_later')
+                 'daily_tasks_start_shown', 'daily_tasks_start_yes', 'daily_tasks_start_later')
 SOURCES = ('tg', 'teacher', 'parent', 'referral', 'organic', 'social', 'direct_visit', 'internal')
 
 _SEARCH_HOSTS = ('yandex.', 'ya.ru', 'google.', 'bing.com', 'duckduckgo.', 'mail.ru/search', 'go.mail.ru')

@@ -72,8 +72,8 @@ def get_daily_task_count(user_id: int) -> int:
             return max(DAILY_TASKS_PER_DAY - 5, MIN_DAILY_TASKS)
         if cycle.get('last_probe_date'):
             try:
-                from datetime import date as _date
-                if str(cycle.get('last_probe_date'))[:10] == _date.today().isoformat():
+                from daily_tasks.services import today_in_user_tz
+                if str(cycle.get('last_probe_date'))[:10] == today_in_user_tz().isoformat():
                     # Тест пройден сегодня: 5 тест + 5 задач дня
                     return max(DAILY_TASKS_PER_DAY - 5, MIN_DAILY_TASKS)
             except Exception:
@@ -372,7 +372,8 @@ def _get_bank_day(user_id: int) -> int:
     Если ни того ни другого нет — от 2025-09-01 (начало учебного года).
     """
     from datetime import date as dt_date
-    today = dt_date.today()
+    from daily_tasks.services import today_in_user_tz
+    today = today_in_user_tz()
 
     # Пробуем дату начала цикла
     try:
@@ -383,10 +384,8 @@ def _get_bank_day(user_id: int) -> int:
             mc = _get_monthly_cycle(cs)
             started = mc.get('started_at')
             if started:
-                started_date = dt_date.fromisoformat(started[:10])
-                delta = (today - started_date).days
-                if delta >= 0:
-                    return (delta % 100) + 1
+                from curator.monthly_cycle import _compute_day_index
+                return ((_compute_day_index(started) - 1) % 100) + 1
     except Exception:
         pass
 
@@ -669,12 +668,12 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                     logger.warning("daily_rotation: formyla_bank history failed: %s", _hist_err)
                 tasks = fb_get(grade, _bank_topic, _bank_level, count=count,
                                user_id=user_id, exclude_texts=exclude_texts,
-                               day_seed=day_idx)
+                               day_seed=day_idx, use_plan_grade=bool(_eff_grade))
                 if not tasks:
                     # fallback: попробовать по slug, если в банке вдруг slug-ключи
                     tasks = fb_get(grade, current_theme, _bank_level, count=count,
                                    user_id=user_id, exclude_texts=exclude_texts,
-                                   day_seed=day_idx)
+                                   day_seed=day_idx, use_plan_grade=bool(_eff_grade))
                 if tasks and len(tasks) >= 1:
                     daily_set = DailyTaskSet(
                         user_id=user_id, target_date=today, status='ready',

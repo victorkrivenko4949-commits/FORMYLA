@@ -13,7 +13,8 @@ from datetime import date
 from flask import Blueprint, render_template, abort, redirect, url_for
 from flask_login import current_user
 
-from models import OlympiadPrep, PrepPlan
+from models import OlympiadPrep
+from services.security import get_csrf_token
 from olympiad_calendar_data import build_calendar, SEASON
 
 olympiad_prep_bp = Blueprint(
@@ -60,20 +61,20 @@ def calendar():
 
 @olympiad_prep_bp.route('/olympiad-prep/<slug>')
 def detail(slug):
-    """Страница конкретной олимпиады.
-
-    If the user is authenticated, also passes their existing PrepPlan
-    for this olympiad (if any) so the template can show a live button
-    instead of the "coming soon" stub.
-    """
+    """Страница олимпиады и выбор цели для ежедневных тренировок."""
     olympiad = OlympiadPrep.query.filter_by(slug=slug, is_active=True).first()
     if not olympiad:
         abort(404)
 
-    # Старые планы подготовки удалены (2026-09-14) — на странице олимпиады
-    # больше не показываем их. user_plan оставляем None для шаблона.
+    focus_grade = None
+    if current_user.is_authenticated and current_user.role == 'student':
+        from services.daily_olympiad import focus_choices, user_cycle_grade
+        grade = user_cycle_grade(current_user.id)
+        if any(o['slug'] == slug for o in focus_choices(grade, current_user.id)):
+            focus_grade = grade
     return render_template(
         'olympiad_prep/detail.html',
         olympiad=olympiad,
-        user_plan=None,
+        user_plan=None, focus_grade=focus_grade,
+        focus_csrf=get_csrf_token() if focus_grade else None,
     )

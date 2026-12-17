@@ -36,13 +36,35 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_admins(monkeypatch):
-    """Частотные профили пока только админам (id=1 — админ); здесь
-    проверяется поведение для обычных учеников — редакционные профили."""
+    """Обычный ученик, даже если его ID в чистой базе равен 1."""
     from models import User
     monkeypatch.setattr(User, 'is_admin', property(lambda self: False))
 
 
 # ─── Хелперы ─────────────────────────────────────────────────────────────
+
+
+def _moscow_today():
+    from daily_tasks.services import today_in_user_tz
+    return today_in_user_tz()
+
+
+def test_cycle_respects_moscow_midnight(app, monkeypatch):
+    from datetime import date
+    from curator.monthly_cycle import _compute_day_index
+
+    monkeypatch.setattr('daily_tasks.services.today_in_user_tz', lambda: date(2026, 12, 18))
+    assert _compute_day_index('2026-12-17T20:59:59+00:00') == 2
+    assert _compute_day_index('2026-12-17T21:00:00+00:00') == 1
+    assert _compute_day_index('2026-12-18') == 1
+
+    from services import daily_task_rotation as rotation
+    cycle = {'active': True, 'blocked': False, 'last_probe_date': '2026-12-18'}
+    monkeypatch.setattr('curator.monthly_cycle.get_cycle_info', lambda uid: cycle)
+    assert rotation.get_daily_task_count(123) == max(
+        rotation.DAILY_TASKS_PER_DAY - 5, rotation.MIN_DAILY_TASKS)
+    cycle['last_probe_date'] = '2026-12-17'
+    assert rotation.get_daily_task_count(123) == rotation.DAILY_TASKS_PER_DAY
 
 
 def _mk_user(app, email: str, grade: int = 9):
@@ -89,8 +111,8 @@ def _mk_plan(app, user_id: int, olympiad_id: int):
         else:
             plan = PrepPlan(user_id=user_id, olympiad_id=olympiad_id,
                             status='active',
-                            start_date=datetime.utcnow().date(),
-                            target_date=datetime.utcnow().date() + timedelta(days=90))
+                            start_date=_moscow_today(),
+                            target_date=_moscow_today() + timedelta(days=90))
             db.session.add(plan)
         db.session.commit()
         return plan.id
@@ -119,7 +141,7 @@ def _set_probe_done_today(app, user_id: int):
         if isinstance(prep, str):
             prep = json.loads(prep)
         mc = prep.get('monthly_cycle') or {}
-        mc['last_probe_date'] = datetime.now(timezone.utc).date().isoformat()
+        mc['last_probe_date'] = _moscow_today().isoformat()
         # тема дня считается протестированной
         from curator.monthly_cycle import get_cycle_info
         cur = get_cycle_info(user_id).get('current_theme')
@@ -549,7 +571,7 @@ def test_http_regression_switch_shows_stale_marking(app, client):
     # сначала зафиксируем прежний сет (ревью раунда 5: неизменность)
     from daily_tasks.models import DailyTaskSet as _DTS
     from daily_tasks.models import DailyTaskItem as _DTI
-    _today = datetime.now(timezone.utc).date()
+    _today = _moscow_today()
     _set_before = _DTS.query.filter_by(user_id=uid, target_date=_today).first()
     assert _set_before is not None, 'сет должен был быть создан первым GET'
     _ctx_before = _set_before.olympiad_context
@@ -601,7 +623,7 @@ def test_grade_switch_marks_stale_set(app, client):
     with app.app_context():
         # сет «выдан» сегодня под ВсОШ-9: контекст зафиксирован
         set_row = DailyTaskSet(
-            user_id=uid, target_date=datetime.now(timezone.utc).date(),
+            user_id=uid, target_date=_moscow_today(),
             status='ready', triggered_by='formyla_bank',
             generated_at=datetime.now(timezone.utc), class_level=9,
             olympiad_context=_context_json(uid),
@@ -716,3 +738,119 @@ def test_route_hides_olympiad_badge(app, client):
     assert 'подготовка к олимпиаде' not in body, (
         'бейдж «подготовка к олимпиаде …» удалён с дашборда задач дня'
     )
+
+
+def test_student_selects_kurchatov_and_keeps_today(app, client, monkeypatch):
+    """Путь без старого PrepPlan, от выбора до задач и смены цели."""
+    from curator import session_plan
+    from curator.monthly_cycle import build_or_get_cycle, get_cycle_info
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from models import db, BankIssue, DailyTaskBank
+    from services import bank_daily
+    from services.daily_olympiad import daily_context, topic_stats, user_olympiad
+    from services.theme_registry import theme_title
+
+    monkeypatch.setenv('FORMYLA_FREE_ACCESS', '1')
+    _mk_user(app, 'reserved@test.local')
+    uid = _mk_user(app, 'student-focus@test.local')
+    _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    _mk_olympiad(app, 'euler', 'Эйлер')
+    _mk_olympiad(app, 'rosatom', 'Росатом')
+    # В реальном приложении из анкеты уже пришёл общий цикл.
+    build_or_get_cycle(uid, 9)
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(uid)
+        sess['_csrf_token'] = 'test-token'
+
+    def choose(slug, token='test-token'):
+        return client.post('/daily_tasks/focus', data={'slug': slug, 'csrf_token': token})
+
+    assert choose('kurchatov', '').status_code == 403
+    assert choose('euler').status_code == 400
+    assert choose('bad').status_code == 400
+    assert not user_olympiad(uid)
+    assert choose('kurchatov').status_code == 303
+    assert session_plan._user_olympiad(uid) == 'kurchatov'
+    assert daily_context(uid)['status'] == 'applied'
+    top = topic_stats('kurchatov', 9)['themes'][0]['id']
+    assert get_cycle_info(uid)['current_theme'] == top == 'G9_T16'
+    db.session.rollback()
+    _set_probe_done_today(app, uid)
+    # Наличие недельного плана и таблицы не должно перебить тему олимпиады.
+    called = []
+    monkeypatch.setattr(bank_daily, 'build_daily_set', lambda *a, **k: called.append(1))
+    db.session.add(DailyTaskBank(subtopic=top, section='geometry', level=3,
+        statement='Контрольная задача из таблицы', answer='1', solution='Один',
+        position=1, source_model='test'))
+    db.session.commit()
+    rv = client.get('/daily_tasks/')
+    assert rv.status_code == 200 and 'Курчатов' in rv.get_data(as_text=True)
+    from services.daily_olympiad import practice_variants
+    variants = practice_variants('kurchatov', 9)
+    code = next(v['code'] for v in variants if v['images'] and v['variant']['year'] == 2024)
+    assert code in rv.get_data(as_text=True)
+    url = '/daily_tasks/focus/variant'
+    assert client.post(url, data={'code': code}).status_code == 403
+    assert client.post(url, data={'code': code.replace('g9', 'g8'), 'csrf_token': 'test-token'}).status_code == 400
+    preview = client.post(url, data={'code': code, 'csrf_token': 'test-token'})
+    assert preview.status_code == 303 and preview.location.endswith(code)
+    assert client.get(preview.location).status_code == 200
+    daily = DailyTaskSet.query.filter_by(user_id=uid).one()
+    items = DailyTaskItem.query.filter_by(daily_set_id=daily.id).all()
+    assert items and {i.topic for i in items} == {theme_title(top)}
+    assert any('из таблицы' in i.task_text for i in items)
+    assert BankIssue.query.filter_by(user_id=uid).count() == 1
+    original = {i.id for i in items}
+    items[0].user_answer = '42'
+    first_id = items[0].id
+    db.session.commit()
+    assert choose('rosatom').status_code == 303
+    assert daily_context(uid)['status'] == 'stale_set'
+    again = client.get('/daily_tasks/')
+    assert 'со следующей выдачи' in again.get_data(as_text=True)
+    assert not called
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
+    assert {i.id for i in DailyTaskItem.query.filter_by(daily_set_id=daily.id)} == original
+    assert db.session.get(DailyTaskItem, first_id).user_answer == '42'
+    assert choose('').status_code == 303 and not user_olympiad(uid)
+
+
+def test_target_grade_reaches_bank_and_monthly_cycle(app):
+    from models import db, PrepPlan
+    from curator.monthly_cycle import build_or_get_cycle
+    from services.daily_task_rotation import pick_daily_set
+    from daily_tasks.models import DailyTaskSet, DailyTaskItem
+    uid = _mk_user(app, 'focus-higher@test.local', grade=8)
+    oid = _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    plan_id = _mk_plan(app, uid, oid)
+    db.session.get(PrepPlan, plan_id).target_grade = 9
+    db.session.commit()
+    cycle = build_or_get_cycle(uid, 8)
+    assert cycle['olympiad_grade'] == 9
+    assert all(t.startswith('G9_') for t in cycle['themes'])
+    db.session.rollback()
+    _set_probe_done_today(app, uid)
+    assert pick_daily_set(uid)['count'] > 0
+    daily = DailyTaskSet.query.filter_by(user_id=uid).one()
+    assert daily.class_level == 9
+    bank9 = {r['task_text'] for r in _bank_for_grade(9)}
+    assert all(t.task_text in bank9 for t in DailyTaskItem.query.filter_by(daily_set_id=daily.id))
+
+
+def _bank_for_grade(grade):
+    from pathlib import Path
+    with (Path(__file__).parents[1] / 'FORMYLA_BANK.jsonl').open(encoding='utf-8') as f:
+        for line in f:
+            if line.strip():
+                row = json.loads(line)
+                if row['grade'] == grade:
+                    yield row
+
+
+def test_rows_without_position_rotate():
+    from daily_tasks.formyla_bank import _shuffle
+    tasks = [{'task_text': str(i)} for i in range(20)]
+    first = _shuffle(tasks, 4, 8, 1)
+    assert first == _shuffle(tasks, 4, 8, 1)
+    assert first != _shuffle(tasks, 4, 8, 8)
+    assert first != _shuffle(tasks, 4, 9, 1)

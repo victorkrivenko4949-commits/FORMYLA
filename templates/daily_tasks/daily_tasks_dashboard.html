@@ -853,21 +853,8 @@
     </a>
   </div>
   {% endif %}
-  <!-- OLYMPIAD_DAILY_V1: задачи дня — под выбранную олимпиаду -->
-  {% if data.daily_context %}
-    {% if data.daily_context.status == 'stale_set' %}
-      <div style="display:inline-flex;align-items:center;gap:8px;padding:7px 14px;margin:0 0 14px;border-radius:999px;border:1px solid rgba(255,195,107,0.5);background:rgba(255,195,107,0.10);color:var(--text);font-size:13px;">
-        {% if data.daily_context.former_name %}
-        ⚠️ Сегодняшний набор выдан под олимпиаду «{{ data.daily_context.former_name }}»; подготовка к «{{ data.daily_context.name }}» начнётся со следующей выдачи
-        {% else %}
-        ⚠️ Олимпиадный профиль сегодняшнего набора не сохранён; подготовка к «{{ data.daily_context.name }}» начнётся со следующей выдачи
-        {% endif %}
-      </div>
-    {% elif data.daily_context.status == 'no_profile' %}
-      <div style="display:inline-flex;align-items:center;gap:8px;padding:7px 14px;margin:0 0 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:13px;">
-        Олимпиада «{{ data.daily_context.name }}»: профиль задач дня для неё или вашего класса пока не готов — выдаём общую подготовку
-      </div>
-    {% endif %}
+  {% if focus_choices %}
+    {% include 'daily_tasks/focus.html' %}
   {% endif %}
   <style>
     /* Кастомный чекбокс «обещания»: нативная галочка (accent-color) в части
@@ -1697,7 +1684,7 @@
     if (btn) { btn.disabled = true; btn.textContent = 'Определяю методы…'; }
     resultEl.style.display = 'block';
     resultEl.innerHTML = '<div style="color:var(--muted);font-size:13px;">Анализирую решение…</div>';
-    fetch('/daily_tasks/' + itemId + '/analyze_techniques', {
+    fetch('/daily_tasks/' + itemId + '/analyze_techniques?source=' + ((parseInitData() || {}).daily_set_id ? 'set' : 'bank'), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -2024,7 +2011,8 @@
     // в шаблоне) текст попадал в скрытое окно и в модалке не отображался.
     var titleEl = dtModalEl.querySelector('#dt-modal-title');
     if (titleEl) titleEl.textContent = (it.topic || '') + (it.difficulty_level ? (' \u00b7 ' + it.difficulty_level) : '');
-    $('dt-modal-statement').innerHTML = escapeHtmlPreserveLatex(it.text || it.preview || '');
+    $('dt-modal-statement').innerHTML = window.dtStatement(it, escapeHtmlPreserveLatex(it.text || it.preview || '')) +
+      window.dtCatalogFigures(it.condition_figures);
     // DT_LATEX_FIX_V1: функция называется reRenderMath (base.html), чтобы
     // формулы \(...\), $...$, \begin{cases}... рендерились, а не показывались сырым \TeX.
     if (typeof reRenderMath === 'function') reRenderMath($('dt-modal-statement'));
@@ -2074,7 +2062,7 @@
         _ansHtml += '<div>' +
           '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#3ECF8E;margin-bottom:6px;">📘 Правильное решение</div>' +
           '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.25);border-radius:10px;">' +
-          (it.figure_url ? '<img src="' + escapeHtml(it.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
+          window.dtCatalogFigures(it.solution_figures) + (it.figure_url && !it.condition_figures ? '<img src="' + escapeHtml(it.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
           renderRich(_sol) + '</div></div>';
       }
       res.innerHTML = '<div style="color:' + (it.is_correct ? '#3ECF8E' : '#E86A62') + ';font-weight:600;">' +
@@ -2153,7 +2141,7 @@
     }
 
     function doAiSubmit(imagesB64) {
-      fetch('/daily_tasks/' + dtCurrentItem.id + '/submit_ai', {
+      fetch('/daily_tasks/' + dtCurrentItem.id + '/submit_ai?source=' + ((parseInitData() || {}).daily_set_id ? 'set' : 'bank'), {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: buildSubmitBody(imagesB64)
@@ -2183,7 +2171,7 @@
             html += '<div>' +
               '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#3ECF8E;margin-bottom:6px;">📘 Правильное решение</div>' +
               '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.25);border-radius:10px;">' +
-              (dtCurrentItem.figure_url ? '<img src="' + escapeHtml(dtCurrentItem.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
+              window.dtCatalogFigures(dtCurrentItem.solution_figures) + (dtCurrentItem.figure_url && !dtCurrentItem.condition_figures ? '<img src="' + escapeHtml(dtCurrentItem.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
               renderRich(a.solution) + '</div></div>';
           }
           res.innerHTML = html;
@@ -2398,6 +2386,9 @@
               correct_answer: it.correct_answer,
               solution: it.solution,
               figure_url: it.figure_url,
+              statement_image: it.statement_image,
+              condition_figures: it.condition_figures,
+              solution_figures: it.solution_figures,
               is_answered: !!it.is_answered,
               user_answer: it.user_answer || null,
               is_correct: (typeof it.is_correct === 'boolean' ? it.is_correct : null),

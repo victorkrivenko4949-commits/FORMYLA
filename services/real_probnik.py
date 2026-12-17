@@ -76,6 +76,12 @@ _EXCLUDED_SLUGS = {'lomonosov'}
 # комплекта = (год, этап, класс, документ) → число задач. Если группа
 # каталога меньше — она НЕПОЛНЫЙ фрагмент и пробником не выдаётся.
 _VERIFIED_VARIANT_SIZES: Dict[str, Dict[Tuple[int, str, int, str], int]] = {
+    'kurchatov': {
+        # Kurchatov_Math_2025.pdf и варианты № 1 отбора для 6–7, 8–9.
+        **{(2025, 'Заключительный этап', g, ''): 5 for g in range(6, 11)},
+        (2025, 'Заключительный этап', 11, ''): 6,
+        **{(2025, 'Отборочный этап', g, ''): 6 for g in range(6, 10)},
+    },
     'lomonosov': {
         # Заключительный этап 2023/24, 9 класс: задачи 1-7 (В-1).
         (2023, '2 тур', 9, '348-sol-math-9-final-23-24.pdf'): 7,
@@ -141,6 +147,9 @@ def _file_slug(slug: str) -> str:
 
 def _load_catalog(slug: str) -> Optional[List[Dict[str, Any]]]:
     """Задачи олимпиады из data/olymp_catalog/<file>.json (или None)."""
+    if (not re.fullmatch(r'[a-z0-9-]+', slug or '')
+            or _file_slug(slug) in {'quarantine', 'other'}):
+        return None
     path = os.path.join(_DATA_DIR, f'{_file_slug(slug)}.json')
     if not os.path.isfile(path):
         return None
@@ -256,8 +265,42 @@ def _source_doc(task: Dict[str, Any]) -> str:
     return tail.rsplit('/', 1)[-1]
 
 
+def statement_image_url(task: Dict[str, Any]) -> Optional[str]:
+    """Только явная привязка. По номеру и похожему тексту файлы не подбираем."""
+    path = task.get('statement_image')
+    if not isinstance(path, str) or not re.fullmatch(r'v6/[a-f0-9]{24}\.png', path):
+        return None
+    if not os.path.isfile(os.path.join(_ROOT, 'static', 'olymp_figures', path)):
+        return None
+    return '/static/olymp_figures/' + path
+
+
+def usable_variant(slug: str, year: int, rnd: str, grade: int,
+                   tasks: List[Dict[str, Any]], doc: str = '') -> bool:
+    """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
+    if _file_slug(slug) in _EXCLUDED_SLUGS or len(tasks) < _MIN_VARIANT_TASKS:
+        return False
+    if any(t.get('garbled') or t.get('status') == 'needs_review'
+           or not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
+           or (t.get('answer') or '').strip().casefold().startswith('критерии')
+           for t in tasks):
+        return False
+    nums = [str(t.get('num') or '').strip().split(' ', 1)[0] for t in tasks]
+    if not all(nums) or len(set(nums)) != len(nums):
+        return False
+    need = _VERIFIED_VARIANT_SIZES.get(_file_slug(slug), {}).get((year, rnd, grade, doc))
+    if need is not None:
+        return set(nums) == {str(i) for i in range(1, need + 1)}
+    # Проверяем пропуски в простой нумерации. Подпункты и дни тура
+    # (1а, 1б, 2.1) имеют собственные правила.
+    if all(n.isdecimal() for n in nums):
+        ordered = sorted(int(n) for n in nums)
+        return ordered == list(range(ordered[0], ordered[0] + len(nums)))
+    return True
+
+
 def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str], Dict[int, list]]:
-    """(год, этап, документ) → {класс: [задачи]} — только задачи с условием.
+    """(год, этап, документ) → {класс: [задачи]}.
 
     Если внутри (год, этап, класс) есть задачи с ОДИНАКОВЫМИ номерами —
     это разные официальные комплекты (параллельные варианты или задачи
@@ -269,9 +312,6 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
     raw: Dict[Tuple[int, str], Dict[int, list]] = {}
     for t in tasks:
         if not isinstance(t, dict):
-            continue
-        text = (t.get('text') or '').strip()
-        if not text:
             continue
         year = _as_int(t.get('year'))
         rnd = t.get('round')
@@ -339,21 +379,21 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
         vt = groups[key].get(target)
         if not vt or len(vt) < _MIN_VARIANT_TASKS:
             continue
-        # после разбивки по документам дубликаты номеров ОСТАЛИСЬ —
-        # это не один официальный комплект, а неатрибуируемая склейка:
-        # такой «вариант» не выдаём (подмен и склеек не бывает)
-        nums = [str(t.get('num') or '') for t in vt]
-        if len(set(nums)) != len(nums):
-            continue
         year, rnd, doc = key
-        # проверенный по официальному PDF состав: группа каталога меньше
-        # полного комплекта — НЕПОЛНЫЙ фрагмент, не выдаём
-        need = _VERIFIED_VARIANT_SIZES.get(
-            _file_slug(slug), {}).get((year, rnd, target, doc))
-        if need is not None and len(vt) < need:
-            continue
-        out.append({'year': year, 'round': rnd, 'grade': target,
-                    'tasks': vt, 'doc': doc})
+        # В Росатоме номер хранит ещё вариант и площадку. Без разделения
+        # соединялись десятки разных работ одного года в один пробник.
+        variants: Dict[str, list] = {}
+        for task in vt:
+            label = ''
+            if _file_slug(slug) == 'rosatom':
+                num, _, label = str(task.get('num') or '').strip().partition(' ')
+                task = dict(task, num=num)
+            variants.setdefault(label, []).append(task)
+        for label, tasks_in_variant in variants.items():
+            if not usable_variant(slug, year, rnd, target, tasks_in_variant, doc):
+                continue
+            out.append({'year': year, 'round': rnd, 'grade': target,
+                        'tasks': tasks_in_variant, 'doc': doc, 'label': label})
     return out
 
 
@@ -408,8 +448,10 @@ def _competition_name(slug: str) -> str:
 
 
 def _variant_title(slug: str, v: Dict[str, Any]) -> str:
-    return (f'{_competition_name(slug)} {v["year"]}, '
-            f'{v["round"]}, {v["grade"]} класс')[:200]
+    title = f'{_competition_name(slug)} {v["year"]}, {v["round"]}, {v["grade"]} класс'
+    if v.get('label'):
+        title += ' ' + v['label']
+    return title[:200]
 
 
 def _num_sort_key(v: Any) -> Tuple[int, str]:
@@ -712,59 +754,28 @@ def peek_next_probnik(slug: str, grade: Optional[int],
 
 # ─── Чертежи к задачам реального пробника ─────────────────────────────────
 
-def figures_for_task(probnik_code: str, task_number: str) -> Dict[str, list]:
-    """Чертежи условия/решения задачи реального пробника из каталога.
-
-    Возвращает {'condition': [{'file','url'}, ...], 'solution': [...]} —
-    url указывает на /static/olymp_figures/<путь> (каталогные чертежи
-    лежат там, а не в /static/figures — см. templates/olympiad/*).
-
-    Номер задачи ищется через ТУ ЖЕ нумерацию, что при создании
-    OlympiadTask (_variant_task_numbers): дубли номеров каталога
-    получают «день.номер» — прямое сравнение с полем num каталога
-    здесь было бы неверным.
-    """
-    empty = {'condition': [], 'solution': []}
-    if not probnik_code.startswith('real-'):
-        return empty
-    parts = probnik_code.split('-')
-    if len(parts) < 5 or not parts[-1].startswith('g'):
-        return empty
-    grade = _as_int(parts[-1][1:])
-    # код: real-<slug...>-<год>-<этап+теги>-g<класс>. Год — первый
-    # 4-значный сегмент после slug (slug может содержать дефисы,
-    # позиция года в parts не фиксирована)
-    year_idx = None
-    for idx in range(1, len(parts) - 1):
-        cand = _as_int(parts[idx])
-        if cand is not None and len(parts[idx]) == 4 and _MIN_YEAR <= cand <= 2100:
-            year_idx = idx
-            break
-    if year_idx is None or year_idx < 2:
-        return empty
-    year = _as_int(parts[year_idx])
-    slug = '-'.join(parts[1:year_idx])
-    if year is None or grade is None or not slug:
-        return empty
-
-    # ищем вариант с этим кодом (этап определяется по коду однозначно)
-    target = None
-    for code, v in variant_codes(slug, grade):
+def figures_for_variant(probnik_code: str) -> Dict[str, Dict[str, list]]:
+    """Один поиск на вариант. Используем ту же нумерацию, что в OlympiadTask."""
+    info = parse_code(probnik_code)
+    if not info or not info['grade']:
+        return {}
+    for code, variant in variant_codes(info['slug'], info['grade']):
         if code == probnik_code:
-            target = v
-            break
-    if target is None:
-        return empty
+            return {
+                number: {
+                    'statement_image': statement_image_url(task),
+                    'condition': [_fig(f) for f in (task.get('fig_statement') or [])],
+                    'solution': [_fig(f) for f in (task.get('fig_solution') or [])],
+                }
+                for number, task in _variant_task_numbers(variant['tasks'])
+            }
+    return {}
 
-    # та же нумерация, что в БД: номер -> задача каталога
-    numbers = dict(_variant_task_numbers(target['tasks']))
-    t = numbers.get(str(task_number or '').strip())
-    if t is None:
-        return empty
-    return {
-        'condition': [_fig(f) for f in (t.get('fig_statement') or [])],
-        'solution': [_fig(f) for f in (t.get('fig_solution') or [])],
-    }
+
+def figures_for_task(probnik_code: str, task_number: str) -> Dict[str, list]:
+    """Чертежи только своего комплекта, включая многодневные варианты."""
+    return figures_for_variant(probnik_code).get(
+        str(task_number or '').strip(), {'condition': [], 'solution': []})
 
 
 def _fig(path: str) -> Dict[str, str]:

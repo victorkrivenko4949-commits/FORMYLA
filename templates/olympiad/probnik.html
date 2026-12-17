@@ -6,8 +6,7 @@
 {% block content %}
 <div class="oly-wrap">
     <p style="margin-bottom: 12px;">
-{% set course_ep = 'olympiad.course_probnik_10' if probnik.grade == 10 else ('olympiad.course_probnik_11' if probnik.grade == 11 else 'olympiad.course_probnik') %}
-        <a href="{{ url_for(course_ep) }}" class="oly-btn-ghost oly-btn oly-btn-sm">← к курсам (9 / 10 / 11)</a>
+        <a href="{{ url_for('daily_tasks.get_daily_tasks') }}" class="oly-btn-ghost oly-btn oly-btn-sm">← К задачам дня</a>
     </p>
 
     <header style="margin-bottom: 24px;">
@@ -23,7 +22,11 @@
         <p style="color: var(--text-muted); margin: 0;">{{ probnik.description }}</p>
         {% endif %}
 
-        {# Этапные пробники полностью убраны из UI — блок стартера удалён. #}
+        {% if current_user.is_authenticated and probnik.code.startswith('real-') and tasks %}
+        <form method="post" action="{{ url_for('olympiad.stage_start', code=probnik.code) }}" style="margin-top:16px">
+            <button type="submit" class="oly-btn oly-btn-primary">Открыть пробник</button>
+        </form>
+        {% endif %}
     </header>
 
     <h2 class="oly-section-title">Задачи</h2>
@@ -38,10 +41,14 @@
                 <span class="oly-badge oly-badge-{{ t.difficulty }}">{{ t.difficulty }}</span>
                 {% endif %}
             </h3>
+            {% if probnik.code.startswith('real-') %}
+            <p class="oly-card-sub">Открыть условие →</p>
+            {% else %}
             <p class="oly-card-sub">
-                Метод: <strong>{{ t.method_primary }}</strong>
+                Метод — <strong>{{ t.method_primary }}</strong>
                 {% if t.method_secondary %}· доп. {{ t.method_secondary }}{% endif %}
             </p>
+            {% endif %}
             {% if a %}
             <p style="margin: 10px 0 0;">
                 <span class="oly-status oly-status-{{ a.status }}">{{ a.status }}</span>

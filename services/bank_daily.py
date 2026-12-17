@@ -223,6 +223,26 @@ def _existing_issues_for_date(user_id: int, target_date: date) -> Dict[int, List
     return issues
 
 
+def dashboard_practice(user_id: int, target_date: date, context: dict,
+                       max_items: Optional[int] = None) -> Dict[str, Any]:
+    """Выбрать один источник. DailyTaskSet может сам оставлять BankIssue."""
+    from daily_tasks.models import DailyTaskSet
+    has_set = DailyTaskSet.query.filter_by(
+        user_id=user_id, target_date=target_date,
+    ).filter(DailyTaskSet.status.in_(('ready', 'partial'))).first()
+    if has_set:
+        return {'items': [], 'plan_missing': True}
+    if context.get('status') in ('applied', 'stale_set'):
+        # Старые задания возвращаем как есть, даже если недельный план
+        # уже сменился. В отсутствие набора маршрут вызовет pick_daily_set
+        # по теме цикла (точный класс, таблица с добором из JSONL).
+        prior = (DailyTaskBank.query.join(BankIssue, BankIssue.task_id == DailyTaskBank.id)
+                 .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
+                 .order_by(BankIssue.id).all())
+        return {'items': prior, 'plan_missing': not prior}
+    return build_daily_set(user_id, target_date, max_items=max_items)
+
+
 def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = None) -> Dict[str, Any]:
     """Собрать набор задач дня для ученика и даты.
 

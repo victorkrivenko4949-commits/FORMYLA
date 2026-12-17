@@ -16,7 +16,8 @@
     {% if link %}<a class="oc-btn vio sm" href="{{ task_url }}#tutor" title="Открыть задачу с ИИ-тьютором">✦ Тьютор</a>{% endif %}
   </div>
   <span class="oc-lbl">Условие</span>
-  <div class="oc-text">{{ t.text }}</div>
+  {% from '_olympiad_statement.html' import statement %}
+    {{ statement(url_for('olymp_catalog.figure', subpath=t.statement_image) if t.statement_image else none, t.text, 'oc-text') }}
   {% for f in t.fig_statement or [] %}<img class="oc-fig" src="{{ url_for('olymp_catalog.figure', subpath=f) }}" alt="рисунок к условию" loading="lazy">{% endfor %}
   <div class="oc-toggles">
     {% if t.answer %}<details class="oc-ans-wrap"><summary>🎯 Ответ</summary><div class="oc-ans">{{ t.answer }}</div></details>{% endif %}

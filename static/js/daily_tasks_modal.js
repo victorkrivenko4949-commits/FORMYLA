@@ -9,6 +9,28 @@ var DT_MAX_PHOTOS = 8;
 var _dtKbActiveField = null;
 var _dtFocusBound = false;
 
+// Чертежи каталога привязаны к конкретному варианту и номеру задачи.
+window.dtStatement = function(item, text) {
+  var url = item.statement_image;
+  if (!url || !/^\/static\/olymp_figures\/v6\/[a-f0-9]{24}\.png$/.test(url)) return text;
+  return '<a href="' + url + '" target="_blank" rel="noopener">' +
+    '<img src="' + url + '" alt="Условие задачи. Нажми, чтобы увеличить" style="display:block;width:100%;height:auto;background:white;border-radius:6px"></a>' +
+    '<details><summary style="cursor:pointer">Текст условия</summary>' + text + '</details>';
+};
+
+window.dtCatalogFigures = function(urls) {
+  if (!Array.isArray(urls)) return '';
+  return urls.filter(function(url) {
+    return typeof url === 'string' && url.indexOf('/static/olymp_figures/') === 0;
+  }).map(function(url, index) {
+    var img = document.createElement('img');
+    img.src = url;
+    img.alt = 'Чертёж ' + (index + 1);
+    img.style.cssText = 'display:block;max-width:100%;height:auto;margin:10px auto;background:#fff';
+    return img.outerHTML;
+  }).join('');
+};
+
 function _esc(s){
   if(s===null||s===undefined) return '';
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -395,7 +417,7 @@ function openTaskModal(item, index){
   if(item.is_flagged) h += '<span class="dt-topic-chip" style="background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.4);color:#fca5a5;">⚠️ Флаг</span>';
   h += '</div>';
   h += '<div class="dt-task-section-title"> Условие:</div>';
-  h += '<div class="dt-task-text-html" id="dt-task-text-html">'+(item.task_text || '')+'</div>';
+  h += '<div class="dt-task-text-html" id="dt-task-text-html">'+window.dtStatement(item, item.task_text || '')+'</div>' + window.dtCatalogFigures(item.condition_figures);
 
   if(done){
     var vc = item.is_correct ? 'success' : 'error';
@@ -417,7 +439,7 @@ function openTaskModal(item, index){
     }
     if(item.solution){
       h += '<div class="dt-feedback-block"><div class="dt-feedback-title"> Эталонное решение:</div>';
-      h += '<div class="dt-feedback-text">'+item.solution+'</div></div>';
+      h += '<div class="dt-feedback-text">'+item.solution+window.dtCatalogFigures(item.solution_figures)+'</div></div>';
     }
     h += '</div>';
     h += '</div>';
@@ -704,7 +726,9 @@ function submitAnswer(itemId, KA, KS){
       solution_images_b64: images,
       time_spent_seconds: 0
     };
-    return fetch('/daily_tasks/'+itemId+'/submit_ai', {
+    var init = document.getElementById('dt-init-data');
+    var source = init && JSON.parse(init.textContent).daily_set_id ? 'set' : 'bank';
+    return fetch('/daily_tasks/'+itemId+'/submit_ai?source='+source, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -872,7 +896,10 @@ function _dtShowResult(result, itemId){
   }
   if(result.solution){
     eh += '<div class="dt-feedback-block"><div class="dt-feedback-title"> Эталонное решение:</div>';
-    eh += '<div class="dt-feedback-text">'+result.solution+'</div></div>';
+    var init = document.getElementById('dt-init-data');
+    var items = init ? (JSON.parse(init.textContent).items || []) : [];
+    var current = items.find(function(it) { return String(it.id) === String(itemId); });
+    eh += '<div class="dt-feedback-text">'+result.solution+window.dtCatalogFigures(current && current.solution_figures)+'</div></div>';
   }
   extra.innerHTML = eh;
   if(eh && typeof renderMath === 'function') renderMath(extra);

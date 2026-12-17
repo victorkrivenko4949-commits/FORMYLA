@@ -138,6 +138,11 @@ def _task_text(task: Dict[str, Any]) -> str:
     return (task.get("task_text") or task.get("statement") or "").strip()
 
 
+def _statement_key(text: str) -> str:
+    """Сравниваем и варианты одной записи с разными разделителями формул."""
+    return ' '.join(text.replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
+
+
 def _collect(grade: int, topic: str, levels: List[int],
              exclude_positions: Optional[Set[int]]) -> Dict[int, List[Dict[str, Any]]]:
     seen_positions: Set[Tuple[int, int]] = set()
@@ -145,7 +150,7 @@ def _collect(grade: int, topic: str, levels: List[int],
     out: Dict[int, List[Dict[str, Any]]] = {lv: [] for lv in levels}
     for lv in levels:
         for task in _index.get((grade, topic, lv), ()):
-            text = _task_text(task)
+            text = _statement_key(_task_text(task))
             if not text or text in seen_texts:
                 continue
             try:
@@ -167,8 +172,14 @@ def _collect(grade: int, topic: str, levels: List[int],
 def _shuffle(tasks: List[Dict[str, Any]], lv: int, user_id: Optional[int], day_part: int) -> List[Dict[str, Any]]:
     if user_id is None:
         return sorted(tasks, key=lambda t: int(t.get("position") or 0))
-    return sorted(tasks, key=lambda t: hashlib.md5(
-        f"{user_id}:{day_part}:{lv}:{t.get('position')}".encode("utf-8")).hexdigest())
+
+    def order(task):
+        key = task.get('position')
+        if key is None:
+            key = _task_text(task)
+        return hashlib.md5(f"{user_id}:{day_part}:{lv}:{key}".encode("utf-8")).hexdigest()
+
+    return sorted(tasks, key=order)
 
 
 def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[str, Any]]:
@@ -195,14 +206,16 @@ def get_tasks(grade: int, topic: str, level: int,
               count: int = 5, user_id: Optional[int] = None,
               exclude_positions: Optional[Set[int]] = None,
               exclude_texts: Optional[Set[str]] = None,
-              day_seed: Optional[int] = None) -> List[Dict[str, Any]]:
+              day_seed: Optional[int] = None, *,
+              use_plan_grade: bool = False) -> List[Dict[str, Any]]:
     """Pick same-grade, same-topic tasks of the requested level.
 
     Сначала daily_task_bank (точный уровень), затем добор из JSONL.
     """
     if count <= 0:
         return []
-    grade = _student_grade(user_id, grade)
+    if not use_plan_grade:
+        grade = _student_grade(user_id, grade)
     topic = (topic or "").strip()
     if not topic:
         return []
@@ -227,14 +240,17 @@ def get_tasks(grade: int, topic: str, level: int,
     levels = [level] + [lv for lv in (level - 1, level + 1, level - 2, level + 2)
                         if 1 <= lv <= 4 and lv != level]
     day_part = int(day_seed) if day_seed else 0
-    excluded = set(exclude_texts or set()) | {_task_text(t) for t in from_table}
-
+    excluded = {_statement_key(text) for text in (exclude_texts or set())}
+    current_texts = {_statement_key(_task_text(t)) for t in from_table}
     by_level = _collect(grade, topic, levels, exclude_positions)
     fresh: Dict[int, List[Dict[str, Any]]] = {}
     repeats: Dict[int, List[Dict[str, Any]]] = {}
     for lv in levels:
-        f = [t for t in by_level[lv] if _task_text(t) not in excluded]
-        r = [t for t in by_level[lv] if _task_text(t) in excluded]
+        f, r = [], []
+        for task in by_level[lv]:
+            key = _statement_key(_task_text(task))
+            if key not in current_texts:
+                (r if key in excluded else f).append(task)
         fresh[lv] = _shuffle(f, lv, user_id, day_part)
         repeats[lv] = _shuffle(r, lv, user_id, day_part)
 

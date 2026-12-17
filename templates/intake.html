@@ -324,51 +324,12 @@
     font-size: 13px;
   }
 
-  /* ── Responsive ────────────────────────────────── */
-  /* ── Поп-ап подтверждения перед задачами дня ── */
-  .dt-modal-overlay {
-    position: fixed; inset: 0;
-    background: rgba(6, 9, 18, 0.72);
-    backdrop-filter: blur(3px);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 1000;
-    animation: dtFadeIn .18s ease-out;
-  }
-  .dt-modal {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 32px 34px 28px;
-    max-width: 430px; width: calc(100% - 40px);
-    text-align: center;
-    box-shadow: 0 18px 50px rgba(0,0,0,0.5);
-    animation: dtPopIn .22s cubic-bezier(.2,.9,.3,1.2);
-  }
-  .dt-modal-icon {
-    width: 54px; height: 54px; margin: 0 auto 16px;
-    background: rgba(76,125,255,0.12);
-    border: 1px solid rgba(76,125,255,0.3);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 24px;
-  }
-  .dt-modal h3 { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
-  .dt-modal p { color: var(--text-soft); font-size: 14px; line-height: 1.6; margin-bottom: 22px; }
-  .dt-modal-actions { display: flex; flex-direction: column; gap: 10px; }
-  .dt-modal .btn-yes {
-    padding: 13px 20px; font-size: 15px; border: none; border-radius: 10px;
-    cursor: pointer; font-weight: 700; font-family: inherit;
-    background: linear-gradient(135deg, #4c7dff, #7c5cff); color: #fff;
-  }
-  .dt-modal .btn-yes:hover { filter: brightness(1.12); }
-  .dt-modal .btn-later {
-    padding: 11px 20px; font-size: 14px; border-radius: 10px;
-    cursor: pointer; font-family: inherit;
-    background: transparent; border: 1px solid var(--border); color: var(--muted);
-  }
-  .dt-modal .btn-later:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
-  @keyframes dtFadeIn { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes dtPopIn { from { opacity: 0; transform: scale(.92) translateY(8px); } to { opacity: 1; transform: none; } }
+  .intake-next { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:20px; }
+  .intake-next a { display:inline-flex; align-items:center; justify-content:center;
+    text-decoration:none; min-height:44px; max-width:100%; box-sizing:border-box; }
+  .intake-next a:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
+  .intake-next .intake-btn-primary { width:min(100%, 340px); }
+  .intake-next .intake-later { color:var(--text-soft); font-size:14px; text-decoration:underline; }
 
   @media (max-width: 480px) {
     .intake-container { padding: 30px 14px 60px; }
@@ -384,7 +345,7 @@
 <div class="intake-container">
   <div class="intake-header">
     <h1>Анкета</h1>
-    <p>Ответь на 5 вопросов, чтобы мы подобрали задачи под тебя</p>
+    <p>Сначала 5 вопросов, затем до 5 задач для подбора сложности.</p>
     <p style="margin-top:14px;font-size:13px;">
       <a href="#" onclick="skipIntake(event)" style="color:var(--muted);text-decoration:underline;text-underline-offset:3px;">Пропустить анкету и посмотреть, что это за сайт</a>
     </p>
@@ -394,10 +355,10 @@
   <div class="intake-progress-wrap">
     <div class="intake-progress-label">
       <span id="intake-progress-text">Вопрос 1 из 5</span>
-      <span id="intake-progress-pct">20%</span>
+      <span id="intake-progress-pct">10%</span>
     </div>
     <div class="intake-progress-bar">
-      <div class="intake-progress-fill" id="intake-progress-fill" style="width: 20%;"></div>
+      <div class="intake-progress-fill" id="intake-progress-fill" style="width: 10%;"></div>
     </div>
   </div>
 
@@ -430,7 +391,7 @@
   }
 
   function updateProgress(qIndex, total) {
-    const pct = Math.round((qIndex / total) * 100);
+    const pct = Math.round((qIndex / 10) * 100);
     document.getElementById('intake-progress-text').textContent =
       total > 6 ? `Задача ${qIndex - 5} из 5` : `Вопрос ${qIndex} из ${total}`;
     document.getElementById('intake-progress-pct').textContent = pct + '%';
@@ -518,7 +479,7 @@
     }
     const html = `
       <div class="intake-anchor-label">Задача по разделу «${anchor.section_ru}» (${anchor.anchor_idx} из ${anchor.total_anchors})</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;">Это не экзамен — ответь, как получится. По этим задачам мы просто подберём тебе стартовый уровень. Зашла в тупик — смело жми «Не знаю».</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;">Это не экзамен — ответь, как получится. По этим задачам мы просто подберём тебе стартовый уровень. Если пока не знаешь ответ, нажми «Не знаю».</div>
       ${figureHtml}
       <div class="intake-anchor-statement">${escapeHtml(anchor.statement).replace(/\n/g, '<br>')}</div>
       <input type="text" class="intake-answer-input" id="anchor-answer" placeholder="Твой ответ..." autofocus>
@@ -552,54 +513,55 @@
     }
   }
 
-  // ── Поп-ап «Готов решать задачи дня?» перед переходом ──
-  function showDailyTasksConfirm() {
-    if (document.querySelector('.dt-modal-overlay')) return;
-    const overlay = document.createElement('div');
-    overlay.className = 'dt-modal-overlay';
-    overlay.innerHTML =
-      '<div class="dt-modal" role="dialog" aria-modal="true" aria-label="Готов решать задачи дня?">' +
-        '<div class="dt-modal-icon">&#9200;</div>' +
-        '<h3>Готов решать задачи дня?</h3>' +
-        '<p>Без этого не будет прогресса — план держится только на ежедневной практике. Сегодня это займёт примерно 30 минут.</p>' +
-        '<div class="dt-modal-actions">' +
-          '<button class="btn-yes" id="dt-modal-yes">Да, погнали</button>' +
-          '<button class="btn-later" id="dt-modal-later">Позже</button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(overlay);
-    document.getElementById('dt-modal-yes').addEventListener('click', function () {
-      // Цель Метрики: нажатие «Да, погнали» в поп-апе после анкеты
-      try {
-        if (typeof ym === 'function') {
-          ym({{ config.YANDEX_METRIKA_ID | default(109394525) }}, 'reachGoal', 'daily_tasks_start_yes');
+  function trackDailyStart(eventName) {
+    try {
+      if (typeof window.track === 'function') window.track(eventName);
+    } catch (e) {}
+    try {
+      if (typeof ym === 'function') {
+        ym({{ config.YANDEX_METRIKA_ID | default(109394525) | tojson }}, 'reachGoal', eventName);
+      }
+    } catch (e) {}
+  }
+
+  function bindDailyStart(card) {
+    const start = card.querySelector('#intake-daily-start');
+    let shown = false;
+    function recordView() {
+      if (shown) return;
+      shown = true;
+      trackDailyStart('daily_tasks_start_shown');
+    }
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          recordView();
+          observer.disconnect();
         }
-      } catch (e) {}
-      window.location.href = '/daily_tasks';
+      }, { threshold: 0.5 });
+      observer.observe(start);
+    } else {
+      recordView();
+    }
+    start.addEventListener('click', () => {
+      recordView();
+      trackDailyStart('daily_tasks_start_yes');
     });
-    document.getElementById('dt-modal-later').addEventListener('click', function () {
-      // Цель Метрики: нажатие «Позже» в том же поп-апе
-      try {
-        if (typeof ym === 'function') {
-          ym({{ config.YANDEX_METRIKA_ID | default(109394525) }}, 'reachGoal', 'daily_tasks_start_later');
-        }
-      } catch (e) {}
-      overlay.remove();
-    });
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) overlay.remove();
+    card.querySelector('#intake-later').addEventListener('click', () => {
+      trackDailyStart('daily_tasks_start_later');
     });
   }
 
   function renderFinish(result) {
-    updateProgress(6, 6);
+    document.querySelector('.intake-header').hidden = true;
+    document.querySelector('.intake-progress-wrap').hidden = true;
     const correct = result.anchors_correct || 0;
     const hasAnchors = (result.anchors_count || 0) > 0;
     let solutionsHtml = '';
     const anchorSolutions = result.anchor_solutions || [];
     if (anchorSolutions.length > 0) {
       solutionsHtml += '<div style="margin-top:24px;text-align:left;border-top:1px solid var(--border);padding-top:20px;">';
-      solutionsHtml += '<h3 style="color:#e2e8f0;font-size:16px;font-weight:700;margin:0 0 12px;">Решения якорных задач</h3>';
+      solutionsHtml += '<h3 style="color:var(--text);font-size:16px;font-weight:700;margin:0 0 12px;">Разбор стартовых задач</h3>';
       anchorSolutions.forEach(function(sol) {
         const okIcon = sol.correct === true ? '✅' : (sol.correct === false ? '❌' : '');
         solutionsHtml += '<div style="background:var(--surface2);border:1px solid var(--border-soft);border-radius:10px;padding:14px 16px;margin-bottom:10px;">';
@@ -611,43 +573,28 @@
       });
       solutionsHtml += '</div>';
     }
-    let finishMsg;
-    if (!hasAnchors) {
-      finishMsg = 'Анкета пройдена! Мы уже настроили план и начальную сложность под твои ответы.';
-    } else if (correct >= 4) {
-      finishMsg = 'Сильный старт — уровень заметно выше школьного. План соберём под серьёзную подготовку.';
-    } else if (correct >= 2) {
-      finishMsg = 'Хороший старт — видна база. Теперь докрутим до уверенного уровня.';
-    } else {
-      finishMsg = 'Нормально — большинство начинает именно так. Система уже поняла, с чего начать, и подберёт задачи, которые получаются.';
-    }
-    const html = `
+    const card = document.getElementById('intake-card');
+    const score = hasAnchors
+      ? `<p>Верных ответов — <strong>${Number(correct)} из ${Number(result.anchors_count)}</strong>.</p>`
+      : '';
+    card.innerHTML = `
       <div class="intake-finish">
-        <h2>Готово — день 1 из 7 начался</h2>
-        <p style="color:var(--text);font-size:15px;line-height:1.6;">${finishMsg}</p>
-        <div style="display:flex;justify-content:center;gap:24px;margin:18px 0 4px;">
-          ${hasAnchors ? `<div style="text-align:center;"><div style="font-size:28px;font-weight:800;color:var(--accent-hi);">${correct}/5</div><div style="font-size:12px;color:var(--muted);">якорных задач</div></div>` : ''}
-          <div style="text-align:center;"><div style="font-size:28px;font-weight:800;color:var(--accent-hi);">${result.daily_tasks}</div><div style="font-size:12px;color:var(--muted);">задач в день</div></div>
-          <div style="text-align:center;"><div style="font-size:28px;font-weight:800;color:#38ef7d;">1</div><div style="font-size:12px;color:var(--muted);">день серии</div></div>
+        <h2 tabindex="-1">Анкета готова</h2>
+        ${score}
+        <p style="color:var(--text-soft);line-height:1.55;">
+          В «Задачах дня» тебя ждёт план занятия. Там можно выбрать олимпиаду,
+          чтобы чаще тренировать темы из её заданий.
+        </p>
+        <div class="intake-next">
+          <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>
+          <a id="intake-later" href="/" class="intake-later">Позже, на главную</a>
         </div>
-        <div style="margin:18px 0;padding:14px 16px;background:rgba(76,125,255,0.07);border:1px solid rgba(76,125,255,0.22);border-radius:10px;color:var(--text-soft);font-size:14px;line-height:1.6;">
-          <b style="color:var(--text);">Задачи дня уже готовы.</b><br>
-          Уровень подобран по анкете, темы — все разделы по кругу. Завтра в 10:30 пришлём письмо со следующим днём — серия уже идёт.
-        </div>
-        <div style="margin:18px 0;padding:16px 18px;background:linear-gradient(135deg,rgba(56,189,248,0.10),rgba(139,92,246,0.10));border:1px solid rgba(139,92,246,0.35);border-radius:12px;color:var(--text-soft);font-size:14px;line-height:1.65;text-align:left;">
-          <b style="color:var(--text);">Почему это стоит твоего времени?</b><br>
-          Олимпиадный диплом даёт <b style="color:var(--text);">БВИ или 100 баллов по профильному предмету</b> вместо ЕГЭ — и это реально не так сложно, как кажется. Раздел «102 метода» заменяет кружок: полный набор приёмов с разборами, в своём темпе.<br>
-          <a href="/olympiad-start" style="color:#7dd3fc;font-weight:700;text-decoration:underline;text-underline-offset:3px;">Прочитать, как войти в олимпиадную математику →</a>
-        </div>
-        <button class="intake-btn intake-btn-primary" onclick="showDailyTasksConfirm()" style="margin-top:8px;font-size:16px;padding:14px 34px;">Начать задачи дня →</button>
-
         ${solutionsHtml}
-
-        <!-- Баннер генерации чертежей -->
       </div>
     `;
-    document.getElementById('intake-card').innerHTML = html;
-    if (typeof reRenderMath === 'function') reRenderMath(document.getElementById('intake-card'));
+    bindDailyStart(card);
+    card.querySelector('h2').focus();
+    if (typeof reRenderMath === 'function') reRenderMath(card);
   }
 
   function renderError(msg) {

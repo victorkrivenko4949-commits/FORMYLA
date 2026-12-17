@@ -63,7 +63,7 @@ def _setup_user(user_id: int, with_prep: bool, grade: int = 9,
                 'DELETE FROM prep_plans WHERE user_id = :uid'), {'uid': uid})
             op = OlympiadPrep.query.filter_by(slug=slug).first()
             if not op:
-                op = OlympiadPrep(slug='vsosh', name='ВсОШ', short_name='ВсОШ')
+                op = OlympiadPrep(slug=slug, name=slug, short_name=slug)
                 db.session.add(op)
                 db.session.flush()
             db.session.add(PrepPlan(
@@ -88,25 +88,31 @@ def _setup_user(user_id: int, with_prep: bool, grade: int = 9,
 
 @pytest.fixture()
 def prep_client():
-    """Пилот с prep-планом vsosh (9 класс), залогинен через dev_login."""
+    """Пилот с prep-планом vsosh (9 класс), авторизован в тестовой сессии."""
     uid = _setup_user(1, with_prep=True)
     from app import app
     with app.test_client() as c:
-        rv = c.get(f'/dev_login?uid={uid}')
-        assert rv.status_code in (200, 302), (rv.status_code, rv.data[:200])
+        with c.session_transaction() as sess:
+            sess['_user_id'] = str(uid)
+            sess['_fresh'] = True
         c.uid = uid
         yield c
 
 
 @pytest.fixture()
-def noplan_client():
+def noplan_client(monkeypatch):
     """Пилот с prep-планом по олимпиаде, которой НЕТ в каталоге задач
     (itmo): занятие-пробник создаётся БЕЗ кода — подмен быть не должно."""
+    # Моделируем включённую ротацию и исчерпание лестницы.
+    # Проверяем именно защиту от зачёта чужого варианта.
+    monkeypatch.setenv('PROBNIK_IN_ROTATION', '1')
+    monkeypatch.setattr('services.olympiad_ladder.pick_next', lambda *a, **kw: None)
     uid = _setup_user(7452, with_prep=True, slug='itmo')
     from app import app
     with app.test_client() as c:
-        rv = c.get(f'/dev_login?uid={uid}')
-        assert rv.status_code in (200, 302), (rv.status_code, rv.data[:200])
+        with c.session_transaction() as sess:
+            sess['_user_id'] = str(uid)
+            sess['_fresh'] = True
         c.uid = uid
         yield c
 
@@ -146,6 +152,13 @@ def test_real_probnik_full_flow(prep_client):
     html = rv.get_data(as_text=True)
     assert 'durationMinutes: 120' in html, html[:800]
     assert 'Сдать' in html
+    assert 'taskNumbers: [&' in html
+    from models_olympiad import StageAttempt, Probnik
+    with app.app_context():
+        probnik = Probnik.query.filter_by(code=code).one()
+        attempt_id = StageAttempt.query.filter_by(
+            probnik_id=probnik.id, user_id=prep_client.uid, result=None).one().id
+        first_num = str(probnik.tasks[0].number)
 
     # 4) страница задачи: чертежи каталога отдаются с корректным URL
     with app.app_context():
@@ -177,9 +190,16 @@ def test_real_probnik_full_flow(prep_client):
         assert (fig_rv.content_type or '').startswith('image/'), \
             fig_rv.content_type
 
-    # 5) сдача пробника завершает занятие-пробник (маршрут + хук)
-    rv = prep_client.post(f'/olympiads/probnik/{code}/submit', json={
-        'total_score': 10, 'task_scores': {}, 'result': 'participant'})
+    # 5) Сдача и самооценка используют реальные запросы из обеих страниц.
+    submit = f'/olympiads/probnik/{code}/submit'
+    assert prep_client.post(submit, json={'attempt_id': attempt_id, 'scores': {first_num: 8}}).status_code == 400
+    rv = prep_client.post(submit, json={'attempt_id': attempt_id, 'scores': {}})
+    assert rv.status_code == 200 and rv.get_json()['total_score'] == 0
+    rv = prep_client.post(submit, json={'attempt_id': attempt_id, 'scores': {first_num: 6}})
+    assert rv.get_json()['total_score'] == 6
+    report = prep_client.get(f'{submit}?attempt_id={attempt_id}')
+    assert report.status_code == 200
+    assert 'initialScores: {&#34;' in report.get_data(as_text=True)
     assert rv.status_code == 200, rv.status_code
     data = rv.get_json()
     assert data.get('ok') is True
@@ -254,7 +274,7 @@ def test_no_code_probnik_not_completed_by_foreign_submit(noplan_client):
         assert lesson['status'] == 'assigned', \
             'занятие без назначенного кода не должно закрываться чужой сдачей'
 
-def test_parallel_variant_figures_isolated(prep_client):
+def test_parallel_variant_figures_isolated(prep_client, monkeypatch):
     """Параллельные комплекты (doc-split): страница задания через МАРШРУТ.
 
     Вариант A из разбивки по документам: чертёж A рендерится (img src),
@@ -293,8 +313,9 @@ def test_parallel_variant_figures_isolated(prep_client):
                     'uid': f'route-syn-{tag}-{num}', 'year': 2024,
                     'round': 'Финал', 'grade': '9', 'num': num,
                     'source': f'https://example.org/{doc}',
-                    'text': f'Условие {tag}{num}', 'solution': '',
+                    'text': f'Условие {tag}{num}', 'solution': f'Разбор {tag}{num}',
                     'fig_statement': ([fig] if num == 2 else []),
+                    'fig_solution': ([fig] if num == 1 else []),
                 })
         return out
 
@@ -321,6 +342,17 @@ def test_parallel_variant_figures_isolated(prep_client):
             task_id = t2.id
             url_a = f'/static/olymp_figures/{fig_a}'
             url_b = f'/static/olymp_figures/{fig_b}'
+            from daily_tasks.services import today_in_user_tz
+            from services import probnik_daily
+            monkeypatch.setattr(probnik_daily, '_current_probnik_lesson',
+                                lambda uid: {'probnik_code': code_a})
+            payload = probnik_daily.get_probnik_day_data(prep_client.uid, today_in_user_tz())
+            first, second, third = payload['items']
+            assert first['solution_figures'] == [url_a]
+            assert not first['condition_figures'] and not first['figure_url']
+            assert second['condition_figures'] == [url_a]
+            assert second['figure_url'] == url_a and not second['solution_figures']
+            assert not third['condition_figures'] and not third['solution_figures']
 
         # страница задания через НАСТОЯЩИЙ маршрут
         rv = prep_client.get(f'/olympiads/task/{task_id}')
@@ -339,3 +371,32 @@ def test_parallel_variant_figures_isolated(prep_client):
         assert (fig_rv.content_type or '').startswith('image/')
     finally:
         rp._load_catalog = orig_load
+
+
+def test_kurchatov_statement_png_on_task_and_daily(prep_client, monkeypatch):
+    from app import app
+    from models import db
+    from models_olympiad import Probnik
+    from services import probnik_daily, real_probnik
+    from daily_tasks.services import today_in_user_tz
+
+    with app.app_context():
+        code, v = next((code, v) for code, v in real_probnik.variant_codes('kurchatov', 9)
+                       if v['year'] == 2024 and 'Заключительный' in v['round'])
+        assert real_probnik.ensure_real_probnik(code, v, 'kurchatov')
+        db.session.commit()
+        p = Probnik.query.filter_by(code=code).one()
+        task = next(t for t in p.tasks if str(t.number) == '5')
+        task_id = task.id
+        monkeypatch.setattr(probnik_daily, '_current_probnik_lesson',
+                            lambda uid: {'probnik_code': code})
+        day = probnik_daily.get_probnik_day_data(prep_client.uid, today_in_user_tz())
+        item = day['items'][4]
+        url = '/static/olymp_figures/v6/1b1ab8a6bbb65797510a39d9.png'
+        assert item['statement_image'] == url and 'Прямоугольник' in item['text']
+        assert not day['items'][3].get('statement_image')
+    rv = prep_client.get(f'/olympiads/task/{task_id}')
+    html = rv.get_data(as_text=True)
+    assert rv.status_code == 200 and f'<img src="{url}"' in html
+    assert 'Текст условия' in html and 'Прямоугольник' in html
+    assert prep_client.get(url).mimetype == 'image/png'

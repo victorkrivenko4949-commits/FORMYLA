@@ -9,12 +9,12 @@
         probnikCode: '{{ probnik.code }}',
         attemptId: {{ attempt.id }},
         maxScore: {{ probnik.max_score }},
-        thresholdPrize: {{ probnik.threshold_prize | default(0) }},
-        thresholdWinner: {{ probnik.threshold_winner | default(0) }},
-        initialScores: {{ (attempt.task_scores or {}) | tojson }},
-        tasks: {{ probnik.tasks | map(attribute='number') | list | tojson }},
+        thresholdPrize: {{ probnik.threshold_prize | default(0, true) }},
+        thresholdWinner: {{ probnik.threshold_winner | default(0, true) }},
+        initialScores: {{ scores | tojson|forceescape }},
+        tasks: {{ tasks | map(attribute='number') | list | tojson|forceescape }},
         submitUrl: '{{ url_for('olympiad.stage_submit', code=probnik.code) }}',
-        autoComputeResult: {{ (attempt.result is none) | tojson }}
+        autoComputeResult: {{ (attempt.result is none) | tojson|forceescape }}
      })">
 
     <div class="oly-result-hero">
@@ -41,7 +41,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for t in probnik.tasks %}
+                {% for t in tasks %}
                 <tr>
                     <td>
                         <a href="{{ url_for('olympiad.task', task_id=t.id) }}" target="_blank">№{{ t.number }}</a>

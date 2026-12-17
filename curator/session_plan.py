@@ -239,38 +239,14 @@ def _is_rest_day(user_id: int) -> bool:
 # ── Выбор олимпиады и класса пользователя ────────────────────────────────
 
 def _user_olympiad(user_id: int) -> Optional[str]:
-    """Slug олимпиады из активного prep-плана (каноническое хранилище выбора)."""
-    try:
-        row = db.session.execute(text(
-            "SELECT op.slug FROM prep_plans pp "
-            "JOIN olympiad_prep op ON op.id = pp.olympiad_id "
-            "WHERE pp.user_id = :uid AND pp.status = 'active' "
-            "ORDER BY pp.id DESC LIMIT 1"
-        ), {'uid': user_id}).fetchone()
-        return row[0] if row else None
-    except Exception as e:  # noqa: BLE001
-        logger.warning('[session_plan] olympiad lookup failed: %r', e)
-        return None
+    """Та же цель, что и у практики. Порядок ступеней пробников сохраняется."""
+    from services.daily_olympiad import user_olympiad
+    return (user_olympiad(user_id) or {}).get('slug')
 
 
 def _user_grade(user_id: int) -> Optional[int]:
-    try:
-        from models_curator import CuratorState
-        cs = CuratorState.query.filter_by(user_id=user_id).first()
-        if cs and cs.grade:
-            return int(cs.grade)
-    except Exception:
-        pass
-    try:
-        from models import User
-        u = User.query.get(user_id)
-        if u:
-            g = getattr(u, 'preferred_grade', None) or getattr(u, 'class_level', None)
-            if g:
-                return int(g)
-    except Exception:
-        pass
-    return None
+    from services.daily_olympiad import user_cycle_grade
+    return user_cycle_grade(user_id)
 
 
 def _theme_for_user(user_id: int) -> Optional[str]:

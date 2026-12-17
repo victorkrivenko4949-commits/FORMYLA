@@ -20,7 +20,7 @@ from datetime import datetime, date, timedelta
 from calendar import monthrange
 from typing import Any, Dict, Optional
 
-from flask import jsonify, render_template, request, current_app
+from flask import jsonify, render_template, request, current_app, abort, redirect, url_for
 from flask_login import current_user, login_required
 from models import db
 from models_curator import CuratorState
@@ -421,6 +421,50 @@ def _attach_debt(data: dict, user_id: int) -> None:
 # ──────────────────────────────────────────────────────────────────────
 
 
+@daily_tasks_bp.route("/focus/variant", methods=["POST"])
+@login_required
+def open_focus_variant():
+    """Открыть доступный вариант своей олимпиады без замены задач дня."""
+    from services.security import validate_csrf
+    from services.free_access import free_access_for
+    from services.daily_olympiad import catalog_slug, practice_variants, user_olympiad
+    from services.real_probnik import ensure_real_probnik
+    from models import db
+
+    if (current_user.role != 'student' or not free_access_for(current_user)
+            or not validate_csrf(request.form.get('csrf_token'))):
+        abort(403)
+    focus = user_olympiad(current_user.id)
+    if not focus:
+        abort(400)
+    code = request.form.get('code')
+    selected = next((v for v in practice_variants(focus['slug'], focus['grade'])
+                     if v['code'] == code), None)
+    if not selected:
+        abort(400)
+    if not ensure_real_probnik(code, selected['variant'], catalog_slug(focus['slug'])):
+        db.session.rollback()
+        abort(503)
+    db.session.commit()
+    return redirect(url_for('olympiad.probnik', code=code), code=303)
+
+
+@daily_tasks_bp.route("/focus", methods=["POST"])
+@login_required
+def choose_focus():
+    """Выбор темы подготовки не выдаёт новый набор взамен начатого."""
+    from services.security import validate_csrf
+    from services.daily_olympiad import set_daily_focus
+    if current_user.role != 'student' or not validate_csrf(request.form.get('csrf_token')):
+        abort(403)
+    slug = request.form.get('slug')
+    if slug is None or not set_daily_focus(current_user.id, slug):
+        abort(400, description='Для этого класса пока нет такого плана.')
+    from curator.monthly_cycle import apply_olympiad_cycle
+    apply_olympiad_cycle(current_user.id)
+    return redirect(url_for('daily_tasks.get_daily_tasks'), code=303)
+
+
 @daily_tasks_bp.route("/", methods=["GET"])
 @login_required
 def get_daily_tasks():
@@ -451,6 +495,20 @@ def get_daily_tasks():
                 and _d.get("status") != "teacher"
                 and not _d.get("debt")):
             _attach_debt(_d, user_id)
+        if (tpl == "daily_tasks/daily_tasks_dashboard.html"
+                and current_user.role == "student" and isinstance(_d, dict)
+                and not _d.get("probnik_code") and _d.get("status") != "probnik_assignment"):
+            from services.daily_olympiad import user_cycle_grade, focus_choices
+            grade = user_cycle_grade(user_id)
+            from services.security import get_csrf_token
+            kw['focus_csrf'] = get_csrf_token()
+            kw['focus_grade'] = grade
+            kw['focus_choices'] = focus_choices(grade, user_id)
+            from services.daily_olympiad import practice_options
+            from services.free_access import free_access_for
+            slug = (_d.get('daily_context') or {}).get('slug')
+            if slug and free_access_for(current_user):
+                kw['practice_variants'] = practice_options(slug, grade)
         return _flask_render(tpl, **kw)
 
     # ── SESSION_PLAN_V1: план 6 занятий и долги — на ЛЮБОМ варианте
@@ -849,12 +907,12 @@ def get_daily_tasks():
     # проваливаемся ниже к pick_daily_set — ротации по monthly_cycle +
     # FORMYLA_BANK.jsonl, которая умеет выдать задачи дня.
     try:
-        from services.bank_daily import build_daily_set as _build_bank_set
+        from services.bank_daily import dashboard_practice
         # LIMITS_V1: для нового набора — атомарный резерв, затем кап
         _cap = _limit_cap_for_new_set()
         if _cap == -1:
             return _render_limit_reached()
-        _bank = _build_bank_set(user_id, today, max_items=_cap)
+        _bank = dashboard_practice(user_id, today, _daily_ctx, max_items=_cap)
         if _cap is not None:
             _refund_unused(_cap, len(_bank.get("items") or []))
         if _bank.get("bank_empty"):
@@ -948,7 +1006,7 @@ def get_daily_tasks():
     #    после активации платного доступа досдаём недостающие задачи.
     #    Ответы/прогресс не трогаем (прод-инцидент 2026-11-19: весь
     #    пробный день ученик видел «ВЫПОЛНЕНО 1/1» вместо нормы).
-    if daily_set is not None:
+    if daily_set is not None and _daily_ctx.get('status') != 'stale_set':
         try:
             _added = services.top_up_undersized_set_for_paid(current_user)
             if _added:
@@ -1704,7 +1762,7 @@ def analyze_techniques(item_id: int):
     task_label = ""
 
     # 1) Сгенерированная ежедневная задача
-    item = DailyTaskItem.query.get(item_id)
+    item = None if request.args.get('source') == 'bank' else DailyTaskItem.query.get(item_id)
     if item:
         daily_set = DailyTaskSet.query.get(item.daily_set_id)
         if not daily_set or daily_set.user_id != current_user.id:
@@ -1877,7 +1935,9 @@ def submit_answer_ai(item_id: int):
     _bank_issue = BankIssue.query.filter_by(
         user_id=current_user.id, task_id=item_id,
     ).first()
-    if _bank_issue is not None:
+    # Числовые ключи DailyTaskItem и DailyTaskBank могут совпасть.
+    # Новые клиенты явно указывают источник, старые сохраняют прежний путь.
+    if _bank_issue is not None and request.args.get('source') != 'set':
         _resp = _submit_bank_answer(item_id, _bank_issue)
         # PROBNIK_DAILY_V1: отвечены все задачи варианта пробника —
         # завершаем занятие-пробник (идемпотентно, вне пилота — no-op).
