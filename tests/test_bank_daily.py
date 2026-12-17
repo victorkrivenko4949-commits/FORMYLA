@@ -217,3 +217,24 @@ def test_bank_stats_empty_bank_returns_zeros(app):
         assert stats["svg_nonempty"] == 0
         assert stats["needs_figure"] == 0
         assert stats["pairs_filled"] == 0
+
+
+def test_statement_dedup_precedes_issue_and_count_limit(app, monkeypatch):
+    from services.daily_bank_source import pick_from_table
+    monkeypatch.setenv('DAILY_BANK_PRIORITY', '1')
+    uid = _make_user(app, 'unique-daily@test.local', 'dedup-test')
+    ids = _make_bank_tasks(app, 'G9_T16', 3, 4)
+    with app.app_context():
+        for key, text in zip(ids, [r'Чему равен $x$?', r'Чему равен \(x\)?',
+                                   r'Чему равен \(y\)?', r'Чему равен $X$?']):
+            db.session.get(DailyTaskBank, key).statement = text
+        db.session.commit()
+        selected, exhausted = bank_daily.pick_tasks(uid, 'G9_T16', 3, 4)
+        assert not exhausted and len(selected) == 3
+        chosen = pick_from_table(9, 'G9_T16', 3, 4, uid, {r'Чему равен $y$?'})
+        assert len(chosen) == 2
+        assert BankIssue.query.filter_by(user_id=uid).count() == 2
+        # Повторный вызов не выдаёт другую запись с тем же условием.
+        last = pick_from_table(9, 'G9_T16', 3, 4, uid)
+        assert [x['bank_task_id'] for x in last] == [ids[2]]
+        assert bank_daily.pick_tasks(uid, 'G9_T16', 3, 4) == ([], True)

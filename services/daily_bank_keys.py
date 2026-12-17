@@ -109,3 +109,21 @@ def section_of_title(title: Optional[str]) -> Optional[str]:
     if not title:
         return None
     return title_section_map().get(title.strip())
+
+
+def statement_key(text: str) -> str:
+    """Один ключ для условий в JSONL и БД. Сохраняет регистр, числа и знаки."""
+    return ' '.join((text or '').replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
+
+
+def unique_fresh_tasks(tasks, issued, exclude_texts=()):
+    """Исключить дубли до записи BankIssue, сохраняя порядок отбора."""
+    seen = {statement_key(text) for text in exclude_texts}
+    seen.update(statement_key(t.statement) for t in tasks if t.id in issued)
+    result = []
+    for task in tasks:
+        key = statement_key(task.statement)
+        if key and key not in seen:
+            seen.add(key)
+            result.append(task)
+    return result

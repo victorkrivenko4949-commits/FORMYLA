@@ -275,12 +275,24 @@ def statement_image_url(task: Dict[str, Any]) -> Optional[str]:
     return '/static/olymp_figures/' + path
 
 
+# Сломанные управляющие знаки PDF и глифы из пользовательской области
+# Юникода нечитаемы без шрифта-источника. Нельзя выдавать их как формулы.
+DAMAGED_GLYPH = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffd\uffff\ue000-\uf8ff]')
+ANSWER_IN_STATEMENT = re.compile(r'(?:^|[\s.])(?:Решение|Ответ)\s*[.:]|\\begin\{solution\}')
+
+
+def damaged_content(task):
+    return any(DAMAGED_GLYPH.search(task.get(field) or '')
+               for field in ('text', 'solution', 'answer'))
+
+
 def usable_variant(slug: str, year: int, rnd: str, grade: int,
                    tasks: List[Dict[str, Any]], doc: str = '') -> bool:
     """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
     if _file_slug(slug) in _EXCLUDED_SLUGS or len(tasks) < _MIN_VARIANT_TASKS:
         return False
     if any(t.get('garbled') or t.get('status') == 'needs_review'
+           or damaged_content(t) or ANSWER_IN_STATEMENT.search(t.get('text') or '')
            or not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
            or (t.get('answer') or '').strip().casefold().startswith('критерии')
            for t in tasks):

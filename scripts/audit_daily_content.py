@@ -7,7 +7,9 @@ from collections import Counter
 from pathlib import Path
 import re
 
-from services.real_probnik import variant_codes
+from services.real_probnik import (
+    ANSWER_IN_STATEMENT, damaged_content, statement_image_url, variant_codes,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,6 +81,12 @@ def catalog_report():
     return {
         'tasks': len(rows), 'unique_ids': len({t['uid'] for t in rows}),
         'statuses': dict(flags),
+        'statement_images': sum(bool(t.get('statement_image')) for t in rows),
+        'missing_statement_images': [t['uid'] for t in rows
+                                     if t.get('statement_image') and not statement_image_url(t)],
+        'leaked_answers': [t['uid'] for t in rows if ANSWER_IN_STATEMENT.search(t['text'])],
+        'damaged_outside_review': [t['uid'] for t in rows
+                                   if t['status'] != 'needs_review' and damaged_content(t)],
         'missing': {k: sum(not (t.get(k) or '').strip() for t in rows)
                     for k in ('text', 'answer', 'solution', 'source')},
         'competitions': counts,

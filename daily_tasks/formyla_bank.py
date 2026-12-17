@@ -30,6 +30,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from services.daily_bank_keys import statement_key as _statement_key
+
 logger = logging.getLogger(__name__)
 _BANK_PATH: Path = Path(__file__).resolve().parents[1] / "FORMYLA_BANK.jsonl"
 _index: Dict[Tuple[int, str, int], List[Dict[str, Any]]] = {}
@@ -136,11 +138,6 @@ def _student_grade(user_id: Optional[int], supplied_grade: int) -> int:
 
 def _task_text(task: Dict[str, Any]) -> str:
     return (task.get("task_text") or task.get("statement") or "").strip()
-
-
-def _statement_key(text: str) -> str:
-    """Сравниваем и варианты одной записи с разными разделителями формул."""
-    return ' '.join(text.replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
 
 
 def _collect(grade: int, topic: str, levels: List[int],

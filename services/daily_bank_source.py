@@ -65,10 +65,6 @@ def _msk_today():
     return (datetime.utcnow() + timedelta(hours=3)).date()
 
 
-def _norm(s: str) -> str:
-    return " ".join((s or "").split()).strip()
-
-
 def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int,
                     exclude_texts: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
     """Задачи точного уровня из daily_task_bank в формате formyla_bank (list[dict]).
@@ -90,15 +86,12 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
     rows = (DailyTaskBank.query
             .filter_by(subtopic=theme_id, level=int(level))
             .all())
-    excluded = {_norm(t) for t in (exclude_texts or set())}
-    fresh = [t for t in rows
-             if t.id not in issued and _norm(t.statement) and _norm(t.statement) not in excluded
-             and (t.answer or "").strip()]
-    if not fresh:
+    from services.daily_bank_keys import unique_fresh_tasks
+    rows.sort(key=lambda t: hashlib.md5(f"{user_id}:{t.id}".encode("utf-8")).hexdigest())
+    chosen = unique_fresh_tasks([t for t in rows if (t.answer or "").strip()],
+                                issued, exclude_texts or ())[:count]
+    if not chosen:
         return []
-
-    fresh.sort(key=lambda t: hashlib.md5(f"{user_id}:{t.id}".encode("utf-8")).hexdigest())
-    chosen = fresh[:count]
 
     today = _msk_today()
     for t in chosen:

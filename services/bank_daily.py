@@ -169,16 +169,15 @@ def pick_tasks(user_id: int, subtopic: str, level: int, count: int):
         .all()
     )
 
-    fresh = [t for t in candidates if t.id not in issued]
+    from services.daily_bank_keys import unique_fresh_tasks
+    candidates.sort(key=lambda task: hashlib.md5(
+        f"{user_id}:{task.id}".encode("utf-8")).hexdigest())
+    fresh = unique_fresh_tasks(candidates, issued)
 
     if candidates and not fresh:
         # Задачи есть, но ученик видел все -> нужен более глубокий запас.
         return [], True
 
-    def _sort_key(task: DailyTaskBank) -> str:
-        return hashlib.md5(f"{user_id}:{task.id}".encode("utf-8")).hexdigest()
-
-    fresh.sort(key=_sort_key)
     return fresh[:count], False
 
 
