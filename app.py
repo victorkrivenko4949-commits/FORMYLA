@@ -12205,9 +12205,9 @@ def api_daily_quest_status():
 def api_daily_task():
     """Вернуть тематический набор ученика за сегодня по Москве.
 
-    При повторном запросе используются те же task_id из DailyTaskItem.
+    Поля task_source и task_id идентифицируют задачу в сохранённой выдаче.
     solution и correct_answer появляются только у задач, на которые
-    ученик уже ответил. Параметр regenerate=1 запрашивает новую выдачу.
+    ученик уже ответил. Повторный запрос с regenerate=1 сохраняет начатое.
     """
     from services.daily_task_rotation import pick_daily_set
 

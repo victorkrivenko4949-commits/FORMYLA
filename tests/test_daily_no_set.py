@@ -168,10 +168,11 @@ class NoSetTests(TestCase):
                    _build_monthly_plan_data=lambda *args: None,
                    get_or_create_streak=lambda uid: NS(current_streak=0, max_streak=0, days_off_available=0),
                    services=NS(top_up_undersized_set_for_paid=lambda user: 0, get_daily_tasks=self.read))
-        bind("services/bank_daily.py", ["dashboard_practice", "_issued_dashboard_tasks"], env)
-        bind("services/daily_task_rotation.py", ["_student_task", "_saved_daily_set", "pick_daily_set"], env)
+        bind("services/bank_daily.py", ["dashboard_practice", "_issued_dashboard_tasks", "bank_issues_for_day"], env)
+        bind("services/daily_task_rotation.py", ["_student_task", "_saved_bank_set", "_saved_daily_set", "pick_daily_set"], env)
         self.rotation = Mock(wraps=env["pick_daily_set"])
-        self.modules.update({"services.bank_daily": NS(dashboard_practice=env["dashboard_practice"]),
+        self.modules.update({"services.bank_daily": NS(dashboard_practice=env["dashboard_practice"],
+                                                     bank_issues_for_day=env["bank_issues_for_day"]),
                              "services.daily_task_rotation": NS(pick_daily_set=self.rotation)})
         bind("daily_tasks/routes.py", ["get_daily_tasks"], env)
         self.open = env["get_daily_tasks"]

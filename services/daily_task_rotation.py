@@ -440,6 +440,7 @@ def _student_task(item) -> Dict[str, Any]:
     """
     task = {
         'task_id': item.id,
+        'task_source': 'set',
         'task_text': item.task_text,
         'subject': item.subject,
         'topic': item.topic,
@@ -450,11 +451,40 @@ def _student_task(item) -> Dict[str, Any]:
     return task
 
 
+def _saved_bank_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
+    """Ученик уже получил задания напрямую из банка. Не создаём второй набор."""
+    from services.bank_daily import bank_issues_for_day
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+
+    rows = bank_issues_for_day(user_id, today)
+    if not rows:
+        return None
+    result = {'tasks': [], 'subject': 'math', 'shown_date': today.isoformat(), 'count': 0}
+    for issue, task in rows:
+        # Пробники проверяются отдельно. Нельзя открывать их разбор через этот API.
+        if (task is None or (issue.subtopic or '').startswith(PROBNIK_BANK_PREFIX)
+                or (task.subtopic or '').startswith(PROBNIK_BANK_PREFIX)):
+            return dict(result, tasks=[], empty_reason='bank_already_issued')
+        row = {
+            'task_id': task.id,
+            'task_source': 'bank',
+            'task_text': task.statement,
+            'subject': 'math',
+            'topic': task.subtopic,
+            'difficulty_level': task.level,
+        }
+        if issue.user_answer is not None:
+            row.update(solution=task.solution, correct_answer=task.answer)
+        result['tasks'].append(row)
+    result['count'] = len(rows)
+    return result
+
+
 def _saved_daily_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
     """Смена цели влияет на следующую выдачу. Начатый набор сохраняется."""
     existing = DailyTaskSet.query.filter_by(user_id=user_id, target_date=today).first()
     if existing is None:
-        return None
+        return _saved_bank_set(user_id, today)
     ctx = _current_context(user_id)
     stale = False
     if ctx is not None:
@@ -488,7 +518,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
 
     Параметры:
         user_id: ID пользователя
-        force_regenerate: принудительно новый набор
+        force_regenerate: перепроверить под блокировкой, сохраняя выданные задания
 
     Возвращает:
         { tasks: [...], subject: str, shown_date: str, count: int }
@@ -638,10 +668,10 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                 # параметры. Сверяемся до подбора и вставки даже при выдаче из JSONL.
                 from services.daily_bank_link import lock_daily_issuance
                 lock_daily_issuance(user_id)
-                if not force_regenerate:
-                    saved = _saved_daily_set(user_id, today)
-                    if saved is not None:
-                        return saved
+                # Даже принудительная проверка сохраняет уже выданные задания.
+                saved = _saved_daily_set(user_id, today)
+                if saved is not None:
+                    return saved
                 # ── anti-repeat (дни 1/8/15/22 — одна тема месяца) ─────
                 # Собираем тексты задач, уже выданных этому ученику по
                 # этой теме из formyla_bank, чтобы возврат к теме через

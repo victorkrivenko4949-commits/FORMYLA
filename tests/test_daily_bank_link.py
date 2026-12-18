@@ -269,3 +269,63 @@ def test_public_set_uses_saved_ids_and_only_reveals_answered_rows(student, clien
     assert attempted['task_id'] == saved[1].id
     assert attempted['correct_answer'] == saved[1].correct_answer
     assert attempted['solution'] == saved[1].solution
+
+
+def test_public_set_preserves_direct_bank_assignment(student, client):
+    from app import api_daily_task
+    from daily_tasks.models import DailyTaskSet
+    from daily_tasks.services import today_in_user_tz
+    from models import BankIssue, db
+
+    client.application.add_url_rule('/api/daily-task', view_func=api_daily_task)
+    uid = student.id
+    initial = bank_task()
+    bank_task('Сколько будет три плюс один?')
+    issue = BankIssue(user_id=uid, task_id=initial.id, issued_date=today_in_user_tz(),
+                      subtopic=TOPIC, level=3)
+    db.session.add(issue)
+    db.session.commit()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(uid)
+        session['_fresh'] = True
+
+    for url in ('/api/daily-task', '/api/daily-task?regenerate=1'):
+        response = client.get(url)
+        assert response.status_code == 200
+        tasks = response.get_json()['tasks']
+        assert [row['task_text'] for row in tasks] == [initial.statement]
+        assert tasks[0]['task_id'] == initial.id and tasks[0]['task_source'] == 'bank'
+        assert 'solution' not in tasks[0] and 'correct_answer' not in tasks[0]
+    issue.user_answer = '4'
+    issue.is_correct = True
+    db.session.commit()
+    attempted, = client.get('/api/daily-task').get_json()['tasks']
+    assert attempted['correct_answer'] == initial.answer
+    assert attempted['solution'] == initial.solution
+
+    # An exam must keep its own submission and review rules.
+    issue.subtopic = 'probnik:exam'
+    db.session.commit()
+    assert client.get('/api/daily-task').get_json()['tasks'] == []
+    assert DailyTaskSet.query.count() == 0
+    assert BankIssue.query.count() == 1
+
+
+def test_new_curator_plan_cannot_append_a_second_source(student, monkeypatch):
+    from types import SimpleNamespace
+    from daily_tasks.services import today_in_user_tz
+    from models import BankIssue
+    from services import bank_daily, daily_task_rotation
+
+    bank_task()
+    bank_task('Сколько будет три плюс один?')
+    uid = student.id
+    tasks = daily_task_rotation.pick_daily_set(uid, max_tasks=1)['tasks']
+    assert len(tasks) == 1
+    monkeypatch.setattr(bank_daily, "get_active_subtopics",
+                        lambda user: ([SimpleNamespace(subtopic=TOPIC)], {}))
+    monkeypatch.setattr(bank_daily, "user_level", lambda user, title: 3)
+    result = bank_daily.build_daily_set(uid, today_in_user_tz())
+    assert result['items'] == []
+    assert BankIssue.query.count() == 0
+    assert daily_task_rotation.pick_daily_set(uid)['tasks'] == tasks

@@ -255,8 +255,9 @@ def test_parallel_first_assignment(isolated, monkeypatch, top_up):
             assert left[0] == first and assigned.first().user_answer == "4"
 
 
-def test_parallel_rotation(isolated, monkeypatch):
-    """Two first visits to the fallback route must both return the saved items."""
+@pytest.mark.parametrize("curator_tab", [False, True])
+def test_parallel_rotation(isolated, monkeypatch, curator_tab):
+    """Simultaneous first visits, including a concurrent curator assignment."""
     from curator import monthly_cycle
     from daily_tasks import formyla_bank
     from services import daily_olympiad, daily_task_rotation as rotation, level_engine
@@ -269,6 +270,20 @@ def test_parallel_rotation(isolated, monkeypatch):
         ready.wait()
         return 2
 
+    today = rotation.datetime.now(rotation.MSK_TZ).date()
+    if curator_tab:
+        topic = f"parallel-plan-{uid}"
+        with isolated.app_context():
+            bank_tasks(topic, 8)
+            db.session.commit()
+
+        def assignments(user):
+            ready.wait()
+            return [SimpleNamespace(subtopic=topic)], {}
+
+        monkeypatch.setattr(bank_daily, "get_active_subtopics", assignments)
+        monkeypatch.setattr(bank_daily, "user_level", lambda user, title: 3)
+        monkeypatch.setattr(rotation, "_context_json", lambda user: None)
     monkeypatch.setattr(monthly_cycle, "get_cycle_info",
                         lambda user: {"active": True, "current_theme": "G9_T07"})
     monkeypatch.setattr(rotation, "_get_daily_tasks_count", task_count)
@@ -288,10 +303,21 @@ def test_parallel_rotation(isolated, monkeypatch):
     ])
 
     def issue(n):
-        return rotation.pick_daily_set(uid)["tasks"]
+        if curator_tab and n == 1:
+            built = bank_daily.build_daily_set(uid, today)
+            if built["items"]:
+                return [("bank", item.id) for item in built["items"]]
+            assert built["plan_missing"]
+        return [(t["task_source"], t["task_id"]) for t in rotation.pick_daily_set(uid)["tasks"]]
 
     left, right = parallel(isolated, issue)
-    assert len(left) == 2 and left == right
+    assert left and left == right
     with isolated.app_context():
-        saved = DailyTaskSet.query.filter_by(user_id=uid).one()
-        assert [x["task_id"] for x in left] == [item.id for item in saved.items.all()]
+        saved = DailyTaskSet.query.filter_by(user_id=uid).one_or_none()
+        direct = BankIssue.query.filter_by(user_id=uid).order_by(BankIssue.id).all()
+        if direct:
+            assert curator_tab and saved is None and len(direct) == 5
+            assert left == [("bank", row.task_id) for row in direct]
+        else:
+            assert saved and len(left) == 2
+            assert left == [("set", item.id) for item in saved.items.all()]

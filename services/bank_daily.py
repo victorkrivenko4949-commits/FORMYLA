@@ -249,14 +249,19 @@ def dashboard_practice(user_id: int, target_date: date, context: dict,
     return result
 
 
+def bank_issues_for_day(user_id, target_date):
+    """Порядок выдачи сохраняется даже при пропуске записи в банке."""
+    return (db.session.query(BankIssue, DailyTaskBank)
+            .outerjoin(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id)
+            .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
+            .order_by(BankIssue.id).all())
+
+
 def _today_selection(user_id, target_date, topics, max_items):
     """Вернуть сохранённые задания по порядку и признак необходимости добора."""
     from services.free_access import free_access_enabled
 
-    rows = (db.session.query(BankIssue, DailyTaskBank)
-            .outerjoin(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id)
-            .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
-            .order_by(BankIssue.id).all())
+    rows = bank_issues_for_day(user_id, target_date)
     if not rows:
         return [], True
     tasks = [task for _, task in rows if task is not None]
@@ -348,6 +353,15 @@ def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = 
     if needs_more:
         from services.daily_bank_link import lock_daily_issuance
         lock_daily_issuance(user_id)
+        # За время ожидания другой запрос мог сохранить набор по теме цикла.
+        from daily_tasks.models import DailyTaskSet
+        if (DailyTaskSet.query.filter_by(user_id=user_id, target_date=target_date)
+                .filter(DailyTaskSet.status.in_(('ready', 'partial'))).first()):
+            return {
+                "items": [], "plan_missing": True, "bank_exhausted": False,
+                "bank_empty": bank_empty, "week_number": week_number,
+                "subtopics": week_subtopics,
+            }
         previous, needs_more = _today_selection(user_id, target_date, week_subtopics, max_items)
     if not needs_more:
         return {
