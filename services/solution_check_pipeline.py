@@ -172,7 +172,14 @@ def check_solution(
 
     try:
         from services.ai_tutor_review import review_attempt
+        options = {}
+        if entity_type == "daily_task":
+            from services.daily_scalar_answers import compare_daily_scalar
+            options["daily_scalar_signal"] = compare_daily_scalar(
+                user_answer, correct_answer or "", task_text=task_text or "",
+            )
         result = review_attempt(
+            **options,
             task_text=task_text or "",
             correct_answer=correct_answer or "",
             solution_ref=solution_ref or "",

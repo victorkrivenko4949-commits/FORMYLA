@@ -679,6 +679,10 @@ def score_badge(
 
 # ── Главная функция: review_attempt ───────────────────────────────────
 
+# None means that a daily answer was examined but has no reliable numeric hint.
+_NOT_DAILY = object()
+
+
 def review_attempt(
     *,
     task_text: str,
@@ -692,6 +696,7 @@ def review_attempt(
     max_tokens: int = 4096,
     difficulty_level: int = 4,
     sanitize_latex: bool = True,
+    daily_scalar_signal: Any = _NOT_DAILY,
 ) -> Dict[str, Any]:
     """Полная AI-проверка ответа ученика.
 
@@ -754,7 +759,7 @@ def review_attempt(
             logger.warning("OCR photos failed: %s", e)
 
     # ── Stage 2: sympy computational verification ──────────────────
-    sympy_determined = False  # True  -> sympy parsed both -> вердикт окончательный
+    sympy_determined = False  # только подсказка для проверяющего
     sympy_correct = False     # sympy's verdict
 
     if not proof_mode:
@@ -781,7 +786,7 @@ def review_attempt(
             }
 
         # 2b) Sympy semantic comparison
-        if correct_answer and _HAS_SYMPY:
+        if daily_scalar_signal is _NOT_DAILY and correct_answer and _HAS_SYMPY:
             try:
                 _sc, _na = _compare_with_sympy(user_answer, correct_answer)
                 if _sc is not None:
@@ -806,7 +811,7 @@ def review_attempt(
     # Подсказка для модели: если sympy не сработал, но строки совпадают
     # численно -> пометим это и отдадим как hint.
     math_equiv_hint: Optional[bool] = None
-    if not proof_mode and not sympy_determined and correct_answer:
+    if daily_scalar_signal is _NOT_DAILY and not proof_mode and not sympy_determined and correct_answer:
         try:
             math_equiv_hint = math_equivalent(user_answer, correct_answer)
         except Exception:
@@ -851,6 +856,12 @@ def review_attempt(
                 # Computational: даём sympy/math_equivalent как ПОДСКАЗКУ,
                 # но финальное решение — за моделью.
                 hint_lines = []
+                if type(daily_scalar_signal) is bool:
+                    hint_lines.append(
+                        "Точное сравнение числа: значения "
+                        + ("равны." if daily_scalar_signal else "различаются.")
+                        + " Проверь ход решения отдельно."
+                    )
                 if sympy_determined:
                     hint_lines.append(
                         "Проверка кодом (sympy): "
@@ -895,6 +906,14 @@ def review_attempt(
 
             try:
                 ai_data = _safe_json_parse(ai_response)
+                if daily_scalar_signal is not _NOT_DAILY:
+                    # bool("false") даёт True. Не выдаём баллы и не считаем
+                    # попытку, если от проверяющего пришёл некорректный JSON.
+                    if (not isinstance(ai_data, dict)
+                            or type(ai_data.get("answer_correct")) is not bool
+                            or type(ai_data.get("method_correct")) is not bool
+                            or not 0 <= float(ai_data.get("confidence", 1.0)) <= 1):
+                        raise ValueError("Invalid daily-task verdict")
                 # Берём вердикт ИСКЛЮЧИТЕЛЬНО от модели — никаких
                 # forced-override от sympy/math_equivalent.
                 answer_correct = bool(ai_data.get("answer_correct", False))
