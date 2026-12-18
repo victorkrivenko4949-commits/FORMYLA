@@ -119,23 +119,10 @@ def refresh_debt_for_user(user_id: int) -> Dict[str, int]:
 
 def _resolve_debt_grade_and_level(user_id: int) -> tuple[int, int]:
     """Определить класс (5..11) и базовый уровень (1..4) для выдачи долга."""
-    grade = 9
-    try:
-        from services.daily_olympiad import user_cycle_grade as _ucg
-        g = _ucg(user_id)
-        if g and 5 <= int(g) <= 11:
-            grade = int(g)
-    except Exception:
-        pass
-    if grade == 9:
-        try:
-            from models_curator import CuratorState
-            cs = CuratorState.query.filter_by(user_id=user_id).first()
-            if cs and cs.grade and 5 <= int(cs.grade) <= 11:
-                grade = int(cs.grade)
-        except Exception:
-            pass
-
+    from services.daily_olympiad import user_cycle_grade
+    # Явный девятый класс так же важен, как любой другой. Не заменяем его
+    # устаревшим значением из анкеты, если действует план подготовки.
+    grade = user_cycle_grade(user_id) or 0
     level = 3
     try:
         from services.daily_task_rotation import _get_level_state
@@ -158,7 +145,20 @@ def _issue_fallback_debt_set(user_id: int, day: date, lesson: Dict[str, Any]) ->
     2) Если jsonl-банк пуст/отключён — пробует DailyTaskBank напрямую (BankIssue).
     """
     grade, level = _resolve_debt_grade_and_level(user_id)
+    if not 5 <= grade <= 11:
+        return False
+    from services.daily_olympiad import catalog_slug, profile_for, user_olympiad
+    from services.daily_bank_source import theme_id_for
+    from services.daily_bank_keys import grade_of_theme, title_of_theme
+
+    focus = user_olympiad(user_id) or {}
+    slug = catalog_slug(focus.get("slug")) if focus.get("grade") == grade else None
+    profile = profile_for(slug, grade, user_id=user_id) if slug else None
     raw_theme = (lesson.get('theme') or '').strip()
+    if grade_of_theme(raw_theme) not in (None, grade):
+        raw_theme = ""
+    target = theme_id_for(grade, raw_theme)
+    preferred = (profile or {}).get("themes", [])
 
     # 1) FORMYLA_BANK.jsonl
     try:
@@ -169,14 +169,18 @@ def _issue_fallback_debt_set(user_id: int, day: date, lesson: Dict[str, Any]) ->
                 tasks = formyla_bank.get_tasks(
                     grade=grade, topic=raw_theme, level=level, count=5,
                     user_id=user_id, day_seed=day.toordinal(),
+                    use_plan_grade=True, olympiad_slug=slug,
                 )
             if not tasks:
                 topics = formyla_bank.available_topics(grade)
                 if topics:
                     idx = (day.toordinal() + int(user_id) + int(lesson.get('seq') or 0)) % len(topics)
+                    choice = next((title_of_theme(key) for key in preferred
+                                   if title_of_theme(key) in topics), topics[idx])
                     tasks = formyla_bank.get_tasks(
-                        grade=grade, topic=topics[idx], level=level, count=5,
+                        grade=grade, topic=choice, level=level, count=5,
                         user_id=user_id, day_seed=day.toordinal(),
+                        use_plan_grade=True, olympiad_slug=slug,
                     )
             if tasks:
                 ds = DailyTaskSet(
@@ -231,24 +235,40 @@ def _issue_fallback_debt_set(user_id: int, day: date, lesson: Dict[str, Any]) ->
         from services.daily_bank_link import issued_bank_tasks
         issued_ids, prior_texts = issued_bank_tasks(user_id)
 
-        def fresh(query):
-            seen = {statement_key(t) for t in prior_texts}
-            out = []
-            for t in query.order_by(DailyTaskBank.id).yield_per(50):
-                key = statement_key(t.statement)
-                if key and key not in seen and t.id not in issued_ids:
-                    seen.add(key)
-                    out.append(t)
-                    if len(out) == 5:
-                        break
-            return out
+        from services.daily_bank_hold import is_deferred
+        from services.daily_bank_keys import is_known_theme
+        from services.daily_bank_skills import applies_to, order_practice
 
-        q = DailyTaskBank.query
-        rows = fresh(q.filter(DailyTaskBank.subtopic == raw_theme)) if raw_theme else []
-        if not rows:
-            rows = fresh(q.filter(DailyTaskBank.level == level))
-        if not rows:
-            rows = fresh(q)
+        # В резерве не смешиваем классы, прошлые пробники и разные темы.
+        # Сначала ищем тему урока, затем тему из действующего профиля.
+        pool = {}
+        seen = {statement_key(t) for t in prior_texts}
+        candidates = DailyTaskBank.query.filter(
+            DailyTaskBank.subtopic.startswith(f"G{grade}_T", autoescape=True),
+            DailyTaskBank.level.between(1, 4)
+        ).order_by(DailyTaskBank.id)
+        for t in candidates.yield_per(50):
+            if (not is_known_theme(t.subtopic) or not (t.answer or "").strip()
+                    or t.id in issued_ids or is_deferred(grade, t.statement)):
+                continue
+            key = statement_key(t.statement)
+            if key and key not in seen:
+                pool.setdefault((t.subtopic, t.level), []).append(t)
+        if not pool:
+            return False
+        priorities = {theme: i for i, theme in enumerate(preferred)}
+
+        def priority(pair):
+            theme, difficulty = pair
+            return (theme != target, abs(difficulty-level),
+                    priorities.get(theme, len(priorities)), difficulty, theme)
+
+        topic, chosen_level = min(pool, key=priority)
+        tasks = pool[topic, chosen_level]
+        if applies_to(slug, grade, topic, chosen_level):
+            tasks = order_practice(tasks, (), olympiad_slug=slug, grade=grade, level=chosen_level)
+        from services.daily_bank_keys import unique_fresh_tasks
+        rows = unique_fresh_tasks(tasks, issued_ids, prior_texts)[:5]
         if rows:
             for t in rows:
                 db.session.add(BankIssue(
@@ -318,7 +338,9 @@ def issue_tasks_for_skipped_lessons(user_id: int) -> int:
             logger.warning("daily_debt: skipped-lesson set failed user=%d day=%s: %s",
                            user_id, day, e)
         if not got_tasks:
-            got_tasks = _issue_fallback_debt_set(user_id, day, lesson)
+            # Запись могла сохраниться до сбоя формирования ответа.
+            saved = BankIssue.query.filter_by(user_id=user_id, issued_date=day).first()
+            got_tasks = bool(saved) or _issue_fallback_debt_set(user_id, day, lesson)
         if got_tasks:
             issued += 1
     if issued:
