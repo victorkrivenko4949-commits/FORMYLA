@@ -1,107 +1,33 @@
 # -*- coding: utf-8 -*-
-"""End-to-end test of failure handling in /daily_tasks generation.
-
-Simulates the OpenRouter HTTP 402 (credit limit) scenario that produced
-"empty block, no error" in production. Verifies:
-
-1. Pipeline propagates the REAL error (not generic "Gemini вернул 0 specs").
-2. _persist_pipeline_result does NOT create zombie items with task_text=''.
-3. DailyGenerationJob.error_message contains the classified error.
-4. Failed sets don't count toward the 1-per-day regenerate limit.
-
-Run: pytest tests/test_daily_tasks_failure_handling.py -v
-"""
+"""Generation errors remain diagnosable while students receive bank tasks."""
 from __future__ import annotations
 
 import asyncio
-import os
-import sys
 from datetime import date
-from pathlib import Path
 from unittest.mock import patch, AsyncMock
-
-# Ensure project root in sys.path BEFORE app imports.
-_ROOT = Path(__file__).resolve().parents[1]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
 
 import pytest
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
 
-
-@pytest.fixture()
-def app_ctx():
-    """Yield an app context for DB operations."""
-    from app import app
-    with app.app_context():
-        yield app
-
-
-@pytest.fixture()
-def clean_today_set(app_ctx):
-    """Ensure a test user (id=1) exists and wipe today's set/items/jobs.
-
-    Tests run against the project's live SQLite DB (formyla.db) but CI may
-    boot with an empty users table. We bootstrap user_id=1 so that
-    ``dev_login`` succeeds (it calls ``User.query.get(1)``).
-    """
+@pytest.fixture
+def daily_user(app):
+    """Use the per-test database, leaving every existing student's set alone."""
     from models import db, User
-    from daily_tasks.models import (
-        DailyTaskSet, DailyTaskItem, DailyGenerationJob,
-    )
 
-    # ── ensure user_id=1 exists (required by dev_login + FK on daily_task_sets.user_id)
-    user = User.query.get(1)
-    if not user:
-        user = User(id=1, email="test_user_1@formyla.local", name="TestUser")
-        db.session.add(user)
-        db.session.commit()
-
-    today = date.today()
-    DailyGenerationJob.query.filter_by(target_date=today).delete()
-    set_ids = [
-        s.id for s in DailyTaskSet.query.filter_by(target_date=today).all()
-    ]
-    if set_ids:
-        DailyTaskItem.query.filter(
-            DailyTaskItem.daily_set_id.in_(set_ids)
-        ).delete(synchronize_session=False)
-        DailyTaskSet.query.filter(
-            DailyTaskSet.id.in_(set_ids)
-        ).delete(synchronize_session=False)
+    student = User(id=1, email="daily-generation@test.invalid", nickname="daily-generation", role="student")
+    db.session.add(student)
     db.session.commit()
-    yield
-    # cleanup also after
-    DailyGenerationJob.query.filter_by(target_date=today).delete()
-    set_ids = [
-        s.id for s in DailyTaskSet.query.filter_by(target_date=today).all()
-    ]
-    if set_ids:
-        DailyTaskItem.query.filter(
-            DailyTaskItem.daily_set_id.in_(set_ids)
-        ).delete(synchronize_session=False)
-        DailyTaskSet.query.filter(
-            DailyTaskSet.id.in_(set_ids)
-        ).delete(synchronize_session=False)
-    db.session.commit()
+    return student
 
 
-# ──────────────────────────────────────────────────────────────────────
-
-
-def test_classify_openrouter_402():
+def test_classify_provider_status():
     """Sanity: 402 -> 'http_402', 503 -> 'http_503', 0 -> 'network'."""
-    from daily_tasks.pipeline.step1_gemini import _classify_openrouter_error
+    from daily_tasks.pipeline.step1_gemini import _classify_error
     from services.openrouter_client import OpenRouterError
-    assert _classify_openrouter_error(OpenRouterError("", status_code=402)) == "http_402"
-    assert _classify_openrouter_error(OpenRouterError("", status_code=429)) == "http_429"
-    assert _classify_openrouter_error(OpenRouterError("", status_code=503)) == "http_503"
-    assert _classify_openrouter_error(OpenRouterError("", status_code=0)) == "network"
+    assert _classify_error(OpenRouterError("", status_code=402)) == "http_402"
+    assert _classify_error(OpenRouterError("", status_code=429)) == "http_429"
+    assert _classify_error(OpenRouterError("", status_code=503)) == "http_503"
+    assert _classify_error(OpenRouterError("", status_code=0)) == "network"
 
 
 def test_gemini_plan_raises_classified_error_on_402():
@@ -183,9 +109,7 @@ def test_orchestrator_propagates_http_402_into_result_error():
     assert "вернул 0 задач" not in result.error  # also not the new generic
 
 
-def test_persist_does_not_create_zombie_items_on_failure(
-    app_ctx, clean_today_set,
-):
+def test_persist_does_not_create_zombie_items_on_failure(daily_user):
     """When pipeline returns status='failed', _persist_pipeline_result
     must NOT insert 10 empty DailyTaskItem rows with task_text=''."""
     from models import db
@@ -235,57 +159,58 @@ def test_persist_does_not_create_zombie_items_on_failure(
     assert s.reason_summary and "402" in s.reason_summary
 
 
-def test_regenerate_allows_retry_after_failed_set(app_ctx, clean_today_set):
-    """Failed-сет НЕ должен срабатывать как «уже сгенерировано сегодня».
-
-    Воспроизводит сценарий: пользователь нажал «Сгенерировать», получил
-    ошибку 402 -> status='failed'. Раньше следующий клик на «Повторить»
-    давал 429 «Перегенерация доступна 1 раз в день». Теперь — пускает.
-
-    Использует ``date.today()`` — это нормально потому что и фикстура,
-    и endpoint (после TZ-фикса 543c510) читают одну и ту же дату через
-    ``today_in_user_tz()`` (UTC+3 МСК) при стандартном времени сервера,
-    либо обе даты сходятся при отсутствии TZ-фикса. Расхождение
-    возможно только в полуночное окно UTC vs МСК, что не покрывается
-    этим юнит-тестом (для этого есть отдельный live-сценарий).
-    """
+def test_failed_set_does_not_reactivate_disabled_generator(client, daily_user):
+    """A failed set may not turn manual AI generation back on."""
     from models import db
     from daily_tasks.models import DailyTaskSet
     from daily_tasks.services import today_in_user_tz
-    from app import app
 
-    # Используем ту же функцию, что и endpoint, чтобы фикстурные данные
-    # совпадали с тем, что ищет /daily_tasks/regenerate.
-    today = today_in_user_tz()
-
-    # Имитируем уже существующий failed-сет от предыдущей попытки
-    failed_set = DailyTaskSet(
-        user_id=1, target_date=today, status="failed",
-        triggered_by="manual",
-    )
-    db.session.add(failed_set)
+    failed = DailyTaskSet(user_id=daily_user.id, target_date=today_in_user_tz(),
+                          status="failed", triggered_by="manual")
+    db.session.add(failed)
     db.session.commit()
+    with client.session_transaction() as session:
+        session["_user_id"] = str(daily_user.id)
+        session["_fresh"] = True
+    with patch("daily_tasks.routes.services.enqueue_daily_generation") as enqueue:
+        rv = client.post("/daily_tasks/regenerate", json={})
+    assert rv.status_code == 200
+    assert rv.get_json()["status"] == "disabled"
+    enqueue.assert_not_called()
+    db.session.refresh(failed)
+    assert failed.status == "failed"
 
-    with app.test_client() as c:
-        # dev_login требует user_id=1 в БД — это гарантирует фикстура
-        # clean_today_set. Проверяем что вход прошёл (302 redirect = success).
-        login_rv = c.get('/dev_login')
-        assert login_rv.status_code in (302, 200), (
-            f"dev_login failed: {login_rv.status_code} {login_rv.get_data(as_text=True)[:200]}"
-        )
 
-        # Mock the heavy enqueue_daily_generation so we don't actually hit LLM
-        with patch(
-            "daily_tasks.routes.services.enqueue_daily_generation",
-            return_value={
-                "daily_set_id": 999, "job_id": 1, "status": "generating",
-                "message": "ok",
-            },
-        ):
-            rv = c.post('/daily_tasks/regenerate', json={})
+@pytest.mark.parametrize('code, calls', [(402, 1), (429, 3), (503, 3)])
+def test_deepseek_preserves_http_error_after_retries(code, calls):
+    from unittest.mock import MagicMock
+    from daily_tasks.pipeline.deepseek_client import DeepSeekClient, DeepSeekHTTPError
+    from daily_tasks.pipeline.step1_gemini import _plan_error
 
-    # Должно быть 202 Accepted, НЕ 429.
-    assert rv.status_code == 202, (
-        f"Got status {rv.status_code} body={rv.get_data(as_text=True)} — "
-        "failed-сет ошибочно блокирует regenerate."
-    )
+    client = DeepSeekClient.__new__(DeepSeekClient)
+    client._model = 'local-test'
+    client._session = MagicMock()
+    resp = client._session.post.return_value.__aenter__.return_value
+    resp.status = code
+    resp.text = AsyncMock(return_value='provider-only')
+    with patch('daily_tasks.pipeline.deepseek_client.asyncio.sleep', new_callable=AsyncMock) as sleep:
+        with pytest.raises(DeepSeekHTTPError) as err:
+            asyncio.run(client.chat('local-test', []))
+    assert client._session.post.call_count == calls
+    assert sleep.await_count == calls - 1
+    plan = _plan_error(err.value)
+    assert plan.status_code == code and plan.category == f'http_{code}'
+    assert 'provider-only' not in str(plan)
+    assert 'пополни' not in str(plan).lower()
+
+
+def test_runtime_error_without_status_survives_thematic_plan():
+    from daily_tasks.pipeline.step1_gemini import generate_gemini_thematic_plan, GeminiPlanError
+
+    with patch('daily_tasks.pipeline.step1_gemini._format_thematic_prompt', return_value='test'), \
+         patch('daily_tasks.pipeline.step1_gemini.OpenRouterClient') as client:
+        client.return_value.__aenter__.return_value.chat = AsyncMock(side_effect=RuntimeError('detail'))
+        with pytest.raises(GeminiPlanError) as err:
+            asyncio.run(generate_gemini_thematic_plan(dict(subject_constraint='algebra')))
+    assert err.value.category == 'network'
+    assert 'detail' not in str(err.value)

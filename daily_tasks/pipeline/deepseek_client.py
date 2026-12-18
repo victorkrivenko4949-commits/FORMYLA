@@ -63,6 +63,15 @@ import threading
 _GLOBAL_SEMAPHORE = threading.BoundedSemaphore(5)
 
 
+class DeepSeekHTTPError(RuntimeError):
+    """Preserve the HTTP status after exhausting provider retries."""
+
+    def __init__(self, status_code: int, body: str):
+        super().__init__(f"DeepSeek API HTTP {status_code}")
+        self.status_code = status_code
+        self.body = body[:300]
+
+
 class DeepSeekClient:
     """Async client for official DeepSeek API.
 
@@ -173,13 +182,11 @@ class DeepSeekClient:
                 if resp.status != 200:
                     snippet = body[:300]
                     logger.warning("DeepSeek HTTP %s (%.1fs): %s", resp.status, _dt, snippet)
-                    if resp.status == 429:
-                        await asyncio.sleep(10 * (attempt + 1))
+                    if attempt < 2 and (resp.status == 429 or resp.status >= 500):
+                        delay = 10 if resp.status == 429 else 2
+                        await asyncio.sleep(delay * (attempt + 1))
                         continue
-                    if resp.status >= 500:
-                        await asyncio.sleep(2 * (attempt + 1))
-                        continue
-                    raise RuntimeError(f"DeepSeek API HTTP {resp.status}: {snippet}")
+                    raise DeepSeekHTTPError(resp.status, snippet)
 
                 data = json.loads(body)
                 choices = data.get("choices", [])
@@ -203,6 +210,7 @@ class DeepSeekClient:
                     ValueError, json.JSONDecodeError) as exc:
                 last_err = exc
                 logger.warning("DeepSeek attempt %d/3 error: %s", attempt + 1, exc)
-                await asyncio.sleep(2 * (attempt + 1))
+                if attempt < 2:
+                    await asyncio.sleep(2 * (attempt + 1))
 
         raise RuntimeError(f"DeepSeek API failed after 3 attempts: {last_err}")

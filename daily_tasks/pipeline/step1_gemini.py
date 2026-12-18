@@ -83,18 +83,31 @@ class GeminiPlanError(Exception):
         self.body_snippet = body_snippet
 
 
-def _classify_error(exc: RuntimeError) -> str:
-    """Map HTTP status from RuntimeError to short human category."""
-    code = getattr(exc, "status_code", 0) or 0
-    if code == 402:
-        return "http_402"          # payment required (balance / credit limit)
+def _http_status(exc: Exception) -> int:
+    code = getattr(exc, "status_code", None)
+    return code if isinstance(code, int) and 400 <= code < 600 else 0
+
+
+def _classify_error(exc: Exception) -> str:
+    code = _http_status(exc)
+    return f"http_{code}" if code else "network"
+
+
+def _plan_error(exc: Exception) -> GeminiPlanError:
+    """Keep the upstream diagnosis for support without exposing its body to students."""
+    code = _http_status(exc)
+    category = _classify_error(exc)
     if code == 429:
-        return "http_429"          # rate limit
-    if 400 <= code < 500:
-        return f"http_{code}"
-    if 500 <= code < 600:
-        return f"http_{code}"
-    return "network"
+        message = "Сейчас много запросов. Попробуй через минуту."
+    elif code:
+        message = "Не удалось подготовить задания. Попробуй позже."
+    else:
+        message = "Не удалось связаться с сервисом заданий. Попробуй позже."
+    if code:
+        message += f" Код для поддержки — HTTP {code}."
+    logger.warning("Task planner %s failed (%s)", _GEMINI_MODEL, category)
+    return GeminiPlanError(message, category=category, status_code=code,
+                           body_snippet=str(getattr(exc, "body", "") or "")[:300])
 
 
 DIVERSITY_RULES = """
@@ -365,51 +378,8 @@ async def generate_gemini_plan(profile: Dict[str, Any]) -> List[Dict[str, Any]]:
                 temperature=0.3,
                 max_tokens=16384,
             )
-    except RuntimeError as exc:
-        # Classified HTTP / API error — propagate with status_code & snippet
-        _status_code = getattr(exc, 'status_code', None) or 0
-        category = _classify_error(exc)
-        body_snippet = (getattr(exc, "body", "") or "")[:300]
-        logger.exception(
-            "Step 1 PLAN — DeepSeek API call to %s failed: status=%s category=%s body=%s",
-            _GEMINI_MODEL, _status_code, category, body_snippet,
-        )
-        if category == "http_402":
-            human = (
-                "Закончился баланс OpenRouter (HTTP 402). "
-                "Пополни счёт на openrouter.ai/credits и попробуй снова."
-            )
-        elif category == "http_429":
-            human = (
-                "Слишком много запросов к DeepSeek (HTTP 429). "
-                "Подожди минуту и повтори."
-            )
-        elif category.startswith("http_5"):
-            human = (
-                f"Временный сбой OpenRouter ({_status_code}). "
-                "Повтори через минуту."
-            )
-        elif category.startswith("http_4"):
-            human = (
-                f"Ошибка запроса к DeepSeek ({_status_code}). "
-                "Проверь конфигурацию."
-            )
-        else:
-            human = f"Сбой связи с OpenRouter: {exc}"
-        raise GeminiPlanError(
-            human, category=category,
-            status_code=_status_code, body_snippet=body_snippet,
-        ) from exc
     except Exception as exc:
-        # Network / timeout / asyncio.CancelledError / etc.
-        logger.exception(
-            "Step 1 PLAN — call to %s crashed: %s",
-            _GEMINI_MODEL, exc,
-        )
-        raise GeminiPlanError(
-            f"Сбой при вызове планировщика: {type(exc).__name__}: {exc}",
-            category="network",
-        ) from exc
+        raise _plan_error(exc) from exc
 
     logger.info(
         "Gemini plan — токены: %d in / %d out, стоимость: $%.6f",
@@ -647,48 +617,8 @@ async def generate_gemini_thematic_plan(
                 temperature=0.3,
                 max_tokens=16384,
             )
-    except RuntimeError as exc:
-        category = _classify_error(exc)
-        body_snippet = (getattr(exc, "body", "") or "")[:300]
-        logger.exception(
-            "Thematic PLAN — DeepSeek API call to %s failed: status=%s category=%s body=%s",
-            _GEMINI_MODEL, exc.status_code, category, body_snippet,
-        )
-        if category == "http_402":
-            human = (
-                "Закончился баланс OpenRouter (HTTP 402). "
-                "Пополни счёт на openrouter.ai/credits и попробуй снова."
-            )
-        elif category == "http_429":
-            human = (
-                "Слишком много запросов к DeepSeek (HTTP 429). "
-                "Подожди минуту и повтори."
-            )
-        elif category.startswith("http_5"):
-            human = (
-                f"Временный сбой OpenRouter ({exc.status_code}). "
-                "Повтори через минуту."
-            )
-        elif category.startswith("http_4"):
-            human = (
-                f"Ошибка запроса к DeepSeek ({exc.status_code}). "
-                "Проверь конфигурацию."
-            )
-        else:
-            human = f"Сбой связи с OpenRouter: {exc}"
-        raise GeminiPlanError(
-            human, category=category,
-            status_code=exc.status_code, body_snippet=body_snippet,
-        ) from exc
     except Exception as exc:
-        logger.exception(
-            "Thematic PLAN — call to %s crashed: %s",
-            _GEMINI_MODEL, exc,
-        )
-        raise GeminiPlanError(
-            f"Сбой при вызове планировщика: {type(exc).__name__}: {exc}",
-            category="network",
-        ) from exc
+        raise _plan_error(exc) from exc
 
     logger.info(
         "Thematic plan — токены: %d in / %d out, стоимость: $%.6f",
