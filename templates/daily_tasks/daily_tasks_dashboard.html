@@ -1664,8 +1664,8 @@
           subEl.textContent = 'В этот день задач не было.';
           return;
         }
-        subEl.textContent = 'Решено ' + payload.solved + ' из ' + payload.total
-          + (payload.status === 'expired' ? ' · сет завершён' : '');
+        subEl.textContent = 'Верно ' + payload.solved + ' из ' + payload.total + ' задач за этот день'
+          + (payload.status === 'expired' ? ' · занятие завершено' : '');
         payload.items.forEach(function(it) {
           listEl.appendChild(buildDhItem(it));
         });
@@ -1699,12 +1699,12 @@
     if (it.is_correct === true) {
       status.className = 'dt-dh-status-correct';
       status.textContent = '\u2713 верно';
-    } else if (it.is_answered) {
+    } else if (it.is_correct === false) {
       status.className = 'dt-dh-status-incorrect';
       status.textContent = '\u2717 неверно';
     } else {
       status.className = 'dt-dh-status-pending';
-      status.textContent = '— не решено';
+      status.textContent = it.is_answered ? '— без оценки' : '— нет ответа';
     }
     head.appendChild(status);
     wrap.appendChild(head);

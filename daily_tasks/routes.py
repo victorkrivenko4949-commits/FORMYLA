@@ -2296,55 +2296,22 @@ def calendar_stats():
     except (TypeError, ValueError):
         return jsonify({"success": False, "message": "Неверный year/month"}), 400
 
-    if month < 1 or month > 12:
-        return jsonify({"success": False, "message": "Неверный month"}), 400
+    if not 1 <= year <= 9999 or not 1 <= month <= 12:
+        return jsonify({"success": False, "message": "Неверный год или месяц"}), 400
 
     last_day = monthrange(year, month)[1]
     first_dt = date(year, month, 1)
     last_dt = date(year, month, last_day)
 
-    # Берём ВСЕ сеты пользователя за этот месяц (включая expired).
-    # expired-сеты тоже видны на календаре — их данные сохраняются,
-    # пользователь видит свою историю.
-    sets = (
-        DailyTaskSet.query
-        .filter(
-            DailyTaskSet.user_id == current_user.id,
-            DailyTaskSet.target_date >= first_dt,
-            DailyTaskSet.target_date <= last_dt,
-        )
-        .all()
-    )
-    set_ids = [s.id for s in sets]
-    set_by_id = {s.id: s for s in sets}
-
-    # Подтягиваем items одним запросом (избегаем N+1).
-    items_by_set: Dict[int, list] = {sid: [] for sid in set_ids}
-    if set_ids:
-        items = (
-            DailyTaskItem.query
-            .filter(DailyTaskItem.daily_set_id.in_(set_ids))
-            .all()
-        )
-        for it in items:
-            items_by_set.setdefault(it.daily_set_id, []).append(it)
-
-    # Собираем массив с статистикой по каждому дню месяца.
+    from services.daily_calendar import assignments
+    month_data = assignments(current_user.id, first_dt, last_dt)
     days = []
     for d in range(1, last_day + 1):
         the_date = date(year, month, d)
-        ds = next(
-            (s for s in sets if s.target_date == the_date),
-            None,
-        )
-        solved = 0
-        total = 0
-        status = None
-        if ds is not None:
-            ds_items = items_by_set.get(ds.id, [])
-            total = len(ds_items)
-            solved = sum(1 for it in ds_items if it.is_correct)
-            status = ds.status
+        day = month_data.get(the_date, {})
+        solved = day.get("solved", 0)
+        total = day.get("total", 0)
+        status = day.get("status")
 
         # Категория для подсветки на фронте (информативно — фронт может
         # сам пересчитать, но сервер тоже отдаёт для удобства).
@@ -2394,7 +2361,7 @@ def calendar_stats():
 @daily_tasks_bp.route("/day_history/<date_iso>", methods=["GET"])
 @login_required
 def day_history(date_iso: str):
-    """Список задач, решённых пользователем в указанную дату."""
+    """Задания пользователя за выбранную дату выдачи, включая поздние ответы."""
     try:
         target = date.fromisoformat(date_iso)
     except (TypeError, ValueError):
@@ -2403,57 +2370,9 @@ def day_history(date_iso: str):
             "message": "Неверный формат даты (ожидается YYYY-MM-DD)",
         }), 400
 
-    daily_set = DailyTaskSet.query.filter_by(
-        user_id=current_user.id,
-        target_date=target,
-    ).first()
-
-    if not daily_set:
-        return jsonify({
-            "success": True,
-            "date": date_iso,
-            "has_set": False,
-            "solved": 0,
-            "total": 0,
-            "status": None,
-            "items": [],
-        }), 200
-
-    items = (
-        DailyTaskItem.query
-        .filter_by(daily_set_id=daily_set.id)
-        .order_by(DailyTaskItem.position.asc())
-        .all()
-    )
-
-    items_payload = []
-    for it in items:
-        # Краткий превью текста задачи (для модалки).
-        preview = wrap_bare_math((it.task_text or "").strip())
-        if len(preview) > 220:
-            preview = preview[:220].rstrip() + "…"
-        items_payload.append({
-            "id": it.id,
-            "position": it.position,
-            "topic": it.topic,
-            "subject": it.subject,
-            "difficulty_level": it.difficulty_level,
-            "preview": preview,
-            "is_correct": it.is_correct,
-            "is_answered": it.user_answer is not None,
-            "answered_at": it.answered_at.isoformat() + "Z" if it.answered_at else None,
-        })
-
-    solved = sum(1 for it in items if it.is_correct)
-    total = len(items)
-
+    from services.daily_calendar import assignments
+    day = assignments(current_user.id, target, target, previews=True).get(target)
     return jsonify({
-        "success": True,
-        "date": date_iso,
-        "has_set": True,
-        "daily_set_id": daily_set.id,
-        "status": daily_set.status,
-        "solved": solved,
-        "total": total,
-        "items": items_payload,
+        "success": True, "date": date_iso, "has_set": day is not None,
+        **(day or {"solved": 0, "total": 0, "status": None, "items": []}),
     }), 200
