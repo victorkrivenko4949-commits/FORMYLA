@@ -521,9 +521,20 @@ function openTaskModal(item, index){
 window.openTaskModal = openTaskModal;
 
 // ── _bindForm ─────────────────────────────────────────────────────
+// The page class is also on <body>. Only the inner dashboard has an owner.
+window.dtStudentKey = function() {
+  var node = document.querySelector('.page-daily-tasks[data-student]');
+  var id = node && node.dataset.student;
+  return id && /^[1-9][0-9]*$/.test(id) ? id : null;
+};
+
 function _bindForm(item){
-  var KA = 'dt_answer_'+item.id;
-  var KS = 'dt_solution_'+item.id;
+  var owner = window.dtStudentKey();
+  var initial = document.getElementById('dt-init-data');
+  var source = initial && JSON.parse(initial.textContent).daily_set_id ? 'set' : 'bank';
+  var scope = owner && [owner, source, item.id].join('_');
+  var KA = scope && 'dt_answer_'+scope;
+  var KS = scope && 'dt_solution_'+scope;
   var mf = document.getElementById('dt-user-answer');
   if(mf){
     try{
@@ -536,16 +547,16 @@ function _bindForm(item){
         });
       }
     } catch(_){}
-    try{ var sa = localStorage.getItem(KA); if(sa) mf.setValue(sa); }catch(_){}
+    try{ var sa = KA && localStorage.getItem(KA); if(sa) mf.setValue(sa); }catch(_){}
     mf.addEventListener('input', function(){
-      try{ localStorage.setItem(KA, mf.getValue('latex') || ''); }catch(_){}
+      try{ if(KA) localStorage.setItem(KA, mf.getValue('latex') || ''); }catch(_){}
     });
   }
   var ta = document.getElementById('dt-solution-text');
   if(ta){
-    try{ var ss = localStorage.getItem(KS); if(ss) ta.value = ss; }catch(_){}
+    try{ var ss = KS && localStorage.getItem(KS); if(ss) ta.value = ss; }catch(_){}
     ta.addEventListener('input', function(){
-      try{ localStorage.setItem(KS, ta.value || ''); }catch(_){}
+      try{ if(KS) localStorage.setItem(KS, ta.value || ''); }catch(_){}
     });
   }
   var pi = document.getElementById('dt-photo-input');

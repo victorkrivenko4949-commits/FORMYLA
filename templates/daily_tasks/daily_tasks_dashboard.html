@@ -862,7 +862,7 @@
   {% if data and data.status in ('ready', 'partial') and data.get('items') and not data.assignment and not data.probnik_code and not data.parent_children and (current_user is not defined or current_user.role == 'student') %}
     <div class="dt-ready-header">
       <div>
-        <div class="dt-ready-title">Твои задачи на <span id="dt-date"></span></div>
+        <div class="dt-ready-title">Твои задачи<span id="dt-date"></span></div>
         <div class="dt-ready-meta" role="status" aria-atomic="true">
           Отвечено <span id="dt-progress-summary">0/0</span>
           <span id="dt-correct-count"></span>
@@ -2114,7 +2114,12 @@
   }
 
   function dtDraftKey(item) {
-    return ['dt_draft', document.querySelector('.page-daily-tasks').dataset.student, item.task_source, item.id].join('_');
+    var owner = window.dtStudentKey();
+    return owner && ['dt_draft', owner, item.task_source, item.id].join('_');
+  }
+
+  function checkKey(item) {
+    return item.draftKey || [item.task_source, item.id].join(':');
   }
 
   function setAnswerDisabled(disabled) {
@@ -2126,7 +2131,7 @@
   }
 
   function dtSaveDraft(item) {
-    if (!item || item.is_answered) return;
+    if (!item || !item.draftKey || item.is_answered) return;
     try {
       var inp = $('dt-answer-input');
       var sol = $('dt-solution-input');
@@ -2135,17 +2140,18 @@
         answer: inp ? inp.value : '',
         solution: sol ? sol.value : ''
       };
-      if (draft.answer || draft.solution) localStorage.setItem(dtDraftKey(item), JSON.stringify(draft));
+      if (draft.answer || draft.solution) localStorage.setItem(item.draftKey, JSON.stringify(draft));
       else dtClearDraft(item);
     } catch (e) { /* ignore */ }
   }
 
   function dtLoadDraft(item) {
+    if (!item.draftKey) return null;
     try {
-      var raw = localStorage.getItem(dtDraftKey(item));
+      var raw = localStorage.getItem(item.draftKey);
       if (!raw) return null;
       var draft = JSON.parse(raw);
-      if (draft.savedAt && Date.now() - draft.savedAt > 86400000) {
+      if (!(draft.savedAt > 0) || Date.now() - draft.savedAt > 86400000) {
         dtClearDraft(item);
         return null;
       }
@@ -2154,7 +2160,8 @@
   }
 
   function dtClearDraft(item) {
-    try { localStorage.removeItem(dtDraftKey(item)); } catch (e) {}
+    if (!item.draftKey) return;
+    try { localStorage.removeItem(item.draftKey); } catch (e) {}
   }
 
   function showDailyFeedback(res, it) {
@@ -2278,7 +2285,7 @@
       dtModalEl.style.display = 'flex';
       return;
     } else {
-      var checking = pendingChecks.has(dtDraftKey(it));
+      var checking = pendingChecks.has(checkKey(it));
       setAnswerDisabled(checking);
       $('dt-submit-btn').textContent = checking ? 'Проверяю…' : 'Проверить';
       $('dt-submit-btn').onclick = submitAnswer;
@@ -2347,7 +2354,7 @@
   function submitAnswer() {
     if (!dtCurrentItem || dtCurrentItem.is_answered) return;
     var submitted = dtCurrentItem;
-    var key = dtDraftKey(submitted);
+    var key = checkKey(submitted);
     if (pendingChecks.has(key)) return;
     var inp = $('dt-answer-input');
     var solutionInp = $('dt-solution-input');
@@ -2370,7 +2377,7 @@
     setAnswerDisabled(true);
     function release() {
       pendingChecks.delete(key);
-      if (dtDraftKey(dtCurrentItem) !== key) return false;
+      if (!dtCurrentItem || checkKey(dtCurrentItem) !== key) return false;
       setAnswerDisabled(false);
       btn.textContent = 'Проверить';
       return true;

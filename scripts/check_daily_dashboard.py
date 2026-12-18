@@ -16,7 +16,8 @@ BASE = """<!doctype html><meta charset="utf-8">
 <style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}
 :root{--surface:white;--text:black;--accent:blue;--border:gray}</style>
 {% block extra_css %}{% endblock %}
-{% block content %}{% endblock %}
+<body{% if data is defined %} class="page-daily-tasks"{% endif %}>
+<main class="main">{% block content %}{% endblock %}</main>
 {% block extra_js %}{% endblock %}
 <script defer src="/static/js/dt_solution_guard.js"></script>
 <script defer src="/static/js/dt_solution_minlen.js"></script>"""
@@ -42,6 +43,8 @@ def dashboard(source, role="student", status="ready", complete=False):
         progress=dict(completed=2 if complete else 0, total=2),
         debt=dict(total=1, by_date=[dict(date="2026-12-16", tasks=[old])]),
     )
+    if source == "bank":
+        data["target_date"] = data.pop("date")
     data['daily_context'] = {'name': 'Курчатов'}
     extra = {}
     if role == 'student' and status in {'ready', 'partial'}:
@@ -112,11 +115,37 @@ def exercise(page, width, source):
     statement = el("#dt-modal-statement")
     archive = el("#dt-archive-example")
     expect(archive).to_be_hidden()
+    expect(el(".dt-ready-title")).to_have_text("Твои задачи на 17.12.2026")
+    expect(nxt).to_have_text("Решить первую задачу")
+    # Same task, same browser storage, three page loads and two different students.
+    nxt.click()
+    answer.fill("4")
+    solution.fill("Черновик первого ученика")
+    close.click()
+    key = f"dt_draft_14_{source}_3"
+    assert page.evaluate("key => !!localStorage.getItem(key)", key)
+    html = html.replace('data-student="14"', 'data-student="28"')
+    page.reload()
+    nxt.click()
+    expect(answer).to_be_empty()
+    expect(solution).to_be_empty()
+    close.click()
+    html = dashboard(source)
+    page.reload()
+    nxt.click()
+    expect(answer).to_have_value("4")
+    expect(solution).to_have_value("Черновик первого ученика")
+    close.click()
+    page.evaluate("key => {const old = JSON.parse(localStorage.getItem(key)); old.savedAt = 1; "
+                  "localStorage.setItem(key, JSON.stringify(old))}", key)
+    page.reload()
     expect(nxt).to_have_text("Решить первую задачу")
     assert nxt.bounding_box()["y"] < 360
     assert nxt.bounding_box()["x"] + nxt.bounding_box()["width"] <= width + 1
     nxt.click()
     expect(statement).to_contain_text("Сегодня 3")
+    expect(answer).to_be_empty()
+    expect(solution).to_be_empty()
     answer.fill("4")
     solution.fill("Коротко")
     submit.click()

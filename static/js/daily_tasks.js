@@ -172,11 +172,12 @@ function showReadyState(data) {
     // баннер «Некоторые задачи не удалось сгенерировать» больше не показываем.
 
     // Date badge
-    if (data.date) {
+    var date = data.date || data.target_date;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
         var dateBadge = document.getElementById('dt-date');
         if (dateBadge) {
-            var parts = data.date.split('-');
-            dateBadge.textContent = parts[2] + '.' + parts[1] + '.' + parts[0];
+            var parts = date.split('-');
+            dateBadge.textContent = ' на ' + parts[2] + '.' + parts[1] + '.' + parts[0];
         }
     }
 
