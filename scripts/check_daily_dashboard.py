@@ -329,6 +329,9 @@ def exercise(page, width, source):
       return [field.value.trim(),clicked];
     }""", dict(script=script, source=source))
     assert draft == ["Задача дня (" + ("банк" if source == "bank" else "набор") + " №3).", 1]
+    html = dashboard(source)
+    page.reload()
+    check_recovery(page, width, source)
     html = dashboard(source, status="blocked")
     page.reload()
     expect(el("#dt-blocked-message")).to_contain_text("Неравенства")
@@ -340,6 +343,110 @@ def exercise(page, width, source):
     assert box["y"] + box["height"] <= 740 and box["x"] >= 0 and box["x"] + box["width"] <= width + 1
     assert not errors, errors
     print(width, source, "OK")
+
+
+def check_recovery(page, width, source):
+    """The verifier may finish after the student leaves the dialog or loses connection."""
+    pending = []
+    sent = []
+    route_pattern = "**/submit_ai?source=*"
+
+    def response(route):
+        req = route.request
+        sent.append((urlsplit(req.url).query, req.post_data_json))
+        if len(sent) in (1, 3):
+            pending.append(route)
+            return
+        if len(sent) == 2:
+            # Even HTTP 200 must not turn a missing verdict into a wrong answer.
+            return route.fulfill(json={"status": "success"})
+        return route.fulfill(status=409, json=dict(status="error", already_answered=True,
+            is_correct=True, user_answer="8", solution="Сервер уже сохранил первую попытку."))
+
+    page.route(route_pattern, response)
+    el = page.locator
+    nxt = el("#dt-next")
+    answer = el("#dt-answer-input")
+    solution = el("#dt-solution-input")
+    submit = el("#dt-submit-btn")
+    notice = el("#dt-modal-result")
+    status = el(".dt-card-status").first
+    completed = el("#dt-progress-summary")
+    nxt.click()
+    if width <= 1024:
+        expect(el("#dt-modal-title")).to_be_focused()
+    answer.fill("8")
+    solution.fill("Пример собственного решения")
+    page.evaluate("""() => {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 40;
+        cv.getContext('2d').fillRect(20, 20, 20, 20);
+        return new Promise(resolve => cv.toBlob(blob => {
+            const input = document.getElementById('dt-solution-photo');
+            const dt = new DataTransfer();
+            dt.items.add(new File([blob], 'x'.repeat(140) + '.png', {type: 'image/png'}));
+            input.files = dt.files;
+            input.dispatchEvent(new Event('change', {bubbles: true}));
+            resolve();
+        }));
+    }""")
+    remove = el("#dt-photo-remove")
+    expect(remove).to_be_visible()
+    assert remove.bounding_box()["x"] + remove.bounding_box()["width"] <= width + 1
+    assert el(".dt-modal-box").evaluate("box => box.scrollWidth <= box.clientWidth + 1")
+    with page.expect_request(route_pattern):
+        submit.evaluate("button => { button.click(); button.click(); }")
+    expect(submit).to_be_disabled()
+    assert len(sent) == 1
+    assert page.evaluate("""async payload => {
+        const img = new Image();
+        img.src = 'data:image/jpeg;base64,' + payload;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(1,1,1,1).data[0] > 240 && ctx.getImageData(35,35,1,1).data[0] < 15;
+    }""", sent[0][1]["solution_images_b64"][0])
+    el("#dt-modal-close").click()
+    expect(status).to_have_text("На проверке")
+    expect(nxt).to_have_text("Продолжить с задачи №2")
+    el(".dt-card").first.click()
+    expect(submit).to_be_disabled()
+    expect(notice).to_contain_text("Можно перейти к другой задаче")
+    expect(answer).to_have_value("8")
+    el("#dt-modal-close").click()
+    nxt.click()
+    answer.fill("7")
+    pending.pop().abort()
+    expect(nxt).to_have_text("Вернуться к задаче №1")
+    expect(answer).to_have_value("7")
+    expect(notice).to_be_empty()
+    el("#dt-modal-close").click()
+    nxt.click()
+    expect(notice).to_contain_text("выбери его заново")
+    expect(submit).to_have_text("Проверить ещё раз")
+    expect(solution).to_have_value("Пример собственного решения")
+    expect(answer).to_have_value("8")
+    submit.click()
+    expect(notice).to_contain_text("Результат не получен")
+    expect(completed).to_have_text("0/2")
+    page.clock.install()
+    with page.expect_request(route_pattern):
+        submit.click()
+    page.clock.fast_forward(91000)
+    expect(notice).to_contain_text("Проверка затянулась")
+    # Release the intercepted route after the browser cancels the stalled fetch.
+    pending.pop().abort()
+    expect(submit).to_be_enabled()
+    expect(completed).to_have_text("0/2")
+    expect(answer).to_have_value("8")
+    submit.click()
+    expect(completed).to_have_text("1/2")
+    expect(notice).to_contain_text("Сервер уже сохранил первую попытку")
+    expect(submit).to_be_disabled()
+    assert len(sent) == 4 and all(query == "source=" + source for query, _ in sent)
+    assert all(body["user_answer"] == "8" for _, body in sent)
+    page.unroute(route_pattern, response)
 
 
 def check_intake(browser, width):
@@ -463,7 +570,7 @@ def main():
         browser = pw.chromium.launch(headless=True, executable_path=exe)
         try:
             check_beacon(browser)
-            for width, source in [(320, "bank"), (360, "set"), (1280, "bank")]:
+            for width, source in [(320, "bank"), (360, "set"), (390, "set"), (1280, "bank")]:
                 check_intake(browser, width)
                 page = browser.new_page(viewport={"width": width, "height": 800})
                 exercise(page, width, source)

@@ -547,6 +547,16 @@
     .page-daily-tasks #dt-task-grid { margin-left: -1rem; margin-right: -1rem; }
   }
 
+  #dt-modal #dt-answer-input { min-width: 0; }
+  #dt-photo-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 8px; }
+  #dt-photo-btn { justify-self: start; min-height: 44px; }
+  #dt-photo-remove { min-width: 44px; min-height: 44px; padding: 6px; }
+  #dt-photo-name, #dt-photo-wait-hint { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  #dt-photo-name:empty { display: none; }
+  #dt-modal-result[role="alert"] { color: var(--warn); line-height: 1.5; overflow-wrap: anywhere; }
+  .dt-card-status.dt-checking { color: var(--accent-hi); }
+  .dt-card-status.dt-retry { color: var(--warn); }
+
   /* MOBILE_MODAL_V1: окно задачи на телефоне — на весь экран, крупные кнопки. */
   @media (max-width: 768px) {
     #dt-modal { padding: 0 !important; background: var(--surface) !important; }
@@ -1916,10 +1926,24 @@
       example.classList.toggle('dt-hidden', answered.length !== items.length);
       if (answered.length === items.length && typeof reRenderMath === 'function') reRenderMath(example);
     }
-    var index = items.findIndex(function(it) { return !it.is_answered; });
+    var source = dailySource(data);
+    var index = items.findIndex(function(it) {
+      return !it.is_answered && failedChecks.has(checkKey(it, source));
+    });
+    if (index < 0) index = items.findIndex(function(it) {
+      return !it.is_answered && !pendingChecks.has(checkKey(it, source));
+    });
+    if (index < 0) index = items.findIndex(function(it) { return !it.is_answered; });
+    var key = index >= 0 ? checkKey(items[index], source) : null;
     if (index >= 0) {
       next.dataset.dailyAction = 'next';
-      next.textContent = answered.length ? 'Продолжить с задачи №' + (index + 1) : 'Решить первую задачу';
+      if (failedChecks.has(key)) {
+        next.textContent = 'Вернуться к задаче №' + (index + 1);
+      } else if (pendingChecks.has(key)) {
+        next.textContent = 'Открыть задачу №' + (index + 1);
+      } else {
+        next.textContent = (answered.length || index > 0) ? 'Продолжить с задачи №' + (index + 1) : 'Решить первую задачу';
+      }
     } else {
       index = items.findIndex(function(it) { return it.is_correct === false; });
       if (index < 0) {
@@ -1934,7 +1958,11 @@
     var topic = [items[index].subtopic, items[index].topic].find(function(title) {
       return typeof title === 'string' && /[А-Яа-яЁё]/.test(title);
     });
-    if (topic && brief) {
+    if (brief && failedChecks.has(key)) {
+      brief.textContent = 'Результат не получен. Открой задачу и повтори проверку.';
+    } else if (brief && pendingChecks.has(key)) {
+      brief.textContent = 'Ответ на проверке. Отправлять его повторно не нужно.';
+    } else if (topic && brief) {
       var context = data.daily_context || {};
       var frequent = context.status === 'applied' && context.source === 'catalog_frequency'
         && Array.isArray(context.top_themes) && context.top_themes.includes(topic);
@@ -1966,8 +1994,13 @@
         subtopicHtml = '<div class="dt-card-subtopic">' + escapeHtml(it.subtopic) + '</div>';
       }
 
+      var key = checkKey(it, dailySource(data));
       var statusHtml;
-      if (it.is_answered && it.is_correct) {
+      if (pendingChecks.has(key)) {
+        statusHtml = '<span class="dt-card-status dt-checking">На проверке</span>';
+      } else if (failedChecks.has(key)) {
+        statusHtml = '<span class="dt-card-status dt-retry">Проверить ещё раз</span>';
+      } else if (it.is_answered && it.is_correct) {
         statusHtml = '<span class="dt-card-status dt-correct">\u2713 Решено верно</span>';
       } else if (it.is_answered) {
         statusHtml = '<span class="dt-card-status dt-incorrect">\u2717 Неверно</span>';
@@ -1978,7 +2011,7 @@
       // Явная аффорданс-кнопка: карточка и так кликабельна целиком,
       // но кнопка «Решить →» делает это очевидным.
       var ctaHtml = '<span class="dt-card-cta" aria-hidden="true">' +
-        (it.is_answered ? 'Открыть <span>\u2192</span>' : 'Решить <span>\u2192</span>') + '</span>';
+        (it.is_answered || pendingChecks.has(key) || failedChecks.has(key) ? 'Открыть <span>\u2192</span>' : 'Решить <span>\u2192</span>') + '</span>';
 
       var calBadge = '';
       if (it.is_calibration) {
@@ -2002,7 +2035,7 @@
       // Доступ с клавиатуры + явная кликабельность всей карточки.
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
-      card.setAttribute('aria-label', 'Задача ' + (idx + 1) + ': ' + (it.topic || '') + ' — открыть');
+      card.setAttribute('aria-label', 'Задача ' + (idx + 1) + ': ' + (it.topic || '') + '. ' + card.querySelector('.dt-card-status').textContent);
       card.addEventListener('keydown', function(e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -2041,12 +2074,12 @@
           '<button type="button" class="kb-field-btn" data-kb-target="dt-solution-input" onclick="openKbFor(\'dt-solution-input\')" title="\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043a\u043b\u0430\u0432\u0438\u0430\u0442\u0443\u0440\u0443" style="font-size:13px;min-width:32px;height:30px;">\u2328\ufe0f</button>' +
         '</div>' +
         '<textarea id="dt-solution-input" data-kb data-kb-label="\u0420\u0435\u0448\u0435\u043d\u0438\u0435" placeholder="Опиши ход решения..." autocomplete="off" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:#070C18;color:var(--text);font-size:15px;min-height:70px;resize:vertical;box-sizing:border-box;"></textarea>' +
-        '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;">' +
+        '<div id="dt-photo-actions">' +
           '<input type="file" id="dt-solution-photo" accept="image/jpeg,image/png,image/heic,image/heif" style="display:none;">' +
           '<button type="button" id="dt-photo-btn" class="dt-btn-secondary" style="font-size:13px;">\ud83d\udcf7 Прикрепить фото</button>' +
+          '<button type="button" id="dt-photo-remove" aria-label="Убрать фото" class="dt-btn-secondary" style="display:none;font-size:16px;color:#e86a62;">\u2715</button>' +
           '<span id="dt-photo-name" style="font-size:12px;color:var(--muted);"></span>' +
-          '<button type="button" id="dt-photo-remove" class="dt-btn-secondary" style="display:none;font-size:12px;color:#e86a62;">\u2715</button>' +
-          '<span id="dt-photo-wait-hint" role="status" style="display:none;font-size:12px;color:var(--muted);">Проверка фото займёт около 15 секунд</span>' +
+          '<span id="dt-photo-wait-hint" role="status" style="display:none;font-size:12px;color:var(--muted);">Фото не сохраняется в черновике.</span>' +
         '</div>' +
       '</div>' +
       '<div class="dt-edit-only" style="display:flex;gap:10px;flex-wrap:wrap;"><button id="dt-submit-btn" class="dt-btn-primary">\u041e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c</button></div>' +
@@ -2072,7 +2105,11 @@
       photoInput.addEventListener('change', function() {
         var f = photoInput.files[0];
         if (!f) return;
-        if (f.size > 12 * 1024 * 1024) { alert('Фото больше 12 МБ'); photoInput.value = ''; return; }
+        if (f.size > 12 * 1024 * 1024) {
+          photoRemove.click();
+          alert('Фото больше 12 МБ. Выбери файл поменьше.');
+          return;
+        }
         dtSolutionPhotoFile = f;
         photoName.textContent = f.name;
         photoRemove.style.display = 'inline-block';
@@ -2150,7 +2187,11 @@
       }
       var cv = document.createElement('canvas');
       cv.width = w; cv.height = h;
-      cv.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+      var ctx = cv.getContext('2d');
+      // В JPEG прозрачные области иначе станут чёрными поверх рукописи.
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(bitmap, 0, 0, w, h);
       if (bitmap.close) bitmap.close();
       return new Promise(function(resolve) {
         cv.toBlob(function(blob) {
@@ -2164,18 +2205,27 @@
 
   // Задачи из двух таблиц могут иметь одинаковый id, в том числе в долгах.
   var pendingChecks = new Set();
+  var failedChecks = new Map();  // Только сообщения в этой вкладке, без фото и ответов.
 
   function dailySource(data) {
     return data.daily_set_id ? 'set' : 'bank';
   }
 
-  function dtDraftKey(item) {
+  function dtDraftKey(item, source) {
     var owner = window.dtStudentKey();
-    return owner && ['dt_draft', owner, item.task_source, item.id].join('_');
+    return owner && ['dt_draft', owner, item.task_source || source, item.id].join('_');
   }
 
-  function checkKey(item) {
-    return item.draftKey || [item.task_source, item.id].join(':');
+  function checkKey(item, source) {
+    return item.draftKey || dtDraftKey(item, source) || [item.task_source || source, item.id].join(':');
+  }
+
+  function showCheckFailure(message) {
+    var result = $('dt-modal-result');
+    result.setAttribute('role', 'alert');
+    result.textContent = message;
+    $('dt-submit-btn').textContent = 'Проверить ещё раз';
+    if (dtModalEl.style.display !== 'none') result.scrollIntoView({block: 'nearest'});
   }
 
   function setAnswerDisabled(disabled) {
@@ -2318,7 +2368,7 @@
     var waitHint = $('dt-photo-wait-hint');
     if (photoName) photoName.textContent = '';
     if (photoRemove) photoRemove.style.display = 'none';
-    if (waitHint) { waitHint.style.display = 'none'; waitHint.textContent = 'Проверка фото займёт около 15 секунд'; }
+    if (waitHint) waitHint.style.display = 'none';
     var photoInput = $('dt-solution-photo');
     if (photoInput) photoInput.value = '';
     // Восстанавливаем сохранённый черновик (ответ + решение) для этой задачи.
@@ -2344,10 +2394,13 @@
       dtModalEl.querySelector('.dt-modal-box').scrollTop = 0;
       return;
     } else {
-      var checking = pendingChecks.has(checkKey(it));
+      var key = checkKey(it);
+      var checking = pendingChecks.has(key);
       setAnswerDisabled(checking);
       $('dt-submit-btn').textContent = checking ? 'Проверяю…' : 'Проверить';
       $('dt-submit-btn').onclick = submitAnswer;
+      if (checking) res.textContent = 'Проверяем решение. Можно перейти к другой задаче.';
+      if (failedChecks.has(key)) showCheckFailure(failedChecks.get(key));
       inp.onkeydown = function(e) { if (e.key === 'Enter') submitAnswer(); };
       // Автосохранение черновика при вводе (ответ и решение).
       inp.oninput = function() { if (dtCurrentItem) dtSaveDraft(dtCurrentItem); };
@@ -2356,7 +2409,15 @@
       }
     }
     dtModalEl.style.display = 'flex';
-    inp.focus();
+    dtModalEl.scrollTop = 0;
+    dtModalEl.querySelector('.dt-modal-box').scrollTop = 0;
+    if (dtModalEl.classList.contains('dt-modal-fs') || checking) {
+      // На телефоне сначала показываем условие целиком, не вызывая клавиатуру.
+      titleEl.tabIndex = -1;
+      titleEl.focus({preventScroll: true});
+    } else {
+      inp.focus({preventScroll: true});
+    }
   }
 
   function applyDailyResult(submitted, answer, verdict) {
@@ -2432,8 +2493,11 @@
     }
 
     dtSaveDraft(submitted);
+    failedChecks.delete(key);
     pendingChecks.add(key);
     setAnswerDisabled(true);
+    res.removeAttribute('role');
+    renderTasks();
     function release() {
       pendingChecks.delete(key);
       if (!dtCurrentItem || checkKey(dtCurrentItem) !== key) return false;
@@ -2441,10 +2505,18 @@
       btn.textContent = 'Проверить';
       return true;
     }
+    function failed(message) {
+      var active = release();
+      // Фотографии не записываем в локальный черновик.
+      var reminder = photoFile ? ' Если фото не прикреплено, выбери его заново.' : '';
+      failedChecks.set(key, message + reminder);
+      renderTasks();
+      if (active) showCheckFailure(failedChecks.get(key));
+    }
     btn.textContent = 'Проверяю…';
-    res.innerHTML = (photoFile
-      ? '<div style="color:var(--muted);">ИИ-тьютор проверяет ответ и решение по фото — подождите около 15 секунд…</div>'
-      : '<div style="color:var(--muted);">ИИ-тьютор проверяет ответ и решение…</div>');
+    res.textContent = photoFile
+      ? 'Проверяем ответ и решение по фото. Можно перейти к другой задаче.'
+      : 'Проверяем решение. Можно перейти к другой задаче.';
     var secs = Math.max(0, Math.round((Date.now() - dtOpenStart) / 1000));
 
     // ── Собираем фото в base64 для submit_ai ──
@@ -2458,63 +2530,54 @@
     }
 
     function doAiSubmit(imagesB64) {
+      // На сервере проверка ограничена минутой. Оставляем время на загрузку и сохранение.
+      var controller = new AbortController();
+      var timeout = setTimeout(function() { controller.abort(); }, 90000);
       fetch('/daily_tasks/' + submitted.id + '/submit_ai?source=' + submitted.task_source, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        signal: controller.signal,
         body: buildSubmitBody(imagesB64)
       })
-      .then(function(r) { return r.json(); })
+      .then(async function(r) {
+        var a = await r.json();
+        if (!r.ok && !(r.status === 409 && a && a.already_answered)) {
+          return {error: a && (a.message || a.error)};
+        }
+        return a;
+      })
+      .finally(function() { clearTimeout(timeout); })
       .then(function(a) {
+        if (!a || a.retryable || typeof a.is_correct !== 'boolean' ||
+            (a.status !== 'success' && !a.already_answered)) {
+          failed((a && (a.message || a.error)) || 'Результат не получен. Повтори проверку.');
+          return;
+        }
         var active = release();
-        if (a && a.already_answered) {
-          dtClearDraft(submitted);
-          applyDailyResult(submitted, raw, a);
-          if (active) {
-            submitted.user_answer = a.user_answer;
-            submitted.is_answered = true;
-            submitted.is_correct = a.is_correct;
-            submitted.solution = a.solution;
-          submitted.solution_figures = a.solution_figures || [];
-          if (a.figure_url) submitted.figure_url = a.figure_url;
-            submitted.ai_feedback = a.feedback || '';
-            submitted.correct_answer = a.correct_answer;
-            dtCurrentItem.is_answered = true;
-            if (dtModalEl.style.display !== 'none') openTask(submitted);
-          }
-          return;
-        }
-        if (a && a.status === 'success') {
-          dtClearDraft(submitted);
-          applyDailyResult(submitted, raw, a);
-        }
+        dtClearDraft(submitted);
+        applyDailyResult(submitted, raw, a);
         if (!active) return;
-        if (a && a.retryable) {
-          res.setAttribute('role', 'alert');
-          res.textContent = a.message;
-          btn.textContent = 'Проверить ещё раз';
-          return;
-        }
-        if (a && a.status === 'success') {
-          showDailyFeedback(res, Object.assign({}, submitted, {
-          is_correct: a.is_correct, correct_answer: a.correct_answer,
+        var result = Object.assign({}, submitted, {
+          is_answered: true, is_correct: a.is_correct, correct_answer: a.correct_answer,
           user_answer: a.user_answer || raw, ai_feedback: a.feedback, solution: a.solution,
           figure_url: a.figure_url || submitted.figure_url, solution_figures: a.solution_figures
-        }));
-          dtCurrentItem.is_answered = true;
-          setAnswerDisabled(true);
-          btn.textContent = 'Ответ уже отправлен';
-          if (dtModalEl.style.display !== 'none' && res.getBoundingClientRect().bottom > window.innerHeight) {
-            // Перемещаем только прокрутку. Своё решение можно перечитать выше.
-            res.scrollIntoView({block:'center', behavior:'instant'});
-          }
-        } else {
-          res.innerHTML = '<div style="color:var(--bad);">' + escapeHtmlPreserveLatex((a && (a.message || a.error)) || 'Ошибка проверки') + '</div>';
+        });
+        dtCurrentItem.is_answered = true;
+        if (a.already_answered) {
+          if (dtModalEl.style.display !== 'none') openTask(result);
+          return;
         }
-      })
-      .catch(function(e) {
-        if (!release()) return;
-        res.innerHTML = '<div style="color:var(--bad);">Сетевая ошибка</div>';
-        console.warn('[dt-submit-ai]', e);
+        showDailyFeedback(res, result);
+        setAnswerDisabled(true);
+        btn.textContent = 'Ответ уже отправлен';
+        if (dtModalEl.style.display !== 'none' && res.getBoundingClientRect().bottom > window.innerHeight) {
+          // Перемещаем только прокрутку. Своё решение можно перечитать выше.
+          res.scrollIntoView({block:'center', behavior:'instant'});
+        }
+      }, function() {
+        failed(controller.signal.aborted
+          ? 'Проверка затянулась. Повтори запрос, чтобы получить результат.'
+          : 'Нет ответа от сервера. Проверь соединение и повтори проверку.');
       });
     }
 
@@ -2528,16 +2591,13 @@
         var reader = new FileReader();
         reader.onload = function(e) {
           var b64 = (e.target.result || '').split(',')[1] || '';
-          doAiSubmit(b64 ? [b64] : []);
+          if (b64) doAiSubmit([b64]);
+          else failed('Не удалось прочитать фото.');
         };
-        reader.onerror = function() {
-          if (!release()) return;
-          res.innerHTML = '<div style="color:var(--bad);">Не удалось прочитать фото</div>';
-        };
+        reader.onerror = reader.onabort = function() { failed('Не удалось прочитать фото.'); };
         reader.readAsDataURL(cf);
       }).catch(function() {
-        if (!release()) return;
-        res.innerHTML = '<div style="color:var(--bad);">Не удалось обработать фото</div>';
+        failed('Не удалось обработать фото.');
       });
     } else {
       doAiSubmit([]);
