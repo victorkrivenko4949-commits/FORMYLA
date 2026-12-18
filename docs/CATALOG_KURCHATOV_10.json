@@ -68,7 +68,7 @@
     "theme_id": "G10_T01",
     "method": "Для невозможных значений проследить точные степени двойки в трёх НОК. Для остальных вынести общий множитель и построить тройку.",
     "text_sha256": "a56348d95343126e2fb445de9f4a3e0346887b8b2d48de4f50f99c18f367966f",
-    "solution_sha256": "ec4ac1abc81f360a9ad9595816a2dad649847ec7e7386b87ccdb395af5b37b9f",
+    "solution_sha256": "b15b7b8521ea83ace2d70419850dd6df317171887a45dd353d359e8ad4b778e3",
     "changes": []
   },
   {
@@ -125,7 +125,7 @@
     "theme_id": "G10_T07",
     "method": "По относительным скоростям получить нижнюю и верхнюю границы времени. Выразить совместность ограничений как одно неравенство на скорость.",
     "text_sha256": "8f7d21de8355105d30b7597319a5666eab424140dae891e649e18545e24000cc",
-    "solution_sha256": "7a0ab9fe7a7eaf4362cfad844e1848bf837345b347977f6ab3dafe0d98f868a0",
+    "solution_sha256": "33dd1c22cf62b56e48276a86abd58396c94472fb61d9cded66c2161bef9bb857",
     "changes": [
       "check_note",
       "source",
@@ -352,7 +352,7 @@
     "theme_id": "G10_T04",
     "method": "Построить пример с переносами при утроении и напрямую сопоставить две суммы цифр.",
     "text_sha256": "a20005d6c95864fc5ac107d212e799c67ebae9fc139af807dd2b48f868ad9702",
-    "solution_sha256": "65e5a559b11e1a75febdd51413465bed4d9ebf55158dfc8325b73f10786a4a5c",
+    "solution_sha256": "06f8295ca3d014d30c6d326ff253f239db1124a41583a99ac71af0bfb799b850",
     "changes": [
       "source"
     ]
@@ -473,7 +473,7 @@
     "theme_id": "G10_T07",
     "method": "Ограничить число вершин через сумму внутренних углов и построить многоугольник с заданным числом выемок.",
     "text_sha256": "b4d58775ad864380e643a5ca18f8bf2e675a7de8f1daba721368f57c3737567b",
-    "solution_sha256": "d54ee65585b87edc5546b2a7b39512f0798b42c4c738910ae1d21e6e84ab7e8c",
+    "solution_sha256": "694419f0beff2ab3e04d3684ecbdf7ac240968d3ee186d2ea32beeeb417f4867",
     "changes": [
       "check_note",
       "solution",

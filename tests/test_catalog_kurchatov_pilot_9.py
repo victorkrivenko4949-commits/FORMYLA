@@ -36,13 +36,23 @@ def test_complete_and_sourced():
 
 
 def test_scans_and_diagrams():
-    images = Counter(t.get("statement_image") for t in ALL)
+    # Один общий текст опубликован под № 3 в трёх классах финала 2022 года.
+    shared = {
+        "8": "529379c4b2be4530e189810f5a7b0377f99fc93bb49c7b681cf4eae212385b45",
+        "9": "0755fdd69226eeca8079885a9ce934f60b8c301c436bd55795b5f71777c1e3f0",
+        "10": "72c4d539644ea709a40e34209eab24f18fa391d3118e529ebff2e29877f45276",
+    }
     verified = [p for p in PROOF if p.get("image")]
     assert len(verified) == 10
     for p in verified:
         t = ITEMS[p["year"], p["round"], int(p["num"])]
         path = t["statement_image"]
-        assert path == p["image"] and images[path] == 1
+        assert path == p["image"]
+        owners = [r for r in ALL if r.get("statement_image") == path]
+        expected = shared if t["uid"] == shared["9"] else {"9": t["uid"]}
+        assert Counter((r["grade"], r["uid"]) for r in owners) == Counter(expected.items())
+        assert all((r["year"], r["round"], r["num"], r["text"]) ==
+                   (t["year"], t["round"], t["num"], t["text"]) for r in owners)
         png = ROOT / "static/olymp_figures" / path
         assert hashlib.sha256(png.read_bytes()).hexdigest() == p["image_sha256"]
     assert ITEMS[2017, FINAL, 1]["statement_image"].startswith("v6/31cc8fcb")

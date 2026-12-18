@@ -247,8 +247,7 @@
     "image": "v6/1b1ab8a6bbb65797510a39d9.png",
     "image_sha256": "65a874c7b5c519eccdc4d138e435a3c82b10707932f98d8c7ebe193021bdc62a",
     "fig_solution": [
-      "figures_all/cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a.svg",
-      "figures_all/cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a_aux.svg"
+      "figures_all/cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a_editorial.svg"
     ]
   },
   {
@@ -583,16 +582,15 @@
     "num": "4",
     "status": "official",
     "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=3",
-    "answer": "ч.т.д.",
-    "math_check": "Выбор X на AM с XM = MC даёт AX = AB. Центр окружности BCX является серединой дуги BC.",
+    "answer": "Перпендикуляр проходит через середину дуги \\(BC\\), не содержащей \\(A\\).",
+    "math_check": "При M≠C отражение B в X относительно AT даёт TX=TB=TC. Для M=C получаем диаметр AT.",
     "text_sha256": "49c047181e290666c2421ef27c1990919dcf6f78f71544404e71446e044d733f",
-    "solution_sha256": "911e7d7b77f0a70a73a0bc9e680927e42e8b04db5558f2895c9ff5fa1a50d409",
+    "solution_sha256": "f96074eb0246b981641cb8c29250c275ef2aa4e19c3d1c2408c5b73a63f288c6",
     "changes": [
       "source"
     ],
     "fig_solution": [
-      "figures_all/3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea.svg",
-      "figures_all/3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea_aux.svg"
+      "figures_all/3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea_editorial.svg"
     ]
   },
   {
@@ -1014,17 +1012,17 @@
     "round": "Заключительный этап",
     "grade": "9",
     "num": "3",
-    "status": "AI_verified",
-    "source": "https://old.olimpiadakurchatov.ru/2016/kurchatov_math_sol.pdf",
-    "answer": "ч.т.д.",
-    "math_check": "В координатном решении абсцисса точки пересечения биссектрисы с CM равна нулю.",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=3",
+    "answer": "Точка \\(H\\) лежит на медиане \\(BK\\).",
+    "math_check": "Для отмеченных точек внутри сторон H равноудалена от AB, MN и BC. Угловой разбор уточнён по материалам РСОШ, с. 3.",
     "text_sha256": "f53a062b58680713a87894e88fba5151d65ab5b147e58ba848955fdd5434808e",
-    "solution_sha256": "45bcef550ab268306096dcdd45955474d815df01c267b1d4234c5b25e41a7c3a",
+    "solution_sha256": "720d3d773b817cc043d936771ad254202e6e1f0f273bf97b125128e0d9198309",
     "changes": [],
     "image": "v6/09e698feb9caff7345ed41d3.png",
     "image_sha256": "2491813cd4aa34913c80ed3dfc367a70d065db3da2189158b1243436353dc480",
     "fig_solution": [
-      "figures_all/8246d6dbf9acf3bd459bbf38c87198bbd93d99950a8030e66e7d4349aa759e63.svg"
+      "figures_all/8246d6dbf9acf3bd459bbf38c87198bbd93d99950a8030e66e7d4349aa759e63_editorial.svg"
     ]
   },
   {
