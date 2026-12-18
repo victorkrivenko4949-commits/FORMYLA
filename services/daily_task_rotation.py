@@ -433,6 +433,50 @@ def _context_json(user_id: int) -> Optional[str]:
     return json.dumps(ctx, ensure_ascii=False)
 
 
+def _student_task(item) -> Dict[str, Any]:
+    """Первичная и повторная выдачи используют ID сохранённой задачи.
+
+    До попытки по конкретной задаче разбор и ответ остаются на сервере.
+    """
+    task = {
+        'task_id': item.id,
+        'task_text': item.task_text,
+        'subject': item.subject,
+        'topic': item.topic,
+        'difficulty_level': item.difficulty_level,
+    }
+    if item.user_answer is not None:
+        task.update(solution=item.solution, correct_answer=item.correct_answer)
+    return task
+
+
+def _saved_daily_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
+    """Смена цели влияет на следующую выдачу. Начатый набор сохраняется."""
+    existing = DailyTaskSet.query.filter_by(user_id=user_id, target_date=today).first()
+    if existing is None:
+        return None
+    ctx = _current_context(user_id)
+    stale = False
+    if ctx is not None:
+        try:
+            stored = json.loads(existing.olympiad_context) if existing.olympiad_context else None
+        except (json.JSONDecodeError, TypeError):
+            stored = None
+        stale = stored != ctx
+    if stale:
+        logger.info("daily_rotation: прежняя цель в наборе #%s, user=%d", existing.id, user_id)
+    items = (DailyTaskItem.query.filter_by(daily_set_id=existing.id)
+             .order_by(DailyTaskItem.position).all())
+    tasks = [_student_task(item) for item in items]
+    return {
+        'tasks': tasks,
+        'subject': tasks[0]['subject'] if tasks else 'math',
+        'shown_date': today.isoformat(),
+        'count': len(tasks),
+        'stale_context': stale,
+    }
+
+
 def pick_daily_set(user_id: int, force_regenerate: bool = False,
                    max_tasks: Optional[int] = None) -> Dict[str, Any]:
     """Подобрать набор задач дня в соответствии с анкетой и level_engine.
@@ -504,58 +548,10 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
     except Exception as _pe:
         logger.warning("daily_rotation: probe check failed: %s", _pe)
 
-    # Проверяем существующий сет на сегодня
     if not force_regenerate:
-        existing = DailyTaskSet.query.filter_by(
-            user_id=user_id, target_date=today,
-        ).first()
-        if existing:
-            # OLYMPIAD_DAILY_V1: сет выдан под другой контекст (смена
-            # олимпиады/класса/профиля). Недеструктивно (ревью раунда 4):
-            # сегодняшний выданный набор СОХРАНЯЕТСЯ с честной пометкой
-            # прежнего контекста (stale_context=True — UI покажет «выдано
-            # под прежнюю олимпиаду»), новый профиль действует со
-            # следующей выдачи. История и ответы не трогаются вовсе.
-            _ctx = _current_context(user_id)
-            _stale = False
-            if _ctx is not None:
-                try:
-                    _stored = json.loads(existing.olympiad_context) if existing.olympiad_context else None
-                except (json.JSONDecodeError, TypeError):
-                    _stored = None
-                _stale = _stored != _ctx
-            if _stale:
-                logger.info(
-                    "daily_rotation: сет #%s под прежний контекст — оставляем с пометкой, "
-                    "новый профиль со следующей выдачи, user=%d", existing.id, user_id,
-                )
-            if existing and not force_regenerate:
-                # Возвращаем уже существующие задачи
-                items = (
-                    DailyTaskItem.query
-                    .filter_by(daily_set_id=existing.id)
-                    .order_by(DailyTaskItem.position)
-                    .all()
-                )
-                tasks_out = []
-                for it in items:
-                    tasks_out.append({
-                        'task_id': it.id,
-                        'task_text': it.task_text,
-                        'solution': it.solution,
-                        'correct_answer': it.correct_answer,
-                        'subject': it.subject,
-                        'topic': it.topic,
-                        'difficulty_level': it.difficulty_level,
-                    })
-                return {
-                    'tasks': tasks_out,
-                    'subject': tasks_out[0]['subject'] if tasks_out else 'math',
-                    'shown_date': today.isoformat(),
-                    'count': len(tasks_out),
-                    # честная пометка: набор выдан под прежний контекст
-                    'stale_context': bool(_stale),
-                }
+        saved = _saved_daily_set(user_id, today)
+        if saved is not None:
+            return saved
 
     # ── Сбор параметров ───────────────────────────────────────────
     count = _get_daily_tasks_count(user_id)
@@ -638,6 +634,14 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                 except Exception:
                     pass
             if current_theme:
+                # Другая вкладка могла записать первый набор, пока мы готовили
+                # параметры. Сверяемся до подбора и вставки даже при выдаче из JSONL.
+                from services.daily_bank_link import lock_daily_issuance
+                lock_daily_issuance(user_id)
+                if not force_regenerate:
+                    saved = _saved_daily_set(user_id, today)
+                    if saved is not None:
+                        return saved
                 # ── anti-repeat (дни 1/8/15/22 — одна тема месяца) ─────
                 # Собираем тексты задач, уже выданных этому ученику по
                 # этой теме из formyla_bank, чтобы возврат к теме через
@@ -687,6 +691,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                     )
                     db.session.add(daily_set); db.session.flush()
                     from services.daily_bank_link import item_spec
+                    created_items = []
                     for pos, t in enumerate(tasks[:count], start=1):
                         _t_svg = (t.get('figure_svg_path') or '').strip()
                         item = DailyTaskItem(
@@ -706,9 +711,18 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                             figure_svg_path=(_t_svg or None),
                         )
                         db.session.add(item)
+                        created_items.append(item)
+                    db.session.flush()
+                    tasks_out = [_student_task(item) for item in created_items]
                     db.session.commit()
-                    logger.info("daily_rotation FORMYLA_BANK: user=%d G%d topic=%s L%d count=%d", user_id, grade, current_theme, _bank_level, len(tasks[:count]))
-                    return {'tasks': [{'task_id': t.get('position', i), 'task_text': t.get('task_text', ''), 'correct_answer': t.get('correct_answer', ''), 'solution': t.get('solution', ''), 'subject': 'math', 'topic': t.get('topic', current_theme), 'difficulty_level': int(t.get('level', _bank_level))} for i, t in enumerate(tasks[:count])], 'subject': 'math', 'shown_date': today.isoformat(), 'count': len(tasks[:count])}
+                    logger.info("daily_rotation FORMYLA_BANK: user=%d G%d topic=%s L%d count=%d",
+                                user_id, grade, current_theme, _bank_level, len(tasks_out))
+                    return {
+                        'tasks': tasks_out,
+                        'subject': 'math',
+                        'shown_date': today.isoformat(),
+                        'count': len(tasks_out),
+                    }
     except Exception as _fb_err:
         db.session.rollback()
         empty_reason = 'rotation_error'

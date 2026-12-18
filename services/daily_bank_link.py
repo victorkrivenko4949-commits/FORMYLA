@@ -31,6 +31,19 @@ def linked_task_id(raw):
     return key if type(key) is int and key > 0 else None
 
 
+def lock_daily_issuance(user_id):
+    """Блокировка на время проверки выдачи и записи задач, без commit."""
+    from models import db
+
+    connection = db.session.connection()
+    if connection.dialect.name == 'postgresql':
+        from models import User
+        db.session.query(User.id).filter(User.id == user_id).with_for_update().one()
+    elif connection.dialect.name == 'sqlite':
+        if not connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql('BEGIN IMMEDIATE')
+
+
 def issued_bank_tasks(user_id):
     """Выборка под блокировкой до записи владельца в той же транзакции.
 
@@ -41,14 +54,7 @@ def issued_bank_tasks(user_id):
     from models import BankIssue, DailyTaskBank, db
     from daily_tasks.models import DailyTaskItem, DailyTaskSet
 
-    connection = db.session.connection()
-    if connection.dialect.name == 'postgresql':
-        from models import User
-        db.session.query(User.id).filter(User.id == user_id).with_for_update().one()
-    elif connection.dialect.name == 'sqlite':
-        if not connection.connection.driver_connection.in_transaction:
-            connection.exec_driver_sql('BEGIN IMMEDIATE')
-
+    lock_daily_issuance(user_id)
     direct = (db.session.query(BankIssue.task_id, DailyTaskBank.statement)
               .outerjoin(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id)
               .filter(BankIssue.user_id == user_id))

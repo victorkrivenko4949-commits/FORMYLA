@@ -12203,21 +12203,11 @@ def api_daily_quest_status():
 @app.route('/api/daily-task')
 @login_required
 def api_daily_task():
-    """API: «Задача дня» — тематический набор из 10 задач (Вариант А).
+    """Вернуть тематический набор ученика за сегодня по Москве.
 
-    GET /api/daily-task          — стабильный набор на сегодня
-    GET /api/daily-task?regenerate=1 — принудительно новый набор
-
-    Возвращает набор из 10 задач на сегодня. Все задачи — из одного subject,
-    который ротируется по дням (epoch-based rotation).
-    В рамках одного дня возвращается ТОТ ЖЕ набор (стабильность),
-    если не передан параметр ?regenerate=1.
-
-    Ответ:
-        { tasks: [{ task_id, task_text, solution, correct_answer, subject,
-                    topic, method, class_level, difficulty_level,
-                    shown_date }, ...],
-          subject, shown_date, count }
+    При повторном запросе используются те же task_id из DailyTaskItem.
+    solution и correct_answer появляются только у задач, на которые
+    ученик уже ответил. Параметр regenerate=1 запрашивает новую выдачу.
     """
     from services.daily_task_rotation import pick_daily_set
 

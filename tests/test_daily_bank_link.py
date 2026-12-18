@@ -232,3 +232,40 @@ def test_direct_selection_retains_bank_ownership_across_calls(student):
     db.session.commit()
     assert not fb.get_tasks(9, TOPIC, 3, user_id=student.id)
     assert [r['task_source'] for r in get_debt_items(student.id)] == ['bank']
+
+
+def test_public_set_uses_saved_ids_and_only_reveals_answered_rows(student, client):
+    """The first response and reopening must describe the same items."""
+    from app import api_daily_task
+    from models import db
+    from daily_tasks.models import DailyTaskItem
+
+    # The fixture registers blueprints only. Mount the actual legacy view here.
+    client.application.add_url_rule('/api/daily-task', view_func=api_daily_task)
+    uid = student.id
+    bank_task('Сколько будет два плюс два?')
+    bank_task('Чему равна площадь квадрата со стороной два?')
+    with client.session_transaction() as session:
+        session['_user_id'] = str(uid)
+        session['_fresh'] = True
+
+    def get_set():
+        response = client.get('/api/daily-task')
+        assert response.status_code == 200
+        return response.get_json()
+
+    first = get_set()
+    saved = DailyTaskItem.query.order_by(DailyTaskItem.position).all()
+    assert len(saved) == 2
+    assert [task['task_id'] for task in first['tasks']] == [item.id for item in saved]
+    assert all('correct_answer' not in task and 'solution' not in task for task in first['tasks'])
+    assert get_set()['tasks'] == first['tasks']
+
+    saved[1].user_answer = '5'
+    saved[1].is_correct = False
+    db.session.commit()
+    pending, attempted = get_set()['tasks']
+    assert pending == first['tasks'][0]
+    assert attempted['task_id'] == saved[1].id
+    assert attempted['correct_answer'] == saved[1].correct_answer
+    assert attempted['solution'] == saved[1].solution

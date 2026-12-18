@@ -249,6 +249,24 @@ def dashboard_practice(user_id: int, target_date: date, context: dict,
     return result
 
 
+def _today_selection(user_id, target_date, topics, max_items):
+    """Вернуть сохранённые задания по порядку и признак необходимости добора."""
+    from services.free_access import free_access_enabled
+
+    rows = (db.session.query(BankIssue, DailyTaskBank)
+            .outerjoin(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id)
+            .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
+            .order_by(BankIssue.id).all())
+    if not rows:
+        return [], True
+    tasks = [task for _, task in rows if task is not None]
+    # Не дополняем чужой план, пробник или выдачу с утерянными записями.
+    top_up = (max_items is None and len(tasks) == len(rows) < TASKS_PER_SUBTOPIC * len(topics)
+              and all(issue.subtopic in topics for issue, _ in rows)
+              and free_access_enabled())
+    return tasks, top_up
+
+
 def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = None) -> Dict[str, Any]:
     """Собрать набор задач дня для ученика и даты.
 
@@ -324,39 +342,22 @@ def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = 
             "subtopics": [],
         }
 
-    # Идемпотентность: проверяем уже выданные записи на эту дату.
-    prior = (
-        BankIssue.query
-        .filter_by(user_id=user_id, issued_date=target_date)
-        .order_by(BankIssue.id.asc())
-        .all()
-    )
-    previous = []
-    if prior:
-        task_ids = [int(p.task_id) for p in prior]
-        tasks = (
-            DailyTaskBank.query
-            .filter(DailyTaskBank.id.in_(task_ids))
-            .all()
-        )
-        by_id = {t.id: t for t in tasks}
-        ordered = [by_id[tid] for tid in task_ids if tid in by_id]
-        # Дополняем только урезанную выдачу по тому же плану. Ответы и
-        # номера старых задач не трогаем, пробники с практикой не смешиваем.
-        from services.free_access import free_access_enabled
-        if (free_access_enabled() and max_items is None
-                and len(ordered) == len(prior) < TASKS_PER_SUBTOPIC * len(week_subtopics)
-                and all(p.subtopic in week_subtopics for p in prior)):
-            previous = ordered
-        else:
-            return {
-                "items": ordered,
-                "plan_missing": False,
-                "bank_exhausted": False,
-                "bank_empty": bank_empty,
-                "week_number": week_number,
-                "subtopics": week_subtopics,
-            }
+    # Сохранённую пятёрку можно читать без блокировки. Если предстоит
+    # запись, перечитываем набор после ожидания параллельной вкладки.
+    previous, needs_more = _today_selection(user_id, target_date, week_subtopics, max_items)
+    if needs_more:
+        from services.daily_bank_link import lock_daily_issuance
+        lock_daily_issuance(user_id)
+        previous, needs_more = _today_selection(user_id, target_date, week_subtopics, max_items)
+    if not needs_more:
+        return {
+            "items": previous,
+            "plan_missing": False,
+            "bank_exhausted": False,
+            "bank_empty": bank_empty,
+            "week_number": week_number,
+            "subtopics": week_subtopics,
+        }
 
     bank_exhausted = False
     items: List[DailyTaskBank] = []

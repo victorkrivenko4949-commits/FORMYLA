@@ -75,6 +75,12 @@ class NoSetTests(TestCase):
             daily_set_id = Column(Integer, nullable=False)
             position = Column(Integer)
             task_text = Column(String)
+            subject = Column(String)
+            topic = Column(String)
+            difficulty_level = Column(Integer)
+            user_answer = Column(String)
+            correct_answer = Column(String)
+            solution = Column(String)
             gemini_spec_json = Column(String)
 
             def __init__(self, **kw):
@@ -135,7 +141,7 @@ class NoSetTests(TestCase):
             "services.pilot": NS(can_take_theme_test=lambda user: self.probe),
             "services.level_engine": NS(get_state=lambda uid: {}, get_level_by_theme=lambda uid: {}),
             "services.theme_registry": NS(theme_title=lambda key: "Многочлены"),
-            "services.daily_bank_link": NS(item_spec=lambda *args, **kw: "{}"),
+            "services.daily_bank_link": NS(item_spec=lambda *args, **kw: "{}", lock_daily_issuance=Mock()),
         }
 
         def isolated_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -163,7 +169,7 @@ class NoSetTests(TestCase):
                    get_or_create_streak=lambda uid: NS(current_streak=0, max_streak=0, days_off_available=0),
                    services=NS(top_up_undersized_set_for_paid=lambda user: 0, get_daily_tasks=self.read))
         bind("services/bank_daily.py", ["dashboard_practice", "_issued_dashboard_tasks"], env)
-        bind("services/daily_task_rotation.py", ["pick_daily_set"], env)
+        bind("services/daily_task_rotation.py", ["_student_task", "_saved_daily_set", "pick_daily_set"], env)
         self.rotation = Mock(wraps=env["pick_daily_set"])
         self.modules.update({"services.bank_daily": NS(dashboard_practice=env["dashboard_practice"]),
                              "services.daily_task_rotation": NS(pick_daily_set=self.rotation)})
