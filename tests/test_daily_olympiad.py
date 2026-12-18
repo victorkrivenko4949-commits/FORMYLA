@@ -1073,3 +1073,61 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     assert result.status_code == 200
     assert result.json["solution"] and result.json["solution"] not in page
     assert result.json["source"].startswith("https://")
+
+
+@pytest.mark.parametrize("grade,slug", [(9, "kurchatov"), (10, "rosatom")])
+def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, grade, slug):
+    """Use actual bank rows and persisted history through two turns of the weekly cycle."""
+    from curator import monthly_cycle
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from models import db
+    from services import daily_task_rotation as rotation
+    from services.daily_bank_keys import statement_key
+    from services.daily_olympiad import profile_for
+    from services.theme_registry import theme_title
+
+    now = datetime(2026, 12, 19, 9, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+
+    monkeypatch.setattr("daily_tasks.services.today_in_user_tz", lambda: now.date())
+    monkeypatch.setattr(monthly_cycle, "datetime", Clock)
+    monkeypatch.setattr(rotation, "datetime", Clock)
+    monkeypatch.setenv("FORMYLA_FREE_ACCESS", "1")
+    uid = _mk_user(app, "two-weeks@test.local", grade=grade)
+    _mk_plan(app, uid, _mk_olympiad(app, slug, slug))
+    cycle = monthly_cycle.build_or_get_cycle(uid, grade)
+    themes = cycle["themes"]
+    assert len(set(themes)) == len(themes) == 7
+    assert set(themes) <= set(profile_for(slug, grade)["themes"])
+    seen = set()
+    for day in range(14):
+        info = monthly_cycle.get_cycle_info(uid)
+        theme = themes[day % 7]
+        assert info["current_theme"] == theme
+        assert info["day_index"] == day + 1
+        if day < 7:
+            # The probe itself has a separate HTTP test. Here we record its completion.
+            assert info["blocked"]
+            monthly_cycle.advance_day(uid)
+        else:
+            assert not info["blocked"]
+        result = rotation.pick_daily_set(uid)
+        tasks = result["tasks"]
+        assert len(tasks) == (5 if day < 7 else 10)
+        assert result["shown_date"] == now.date().isoformat()
+        assert {t["topic"] for t in tasks} == {theme_title(theme)}
+        assert rotation.pick_daily_set(uid)["tasks"] == tasks
+        for task in tasks:
+            key = statement_key(task["task_text"])
+            assert key and key not in seen, (day + 1, theme, task["task_text"][:120])
+            seen.add(key)
+            item = db.session.get(DailyTaskItem, task["task_id"])
+            assert item.correct_answer and item.solution
+            assert not {"correct_answer", "solution"}.intersection(task)
+        now += timedelta(days=1)
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 14
+    assert len(seen) == 105
