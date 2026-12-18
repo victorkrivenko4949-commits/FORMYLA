@@ -199,3 +199,25 @@ def test_rational_grid_and_exact_radicals():
             assert explicit(f"√{m*k*k}", f"{k}√{m}") is True
             assert explicit(f"√{m}", f"{m}/√{m}") is True
             assert explicit(f"⁴√{m*m}", f"√{m}") is True
+
+
+def test_grade_nine_new_geometry_and_corrected_polynomial_answers():
+    values = json.loads((ROOT / "data/daily_scalar_answers.json").read_bytes())
+    expected = values["G9_T18"] | values["G9_T05"]
+    assert len(values["G9_T18"]) == 11 and 1 <= len(values["G9_T05"]) <= 2
+    seen = set()
+    for raw in (ROOT / "FORMYLA_BANK.jsonl").read_bytes().splitlines():
+        task = json.loads(raw)
+        text, answer = task["task_text"], task["correct_answer"]
+        key = digest(statement_key(text))
+        if key in expected:
+            assert key not in seen
+            seen.add(key)
+            assert scalar.compare_daily_scalar(answer, answer, task_text=text) is True
+            assert scalar.compare_daily_scalar("-1", answer, task_text=text) is False
+            assert scalar.compare_daily_scalar(answer, answer, task_text=text+"?") is None
+            if answer == "16,25":
+                assert scalar.compare_daily_scalar("65/4", answer, task_text=text) is True
+            if answer == "60":
+                assert scalar.compare_daily_scalar("49", answer, task_text=text) is False
+    assert seen == set(expected)

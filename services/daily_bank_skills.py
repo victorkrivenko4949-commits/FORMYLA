@@ -20,12 +20,35 @@ def _load():
         return {}
 
 
+@lru_cache(maxsize=1)
+def _grade_ten_methods():
+    """Only links from an independently checked training statement to a real paper."""
+    try:
+        return json.loads(SKILLS.with_name("G10_METHOD_LINKS.json").read_bytes())
+    except (OSError, ValueError):
+        logging.getLogger(__name__).exception("Reviewed grade ten methods unavailable")
+        return {}
+
+
+def grade_ten_method(slug, topic, text):
+    key = hashlib.sha256(statement_key(text).encode("utf-8")).hexdigest()
+    note = _grade_ten_methods().get(key)
+    if note and note["theme_id"] == topic and any(ref["slug"] == slug for ref in note["archive"]):
+        return note
+    return None
+
+
 def applies_to(olympiad_slug, grade, topic, level):
     if level not in (1, 2, 3):
         return False
     from services.daily_bank_source import theme_id_for
     if grade == 10 and olympiad_slug in ("kurchatov", "rosatom"):
-        return theme_id_for(grade, topic) == "G10_T07"
+        theme = theme_id_for(grade, topic)
+        if theme == "G10_T07":
+            return True
+        return any(note["theme_id"] == theme and note["level"] == level
+                   and any(ref["slug"] == olympiad_slug for ref in note["archive"])
+                   for note in _grade_ten_methods().values())
     return grade == 9 and olympiad_slug == "kurchatov" and theme_id_for(grade, topic) == PILOT
 
 
@@ -61,11 +84,21 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
     contains both skills.
     """
     if grade == 10:
-        # Keep the shuffled order and level. Never reintroduce a seen statement.
+        # Only rank the already filtered, fresh rows. A different paper, class
+        # or level cannot become a priority through a substring match.
         target = _grade_ten_first().get((olympiad_slug, level))
-        if not target or any(_statement(task) == target for task in assigned):
-            return fresh
-        return sorted(fresh, key=lambda task: _statement(task) != target)
+        priority = {
+            key for key, note in _grade_ten_methods().items()
+            if note["level"] == level and any(ref["slug"] == olympiad_slug for ref in note["archive"])
+        }
+
+        def rank(task):
+            text = _statement(task)
+            if text == target:
+                return 0
+            return 1 if hashlib.sha256(text.encode("utf-8")).hexdigest() in priority else 2
+
+        return sorted(fresh, key=rank)
 
     used = set()
     covered = set()

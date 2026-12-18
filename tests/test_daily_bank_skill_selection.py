@@ -73,3 +73,34 @@ def test_tenth_grade_first_choice_preserves_level_and_history(slug):
             assert all(t["grade"] == 10 and t["level"] == level for t in group)
             history = {t["task_text"] for t in group}
             assert not history.intersection(t["task_text"] for t in get(history))
+
+
+def test_grade_ten_followup_by_paper_level_and_method():
+    from pathlib import Path
+    from hashlib import sha256
+    import json
+    from services.daily_bank_keys import statement_key
+
+    root = Path(__file__).resolve().parents[1]
+    links = json.loads((root / "data/G10_METHOD_LINKS.json").read_bytes())
+    first = json.loads((root / "data/G10_T07_FIRST.json").read_bytes())
+    for slug, group in first.items():
+        for theme in ("G10_T07", "G10_T09", "G10_T16", "G10_T17"):
+            for level in (1, 2, 3):
+                pool = {key for key, entry in links.items()
+                        if entry["theme_id"] == theme and entry["level"] == level
+                        and any(ref["slug"] == slug for ref in entry["archive"])}
+                if not pool:
+                    continue
+                seen = {step["text"] for step in group["steps"] if step["level"] == level}
+                for _ in range(len(pool)):
+                    task, = bank.get_tasks(10, theme, level, count=1, user_id=73,
+                                           day_seed=7, use_plan_grade=True,
+                                           olympiad_slug=slug, exclude_texts=seen)
+                    text = task["task_text"]
+                    assert task["level"] == level and text not in seen
+                    key = sha256(statement_key(text).encode()).hexdigest()
+                    assert key in pool
+                    pool.remove(key)
+                    seen.add(text)
+                assert not pool

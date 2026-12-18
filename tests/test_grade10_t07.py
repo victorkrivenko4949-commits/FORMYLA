@@ -24,14 +24,18 @@ def package(tag):
 
 
 BANK = (ROOT / "FORMYLA_BANK.jsonl").read_bytes().splitlines()
-ROWS = {i: loads(raw) for i, raw in enumerate(BANK, 1)
+ALL_ROWS = {i: loads(raw) for i, raw in enumerate(BANK, 1)
         if TOPIC.encode() in raw and loads(raw)["grade"] == 10 and loads(raw)["level"] in (1, 2, 3)}
+ADDED = {r["task_text_sha256"] for r in read(ROOT / "data/G10_METHOD_LINKS.json").values()
+         if r["theme_id"] == "G10_T07"}
+ROWS = {i: row for i, row in ALL_ROWS.items() if digest(row["task_text"]) not in ADDED}
 FIX = {r["line"]: r for r in package("FIXES")}
 FIRST = package("FIRST")
 
 
 def test_review_complete_and_stable():
     rows = package("AUDIT")
+    assert len(ALL_ROWS) == 113 and len(ADDED) == 9
     assert len(rows) == len(ROWS) == 104
     assert {r["line"] for r in rows} == set(ROWS)
     assert Counter((r["level"], r["suggested_level"]) for r in rows) == {
@@ -223,7 +227,7 @@ def test_archive_choices_and_exact_scalar_hints():
     from services.daily_bank_keys import statement_key
 
     verified = read(ROOT / "data/daily_scalar_answers.json")["G10_T07"]
-    assert len(verified) == 6
+    assert len(verified) == 6 + len(ADDED)
     for slug, group in FIRST.items():
         context = dict(slug=slug, grade=10, status="applied", reviewed_tasks=1)
         actual = archive_example(context, [dict(topic="G10_T07")])

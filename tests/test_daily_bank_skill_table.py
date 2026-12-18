@@ -72,3 +72,49 @@ def test_tenth_grade_olympiads_use_different_first_exercises(app, monkeypatch):
             assert choose()[0]["task_text"] == step["text"]
             assert choose({step["text"]})[0]["task_text"] != step["text"]
     assert not BankIssue.query.count()
+
+
+def test_imported_followups_keep_competition_and_level(app, monkeypatch):
+    from models import BankIssue, DailyTaskBank, User, db
+    from daily_tasks import formyla_bank as bank
+    from services.daily_bank_keys import statement_key
+    from hashlib import sha256
+
+    monkeypatch.setenv("DAILY_BANK_PRIORITY", "1")
+    monkeypatch.setattr(bank, "_fallback_disabled", lambda: True)
+    user = User(email="g10-method@example.invalid", nickname="methods-ten", role="student")
+    db.session.add(user)
+    root = Path(__file__).resolve().parents[1]
+    links = json.loads((root / "data/G10_METHOD_LINKS.json").read_bytes())
+    for i, raw in enumerate((root / "FORMYLA_BANK.jsonl").read_bytes().splitlines(), 1):
+        task = json.loads(raw)
+        if task["grade"] != 10:
+            continue
+        key = sha256(statement_key(task["task_text"]).encode()).hexdigest()
+        if key in links:
+            db.session.add(DailyTaskBank(subtopic=links[key]["theme_id"], section="algebra",
+                           level=task["level"], statement=task["task_text"], answer=task["correct_answer"],
+                           solution=task["solution"], position=i, source_model="test"))
+    db.session.commit()
+    first = json.loads((root / "data/G10_T07_FIRST.json").read_bytes())
+    for slug, group in first.items():
+        for theme in ("G10_T07", "G10_T09", "G10_T16", "G10_T17"):
+            for level in (1, 2, 3):
+                pool = {key for key, entry in links.items()
+                        if entry["theme_id"] == theme and entry["level"] == level
+                        and any(ref["slug"] == slug for ref in entry["archive"])}
+                if not pool:
+                    continue
+                seen = {step["text"] for step in group["steps"] if step["level"] == level}
+                for _ in range(len(pool)):
+                    task, = bank.get_tasks(10, theme, level, count=1, user_id=user.id,
+                                           day_seed=7, use_plan_grade=True,
+                                           olympiad_slug=slug, exclude_texts=seen)
+                    text = task["task_text"]
+                    assert task["level"] == level and text not in seen
+                    key = sha256(statement_key(text).encode()).hexdigest()
+                    assert key in pool
+                    pool.remove(key)
+                    seen.add(text)
+                assert not pool
+    assert not BankIssue.query.count()
