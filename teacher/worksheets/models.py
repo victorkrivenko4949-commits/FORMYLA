@@ -2,8 +2,8 @@
 """Модели конструктора листка.
 
 Таблицы: worksheets, worksheet_tasks, worksheet_assignments, worksheet_daily_items.
-task_id — идентификатор записи FORMYLA_BANK.jsonl (поле ``position``,
-как в services/daily_task_rotation.py: ``'task_id': t.get('position', i)``).
+task_id — постоянный идентификатор задачи для листков из bank_index.
+Поле position в WorksheetTask задаёт порядок в самом листке.
 Банк задач не изменяется и не копируется в БД.
 """
 from datetime import datetime
