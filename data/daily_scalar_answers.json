@@ -797,5 +797,131 @@
       "answer_sha256": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
       "canonical": "8"
     }
+  },
+  "G5_T18": {
+    "e1d0eac79e669c07aada2c20e03a0d98b59775095b0573ba2a7aaaffa39bc93a": {
+      "answer_sha256": "31489056e0916d59fe3add79e63f095af3ffb81604691f21cad442a85c7be617",
+      "canonical": "47"
+    },
+    "fb7eb1a5c8030e00e111992e091019d01d007015c8b4695206c362887e897ea7": {
+      "answer_sha256": "c2356069e9d1e79ca924378153cfbbfb4d4416b1f99d41a2940bfdb66c5319db",
+      "canonical": "24"
+    },
+    "55a9a6e30b5a66db2160295b5594cc980ecddabf6d055ebb49c29f9f8bc77b4b": {
+      "answer_sha256": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+      "canonical": "12"
+    },
+    "c37fb397bda99537036422ce17acacfdf31128649b01f7410ede1937d527418a": {
+      "answer_sha256": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+      "canonical": "6"
+    }
+  },
+  "G6_T17": {
+    "7df2568e599b318489e7fc0d5939e0b15af487b92015c4b841fb2cda73611604": {
+      "answer_sha256": "c2356069e9d1e79ca924378153cfbbfb4d4416b1f99d41a2940bfdb66c5319db",
+      "canonical": "24"
+    },
+    "479119010529c627c55680716216b4ede0b3685bb2cb7ea1cce5821b01723805": {
+      "answer_sha256": "9537f32ec7599e1ae953af6c9f929fe747ff9dadf79a9beff1f304c550173011",
+      "canonical": "108"
+    },
+    "548cdef07475334fd4ad1762b5dd5241324557d5864ccd7d0a631a917ac230b4": {
+      "answer_sha256": "9ae2bdd7beedc2e766c6b76585530e16925115707dc7a06ab5ee4aa2776b2c7b",
+      "canonical": "150"
+    },
+    "4087f3a67fca11ecd5ef985e8b4f2f416ae0faa68920893e09b959068560e6ff": {
+      "answer_sha256": "d59eced1ded07f84c145592f65bdf854358e009c5cd705f5215bf18697fed103",
+      "canonical": "40"
+    },
+    "49d0bd24b8f6fff2f13bf7f24711929a11dc686e38d509fe1bcf10b790b345c3": {
+      "answer_sha256": "76a50887d8f1c2e9301755428990ad81479ee21c25b43215cf524541e0503269",
+      "canonical": "36"
+    }
+  },
+  "G6_T18": {
+    "614f986ba4c635b290aafc4f206c12f685b48059bdda5bb44d3da4178ef7dd0e": {
+      "answer_sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "canonical": "42"
+    },
+    "f6d552d7346659d1c86e64c18b11eaacccaed10cf5f7187202de4bbf1c39198c": {
+      "answer_sha256": "ff5a1ae012afa5d4c889c50ad427aaf545d31a4fac04ffc1c4d03d403ba4250a",
+      "canonical": "70"
+    },
+    "64d9855bbfb6bbcedf99ca35bf73366a08f16ea73e79c8a3e54798db90087171": {
+      "answer_sha256": "9537f32ec7599e1ae953af6c9f929fe747ff9dadf79a9beff1f304c550173011",
+      "canonical": "108"
+    }
+  },
+  "G6_T20": {
+    "bfcb9319071eb569d2f649a29f03a7b7d284e6f7168ed15e60def287e41196d6": {
+      "answer_sha256": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+      "canonical": "5"
+    },
+    "f963b88e579e6e79b73c7d63c6836925984669292dad8dce721c659c2dbdd3c8": {
+      "answer_sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+      "canonical": "9"
+    },
+    "84addc1c123685099795523778d6534acfe005a1a8f39238b27d274778170fff": {
+      "answer_sha256": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+      "canonical": "16"
+    },
+    "1182d1985ce62fdfcd04d3343e72618cdc23856075583773410c73353b07b121": {
+      "answer_sha256": "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+      "canonical": "30"
+    },
+    "fefac54e850c782ddd99e1e4e69fa83e83820646b2bc6dc16bd1634501a21d7c": {
+      "answer_sha256": "535fa30d7e25dd8a49f1536779734ec8286108d115da5045d77f3b4185d8f790",
+      "canonical": "23"
+    }
+  },
+  "G7_T16": {
+    "9e64e2625446362b39fe868217db7753f354bde479e3e8e7cb0d613820fcd095": {
+      "answer_sha256": "2abaca4911e68fa9bfbf3482ee797fd5b9045b841fdff7253557c5fe15de6477",
+      "canonical": "120"
+    },
+    "0df9bd5004f41ad6c0a90e0926551cdd6a05686c1629f1bcf60f089840086df2": {
+      "answer_sha256": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
+      "canonical": "90"
+    },
+    "e7ef0e3a0c4a283947b06c16aea7d76d0f60091e3dbc255838d41ba0bdd10c10": {
+      "answer_sha256": "89aa1e580023722db67646e8149eb246c748e180e34a1cf679ab0b41a416d904",
+      "canonical": "121"
+    },
+    "b4f3541096f3fc30a5ab83f651ed68e3fd63fc7796e4627c48623f65cf08ff8b": {
+      "answer_sha256": "3e1e967e9b793e908f8eae83c74dba9bcccce6a5535b4b462bd9994537bfe15c",
+      "canonical": "59"
+    },
+    "a5455c2b63980e367306e0e5b3730acf95e8eb8c56bacbf8e0cf6e94b7d29ffb": {
+      "answer_sha256": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+      "canonical": "16"
+    }
+  },
+  "G7_T17": {
+    "9e171b495a12b14b1545e1d2c251edd433bff895d37f39fb5254c005622cf666": {
+      "answer_sha256": "7688b6ef52555962d008fff894223582c484517cea7da49ee67800adc7fc8866",
+      "canonical": "56"
+    },
+    "4c8f1a52d420e7a992e2e0838ea0e880879562376d527f5d236911325299146c": {
+      "answer_sha256": "c6f3ac57944a531490cd39902d0f777715fd005efac9a30622d5f5205e7f6894",
+      "canonical": "33"
+    },
+    "8d578e7d7287029c896545e31ebe88cb51b7075d03f38c10c41bb3d9a10d5ce5": {
+      "answer_sha256": "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb",
+      "canonical": "15"
+    },
+    "4f0686e45aaa115dec61a63ea9b83f204982a4c33ca1b7504928b10936328d12": {
+      "answer_sha256": "7688b6ef52555962d008fff894223582c484517cea7da49ee67800adc7fc8866",
+      "canonical": "56"
+    }
+  },
+  "G7_T19": {
+    "112a2ad9fdadfd9124eb83a5188cb6077b6d6b37b3158a6fd0f2c141404f8ecf": {
+      "answer_sha256": "9f14025af0065b30e47e23ebb3b491d39ae8ed17d33739e5ff3827ffb3634953",
+      "canonical": "35"
+    },
+    "213e30b201d19ef7c5c672d29a45235b18a709c75d858b353061c7e1dacd3b34": {
+      "answer_sha256": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+      "canonical": "5"
+    }
   }
 }
