@@ -54,6 +54,20 @@ def _read_bank_lines() -> List[str]:
     return []
 
 
+# В исходнике 40540 достигается только при нулевом количестве яблок
+# у части школьников. Уточняем именно эту версию условия при чтении.
+_APPLES_UID = "RG3-06b0ba8063bbac700ad8a6d2"
+_APPLES_ORIGINAL = (
+    "В очереди в столовую стоят 41 школьник. У каждого из них с собой некоторое количество яблок. "
+    "Известно, что у любых двух стоящих подряд школьников вместе не меньше 2027 яблок. "
+    "Какое наименьшее общее количество яблок может быть у всех школьников в очереди?"
+)
+_APPLES_CLARIFIED = _APPLES_ORIGINAL.replace(
+    "У каждого из них с собой некоторое количество яблок.",
+    "У некоторых школьников яблок может не быть.",
+).replace("стоят 41", "стоит 41")
+
+
 def load() -> None:
     """Загрузить FORMYLA_SREZ.jsonl в память (идемпотентно)."""
     global _loaded, _index
@@ -85,6 +99,10 @@ def load() -> None:
         ans = d.get("answer")
         if isinstance(ans, list):
             d["answer"] = ", ".join(str(x) for x in ans if x is not None).strip()
+        if d.get("task_uid") == _APPLES_UID and str(d.get("answer")) == "40540":
+            for field in ("text", "statement"):
+                if d.get(field) == _APPLES_ORIGINAL:
+                    d[field] = _APPLES_CLARIFIED
         key = (int(grade), theme_id, int(level))
         _index.setdefault(key, []).append(d)
 
@@ -106,33 +124,26 @@ def get_tasks(grade: int, theme_id: str, level: int,
     При нехватке доливает задачи соседних уровней той же подтемы.
     exclude_texts — уже показанные условия (для исключения повторов).
     """
+    if count <= 0:
+        return []
     load()
-    key = (grade, (theme_id or "").strip(), level)
-    tasks = list(_index.get(key, []))
-
-    if len(tasks) < count:
-        for lv in (level - 1, level + 1, level - 2, level + 2):
-            for extra in _index.get((grade, (theme_id or "").strip(), lv), []):
-                tasks.append(extra)
-                if len(tasks) >= count:
-                    break
-            if len(tasks) >= count:
-                break
-
-    # Уникализируем по тексту условия
-    seen: Set[str] = set()
+    topic = (theme_id or "").strip()
+    seen = set(exclude_texts or ())
+    if _APPLES_ORIGINAL in seen:
+        seen.add(_APPLES_CLARIFIED)
     unique: List[Dict[str, Any]] = []
-    for t in tasks:
-        text = (t.get("text") or t.get("statement") or "").strip()
-        if not text or text in seen:
-            continue
-        seen.add(text)
-        unique.append(t)
-
-    if exclude_texts:
-        unique = [t for t in unique if (t.get("text") or t.get("statement") or "").strip() not in exclude_texts]
-
-    return unique[:count]
+    # Считаем только пригодные задачи. Иначе дубли на основном уровне
+    # могли оставить ученика без среза при наличии свежих соседних задач.
+    for lv in (level, level - 1, level + 1, level - 2, level + 2):
+        for task in _index.get((grade, topic, lv), ()):
+            text = (task.get("text") or task.get("statement") or "").strip()
+            if not text or text in seen:
+                continue
+            seen.add(text)
+            unique.append(task)
+            if len(unique) == count:
+                return unique
+    return unique
 
 
 _FIGURE_DIR = Path(__file__).resolve().parents[1] / "static" / "srez_figures"
