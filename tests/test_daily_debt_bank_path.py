@@ -189,6 +189,7 @@ def test_debt_identity_keeps_both_stores(app, client, monkeypatch):
     db.session.flush()
     item = DailyTaskItem(id=tid, daily_set_id=daily.id, position=1, task_text='Daily', difficulty_level=1,
                          correct_answer='8', solution='Set solution', status='approved',
+                         figure_svg_path='f2_12468_9.svg',
                          debt_status='active', debt_until=today + timedelta(days=3))
     bank = BankIssue(id=tid, task_id=tid, user_id=uid, issued_date=yesterday, subtopic='s1', level=3)
     db.session.add_all([item, bank])
@@ -200,6 +201,13 @@ def test_debt_identity_keeps_both_stores(app, client, monkeypatch):
     assert _task_level(tid, uid, 'set') == 1
     assert _task_level(tid, uid) == 3
     assert _task_level(tid, uid + 1, 'set') is None
+    monkeypatch.setattr("daily_tasks.routes.solve_task", None)
+    preview = f"/daily_tasks/{tid}/solve"
+    rejected = client.post(preview)
+    assert rejected.status_code == 409 and "solution" not in rejected.get_json()
+    for source in ("bank", "set"):
+        result = client.post(f"/daily_tasks/{tid}/analyze_techniques?source={source}")
+        assert result.status_code == 409 and "solution" not in result.get_json()
     rows = get_debt_items(uid)
     assert {(r['id'], r['task_source']) for r in rows} == {(tid, 'set'), (tid, 'bank')}
     data = dict(items=[dict(is_answered=True, solution='Done'), dict(is_answered=False, solution='Pending')],
@@ -208,6 +216,7 @@ def test_debt_identity_keeps_both_stores(app, client, monkeypatch):
     assert data['items'][0]['solution'] == 'Done'
     assert 'solution' not in data['items'][1]
     assert all('solution' not in row and 'correct_answer' not in row for row in rows)
+    assert not any(row.get('figure_url') for row in rows)
 
     queries = []
 
@@ -218,10 +227,27 @@ def test_debt_identity_keeps_both_stores(app, client, monkeypatch):
     url = f'/daily_tasks/{tid}/submit_ai?source='
     body = dict(user_answer='8', user_solution='Сложим четыре и четыре.')
     assert client.post(url + 'unknown', json=body).status_code == 400
-    assert client.post(url + 'set', json=body).status_code == 200
+    result = client.post(url + 'set', json=body)
+    assert result.status_code == 200 and result.get_json()['figure_url'] == '/static/daily_figures/f2_12468_9.svg'
+    assert client.post(url + 'set', json=body).get_json()['figure_url'] == result.get_json()['figure_url']
+    assert client.post(preview).get_json()['solution'] == 'Set solution'
     db.session.expire_all()
     assert item.user_answer == '8' and bank.user_answer is None
     assert client.post(url + 'bank', json=dict(body, user_answer='9')).status_code == 200
     db.session.expire_all()
     assert bank.user_answer == '9' and item.user_answer == '8'
     assert queries == ['Daily', '[TEST] Bank debt task #0']
+
+
+def test_dashboard_only_includes_required_statement_art_before_the_attempt():
+    from daily_tasks.routes import _hide_unanswered_solutions
+
+    item = dict(solution="доказательство", ai_feedback="вывод", correct_answer="5",
+                solution_figures=["proof"], figure_url="legacy", is_answered=False)
+    rows = [item.copy(), dict(item, is_answered=True)]
+    pending = dict(item, figure_url="diagram", condition_figures=["diagram"], statement_image="page")
+    _hide_unanswered_solutions(dict(items=rows, debt=dict(by_date=[dict(tasks=[pending])])))
+    assert rows[0] == {"is_answered": False}
+    assert rows[1] == dict(item, is_answered=True)
+    assert pending == dict(is_answered=False, figure_url="diagram", condition_figures=["diagram"],
+                           statement_image="page")

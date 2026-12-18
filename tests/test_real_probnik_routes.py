@@ -354,6 +354,21 @@ def test_parallel_variant_figures_isolated(prep_client, monkeypatch):
             assert second['figure_url'] == url_a and not second['solution_figures']
             assert not third['condition_figures'] and not third['solution_figures']
 
+            from daily_tasks.routes import _hide_unanswered_solutions
+            from models import DailyTaskBank
+            _hide_unanswered_solutions(payload)
+            assert not first.get("solution_figures") and "solution" not in first
+            assert second["condition_figures"] == [url_a]
+            rows = [db.session.get(DailyTaskBank, entry['id']) for entry in payload["items"]]
+            assert probnik_daily.bank_task_media(rows[0], answered=False).get("solution_figures") is None
+            assert probnik_daily.bank_task_media(rows[0], answered=True)["solution_figures"] == [url_a]
+            assert probnik_daily.bank_task_media(rows[1], answered=False)["condition_figures"] == [url_a]
+            assert probnik_daily.bank_task_media(rows[2], answered=True)["solution_figures"] == []
+            # An older copy with a different statement must never receive newer task art.
+            from types import SimpleNamespace
+            stale = SimpleNamespace(subtopic=rows[1].subtopic, position=rows[1].position, statement="Старое условие")
+            assert probnik_daily.bank_task_media(stale, answered=True) == {}
+
         # страница задания через НАСТОЯЩИЙ маршрут
         rv = prep_client.get(f'/olympiads/task/{task_id}')
         assert rv.status_code == 200, rv.status_code
@@ -395,6 +410,15 @@ def test_kurchatov_statement_png_on_task_and_daily(prep_client, monkeypatch):
         url = '/static/olymp_figures/v6/1b1ab8a6bbb65797510a39d9.png'
         assert item['statement_image'] == url and 'Прямоугольник' in item['text']
         assert not day['items'][3].get('statement_image')
+        from models import BankIssue
+        from services.daily_debt import get_debt_items
+        from datetime import timedelta
+        pending = BankIssue.query.filter_by(user_id=prep_client.uid, task_id=item["id"]).one()
+        pending.issued_date = today_in_user_tz() - timedelta(days=1)
+        db.session.commit()
+        owed = next(row for row in get_debt_items(prep_client.uid)
+                    if row["task_source"] == "bank" and row["id"] == item["id"])
+        assert owed["statement_image"] == url and not owed.get("solution_figures")
     rv = prep_client.get(f'/olympiads/task/{task_id}')
     html = rv.get_data(as_text=True)
     assert rv.status_code == 200 and f'<img src="{url}"' in html

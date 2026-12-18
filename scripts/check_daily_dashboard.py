@@ -144,7 +144,9 @@ def exercise(page, width, source):
     answer.fill("9")
     solution.fill("Полное обоснование 2")
     pending.pop().fulfill(json=dict(status="success", is_correct=False,
-                                    correct_answer="5", solution="Пояснение"))
+                                    correct_answer="5", solution="Пояснение",
+                                       figure_url="/static/daily_figures/f2_12468_9.svg" if source == "set" else None,
+                                       solution_figures=["/static/olymp_figures/explanation.png"] if source == "bank" else []))
     expect(summary).to_have_text("1/2")
     expect(answer).to_have_value("9")
     expect(solution).to_have_value("Полное обоснование 2")
@@ -204,6 +206,8 @@ def exercise(page, width, source):
     el("#dt-rework").fill("Сверяю вычисление")
     el("#dt-reveal summary").click()
     expect(el("#dt-reveal")).to_contain_text("Пояснение")
+    expected = "/static/daily_figures/f2_12468_9.svg" if source == "set" else "/static/olymp_figures/explanation.png"
+    expect(el("#dt-reveal img")).to_have_attribute("src", expected)
     expect(el("#dt-reveal")).to_contain_text("Правильный ответ: 5")
     expect(el("#dt-rework")).to_have_value("Сверяю вычисление")
     assert page.evaluate(r"""() => {

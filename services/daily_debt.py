@@ -353,14 +353,6 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
         if item.debt_until:
             days_left = (item.debt_until - today).days
 
-        # Готовый SVG-чертёж (если есть) — отдаём как URL для показа в блоке долга.
-        figure_url = None
-        _svg = getattr(item, 'figure_svg_path', None)
-        if _svg:
-            _svg = str(_svg).strip()
-            if _svg:
-                figure_url = _svg if _svg.startswith('/') else f'/static/daily_figures/{_svg}'
-
         # 2026-09-29: текст прогоняем через wrap_bare_math — иначе в модалке
         # дол видит сырую математику (x^4, \\sqrt, голые cases), в отличие от
         # грида задач дня, где текст обёрнут в \(...\)/\[...\] ещё на выдаче.
@@ -372,15 +364,12 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
             'topic': item.topic,
             'difficulty_level': item.difficulty_level,
             'task_text': wrap_bare_math(item.task_text or ''),
-            'correct_answer': item.correct_answer,
-            'solution': wrap_bare_math(item.solution or ''),
             'hints': item.hints,
             'issued_date': parent.target_date.isoformat() if parent else None,
             'debt_until': item.debt_until.isoformat() if item.debt_until else None,
             'days_left': days_left,
             'daily_set_id': item.daily_set_id,
             'slot_kind': item.slot_kind,
-            'figure_url': figure_url,
         })
 
     # ── Банковские задачи (2026-09-14) ──────────────────────────────────
@@ -403,6 +392,8 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
             .all()
         )
         # A BankIssue id is unrelated to a DailyTaskItem id.
+        from services.probnik_daily import bank_task_media
+        media = {}
         seen_bank_tasks = set()
         for bi in bank_rows:
             if bi.task_id in seen_bank_tasks:
@@ -420,15 +411,13 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
                 'topic': task.subtopic or task.section,
                 'difficulty_level': task.level,
                 'task_text': wrap_bare_math(task.statement or ''),
-                'correct_answer': task.answer or '',
-                'solution': wrap_bare_math(task.solution or ''),
                 'hints': None,
                 'issued_date': bi.issued_date.isoformat(),
                 'debt_until': (bi.issued_date + timedelta(days=DEBT_TTL_DAYS)).isoformat(),
                 'days_left': days_left,
                 'daily_set_id': None,
                 'slot_kind': 'bank',
-                'figure_url': None,
+                **bank_task_media(task, answered=False, cache=media),
                 'from_bank': True,
             })
     except Exception as e:

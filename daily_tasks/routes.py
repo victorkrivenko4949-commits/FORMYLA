@@ -183,6 +183,7 @@ def _submit_bank_answer(task_id: int, issue):
     Сохраняем в BankIssue (user_answer/is_correct/answered_at).
     """
     from models import DailyTaskBank
+    from services.probnik_daily import bank_task_media
     task = db.session.get(DailyTaskBank, task_id)
     if not task:
         return jsonify({"status": "error", "message": "Задача не найдена"}), 404
@@ -190,7 +191,6 @@ def _submit_bank_answer(task_id: int, issue):
     if issue.user_answer is not None:
         # Уже отвечено — отдаём ранее сохранённые ответ и разбор, чтобы
         # фронт показал то же самое, что после ответа (а не пустую форму).
-        from services.md_render import md_render as _mdr
         from utils.math_text_fixer import wrap_bare_math as _wbm
         return jsonify({
             "status": "already_answered",
@@ -205,6 +205,7 @@ def _submit_bank_answer(task_id: int, issue):
             # готовый HTML, который экранировался фронтом и показывался
             # как видимый текст <p>/<br>.
             "solution": _wbm(task.solution or ""),
+            **bank_task_media(task, answered=True),
         }), 409
 
     data = request.get_json(silent=True) or {}
@@ -331,6 +332,7 @@ def _submit_bank_answer(task_id: int, issue):
         "correct_answer": task.answer or "",
         "user_answer": issue.user_answer or "",
         "solution": wrap_bare_math(task.solution or ""),
+        **bank_task_media(task, answered=True),
     })
 
 
@@ -500,15 +502,22 @@ def choose_focus():
 
 def _hide_unanswered_solutions(data):
     """Do not put the reference answer in the initial dashboard or its JSON."""
+    def protect(row):
+        if row.get("is_answered"):
+            return
+        for key in ("correct_answer", "solution", "ai_feedback", "solution_figures",
+                    "aux_reason", "aux_svg_path"):
+            row.pop(key, None)
+        # Legacy static diagrams can contain steps and even numerical answers.
+        # Only explicit statement illustrations belong in the unanswered card.
+        if row.get("figure_url") not in (row.get("condition_figures") or []):
+            row.pop("figure_url", None)
+
     for row in data.get("items") or []:
-        if not row.get("is_answered"):
-            row.pop("correct_answer", None)
-            row.pop("solution", None)
+        protect(row)
     for group in (data.get("debt") or {}).get("by_date") or []:
         for row in group.get("tasks") or []:
-            if not row.get("is_answered"):
-                row.pop("correct_answer", None)
-                row.pop("solution", None)
+            protect(row)
 
 
 @daily_tasks_bp.route("/", methods=["GET"])
@@ -1418,6 +1427,7 @@ def submit_answer(item_id: int):
             "is_correct": item.is_correct,
             "correct_answer": item.correct_answer,
             "solution": item.solution,
+            "figure_url": services._get_item_figure_url(item),
         }), 409
 
     # ── парсим тело запроса (JSON или multipart) ────────────────────
@@ -1515,6 +1525,7 @@ def submit_answer(item_id: int):
         "is_correct": is_correct,
         "correct_answer": result.get("correct_answer"),
         "solution": item.solution,
+        "figure_url": services._get_item_figure_url(item),
         "explanation": explanation,
         "set_progress": {
             "completed": completed,
@@ -1748,11 +1759,14 @@ def _daily_tasks_context(user_id: int):
 # ──────────────────────────────────────────────────────────────────────
 
 
+def _review_locked():
+    return jsonify(status="error", message="Разбор откроется после отправки ответа."), 409
+
+
 @daily_tasks_bp.route("/<int:item_id>/solve", methods=["POST"])
 @login_required
 def solve_task_preview(item_id: int):
-    """AI решает задачу с нуля (превью) — вызывается при открытии задачи до того,
-    как ученик написал свой ответ."""
+    """Compatibility endpoint for a review requested after a saved attempt."""
     item = DailyTaskItem.query.get(item_id)
     if not item:
         return jsonify({"status": "error", "message": "Задача не найдена"}), 404
@@ -1763,6 +1777,9 @@ def solve_task_preview(item_id: int):
             "status": "error",
             "message": "Задача не принадлежит текущему пользователю",
         }), 403
+
+    if item.user_answer is None:
+        return _review_locked()
 
     if solve_task is None:
         # Fallback: отдаём эталонное решение из БД
@@ -1838,6 +1855,8 @@ def analyze_techniques(item_id: int):
                 "status": "error",
                 "message": "Задача не принадлежит текущему пользователю",
             }), 403
+        if item.user_answer is None:
+            return _review_locked()
         task_text = item.task_text or ""
         solution = item.solution or ""
         task_label = f"Задача #{item.position or '—'}"
@@ -1853,6 +1872,8 @@ def analyze_techniques(item_id: int):
                 "status": "error",
                 "message": "Задача не найдена или не принадлежит пользователю",
             }), 404
+        if issue.user_answer is None:
+            return _review_locked()
         bank_task = db.session.get(DailyTaskBank, item_id)
         if not bank_task:
             return jsonify({
@@ -2044,6 +2065,7 @@ def submit_answer_ai(item_id: int):
             "is_correct": item.is_correct,
             "correct_answer": item.correct_answer,
             "solution": item.solution,
+            "figure_url": services._get_item_figure_url(item),
         }), 409
 
     data = request.get_json(silent=True) or {}
@@ -2226,6 +2248,7 @@ def submit_answer_ai(item_id: int):
         "is_correct": is_correct,
         "correct_answer": item.correct_answer or "",
         "solution": str(md_render(wrap_bare_math(item.solution or ""))),
+        "figure_url": services._get_item_figure_url(item),
         "set_progress": {"completed": completed, "total": total},
     })
 

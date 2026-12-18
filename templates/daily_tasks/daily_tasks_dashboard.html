@@ -2303,6 +2303,8 @@
       item.ai_feedback = verdict.feedback || '';
       item.correct_answer = verdict.correct_answer;
       item.solution = verdict.solution || '';
+      item.solution_figures = verdict.solution_figures || [];
+      if (verdict.figure_url) item.figure_url = verdict.figure_url;
     }
     if (submitted.task_source === dailySource(data)) {
       var items = data.items || [];
@@ -2406,6 +2408,8 @@
             submitted.is_answered = true;
             submitted.is_correct = a.is_correct;
             submitted.solution = a.solution;
+          submitted.solution_figures = a.solution_figures || [];
+          if (a.figure_url) submitted.figure_url = a.figure_url;
             submitted.ai_feedback = a.feedback || '';
             submitted.correct_answer = a.correct_answer;
             dtCurrentItem.is_answered = true;
@@ -2427,7 +2431,8 @@
         if (a && a.status === 'success') {
           showDailyFeedback(res, Object.assign({}, submitted, {
           is_correct: a.is_correct, correct_answer: a.correct_answer,
-          user_answer: a.user_answer || raw, ai_feedback: a.feedback, solution: a.solution
+          user_answer: a.user_answer || raw, ai_feedback: a.feedback, solution: a.solution,
+          figure_url: a.figure_url || submitted.figure_url, solution_figures: a.solution_figures
         }));
           dtCurrentItem.is_answered = true;
           setAnswerDisabled(true);

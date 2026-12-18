@@ -452,7 +452,7 @@ function openTaskModal(item, index){
     return;
   }
 
-  // ── AI-решение (превью) — показываем сразу при открытии ──
+  // Индикатор показывается только при отправке решения.
   h += '<div id="dt-ai-loader" class="dt-ai-loader">';
   h += '<div class="dt-ai-spinner"></div>';
   h += '<div class="dt-ai-text-main" id="dt-ai-text-main"> AI решает задачу...</div>';
@@ -469,13 +469,7 @@ function openTaskModal(item, index){
   h += '</div>';
 
   // ── Форма для ответа ученика ──
-  // FIX bug#23: раньше форма была display:none, пока не ответит /solve
-  // (5–10 с, а при ошибке AI — дольше). Ученику казалось, что поле
-  // решения «то нажимается, то нет». Теперь поля доступны сразу,
-  // прячем только подсказку «AI решил задачу…» до прихода разбора.
   h += '<form id="dt-answer-form" enctype="multipart/form-data" autocomplete="off">';
-  h += _buildAnswerFormatHint(item.correct_answer);
-  h += '<div class="dt-solve-prompt" id="dt-solve-prompt" style="display:none"> AI решил задачу. <strong>Теперь давай финальное идеальное решение</strong></div>';
   h += '<label class="dt-field-label">️ Ваш ответ <span class="dt-field-label-extra">(можно писать доказательство!)</span></label>';
   h += '<math-field id="dt-user-answer" class="dt-math-field" virtual-keyboard-mode="manual" virtual-keyboard-theme="material"></math-field>';
   h += '<p class="dt-field-hint"> Нажмите «» справа внизу поля для матклавиатуры (√, дроби, степени). Если задача — доказать утверждение, пишите доказательство прямо здесь или в поле ниже.</p>';
@@ -523,52 +517,8 @@ function openTaskModal(item, index){
   if(taskTextEl && typeof renderMath === 'function') renderMath(taskTextEl);
 
   _bindForm(item);
-  _dtSolveOnOpen(item);
 }
 window.openTaskModal = openTaskModal;
-
-// ── _dtSolveOnOpen — AI решает задачу при открытии модалки ────────
-function _dtSolveOnOpen(item){
-  var loader = document.getElementById('dt-ai-loader');
-  var rb = document.getElementById('dt-result-block');
-  var verdict = document.getElementById('dt-verdict');
-  var fb = document.getElementById('dt-feedback-text');
-  var prompt = document.getElementById('dt-solve-prompt');
-  if(!loader || !rb) return;
-
-  var itemId = item.id;
-  loader.classList.add('show');
-
-  fetch('/daily_tasks/'+item.id+'/solve', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': (typeof getCsrfToken === 'function' ? getCsrfToken() : '')
-    },
-    body: JSON.stringify({})
-  })
-  .then(function(r){ return r.json(); })
-  .then(function(data){
-    // Модалку могли закрыть/переоткрыть на другой задаче — не трогаем DOM.
-    if(String(window.dtCurrentItemId) !== String(itemId)) return;
-    loader.classList.remove('show');
-
-    if(data && data.status === 'success' && data.solution){
-      if(verdict) verdict.innerHTML = '<div class="dt-verdict info"> AI-разбор:</div>';
-      if(fb) _dtRenderFeedbackHtml(fb, data.solution);
-      rb.style.display = '';
-      rb.classList.add('show');
-      if(prompt) prompt.style.display = '';
-    } else if(verdict){
-      verdict.innerHTML = '';
-    }
-  })
-  .catch(function(err){
-    console.error('_dtSolveOnOpen error:', err);
-    if(String(window.dtCurrentItemId) !== String(itemId)) return;
-    loader.classList.remove('show');
-  });
-}
 
 // ── _bindForm ─────────────────────────────────────────────────────
 function _bindForm(item){
@@ -746,12 +696,13 @@ function submitAnswer(itemId, KA, KS){
 
     // 409: на задачу уже отвечено — показываем сохранённый результат,
     // а не пустую форму.
-    if(res.status === 409 || b.already_answered){
+    if(b.already_answered){
       _dtShowResult({
         is_correct: b.is_correct,
         feedback: b.message || 'На эту задачу уже отвечено.',
         correct_answer: b.correct_answer,
         solution: b.solution,
+      solution_figures: b.solution_figures,
         user_answer: b.user_answer
       }, itemId);
       try{ if(KA) localStorage.removeItem(KA); if(KS) localStorage.removeItem(KS); }catch(_){}
@@ -826,6 +777,7 @@ function _dtSyncItemState(itemId, result){
             if(result.feedback) it.ai_feedback = result.feedback;
             if(result.correct_answer) it.correct_answer = result.correct_answer;
             if(result.solution) it.solution = result.solution;
+      if(result.solution_figures) it.solution_figures = result.solution_figures;
             break;
           }
         }
@@ -899,7 +851,7 @@ function _dtShowResult(result, itemId){
     var init = document.getElementById('dt-init-data');
     var items = init ? (JSON.parse(init.textContent).items || []) : [];
     var current = items.find(function(it) { return String(it.id) === String(itemId); });
-    eh += '<div class="dt-feedback-text">'+result.solution+window.dtCatalogFigures(current && current.solution_figures)+'</div></div>';
+    eh += '<div class="dt-feedback-text">'+result.solution+window.dtCatalogFigures(result.solution_figures || (current && current.solution_figures))+'</div></div>';
   }
   extra.innerHTML = eh;
   if(eh && typeof renderMath === 'function') renderMath(extra);
@@ -921,8 +873,6 @@ function _dtShowResult(result, itemId){
     }
   }
 
-  var prompt = document.getElementById('dt-solve-prompt');
-  if(prompt) prompt.style.display = 'none';
   rb.style.display = '';
   rb.classList.add('show');
 
@@ -931,6 +881,7 @@ function _dtShowResult(result, itemId){
     feedback: result.feedback,
     correct_answer: result.correct_answer,
     solution: result.solution,
+    solution_figures: result.solution_figures,
     user_answer: result.user_answer
   });
 }
