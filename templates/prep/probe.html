@@ -70,7 +70,13 @@ html[data-theme="light"] .probe-header .sub { color: #52607a; }
 html[data-theme="light"] .probe-progress { color: #475569; }
 html[data-theme="light"] .progress-bar { background: rgba(15,23,42,.08); }
 html[data-theme="light"] .task-text { background: #f6f9fd; border-color: rgba(15,23,42,.08); }
-html[data-theme="light"] .answer-label { color: #52607a; }
+html[data-theme="light"] .probe-card .answer-label,
+html[data-theme="light"] #solutionTextCounter { color:#34435e !important; background:transparent !important; }
+@media(max-width:600px) {
+  .probe-card .answer-label { flex-direction:row !important; }
+  .probe-card .solution-method-body { min-height:0; }
+  .probe-card textarea#solutionText { min-height:96px; height:96px; }
+}
 html[data-theme="light"] .answer-input,
 html[data-theme="light"] .solution-method-body textarea.solution-textarea { background: #ffffff; border-color: rgba(15,23,42,.18); color: #0f172a; }
 html[data-theme="light"] .solution-method-tabs { border-color: rgba(15,23,42,.12); }
@@ -187,7 +193,7 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
       <!-- D9: Как решал — обязательный блок -->
       <div class="answer-section">
         <label class="answer-label" style="display:flex; align-items:center; gap:8px;">
-          <span>Как решал:</span>
+          <span>Решение · от 30 символов или фото</span>
           <button type="button" class="kb-field-btn" data-kb-target="solutionText" onclick="openKbFor('solutionText')" title="Открыть клавиатуру" style="font-size:13px;min-width:32px;height:30px;">⌨️</button>
         </label>
         <div class="solution-method-tabs">
@@ -230,6 +236,15 @@ let taskIndex = {{ current_index if current_index is defined else 0 }};
 let totalTasks = {{ total if total is defined else 5 }};
 let taskText = {{ (task.task_text if task else '')|tojson }};
 let currentMethod = 'text';
+const explanation = document.getElementById('solutionText');
+if (explanation) {
+  const count = document.getElementById('solutionTextCounter');
+  function reportLength() {
+    count.textContent = explanation.value.trim().length + ' / 30 символов';
+  }
+  explanation.addEventListener('input', reportLength);
+  reportLength();
+}
 let selectedPhotoFile = null;
 
 function switchSolutionMethod(method) {

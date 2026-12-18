@@ -258,6 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('formyla-start-notice')) return;
     // Не мешаем анкете, входу и самой странице «О сайте» — там подсказка закрывает контент.
     if (/^\/(intake|login|verify-code|register|about)(\/|$)/.test(location.pathname)) return;
+    if (/^\/(?:daily_tasks|prep\/probe)\/?$/.test(location.pathname)) return;
     var notice = document.createElement('aside');
     notice.id = 'formyla-start-notice';
     notice.setAttribute('aria-label', 'Знакомство с платформой');

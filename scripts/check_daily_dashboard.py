@@ -49,7 +49,11 @@ def dashboard(source, role="student", status="ready", complete=False):
     extra = {}
     if role == 'student' and status in {'ready', 'partial'}:
         extra = dict(
+            focus_choices=[dict(slug="kurchatov", name="Курчатов")],
+            practice_variants=[dict(year=str(2025 - i // 2), code=f"sample-{i}", count=5,
+                                    label=f"Тур {i}", images=0) for i in range(12)],
             archive_example=dict(
+                practice_id=5, skill="Отражение относительно прямой",
                 title='Углы', label='2024 · Финал', number='5', code='test-code',
                 text='Текст из архива', image='/static/olymp_figures/v6/' + 'a' * 24 + '.png',
             ),
@@ -115,6 +119,7 @@ def exercise(page, width, source):
     statement = el("#dt-modal-statement")
     archive = el("#dt-archive-example")
     expect(archive).to_be_hidden()
+    expect(el("#dt-today-brief")).to_have_text("Тема · Тема")
     expect(el(".dt-ready-title")).to_have_text("Твои задачи на 17.12.2026")
     expect(nxt).to_have_text("Решить первую задачу")
     # Same task, same browser storage, three page loads and two different students.
@@ -196,6 +201,8 @@ def exercise(page, width, source):
     else:
         el(".dt-card").first.click()
     expect(solution).to_be_disabled()
+    expect(solution).to_be_hidden()
+    expect(el("#dt-modal-result")).to_be_visible()
     close.click()
     nxt.click()
     expect(statement).to_contain_text("Сегодня 5")
@@ -213,6 +220,7 @@ def exercise(page, width, source):
     expect(archive.locator('input[name="code"]')).to_have_value('test-code')
     archive.locator("summary").last.click()
     expect(archive).to_contain_text("Текст из архива")
+    expect(archive).to_contain_text("Отражение относительно прямой")
     assert reviews == []
     el("#dt-archive-notes").fill("Личный черновик")
     el("#dt-archive-compare").click()
@@ -223,7 +231,19 @@ def exercise(page, width, source):
     expect(el("#dt-archive-notes")).to_have_value("Личный черновик")
     assert reviews == ["csrf_token=local&ticket=example"] * 2
     el("#dt-archive-back").click()
-    expect(el(".dt-card").first).to_be_focused()
+    expect(el(".dt-card").last).to_be_focused()
+    year = el("#dt-paper-year")
+    year.locator("xpath=ancestor::details/summary").click()
+    papers = el('.dt-focus select[name="code"]')
+    expect(papers.locator("option")).to_have_count(12)
+    year.select_option("2023")
+    expect(papers.locator("option")).to_have_count(2)
+    expect(papers).to_have_value("sample-4")
+    papers.select_option("sample-5")
+    year.select_option("")
+    expect(papers).to_have_value("sample-5")
+    expect(papers.locator("option")).to_have_count(12)
+    year.locator("xpath=ancestor::details/summary").click()
     assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('dt_draft_'))")
     expect(nxt).to_have_text("Разобрать ошибку в задаче №1")
     nxt.click()
@@ -267,6 +287,7 @@ def exercise(page, width, source):
     html = dashboard(source, complete=True)
     page.reload()
     expect(nxt).to_be_hidden()
+    expect(el("#dt-today-brief")).to_contain_text("На сегодня всё")
     expect(archive).to_be_visible()
     expect(el("#dt-correct-count")).to_contain_text("Верно 2")
     # Check the real contact draft in isolation. No contact POST or polling.
@@ -289,6 +310,12 @@ def exercise(page, width, source):
       return [field.value.trim(),clicked];
     }""", dict(script=script, source=source))
     assert draft == ["Задача дня (" + ("банк" if source == "bank" else "набор") + " №3).", 1]
+    html = dashboard(source, status="blocked")
+    page.reload()
+    start = el("#dt-blocked-state a")
+    expect(start).to_be_visible()
+    box = start.bounding_box()
+    assert box["y"] + box["height"] <= 740 and box["x"] >= 0 and box["x"] + box["width"] <= width + 1
     assert not errors, errors
     print(width, source, "OK")
 
