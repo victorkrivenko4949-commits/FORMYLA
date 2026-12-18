@@ -12973,7 +12973,8 @@
    "FINAL_FIGURES/c677ea24045bc15b2d957417f4aa4535cba394789c55ce38c981638fb11c0ce9_solution.png"
   ],
   "subject": "math",
-  "check_note": "Проверено: по неравенству Йенсена для вогнутой sin на [0;pi] максимум при x=y=z=pi/4, равен 3*sqrt(2)/2."
+  "check_note": "Проверено: по неравенству Йенсена для вогнутой sin на [0;pi] максимум при x=y=z=pi/4, равен 3*sqrt(2)/2.",
+  "statement_image": "v6/1c85d7ff97ec6e5a88d8edb8.png"
  },
  {
   "uid": "148d08503af9889b4e9ee580ce8f7621b4098e6a9281d65ac350660c7032fa5a",
@@ -23129,7 +23130,8 @@
    "FINAL_FIGURES/640b34d4d778e0dc37e158747117c35c1991f514d0b8db65b8e6a62519968f13_solution.png"
   ],
   "subject": "math",
-  "check_note": "Проверено: 1-(5-sqrt3)/4=(sqrt3-1)/4."
+  "check_note": "Проверено: 1-(5-sqrt3)/4=(sqrt3-1)/4.",
+  "statement_image": "v6/0f134d2d12f0c587fda35e15.png"
  },
  {
   "uid": "cad0630239c0d8e5553cd562ae55775309b6953c23489467654afc7dee9a41d9",
@@ -23471,7 +23473,8 @@
   "fig_statement": [],
   "fig_solution": [],
   "subject": "math",
-  "check_note": "Итоговый ответ верен (p=2, q=14: 9/21 = 3*2/14 и НОД=2). В таблице 2 напечатанные значения p для m=2 (28) и m=4 (2) не согласуются с p=7m и НОД; на итоговый ответ это не влияет, таблица переписана как напечатано."
+  "check_note": "Итоговый ответ верен (p=2, q=14: 9/21 = 3*2/14 и НОД=2). В таблице 2 напечатанные значения p для m=2 (28) и m=4 (2) не согласуются с p=7m и НОД; на итоговый ответ это не влияет, таблица переписана как напечатано.",
+  "statement_image": "v6/2f1f6bd47d90f3bdee0d85cf.png"
  },
  {
   "uid": "5adde85853b956542d54191f35a45022d13d6c4140194287fedc56b6373c1d89",
@@ -23511,7 +23514,8 @@
    "FINAL_FIGURES/03bb720362a1b4fb5b46dc8102bd57d75bc8da230ef4edc9b22a364fa12d7d02_solution.png"
   ],
   "subject": "math",
-  "check_note": "Решение приведено в файле и согласуется с ответом."
+  "check_note": "Решение приведено в файле и согласуется с ответом.",
+  "statement_image": "v6/364dc2f2980d359257adfb3c.png"
  },
  {
   "uid": "90056732eb84820f1b70e1a5c4a01cea2ba40dc8339f03c1bea6d3bac88bac0f",
@@ -25823,7 +25827,8 @@
   "geo": false,
   "fig_statement": [],
   "fig_solution": [],
-  "subject": "math"
+  "subject": "math",
+  "statement_image": "v6/18edd55a5512c575c9c8f9c3.png"
  },
  {
   "uid": "0994ac5c31aca95ad2742e7ce01db593151487e50afe222bfcbba33a9aa88a8e",
@@ -25895,7 +25900,8 @@
   "geo": false,
   "fig_statement": [],
   "fig_solution": [],
-  "subject": "math"
+  "subject": "math",
+  "statement_image": "v6/28331babeaae6864545433d8.png"
  },
  {
   "uid": "92639673a813345d039c3df77c893d060ed0e8f98e1254d510d5943f8920428f",
@@ -33977,7 +33983,8 @@
   "fig_solution": [
    "FINAL_FIGURES/3dffb9a6a4621fcce0708af158cce203ebb98f3536ba65bdde33e308052f4b39_solution.png"
   ],
-  "subject": "math"
+  "subject": "math",
+  "statement_image": "v6/2a2fb474fe21c64126e4d6a4.png"
  },
  {
   "uid": "0240f124463f938b83aeee879d299adc5c2c0f331b97436ab2a6b730f3d4a9c4",
@@ -35119,7 +35126,8 @@
   "fig_statement": [],
   "fig_solution": [],
   "subject": "math",
-  "check_note": "ответ совпадает с решением, приведенным в источнике"
+  "check_note": "ответ совпадает с решением, приведенным в источнике",
+  "statement_image": "v6/2095f284d97e740f337f2515.png"
  },
  {
   "uid": "ec46278d500e2cf2ec63e25bab36a84faf37f9c0538db78f0d97c4a591d10773",
@@ -40448,7 +40456,8 @@
   "fig_solution": [
    "FINAL_FIGURES/1e1b19265eaedab3fc444f2c66e6cdeedfcf5c0442baefba6007431b617171ee_solution.png"
   ],
-  "subject": "math"
+  "subject": "math",
+  "statement_image": "v6/028a9a5898919434247f5f54.png"
  },
  {
   "uid": "53fce042fb77d9e6812cc6d4180ed34051b4fdc00933d5edd578ecb65324ab37",
@@ -50762,7 +50771,8 @@
   "fig_solution": [],
   "subject": "math",
   "solution": "Положим \\(u=1-x\\), \\(v=1-y\\). Тогда \\(u\\ge 0\\), \\(v\\ge 0\\), \\(u+v\\le\\dfrac{3}{2}\\), а выражение принимает вид \\(uv-1\\). По неравенству о средних \\(uv\\le\\left(\\dfrac{u+v}{2}\\right)^{2}\\le \\dfrac{9}{16}\\), причём равенство достигается при \\(u=v\\) на границе ограничения. Следовательно, uv-1\\le\\dfrac{9}{16}-1=-\\dfrac{7}{16}, причём равенство — при \\(x=y=\\dfrac{1}{4}\\).",
-  "check_note": null
+  "check_note": null,
+  "statement_image": "v6/14a11377eade1d6a1ecdb44f.png"
  },
  {
   "uid": "ead42da97c7cdaf015250f659607a708cf3b18c6159c81fc078ee852dbd86528",
@@ -51143,7 +51153,8 @@
   "fig_solution": [],
   "subject": "math",
   "solution": "Пусть \\(x_{1}\\le x_{2}\\le x_{3}\\) — корни и \\(x_{2}\\) — средний член прогрессии. По теореме Виета \\(x_{1}+x_{2}+x_{3}=-1\\), а так как \\(x_{1}+x_{3}=2x_{2}\\), получаем \\(3x_{2}=-1\\), то есть \\(x_{2}=-\\dfrac{1}{3}\\), и \\(x_{1}+x_{3}=-\\dfrac{2\\cdot1}{3}\\). Далее, \\(b=x_{1}x_{2}+x_{2}x_{3}+x_{1}x_{3}=x_{1}x_{3}+x_{2}(x_{1}+x_{3})\\), откуда \\(x_{1}x_{3}=b-\\dfrac{2\\cdot1}{9}\\). Числа \\(x_{1}\\), \\(x_{3}\\) — корни уравнения \\(z^{2}+\\dfrac{2}{3}z+\\left(b-\\dfrac{2}{9}\\right)=0\\). Чтобы оба корня были отрицательными, нужно, чтобы их произведение было положительным (сумма уже имеет нужный знак), а дискриминант — неотрицательным: \\(b>\\dfrac{2\\cdot1}{9}=\\dfrac{2}{9}\\) и \\(\\dfrac{D}{4}\\ge 0\\), что даёт \\(b\\le \\dfrac{1}{3}\\). При каждом таком \\(b\\) подходящее \\(c\\) существует: \\(c=-x_{1}x_{2}x_{3}\\). При \\(b=\\dfrac{2}{9}\\) один из корней равен нулю, что не подходит; при \\(b=\\dfrac{1}{3}\\) корни совпадают (трёхкратный корень), что допустимо. Ответ: \\(b\\in\\left(\\dfrac{2}{9};\\dfrac{1}{3}\\right]\\).",
-  "check_note": null
+  "check_note": null,
+  "statement_image": "v6/080e8b6613eb5a1419991356.png"
  },
  {
   "uid": "e565509ca5f402015460b2f1abcac162aedeb02755b31ef434fb097031a4f20a",
@@ -52207,7 +52218,8 @@
   "fig_solution": [],
   "subject": "math",
   "solution": "Рассмотрим векторы \\(\\vec a=(x,y)\\), \\(\\vec b=(z,t)\\): \\(|\\vec a|=1\\), \\(|\\vec b|=2\\), \\((\\vec a,\\vec b)=-2\\). Так как \\((\\vec a,\\vec b)=-2=\\pm|\\vec a|\\cdot|\\vec b|\\), векторы коллинеарны: \\(\\vec b=-2\\vec a\\). Тогда \\(y+z=y+-2x\\) — линейная комбинация синуса и косинуса; её максимум равно \\(\\pm\\sqrt{1+4}\\cdot1=\\sqrt{5}\\), откуда находим \\(y=\\dfrac{1}{\\sqrt{5}}\\) и \\(t=-2\\,y=-\\dfrac{2}{\\sqrt{5}}\\).",
-  "check_note": null
+  "check_note": null,
+  "statement_image": "v6/37f2ac3079305895cd83800c.png"
  },
  {
   "uid": "a151ba96669dcdd221cd131baa1dab44abc96cf0f2b39c982f17eb7edc4f15a5",
