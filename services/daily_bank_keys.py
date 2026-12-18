@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 from functools import lru_cache
@@ -128,9 +129,28 @@ def _reviewed_families():
         return {}
 
 
+PILOT_THEME = "G9_T07"
+
+
+@lru_cache(maxsize=1)
+def reviewed_pilot_skills():
+    """Одна разметка методов для очередности внутри занятия и истории выдачи."""
+    try:
+        with open(os.path.join(_DATA_DIR, "daily_bank_skills.json"), encoding="utf-8") as f:
+            data = json.load(f)[PILOT_THEME]
+        return {key: info for key, info in data.items() if isinstance(info, dict)}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        logging.getLogger(__name__).exception("Reviewed skills unavailable")
+        return {}
+
+
 def reviewed_family(text):
     key = hashlib.sha256(statement_key(text).encode()).hexdigest()
-    return _reviewed_families().get(key)
+    family = _reviewed_families().get(key)
+    if family:
+        return family
+    pilot_family = reviewed_pilot_skills().get(key, {}).get("family")
+    return f"{PILOT_THEME}:{pilot_family}" if pilot_family else None
 
 
 def _number_pattern(text: str) -> str:

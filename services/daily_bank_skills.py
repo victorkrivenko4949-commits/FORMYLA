@@ -5,19 +5,9 @@ import logging
 from functools import lru_cache
 from pathlib import Path
 
-from services.daily_bank_keys import statement_key
+from services.daily_bank_keys import PILOT_THEME, reviewed_pilot_skills, statement_key
 
 SKILLS = Path(__file__).resolve().parents[1] / "data/daily_bank_skills.json"
-PILOT = "G9_T07"
-
-
-@lru_cache(maxsize=1)
-def _load():
-    try:
-        return json.loads(SKILLS.read_text(encoding="utf-8"))[PILOT]
-    except (OSError, ValueError, KeyError, TypeError):
-        logging.getLogger(__name__).exception("Reviewed skills unavailable")
-        return {}
 
 
 @lru_cache(maxsize=2)
@@ -51,7 +41,7 @@ def applies_to(olympiad_slug, grade, topic, level):
         return any(note["theme_id"] == theme and note["level"] == level
                    and any(ref["slug"] == olympiad_slug for ref in note["archive"])
                    for note in _grade_methods(grade).values())
-    return grade == 9 and olympiad_slug == "kurchatov" and theme_id_for(grade, topic) == PILOT
+    return grade == 9 and olympiad_slug == "kurchatov" and theme_id_for(grade, topic) == PILOT_THEME
 
 
 @lru_cache(maxsize=1)
@@ -74,7 +64,7 @@ def _entry(row):
     text = _statement(row)
     level = row.get("level") if isinstance(row, dict) else row.level
     key = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    info = _load().get(key)
+    info = reviewed_pilot_skills().get(key)
     return info if info and info["level"] == level else {}
 
 
