@@ -1,0 +1,213 @@
+[
+  {
+    "slug": "kurchatov",
+    "uid": "62ea6802e1f2a4eb8d9c172dad6386e8fdc2e518eaa91a5e0c18ffe9dc0448c9",
+    "year": 2025,
+    "grade": "10",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://olimpiadakurchatov.ru/upload/files/2025/final_tasks/kurch_10_math_final.pdf#page=1",
+    "checks": "№ 2. Таблица 4 × 4, соседство по стороне, синхронное обновление по чётности и срок шесть минут. В каталоге дан редакционный пересказ. На PNG полностью воспроизведено исходное условие. Проверены все 65 536 стартовых таблиц.",
+    "before_sha256": "1aa79637687db8534a13014471ecbc3998b3f794f4ea8bab01fceec7d59f333f",
+    "file": "v6/00261f296dd6b2d20ece2c71.png",
+    "png_sha256": "11f5e2c30e642d08f3904f02097c31d8b4599711bfe488ec84a7cfa5b4042330",
+    "size": [
+      1316,
+      211
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "38815c91780a851f02fbdb5a1a9c1b626f240e6803bbdb274f57f7321aac09a0",
+    "solution_sha256": "e927b4f721fbcb81e106fc4e7697df1434294c18c29b7512890fd7401f476e78",
+    "after_sha256": "1abeeca07708d33f3d1f6aed81b534e46631e477d02df4a58d5aa4adc06a3e5b"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "191aed49e5094ce34a4285447ac2d0e5a38d81af5e2e3fc865d00972a4d228f2",
+    "year": 2022,
+    "grade": "6",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Final_Kurchatov_2022_Math_11_6.pdf#page=2",
+    "checks": "Общий № 2 с 7 классом. В обеих публикациях за круглым столом 30 жителей. Сохранены обе возможные фразы и требование найти минимум рыцарей.",
+    "before_sha256": "4f03cb3b7d8c663f78a6d2b0255dcc00af09ab0f4636207d006ea8e46596ad1c",
+    "additional_source": "https://old.olimpiadakurchatov.ru/upload/files/Final_Kurchatov_2022_Math_11_6.pdf#page=7",
+    "file": "v6/263a0e6e06ae06a7a5f3f7b5.png",
+    "png_sha256": "6a6edafe371ec34d35322ab14ff4499408e4876e51f7ca565fe2a8e6d2c82aa3",
+    "size": [
+      1316,
+      175
+    ],
+    "shared_existing": true,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "f290fb01c33226732112b64793aa522a9dc5d09e852f0056013a108c749884d6",
+    "solution_sha256": "ec7180c235d06ce75bc4b0ee30d8c4a5a2d9dc71f73778695f8c2f0df93e43ad",
+    "after_sha256": "6b705ca62480676706ab88eb449f90a63c8d7769019624281bdfc2f15813d5dc",
+    "shared_with": [
+      "0b66730410ce80fb76c04bc3c4f60042cf749647f0c3e9f4e1084934cd915483"
+    ]
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "529379c4b2be4530e189810f5a7b0377f99fc93bb49c7b681cf4eae212385b45",
+    "year": 2022,
+    "grade": "8",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-8-final-21-22.pdf#page=2",
+    "checks": "Общий № 3 с 9 и 10 классами. Числа от 1 до 150, два последовательных исключения и оставшиеся 148 чисел. Исправлен якорь на страницу начала условия.",
+    "before_sha256": "f73a27f2f0071a579c30f8695c9ea372913c8eebc6cdbb6b378b4d3c838a86a5",
+    "additional_source": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-10-final-21-22.pdf#page=3",
+    "file": "v6/0d2fbe5c08abfaba1fd10a5c.png",
+    "png_sha256": "f3dec349710120016088fa2ff871c787a80be98148fe626d4446eaf216b85a9d",
+    "size": [
+      1315,
+      135
+    ],
+    "shared_existing": true,
+    "changed": [
+      "source",
+      "statement_image"
+    ],
+    "text_sha256": "5d68e80f293be7b11579c1603ab9376aca950ad7fdbd50e3b9a474e645a42068",
+    "solution_sha256": "f2b30ce2dfe03fe882f24d9bd51728930d1119f4c18e44058e294deac2579dc4",
+    "after_sha256": "840587de8adc41dbff0b6377fc713dabb15fc38be7d7b1f3f80c36bd8546a8a7",
+    "shared_with": [
+      "0755fdd69226eeca8079885a9ce934f60b8c301c436bd55795b5f71777c1e3f0",
+      "72c4d539644ea709a40e34209eab24f18fa391d3118e529ebff2e29877f45276"
+    ]
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "ec33b18d7feb6ec4476a97276f1cd7d56813ff28ebe42a7779a261b07cdec2b9",
+    "year": 2018,
+    "grade": "7",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2017/389-ans-math-7-final-17-8.pdf#page=1",
+    "checks": "В № 3 A и C соединены с Y и X соответственно, D построена на пересечении параллелей. Редакционное доказательство через две пары равных треугольников с уточнением о внутренних точках.",
+    "before_sha256": "e657a031b62d4c7c93f64ffdf00f0c9208a7ef036377222f18965432abf321e0",
+    "file": "v6/3303f58183149b929f71015f.png",
+    "png_sha256": "416118172eafb919d5f1834379dbd49de32db65e9071234fdc5ead9027e2bd96",
+    "size": [
+      1316,
+      171
+    ],
+    "shared_existing": false,
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "text_sha256": "d5713cca98e713c3aa70a8a3f22ffb412864cbee7868c4fd74076617b75ab67b",
+    "solution_sha256": "ebc0de2b9a22365b9651fa7e324c7063ae647edbe0d3ceede46ad0aba019719c",
+    "after_sha256": "edb81f037475e2e89e299827b89877d7039269505134ca232f47cff2a169a73f"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "5b27e779d647c255fb18160a94745d820be1c10ed7039561f7c458fd8fbcda73",
+    "year": 2016,
+    "grade": "8",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-8-final-15-6.pdf#page=4",
+    "checks": "В № 4 указаны 300 участников и как минимум четыре школы. Старый разбор оставлял запрещённую тройку A, B, B. В новом доказательстве составлены ACD, BCD, BCD и обоснован общий шаг.",
+    "before_sha256": "00c099c92dc2e5264f491628652ef9fbe9588e23309c575fb0e254b41786da7e",
+    "file": "v6/2640d02838d25f80d25e2233.png",
+    "png_sha256": "2ab4b71f7a1fbea2febdc88d48b9cf0984def7ea220837e0587bb40fa95024ab",
+    "size": [
+      1316,
+      139
+    ],
+    "shared_existing": false,
+    "changed": [
+      "status",
+      "answer",
+      "source",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "text_sha256": "1ebd1c9a61a63ed459b62364f1f156c9243f14635683af5f11be711248e7475f",
+    "solution_sha256": "2c7da67bd6564eb0f315d7f53ac0c856f288d027ea2fef624b05021d3d5a98e0",
+    "after_sha256": "b50ed5692172abdc538b0c8205b8735d3a623ec41f5a393fb7cc52bf834f48aa"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "9fc97dc8cb3c5f0ff5ee73b053c555c1223ca15c17ab3e338cbdb3c051e41fe3",
+    "year": 2017,
+    "grade": "11",
+    "number": "6",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-ans-math-11-final-16-7.pdf#page=6",
+    "checks": "№ 6. Проверены взаимное положение трёх плоскостей, окружность с диаметром AB в первой плоскости, точки D, E и искомая биссектриса угла DCE.",
+    "before_sha256": "b97febf3ad5ed96ba660f4b805292af5260bb39339afc3143ca135cf7f9fa6d3",
+    "file": "v6/283bbf1bca0da35e9a76be25.png",
+    "png_sha256": "09fd23ab1baab9d182e6a0d5270e6c9e3533127e31375a6d8b845265999fe79d",
+    "size": [
+      1316,
+      214
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "7a070547f434a2e3014e02e3c6753d42ef8e69a1063aa4e4b59cd13bb7f6a6af",
+    "solution_sha256": "834f9b52d22a0d167ebebbdcefdd6d037965369fa33b68e38ddeb498eb47e80f",
+    "after_sha256": "2f17b7041e40fc0b6e6bf921371aab48f81489bcd1197808954bfd92d05b66b6"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "ea108c0ebad6b174c30666ef1c78171067f9cdb88aafc1eb45de099f1fcc12b6",
+    "year": 2020,
+    "grade": "11",
+    "number": "6",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2019/389-ans-math-11-final-19-0.pdf#page=5",
+    "checks": "№ 6. На месте все три требования, оба ряда обратных величин и максимум двух чисел в знаменателе третьей суммы.",
+    "before_sha256": "056b50972a82c53bdda5d073fc34f2f8d5dc444fc16dafdc51bdc701b2bda409",
+    "file": "v6/002535c5325431cc936ae699.png",
+    "png_sha256": "16ff2f2403c8558a96ac24d6febb25da542fa98ed471a34906d2c9b2c28912e2",
+    "size": [
+      1315,
+      299
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "1b545f0c94dbaf0519503bd9638d23ae7578d774726177ccee2b4d347e0d2563",
+    "solution_sha256": "da90dad18cf37542c3b291d3ae9f4b588356b4c823227a93803ee2830173ee1b",
+    "after_sha256": "fbd504f71114c82e572dacd7d160104867fe7888f11ffa1de152e5a8c97f7bea"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "09c9c7178f36a61bb96c901322ba4923fc32caacd092a8d9fac81fa0202bcb19",
+    "year": 2021,
+    "grade": "11",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-tasks-math-11-final-20-21.pdf#page=1",
+    "checks": "№ 5. Колода 1024 карточек с цифрами от 0 до 9, включая пустую. Полный набор запрещён до добавления любой новой карточки.",
+    "before_sha256": "130bb39cbf49e04a13dc6a2533a672d5ae37b25fd970a6e6db29db765f56eba1",
+    "file": "v6/1caf2c0cf8c072be73baf4e3.png",
+    "png_sha256": "1ef6309228116eafee6c72b93d363d1337e2bd29af8d3589d277cf3c3194032c",
+    "size": [
+      1316,
+      249
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "1a00298d389507629e431bca28cc2b85b603c701aabc480c23e209d69605d100",
+    "solution_sha256": "7919a1daf7547e8ce90bbaa49dc086ff4aedf57215d4443cff4fa3f3decf4f1d",
+    "after_sha256": "85b22d32bbcae61a3191b46eef8d8fefcda2fa7db756d8396179698958bcfb0c"
+  }
+]

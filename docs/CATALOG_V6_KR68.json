@@ -1,0 +1,535 @@
+[
+  {
+    "slug": "kurchatov",
+    "uid": "0b5db579b30b0a0ce1ce08c774ac4a84408a552e741ecf05748431de6537ef3c",
+    "year": 2017,
+    "grade": "6",
+    "number": "1",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-6-final-16-7.pdf#page=1",
+    "checks": "Сверены все пять строк на изображении, включая две промежуточные. Добавлена текстовая версия примера без зависимости от PNG.",
+    "before_sha256": "f8be5922a88334cfd9b389f25284fab59165a84ef02911c03bd85b943013adc6",
+    "file": "v6/1ee206bd95ab41d465873047.png",
+    "png_sha256": "e549243d9f35d85401874fe0ce3093bf78d68792e091ada8d5f4b66543bf7307",
+    "size": [
+      1312,
+      289
+    ],
+    "shared_existing": false,
+    "changed": [
+      "answer",
+      "source",
+      "text",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "text_sha256": "0164a77fec163100cbf468df9dd8a42d0c2624edf894ee8de3ca05747ba5fadf",
+    "solution_sha256": "02286f63bf4d1cc00b61f88fa1a14e45aec094a3b07a5a89331da9bdcf21e597",
+    "after_sha256": "b5f4c691ae7a9e2a4db3e04eb3f3fef3a55bfb7154c69b775cce24fc353bd514"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "cac2eade45311a09279952f3c62fc450eb64d6399e1db1650241c522b03eb87f",
+    "year": 2017,
+    "grade": "6",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-6-final-16-7.pdf#page=1",
+    "checks": "Кроме вынужденного количества проверен пример с целыми подарками.",
+    "before_sha256": "96e7a7aef20fbf38851ff3479c1d2c35b7f88b001335081104906be5cc9f656d",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "391b7ec1936184e11b31a13f6acefc1bb41eaed0e1dd4c232a42342d7320697c",
+    "solution_sha256": "928f5b9595197e79bb15ca31cec9b2847f6e74f1be9f3e0c8a90d4c45ff2073c",
+    "after_sha256": "f60a18ca8ab97692779f3be7ba16ac00236f8e084ef5e4d19eae140382cfcdbd"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "28cb158ded5d5cc6464f91c3ad3525a2c89a09d3edff906bca73471ce2f0d62a",
+    "year": 2017,
+    "grade": "6",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-6-final-16-7.pdf#page=1",
+    "checks": "Восстановлен показатель степени. Проверены расстояние и чётность пути.",
+    "before_sha256": "9a7d32ea3ce0305015781895cf4941b51b53b3b8b68672a2a3fea4b38a766383",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "b8f2bc42ab897605c27fcd352ac3089c91530b53d0c745045cdbb2036a8d220a",
+    "solution_sha256": "ba28fbfd7ce2284fa0a904973b7a4b07ce390d43079b9ecb3f2f5d56bf8b8f1f",
+    "after_sha256": "3bbf6a9b752691274da35be150ba83530f486823c6c8ad4a494ff1c238a98b18"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "d21a50d939dc971d2f28663242cc888883a8f472eccd5feca0c0905ac5a1ce1e",
+    "year": 2017,
+    "grade": "6",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-6-final-16-7.pdf#page=1",
+    "checks": "Исправлена первая граница примера. Для 9 999 991 сумма цифр 55, а нужно 56.",
+    "before_sha256": "ccd7f50c3e577e16a60b6f4255412e7da3a2734bbca8ec08b93eae465d3b102b",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "7a55c0ff83c69ec3e6b1dc449073d0ccaacbd548488135b2dcfab33535e9af8b",
+    "solution_sha256": "d200a5cc5795734e43cf7a969ebc505dbcf8507221c953d91583b1f554976343",
+    "after_sha256": "db6fa1d0dae8cd8072e69c0247760a63d60eb139aa0377b316195fdfab654964"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "1c741fdb5611722a03e7787b10f96f89c846ed108aa4122007e3807283d6441f",
+    "year": 2017,
+    "grade": "6",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-6-final-16-7.pdf#page=1",
+    "checks": "Дружеские пары между группами посчитаны с обеих сторон.",
+    "before_sha256": "25c5719f8755c97681f726e340d818887f4cc31f48fdd531f12199717bc1ca63",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "974233700c9fc90f7adc629932990e4a4fac66deb2038a4f8b570245f34588c0",
+    "solution_sha256": "c51a0f54ee1722deba6a427dbcc726f01f489aa156a5144de916a89b6f8df84b",
+    "after_sha256": "504080f37502189c5b6a1e9cdad5ca6a7197a5d3cdb47a5206cc627a37a92790"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "689788343264b083fb5fc76b96082ab3084ed7b2f25c8dfd2a31476519411188",
+    "year": 2017,
+    "grade": "8",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-ans-math-8-final-16-7.pdf#page=1",
+    "checks": "Сверены номер, основания, перпендикулярность и множитель 2. Отброшены следы разбора критериев.",
+    "before_sha256": "1d7f0311d91547e029c87e226094ff62e54d07dd152c226b38872965e09f0113",
+    "file": "v6/16ca0cb4b41af7b62c958b74.png",
+    "png_sha256": "961f5cd4f8c463c0ccd6496131c539923ed6d97545d74a5e075b097417a9c36b",
+    "size": [
+      1314,
+      105
+    ],
+    "shared_existing": false,
+    "changed": [
+      "answer",
+      "source",
+      "text",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "text_sha256": "29872a2ef855c0642d191f4779897f53b2e35239ba8b8ecd3011a1cf4a4269e1",
+    "solution_sha256": "f7aca0f0cfe17297d98d3aca28736ba44892a79dfc3b2a2f7a2834ff0e1ffe6c",
+    "after_sha256": "22fec537430a84b96a8f07198dc406b5a09ba187f1eac330020e1b39c8f1697c"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "b643a67ea1091e4f003bfffabebff86b0819cc6870e62e4b6f47db4530b71e15",
+    "year": 2017,
+    "grade": "8",
+    "number": "1",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-ans-math-8-final-16-7.pdf#page=1",
+    "checks": "Воронеж и восемь часов пути подтверждены. PNG с Орлом и пятью часами отклонён.",
+    "before_sha256": "aced8e469e2666b93a217af8065d8b683e5abc7dc17c0aa2c63e85d1dec5a0b4",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "ff24e2980e86b34003d7db72e74e2929dad160b2037b343f8015aa3bcf01c7a2",
+    "solution_sha256": "7e415a6831006ba7024da4a75e9a408ffe855f6cf9d49bab50a6cf20a8aa4983",
+    "after_sha256": "d0dfd50604371a7984a195d3d231fb147b913a3327f9cca50c931ae7ce766870"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "b399523f69cc9a96320653666988546a034fe2a6641f6e7bd692018a9cebd977",
+    "year": 2017,
+    "grade": "8",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-ans-math-8-final-16-7.pdf#page=2",
+    "checks": "На PNG проверены оба множителя и показатель 2017.",
+    "before_sha256": "983f2faec97603b6d5cb5f32efb5f0ea48564e19e9c73b85e9a8b5b9e95268eb",
+    "file": "v6/2751f73ae24bd0970b0b3833.png",
+    "png_sha256": "4a3c2cb040067f25e20e2e4fccd2313699d03f3acaf95b49df4fa993b6b1d416",
+    "size": [
+      861,
+      136
+    ],
+    "shared_existing": false,
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "text_sha256": "b8c67a8d61023fdb79d6c9bcbe5d7740361ead9140dc583787ff830f54721930",
+    "solution_sha256": "52dd259868e531e808d554a6a30159c98143951a498c3f6696d393e0575fd992",
+    "after_sha256": "3fe5f760f4878c8f722c129c5fd2b46cce63839394fe18c42defce4b511f2f24"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "c1f3895cd3d67e86d2a9aca74a2e6e3087e18c7b5f33f2228d46905c782360b5",
+    "year": 2017,
+    "grade": "8",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-ans-math-8-final-16-7.pdf#page=2",
+    "checks": "К необходимому условию добавлено построение обеих нарезок.",
+    "before_sha256": "8bf215430eade245fdbc4b5050b1162ddc409b7238d7b5dc71a47f8e637a07cd",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "06d5ef4344a3468b6e5cb2424a9c086f2f3a3f87c9a30353a89f739dc87ea274",
+    "solution_sha256": "fc56d3fc90c4420ca26c8c0095e6435429dba8824f42f07a2d251eaa8b9ebcb8",
+    "after_sha256": "f47e1043b56ea1b9a7a23f08d30386c5e756368c7cd62bc3451afd0a0ca26584"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "373b666f2d9320cbc815a6943e7ae264e384fd4950c7a9eb761fd50e869fa340",
+    "year": 2017,
+    "grade": "8",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-ans-math-8-final-16-7.pdf#page=2",
+    "checks": "Проверена строгая граница 90 < 91.",
+    "before_sha256": "e936225224562aa3d16845fccab30a8ac66fad764916e7ee4cc4d25985abcd39",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "ac07d3317fdc5e7eca50400a698cc0581312cd7f71d27e36b927110de1db1ba9",
+    "solution_sha256": "a465bcc32c3b4d39fda4696c75b87073c626d644b5e6559fc73471a04bddf162",
+    "after_sha256": "3ebee41e5b517bbf3dde65f2f32c63df150ead745e9142eac11ee3e5d2bc438d"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "630981663016079937c512ccd50836e56d49cc3a99d83ad37147a556f6a90c0c",
+    "year": 2019,
+    "grade": "6",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-6-final-18-9.pdf#page=1",
+    "checks": "Добавлено обоснование двух возможных типов нарезки.",
+    "before_sha256": "180cbc1ea1144eff19dd4015ea84c2069c66cc2ffb6950595f7403182ecce3b6",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "2e92129ba0fa61d10e1d99fe7775761867fc0327bde85890afe631369f2fe21f",
+    "solution_sha256": "bc44c49e1e19bd4b2642718c00c3a16cf923caf921ebfb0cc9a0e044d2ca06d7",
+    "after_sha256": "8203097e5f584246c54aaa734f50e87a86c407909e4b4988b77e6089acc5083b"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "c76e242626404e6f2e36216b557f0f3fb99431bc23f4ab8f4876eb233f23cbdb",
+    "year": 2019,
+    "grade": "6",
+    "number": "1",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-6-final-18-9.pdf#page=1",
+    "checks": "Проверены все четыре пары цифр и расстановка, реализующая максимум.",
+    "before_sha256": "259205b088e64eb4e9dc5e9c8f2ebf9ee1c4bea6bc408e3d9156b5e84c0499d0",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "ab48c4ac4ca23ed7238ce0fdd9cd563ad2a39d2599d5ff8f134955835c273274",
+    "solution_sha256": "1ee80f72e4055b57fd600fd7a83db45e5c2094b0011aed503197d87e27715504",
+    "after_sha256": "42b62720ec67813207ec6395500d86799d0ce80a142a6169804d2b2042a9842e"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "0ec9930c918b40a41112a350dcb560416a449ea863ab23a249d730019f01fe0a",
+    "year": 2019,
+    "grade": "6",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-6-final-18-9.pdf#page=1",
+    "checks": "Восстановлен пример без ссылок на отсутствующую картинку и проверена правдивость всех 25 высказываний.",
+    "before_sha256": "ee7ac0ff146ff3f43eb94198b64ee2c3a1f105c3320400f8946fb57c0906c2fd",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "e4677509087b9fdd7ee445d12e6074d9c74bc95d8a16b0444e18f5fe54d3c9ad",
+    "solution_sha256": "e8e7b97b8e1f6f24dc6ba754c062d704a3590bad52bfaf70cd1f82db0b31b32e",
+    "after_sha256": "6cdb139b681e82b201107fe4a2c38b338c49893f3ca6c0e5a8f3fe3177c9fad4"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "b8aaa3ac5f5c36e0381839fcb1e14ba5532d94db66a8c9048f55cdc0f63aeb3e",
+    "year": 2019,
+    "grade": "6",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-6-final-18-9.pdf#page=1",
+    "checks": "Исправлена потеря показателя степени. В PNG указан множитель 101, в ответе должно стоять 101 в кубе.",
+    "before_sha256": "6ce01f8e0d49d87e6fbf3fcefaea0e1905e1e071173329a3495b0cb1e1a61e90",
+    "additional_source": "https://olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-6-sol.pdf#page=3",
+    "file": "v6/238f24048864e37cd698c524.png",
+    "png_sha256": "843b0958c1b15e055df254262af30c5d0d12df1c81f543d1d8f9a26a15f0d4e3",
+    "size": [
+      1316,
+      134
+    ],
+    "shared_existing": false,
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "text_sha256": "6e576a32dfcc67465f350b4693cbef7c1eb030b6fb3f4ea15b350c176f8b62df",
+    "solution_sha256": "bd614564d2ab7e038f353982a71ea620792ad894cae2e68317392099060089d5",
+    "after_sha256": "a99a95a2916065542146264ed4e0167c34aec8f719320593d04d07338c42cea0"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "167c54a66bfd5b9e5560aa7461d005ffcde268520df61aa69b5cdc70762e1c47",
+    "year": 2019,
+    "grade": "6",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-6-sol.pdf#page=3",
+    "checks": "Старая иллюстрация к условию была обрезана сверху и показывала одно из решений. Ссылка удалена из условия, исходный файл остаётся на месте. Построения даны словами, включая случаи 3 и 12.",
+    "before_sha256": "3f45474ed483f302ecf74da143c04c39032bc2df21392c0a38b2ae70aaea0034",
+    "changed": [
+      "answer",
+      "source",
+      "text",
+      "solution",
+      "fig_statement",
+      "check_note"
+    ],
+    "text_sha256": "c5f2580f2befcfaf6bfeb0909c1c2a7f0b380d3de858b951657ec9b55e811b03",
+    "solution_sha256": "0d76a9157d73ae347aa9762e7af61529bd794a6bd4004484ff85c175e89acceb",
+    "after_sha256": "92182d408d7b6b4a3df6a81464427489010d5a95afac04704dd240f79827889c"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "8e35aeb0abb5b3365694ecb9e1b3d70d3bb1fbff5989602d8658e8628a6878f6",
+    "year": 2019,
+    "grade": "7",
+    "number": "1",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-7-final-18-9.pdf#page=1",
+    "checks": "Проверены все четыре пары цифр и расстановка, реализующая максимум.",
+    "before_sha256": "0bc6c3985e4bc7bd663c14af12a3a18b99cebd7b93394d550582c2aff7cd4769",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "ab48c4ac4ca23ed7238ce0fdd9cd563ad2a39d2599d5ff8f134955835c273274",
+    "solution_sha256": "1ee80f72e4055b57fd600fd7a83db45e5c2094b0011aed503197d87e27715504",
+    "after_sha256": "1d88cc10ec5c188cdf0dc192455e2baaa25d7d6669d4221c554b7ee87f275298"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "c3072d5a6798689cc6c192af61a35e5087207d177069ef5d43164cfb2a964441",
+    "year": 2019,
+    "grade": "7",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-7-final-18-9.pdf#page=1",
+    "checks": "Проверены обе возможности для первой цифры.",
+    "before_sha256": "e9d990313554333208a3468554e382f10e5b865f2bbda56e4b6c8e8b63f7fec0",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "10d49d3f3f46c0f22e0c2bfed38afe8a56afaab205b5636bbb1ba7edb436b520",
+    "solution_sha256": "da0e78cdbbb01a0fb6ce68d15e6372da052a0cb34da2331e60c52ea34cd5c807",
+    "after_sha256": "0af43bfe1b6a32dad63f7d07b398f008f165e9481b64844d7da8bc2f8c7b6327"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "e75b98940f9b9d04bb0cda8d33ab6b178636b542321929bd35bfd87faf80cdfe",
+    "year": 2019,
+    "grade": "7",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-7-final-18-9.pdf#page=1",
+    "checks": "Помимо остатков проверен допустимый ход игры длиной 2986 дней.",
+    "before_sha256": "eb534cfd346c845f20754d69df9e5cacddb718cb3883e6ee1d62919547cbb2b1",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "c5f0afb6e52849002a34b24e242b161022b64f17f726c48200e42a12a420db8b",
+    "solution_sha256": "1f9795eeea18f4fa1fec9dc6883fedd4e6ab3700c3f87b142dddd19a1906bbb6",
+    "after_sha256": "eb9d23b13bd80f98c7c20a5ecab55d1dd76d81394644f04274d4d72575085d11"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "b50571fec327690330a8aabf6194a7ce7c420accc571879e8f1b925f4c874584",
+    "year": 2019,
+    "grade": "7",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-7-final-18-9.pdf#page=1",
+    "checks": "Удалены следы вёрстки. Равенство углов получено из двух внешних углов и признака равенства треугольников.",
+    "before_sha256": "65fd96528848579960be7fd528953ca1f9b1038ea28cc6a6d90a7fde1ba773c6",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "84e152b85b80178743edf3adcb72e591f2a631e3606ce3146945e44afe17c232",
+    "solution_sha256": "4535896593cd443759a0ba6a19e0c299fdce586ece886e2eaf310eba7528b559",
+    "after_sha256": "0821f8d85b81b6a70301e76773f875c764ffb9ae1d0655ca8c5aefe47cb1471a"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "5f7b65f9849b0d6e0260599647a835137e7207540a6159ea62e346576fc0e5d8",
+    "year": 2019,
+    "grade": "7",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2018/389-tasks-math-7-final-18-9.pdf#page=1",
+    "checks": "В PNG подтверждены доска 6 × 6, чередование 1 и 2 и произвольный первый ход. В имеющемся разборе проверены 34 разные клетки и все 33 перехода.",
+    "before_sha256": "86b4f331b75fb474312e13c02dc68a67227206a32ada73a4f998698a17402d2e",
+    "additional_source": "https://old.olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-7-sol.pdf#page=3",
+    "file": "v6/3c3a1a27a56413606dac585c.png",
+    "png_sha256": "b3407be09201d043b86fda6af4a460825ffbf9d0306288461a4e1fcdf0a2f2d7",
+    "size": [
+      1316,
+      176
+    ],
+    "shared_existing": false,
+    "changed": [
+      "source",
+      "statement_image"
+    ],
+    "text_sha256": "180c5f856220e8dd45283c4cd9de0b3f5b723b5fba33202a243165fcce2f6ea2",
+    "solution_sha256": "01f68b66dc52984d6d9f0c44a26886bb3fb279f0b6c723fee86483a2c1090833",
+    "after_sha256": "62590fdd67563e260da76383ea704e3a727ecb2b5397f3a9adbbe2f426234854"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "e38a173e18351071a6d72b98fdede0ee340b2c2eba60eca826b346b5aa73c0ba",
+    "year": 2023,
+    "grade": "8",
+    "number": "1",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=12",
+    "checks": "Восстановлены дроби и различие между всеми островами и островами без Дальнего.",
+    "before_sha256": "6cdcd8defa2a2a30d65c72e25d382b323a4104dd15dfd57dc8ca8cce1a3df907",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "8c002f6a190897eed22845ffdc720f8bdcad3b636002627e61b0dcb5378a526a",
+    "solution_sha256": "0eaeb780e0bbe2df3e7ff47f45db9e81d7ce5947c664e17c234bb7a698a264cd",
+    "after_sha256": "67b0859016e01ce54f79ab7ebdf6f39f9d1519cc118db9c799830bc8435a15a7"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "57e28401c0f9a18d3997b302fc03744fb6128c6deb8d92a55d2346f074103ea9",
+    "year": 2023,
+    "grade": "8",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=12",
+    "checks": "Общее изображение № 2 с 10 классом. В 7 классе та же задача имеет номер 3. Проверено 6669 × 3 = 20007 и суммы цифр 27 и 9.",
+    "before_sha256": "eb26181be24ba40e2e5863967eb6ec24297c6ac052289fcc414cbb03d920c5a6",
+    "additional_source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=22",
+    "file": "v6/15b005d9dd92b751ff8bf45b.png",
+    "png_sha256": "8be3ebe5b221864b5cf23d2e3bd1baf0699ce7b57452b75a967a89d609f9a6d1",
+    "size": [
+      1314,
+      69
+    ],
+    "shared_existing": true,
+    "changed": [
+      "source",
+      "statement_image"
+    ],
+    "text_sha256": "a20005d6c95864fc5ac107d212e799c67ebae9fc139af807dd2b48f868ad9702",
+    "solution_sha256": "d84a965db5a807df83c62dfb0917d0b3c75bc639c02fd2291855f959c06a7e92",
+    "after_sha256": "9d114ada1093f327aa8f50e2742f77d2eab2805a9038b7a65b4595956b0bb639",
+    "shared_with": [
+      "51827b3b340b4add0248b99d3edb450063d966dba55bc4cf76381b0541efb400"
+    ]
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "e360052cc5820bc5fa6146f6ec201af26255e2046f7299960ca6c84f46da6987",
+    "year": 2023,
+    "grade": "8",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=14",
+    "checks": "В условии и ответе восстановлены показатели степеней.",
+    "before_sha256": "d435feb9bc308b1051fd1b694b16205d8198311ba89404782f084dad8b83a07f",
+    "changed": [
+      "answer",
+      "source",
+      "text",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "8ede0df5bfbc45ff4efa5c69146ec186461881c29e1b499ef7124aedca456d1b",
+    "solution_sha256": "fa326ec54843ee7ec776f54c85db5f65b3fd27c55135d095f30a5ef7f58d2d12",
+    "after_sha256": "d6286c0a423e13385d2173bb66e2fcb4d204a445b640b14fdbb347e16cb09483"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "e060951a5f6f228571f01d60acc6c8cf3bfcb5df67faa8b13231058a5786503a",
+    "year": 2023,
+    "grade": "8",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=15",
+    "checks": "Из ответа удалены подписи чертежа, восстановлена запись теоремы Пифагора.",
+    "before_sha256": "db74502634b72510d23e63d2edc21850c629b9bf669fe171b95bf97943a6f2ea",
+    "changed": [
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "1770e4eebe699cf48cfc3c04838098e1860b3af99f0d105c6dbc4f3265523cc7",
+    "solution_sha256": "af1075ac6a3d18640adfdaf2f86a07e6da7380a0de4a94ecee587934785b9f64",
+    "after_sha256": "b51fae2c725c394661991a40875f0b6e1b568f4b1220d964b6d2be8bf5bc44cd"
+  }
+]

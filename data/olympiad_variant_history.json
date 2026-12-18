@@ -26,5 +26,55 @@
       "3": "09338fdd035d1d456f0b5cd5f189ebea33476037eaf5c1b0b3949b4e1f26ff2d",
       "4": "03379bb366c7718c0096dd48b2bf18b5c09c37e55804cdd039b38f3a0394c8c1"
     }
+  },
+  "real-kurchatov-2020-finalpg9rao-g11": {
+    "current": "real-kurchatov-2020-finalpg94gu-g11",
+    "tasks": {
+      "1": "671cc3ae17a8e8245c4afddcbe010dfe62bd975d3f70066367dc99691d1575c8",
+      "2": "578a716cc885e375dd4509acd50cdf06a48fa3daf1f6572f7ada1b6d56e81116",
+      "3": "0fd2f4acefcdcaac6265f2c19c7d2a1396ca819f16a742835996f4c24814e77c",
+      "4": "651413042dce58beaa5c5b1a855217f0430b4fa94c150b151caf8ef31991af48",
+      "5": "a9a67436581270a87e92ffa1f1f378166d91264be70bcda82bc95327f693870d"
+    }
+  },
+  "real-kurchatov-2018-finalpg90bh-g11": {
+    "current": "real-kurchatov-2018-finalpg9m6p-g11",
+    "tasks": {
+      "1": "f6384997c9b67e5095725370cf960fc157641298fb71fab67a41731739c604c7",
+      "2": "975503ab5acc1322bf7acf256b9df9aa48e4031605c4ee114e013fb14df3d040",
+      "3": "8ec175c2176e74766438b6ccc9a623d4ab173387c51405e463e455071b9adcf4",
+      "4": "db761f89a98bff118ba580a1b5197f977b18056407c7e31775f163ba1fca0aef",
+      "5": "f865e494f5dc6e2f241d237f3fbcdfeee7918040b1193c8baa75180ddac8fede"
+    }
+  },
+  "real-kurchatov-2017-finalpg9ivy-g11": {
+    "current": "real-kurchatov-2017-finalpg9neh-g11",
+    "tasks": {
+      "1": "a5dd7c5794a1751e94fb4db94ef6be967c36e38a85c38b7ef4d4dbff07151941",
+      "2": "5429412d34dc1609f07046dda3ec067bfdf39a36efb921fe6befc1cd5fc7c5ac",
+      "3": "99e8fc958d1a1ef20c92fa3bdeb4c84314087d3366519ad4f58a0a5a9ae16c71",
+      "4": "77905e885d9005627f9486654a200a956bd52ad6e0416c5ae1623a37134f4857",
+      "5": "1dbdfe697a70a1e45fb4ac30680524641e32392bf3aef02264b94e3c6d292080"
+    }
+  },
+  "real-kurchatov-2016-finalpg962u-g11": {
+    "current": "real-kurchatov-2016-finalpg9c5v-g11",
+    "tasks": {
+      "1": "410688aeeacb5ab860cbd0330624d0a694ddf183c148b7904287128e401e3e14",
+      "2": "b29c98474b2010a3e88c00428dfe1707bbd467f3844e74cc0868a4670cf11dad",
+      "3": "d3db9ac03c20476f56034a962b05ab8281518e48292a3519232d2c2a4a2d8a47",
+      "4": "de9ab348e65ef3d1ca74c80522891f752a63f09fbf4a9979a1c52844bf530eed",
+      "5": "a9f5a790e0cb95801e0ea71fd7f73ac0673e6b73e30ff01e80acc33144103977"
+    }
+  },
+  "real-kurchatov-2015-qual9x7b75-g11": {
+    "current": "real-kurchatov-2015-finalpg9q6k-g11",
+    "tasks": {
+      "1": "b07f703aaca507573a984ae28116a2f2e4b1ee1b5ae48a7283d43bae348f7b5e",
+      "2": "8bb5e69fde330c6de3f6a2afcbd1b8ed7cab8fd4dcdf89ba11cc52861b631a21",
+      "3": "ce9ba521a2e2a5a99c50b153a817b5c231a7dc87fb8fd18c8ce142a86dfb89ca",
+      "4": "7ac8c334eea2216bfb621975f52e01ac3156e968484255a7b7555f8ba19093ce",
+      "5": "2935a166219b896731cebcb1ab7c568d6ead042908625eb45c5088707a14b998"
+    }
   }
 }
