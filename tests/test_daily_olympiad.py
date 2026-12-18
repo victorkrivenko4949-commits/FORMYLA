@@ -908,3 +908,110 @@ def test_intake_last_step_offers_focus_before_assignment(app, client, monkeypatc
     assert again.get_json()['result']['daily_focus_picker']['selected'] == 'kurchatov'
     monkeypatch.setattr(intake_service, 'start', lambda uid: {'done': False, 'step': 'q1'})
     assert client.post('/intake/start', json={}).get_json() == {'done': False, 'step': 'q1'}
+
+
+@pytest.mark.parametrize("grade,slug,expected", [
+    (9, "kurchatov", "G9_T07"),
+    (10, "rosatom", "G10_T07"),
+    (9, "unlisted-olympiad", None),
+])
+def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, slug, expected):
+    """Use actual intake persistence, rotation, bank and HTTP form handling."""
+    from curator.monthly_cycle import get_cycle_info
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from daily_tasks.services import today_in_user_tz
+    from models import BankIssue, User, db
+    from routes.intake import intake_bp
+    from services import intake_service
+    from services.daily_olympiad import daily_context, user_olympiad
+    from services.theme_registry import theme_title
+
+    if intake_bp.name not in app.blueprints:
+        app.register_blueprint(intake_bp)
+    monkeypatch.setenv('FORMYLA_FREE_ACCESS', '1')
+    monkeypatch.setattr('services.insight_queue.enqueue_screen', lambda **kw: None)
+    monkeypatch.setattr('services.probnik_daily.maybe_finish_probnik_day', lambda uid: None)
+    _mk_user(app, 'reserved-for-admin@test.local')
+    student = User(email="first-day@test.local", role="student", nickname="first-day")
+    db.session.add(student)
+    db.session.commit()
+    uid = student.id
+    _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    _mk_olympiad(app, 'rosatom', 'Росатом')
+    _mk_olympiad(app, 'unlisted-olympiad', 'Без профиля')
+    sections = ("geometry", "number_theory", "logic", "algebra", "combinatorics")
+    anchors = [dict(db_id=600+i, statement=f"{i}+1", section=section,
+                    answer=str(i+1), solution=f"Сумма равна {i+1}.", level=1, figure_url=None)
+               for i, section in enumerate(sections)]
+    monkeypatch.setattr(intake_service, "pick_anchors", lambda level: (anchors, {}))
+    with client.session_transaction() as sess:
+        sess["_user_id"] = str(uid)
+        sess["_fresh"] = True
+        sess["_csrf_token"] = "student-start"
+
+    def post(step, **values):
+        res = client.post("/intake/" + step, json=values)
+        assert res.status_code == 200 and not res.json.get("error"), res.get_data(as_text=True)[:350]
+        return res.json
+
+    result = post("start")
+    for question, key in [("class", str(grade)), ("goal", "region"),
+                          ("experience", "participated"), ("weak_sections", "geometry"),
+                          ("commitment", "yes")]:
+        assert result["question"]["id"] == question
+        result = post("answer", qid=question, key=key)
+    for i in range(5):
+        assert result["anchor"]["task_id"] == 600+i
+        result = post("anchor", task_id=600+i, answer=str(i+1))
+    assert result["done"] and result["result"]["anchors_correct"] == 5
+    picker = result["result"]["daily_focus_picker"]
+    assert picker["grade"] == grade and picker["selected"] is None
+    assert {row["slug"] for row in picker["choices"]} == {"kurchatov", "rosatom"}
+    assert post("start")["result"]["daily_focus_picker"]["grade"] == grade
+
+    def unissued():
+        assert not DailyTaskSet.query.filter_by(user_id=uid).count()
+        assert not BankIssue.query.filter_by(user_id=uid).count()
+
+    unissued()
+    answer = client.post("/daily_tasks/focus", data={"slug": slug, "csrf_token": picker["csrf_token"]})
+    unissued()
+    if expected is None:
+        assert answer.status_code == 400
+        assert user_olympiad(uid) is None
+        assert daily_context(uid)["status"] == "no_olympiad"
+        assert get_cycle_info(uid)["active"]
+        return
+    assert answer.status_code == 303
+    assert post("start")["result"]["daily_focus_picker"]["selected"] == slug
+    assert get_cycle_info(uid)["current_theme"] == expected
+    assert daily_context(uid)["status"] == "applied"
+    # The independent diagnostic has its own tests. Resume at the boundary it writes.
+    db.session.rollback()
+    _set_probe_done_today(app, uid)
+    db.session.expire_all()
+    response = client.get("/daily_tasks/")
+    assert response.status_code == 200
+    assert theme_title(expected) in response.get_data(as_text=True)
+    daily = DailyTaskSet.query.filter_by(user_id=uid).one()
+    assert daily.target_date == today_in_user_tz()
+    rows = DailyTaskItem.query.filter_by(daily_set_id=daily.id).order_by(DailyTaskItem.position).all()
+    assert rows and {r.topic for r in rows} == {theme_title(expected)}
+    first = rows[0]
+    saved_id, text = first.id, first.task_text
+    payload = {"user_answer": first.correct_answer, "user_solution": first.solution}
+    attempts = iter([None, {"is_correct": True, "score": 1, "feedback": "Верно"}])
+    monkeypatch.setattr("services.solution_check_pipeline.check_solution", lambda **kw: next(attempts))
+    submit = f"/daily_tasks/{saved_id}/submit_ai?source=set"
+    retry = client.post(submit, json=payload)
+    assert retry.status_code == 503 and retry.json["retryable"]
+    db.session.expire_all()
+    assert not db.session.get(DailyTaskItem, saved_id).user_answer
+    accepted = client.post(submit, json=payload)
+    assert accepted.status_code == 200 and accepted.json["is_correct"]
+    assert client.post(submit, json=payload).status_code == 409
+    assert client.get("/daily_tasks/").status_code == 200
+    db.session.expire_all()
+    saved = db.session.get(DailyTaskItem, saved_id)
+    assert saved.task_text == text and saved.user_answer == payload["user_answer"]
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
