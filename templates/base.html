@@ -954,7 +954,9 @@
         var PULSE_SEC = 30;
         var acc = 0;
         function send(sec, beacon) {
-            if (sec <= 0) return;
+            // Основной трекер уже запрашивает и время, и статус опроса.
+            // Старый маршрут нужен только для страниц без нового трекера.
+            if (window.__ftSiteTime || sec <= 0) return;
             var body = JSON.stringify({ seconds: sec });
             if (beacon && navigator.sendBeacon) {
                 try {

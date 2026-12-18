@@ -47,6 +47,8 @@ def dashboard(source, role="student", status="ready", complete=False):
     if source == "bank":
         data["target_date"] = data.pop("date")
     data['daily_context'] = {'name': 'Курчатов'}
+    if status == "blocked":
+        data.update(blocked_theme_title="Неравенства", message="Пройди тест по теме дня.")
     extra = {}
     if role == 'student' and status in {'ready', 'partial'}:
         extra = dict(
@@ -329,6 +331,9 @@ def exercise(page, width, source):
     assert draft == ["Задача дня (" + ("банк" if source == "bank" else "набор") + " №3).", 1]
     html = dashboard(source, status="blocked")
     page.reload()
+    expect(el("#dt-blocked-message")).to_contain_text("Неравенства")
+    expect(el("#dt-blocked-message")).to_contain_text("Пять задач")
+    expect(el("#dt-blocked-message")).to_contain_text("уровень тренировки")
     start = el("#dt-blocked-state a")
     expect(start).to_be_visible()
     box = start.bounding_box()
@@ -393,6 +398,8 @@ def check_intake(browser, width):
     page.reload()
     start = page.locator("#intake-daily-start")
     expect(start).to_be_visible(timeout=30000)
+    expect(page.locator("#intake-test-note")).to_contain_text("из пяти задач")
+    expect(page.locator("#intake-start-note")).to_contain_text("без выбора")
     page.locator("#intake-focus-select").select_option("kurchatov")
     start.scroll_into_view_if_needed()
     page.evaluate("""() => {
@@ -429,6 +436,21 @@ def check_beacon(browser):
         page.add_script_tag(path=str(ROOT / "static/js/site_time.js"))
         page.evaluate("""() => { window.now += 13000; window.dispatchEvent(new Event('pagehide')); }""")
         assert page.evaluate("beats") == ([] if accepted else [[True, 13]])
+        page.close()
+    # The fallback heartbeat in the common layout only runs without the tracker.
+    base = (ROOT / "templates/base.html").read_text(encoding="utf-8")
+    marker = base.index("// ── SITE_TIME_V1:")
+    code = base[marker:base.index("</script>", marker)]
+    for loaded in (True, False):
+        page = browser.new_page()
+        page.evaluate("""loaded => {
+            window.__ftSiteTime = loaded;
+            window.sent = [];
+            window.fetch = url => {sent.push(url); return Promise.resolve({ok: true});};
+            window.setInterval = fn => { window.tick = fn; };
+        }""", loaded)
+        page.add_script_tag(content=code)
+        assert page.evaluate("() => {tick(); return sent}") == ([] if loaded else ["/api/track/site-time"])
         page.close()
     print("beacon OK")
 

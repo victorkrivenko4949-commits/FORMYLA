@@ -549,7 +549,8 @@
     });
     window.addEventListener('pageshow', () => { form.dataset.busy = ''; });
     form.hidden = false;
-    card.querySelector('#intake-start-note').hidden = true;
+    card.querySelector('#intake-start-note').textContent =
+      'Выбери олимпиаду, чтобы чаще тренировать темы из её заданий. Можно начать и без выбора.';
     update();
   }
 
@@ -621,17 +622,17 @@
         <h2 tabindex="-1">Анкета готова</h2>
         ${score}
         <p id="intake-start-note" style="color:var(--text-soft);line-height:1.55;">
-          В «Задачах дня» тебя ждёт план занятия. Там можно выбрать олимпиаду,
-          чтобы чаще тренировать темы из её заданий.
+          В «Задачах дня» ты увидишь план занятия.
         </p>
         <form id="intake-focus" method="post" action="/daily_tasks/focus" hidden>
           <div class="intake-focus">
             <label for="intake-focus-select">К чему готовишься?</label>
             <input type="hidden" name="csrf_token">
             <select id="intake-focus-select" name="slug"></select>
-            <small>Без выбора будет общая подготовка. Новая цель изменит следующий набор, а уже выданные задачи и ответы сохранятся.</small>
+            <small>Если на сегодня уже есть задачи, новая цель изменит следующий набор. Ответы сохранятся.</small>
           </div>
         </form>
+        <p id="intake-test-note">Перед новой темой может быть тест из пяти задач. Он поможет подобрать сложность именно по этой теме.</p>
         <div class="intake-next">
           <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>
           <a id="intake-later" href="/" class="intake-later">Позже, на главную</a>

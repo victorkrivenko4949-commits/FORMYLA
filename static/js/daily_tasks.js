@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // ── Route to the correct state ──
     switch (data.status) {
         case 'blocked':
-            showBlockedState(data);
+            showBlockedState();
             break;
         case 'teacher':
             showTeacherState(data);
@@ -104,21 +104,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ── State Display Functions ──
 
-function showBlockedState(data) {
+function showBlockedState() {
+    // The server already rendered the current theme and the reason for the test.
     var el = document.getElementById('dt-blocked-state');
-    if (el) {
-        // Update message with theme title
-        var msgEl = document.getElementById('dt-blocked-message');
-        // 2026-11-02 (владелец): срез снова включён — показываем
-        // серверное сообщение («нужно пройти тест: <тема>. 5 задач…»),
-        // а не нейтральный текст из временного отключения 2026-09-15:
-        // без него ученик не понимает, почему задач нет и что делать.
-        if (msgEl) {
-            msgEl.textContent = (data && data.message) ||
-                'Пройди тест по теме дня: 5 задач, примерно 15 минут. После него откроются задачи дня.';
-        }
-        el.classList.remove('dt-hidden');
-    }
+    if (el) el.classList.remove('dt-hidden');
 }
 
 /**
