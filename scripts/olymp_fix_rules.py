@@ -416,7 +416,7 @@ FIGURE_MENTION_RE = re.compile(
 
 # Приоритет статусов: чем меньше индекс, тем ценнее запись
 STATUS_PRIORITY = [
-    "official_found", "official", "official_variant", "AI_verified",
+    "official_found", "official", "official_variant", "editorial", "AI_verified",
     "gemini_solved", "AI_generated_with_hints", "AI_generated",
     "unresolved", "broken_text", "figure_only",
 ]

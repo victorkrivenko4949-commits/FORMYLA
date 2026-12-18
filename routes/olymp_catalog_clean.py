@@ -2,8 +2,12 @@
 from pathlib import Path
 import re
 
+from services.olymp_solution_origin import solution_status
+
+
 STATUS_LABEL = {
-    "official_found": "официальное", "official": "официальное",
+    "official_found": "официальное решение", "official": "официальное решение",
+    "editorial": "редакционное решение",
     "AI_verified": "проверено ИИ", "gemini_solved": "Gemini",
     "official_variant": "вариант источника", "AI_generated": "сгенерировано",
     "AI_generated_with_hints": "набросок", "unresolved": "не решено", "needs_review": "требует проверки",
@@ -12,6 +16,11 @@ STATUS_LABEL = {
 QA_KEYS = ("tasks", "task_block_removed", "solution_in_text", "text_dup_in_solution",
            "solution_truncated", "text_truncated", "fig_missing", "no_solution",
            "garbled", "needs_review", "ocr_suspected", "pdf_boundary_suspected")
+
+
+def solution_label(task):
+    code = solution_status(task)
+    return STATUS_LABEL.get(code, code)
 
 
 def new_qa():

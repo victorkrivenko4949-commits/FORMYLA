@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-from routes.olymp_catalog_clean import STATUS_LABEL
+from routes.olymp_catalog_clean import solution_label
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +114,7 @@ def task_context(t: dict) -> str:
         parts.append("ЭТАЛОННЫЙ ОТВЕТ:\n" + str(t["answer"]).strip())
     sol = (t.get("solution") or "").strip()
     if sol:
-        parts.append("ЭТАЛОННОЕ РЕШЕНИЕ (статус: %s):\n%s" % (STATUS_LABEL.get(t.get("status"), t.get("status")), sol))
+        parts.append("ЭТАЛОННОЕ РЕШЕНИЕ (статус: %s):\n%s" % (solution_label(t), sol))
         if t.get("garbled"):
             parts.append(GARBLED_NOTE)
     else:

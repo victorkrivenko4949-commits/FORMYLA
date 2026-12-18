@@ -12,8 +12,8 @@
  {
   "slug": "formula-unity",
   "name": "«Формула Единства» / «Третье тысячелетие»",
-  "count": 191,
-  "with_figs": 37,
+  "count": 198,
+  "with_figs": 35,
   "years": [
    2018,
    2025
@@ -22,7 +22,7 @@
  {
   "slug": "kurchatov",
   "name": "Олимпиада «Курчатов»",
-  "count": 315,
+  "count": 316,
   "with_figs": 37,
   "years": [
    2015,
@@ -32,7 +32,7 @@
  {
   "slug": "lomonosov",
   "name": "Олимпиада «Ломоносов»",
-  "count": 136,
+  "count": 142,
   "with_figs": 21,
   "years": [
    2010,
@@ -53,7 +53,7 @@
   "slug": "mmo",
   "name": "Московская математическая олимпиада",
   "count": 1539,
-  "with_figs": 41,
+  "with_figs": 40,
   "years": [
    1935,
    2025
@@ -72,7 +72,7 @@
  {
   "slug": "phystech",
   "name": "Олимпиада «Физтех»",
-  "count": 91,
+  "count": 98,
   "with_figs": 1,
   "years": [
    2015,
@@ -93,7 +93,7 @@
   "slug": "vsosh",
   "name": "Всероссийская олимпиада школьников (ВсОШ)",
   "count": 1362,
-  "with_figs": 144,
+  "with_figs": 136,
   "years": [
    2010,
    2025
@@ -102,7 +102,7 @@
  {
   "slug": "vysshaya-proba",
   "name": "«Высшая проба»",
-  "count": 69,
+  "count": 70,
   "with_figs": 5,
   "years": [
    2014,
@@ -112,11 +112,11 @@
  {
   "slug": "rosatom",
   "name": "Олимпиада «Росатом»",
-  "count": 2781,
+  "count": 2794,
   "with_figs": 243,
   "years": [
    2010,
-   2024
+   2025
   ]
  }
 ]

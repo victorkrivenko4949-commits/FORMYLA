@@ -49,6 +49,7 @@ from flask import (Blueprint, Response, abort, jsonify, render_template, request
 from flask_login import current_user
 
 from routes.olymp_catalog_clean import STATUS_LABEL, clean_task, new_qa
+from services.olymp_solution_origin import solution_status
 from routes.olymp_catalog_export import download, public_task, task_md, task_tex, task_txt
 from routes.olymp_catalog_gaps import multi_day_keys, norm_day, report_md, summarize
 from routes.olymp_catalog_tutor import (PREP_CACHE, PREP_TTL, SYSTEM_PROMPT, TUTOR_HISTORY, TUTOR_MODEL,
@@ -64,6 +65,7 @@ _FIG_DIR = os.path.join(_ROOT, "static", "olymp_figures")
 URL_PREFIX = "/olymp-catalog"
 
 olymp_catalog_bp = Blueprint("olymp_catalog", __name__, template_folder="../templates", url_prefix=URL_PREFIX)
+olymp_catalog_bp.add_app_template_filter(solution_status, "olymp_solution_status")
 
 _cache: dict = {}
 _QA: dict = {}
