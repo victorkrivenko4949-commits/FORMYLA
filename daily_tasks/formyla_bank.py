@@ -217,6 +217,36 @@ def _from_main_bank(grade: int, topic: str, level: int, count: int,
         return []
 
 
+def _repeated_families(tasks):
+    """Only replace duplicates from an explicitly reviewed family."""
+    from services.daily_bank_keys import reviewed_family
+    seen = set()
+    repeats = []
+    for i, task in enumerate(tasks):
+        family = reviewed_family(_task_text(task))
+        if family and family in seen:
+            repeats.append(i)
+        seen.add(family)
+    return repeats
+
+
+def _vary_reviewed_tasks(tasks, repeat_indices, fresh, count):
+    # A full table can still contain only versions of the same exercise.
+    # Do not displace a distinct table row or use a neighbouring level.
+    from services.daily_bank_keys import _number_pattern
+    used = {_number_pattern(_task_text(row)) for row in tasks}
+    available = []
+    for row in fresh:
+        key = _number_pattern(_task_text(row))
+        if key not in used:
+            available.append(row)
+            used.add(key)
+    # First fill the open slots. Only then exchange redundant versions.
+    room = max(0, len(available) - (count - len(tasks)))
+    replaced = set(repeat_indices[:room])
+    return [task for i, task in enumerate(tasks) if i not in replaced]
+
+
 def get_tasks(grade: int, topic: str, level: int,
               count: int = 5, user_id: Optional[int] = None,
               exclude_positions: Optional[Set[int]] = None,
@@ -246,9 +276,10 @@ def get_tasks(grade: int, topic: str, level: int,
     history_texts: Set[str] = set()
     from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts,
                                  history_texts, olympiad_slug=olympiad_slug)
-    if len(from_table) >= count:
-        return from_table[:count]
-    need_jsonl = count - len(from_table)
+    from_table = from_table[:count]
+    redundant = _repeated_families(from_table) if len(from_table) > 1 else []
+    if len(from_table) == count and not redundant:
+        return from_table
 
     # ── 2. JSONL: добор ─────────────────────────────────────────────
     if _fallback_disabled():
@@ -277,6 +308,10 @@ def get_tasks(grade: int, topic: str, level: int,
         repeats[lv] = prefer_different_patterns(
             _shuffle(r, lv, user_id, day_part), _task_text, assigned=current_texts,
         )
+
+    if redundant:
+        from_table = _vary_reviewed_tasks(from_table, redundant, fresh[level], count)
+    need_jsonl = count - len(from_table)
 
     from services.daily_bank_skills import applies_to, order_practice
     if applies_to(olympiad_slug, grade, topic, level):

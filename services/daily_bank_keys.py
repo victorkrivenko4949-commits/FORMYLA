@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -116,7 +117,26 @@ def statement_key(text: str) -> str:
     return ' '.join((text or '').replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
 
 
+@lru_cache(maxsize=1)
+def _reviewed_families():
+    """Only group exact, reviewed statements. Never infer a method from a keyword."""
+    try:
+        with open(os.path.join(_DATA_DIR, "daily_exercise_families.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return {key: name for name, keys in data.items() for key in keys}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def reviewed_family(text):
+    key = hashlib.sha256(statement_key(text).encode()).hexdigest()
+    return _reviewed_families().get(key)
+
+
 def _number_pattern(text: str) -> str:
+    family = reviewed_family(text)
+    if family:
+        return "reviewed:" + family
     return re.sub(r"\d+", "#", statement_key(text))
 
 

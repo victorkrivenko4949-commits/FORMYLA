@@ -20,10 +20,11 @@ def load(path):
 
 def bank_report():
     from services.daily_bank_hold import is_deferred
-    from services.daily_bank_keys import statement_key
+    from services.daily_bank_keys import _number_pattern, statement_key
     from services.daily_reviewed_topics import reviewed_theme_id
     by_grade = set()
     eligible, patterns = Counter(), Counter()
+    families = set()
     held = 0
     aliases = Counter()
     titles = load("data/theme_titles.json")
@@ -64,6 +65,7 @@ def bank_report():
                   and str(t.get("solution") or "").strip() and (grade, key) not in by_grade):
                 by_grade.add((grade, key))
                 eligible[topic, level] += 1
+                families.add((topic, level, _number_pattern(key)))
                 patterns[topic, level, re.sub(r"\d+", "#", key)] += 1
             if topic:
                 sizes[topic, level] += 1
@@ -72,6 +74,7 @@ def bank_report():
                 unmatched[f'{grade} · {name}'] += 1
     cells = {f'{key} L{lv}': sizes[key, lv] for key in titles for lv in range(1, 5)}
     available = {f'{key} L{lv}': eligible[key, lv] for key in titles for lv in range(1, 5)}
+    varied = Counter(f'{topic} L{level}' for topic, level, _ in families)
     different = Counter(f'{topic} L{level}' for topic, level, _ in patterns)
     return {
         'coverage': {
@@ -79,6 +82,9 @@ def bank_report():
             'distinct_statements_in_grade': len(by_grade),
             'minimum': min(available.values(), default=0),
             'below_ten': {key: n for key, n in available.items() if n < 10},
+            'below_five_after_reviewed_grouping': {
+                key: varied[key] for key in available if varied[key] < 5
+            },
             'below_five_numeric_patterns': {
                 key: different[key] for key in available if different[key] < 5
             },
