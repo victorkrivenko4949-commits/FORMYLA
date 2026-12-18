@@ -1,0 +1,59 @@
+[
+  {
+    "uid": "15b321c6da82e85e59d4933c57e8526d7b245df9db4624869afe7458a3ef8574",
+    "year": 2025,
+    "num": "3",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=31",
+    "solution_source": "https://old.olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=32",
+    "in_full_paper": true,
+    "requires_scalar_answer": false,
+    "kind": "proof_and_value",
+    "image": "FINAL_FIGURES/15b321c6da82e85e59d4933c57e8526d7b245df9db4624869afe7458a3ef8574_statement.png",
+    "alt_text": "Два параллелограмма ABCD с пересекающимися высотами BE и DK. Слева E на AD, K на AB. Справа E на CD, K на CB. В обоих случаях H — точка пересечения высот.",
+    "check": "В первом случае KE/CH=sin γ cos γ≤1/2, что несовместимо с 3/3,2=15/16. Во втором случае sin γ=KE/CH=15/16 и KE=BD cos γ, откуда BD=48/√31. Пример для достижения получается в равнобедренном треугольнике BCD с указанным острым углом γ при C и основанием BD данной длины.",
+    "counterexample": "Невырожденный редакционный пример для пункта а). Возьмём A=(18,8), B=(10,0), C=(0,0), D=(8,8). Тогда E=(5,5) на CD, K=(8,0) на CB и H=(8,2). Скалярное произведение CH и KE равно −14.",
+    "suggestion": "Показывать уточнённый текст и обе схемы как вспомогательный рисунок. У краёв файла слегка подрезаны буквы, поэтому добавить текстовую подпись с обеими конфигурациями. Не заменять условие этим изображением. Сохранить оба пункта и проверять развёрнуто."
+  },
+  {
+    "uid": "166808204048af9d92ca06b5d5283f95febae3c5a5bc04237864883f6e3a82a5",
+    "year": 2021,
+    "num": "3",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-tasks-math-11-final-20-21.pdf#page=1",
+    "solution_source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-11-final-20-21.pdf#page=2",
+    "in_full_paper": true,
+    "requires_scalar_answer": false,
+    "kind": "proof",
+    "retained_answer": "",
+    "optional_editorial_conclusion": "Хотя бы одна из четырёх координат чётная.",
+    "check": "Совместить формулы скалярного произведения и определителя при угле 45°. Из a(d−c)=b(c+d) при нечётных a,b,c,d одна часть кратна четырём, а другая даёт остаток два. Утверждение доказано.",
+    "suggestion": "Показывать условие и действие «Показать доказательство». Скрывать пустую строку «Ответ». Вывод можно показать лишь внутри раскрытого решения, как редакционное пояснение."
+  },
+  {
+    "uid": "d4c0b771dcb33b9b92de4e96eb20457da5937c3924dabbc3bce18f9c142fc23c",
+    "year": 2021,
+    "num": "4",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-tasks-math-11-final-20-21.pdf#page=1",
+    "solution_source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-11-final-20-21.pdf#page=3",
+    "in_full_paper": true,
+    "requires_scalar_answer": false,
+    "kind": "proof",
+    "retained_answer": "",
+    "optional_editorial_conclusion": "Боковая сторона AB перпендикулярна основаниям.",
+    "check": "Если BC=b, AD=a, а горизонтальная координата A относительно B равна u, то доля высоты до точки E равна t=b/(a+b). Отражение лучей EC и ED даёт 2(1−t)u=0. Поскольку 0<t<1, смещение u равно нулю.",
+    "suggestion": "Показывать условие и действие «Показать доказательство». Скрывать пустую строку «Ответ». Вывод можно показать лишь внутри раскрытого решения, как редакционное пояснение."
+  },
+  {
+    "uid": "64f06185e3f4d73b6f2de0e5439e2c4b34d079204de320e70265ce5913a8c136",
+    "year": 2021,
+    "num": "6",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-tasks-math-11-final-20-21.pdf#page=1",
+    "solution_source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-11-final-20-21.pdf#page=5",
+    "in_full_paper": true,
+    "requires_scalar_answer": false,
+    "kind": "proof",
+    "retained_answer": "",
+    "optional_editorial_conclusion": "Среди чисел a, b, c равны хотя бы два.",
+    "check": "Перестановка переменных сохраняет нулевое равенство, хотя может изменить знак левой части. Для a<b<c оно приравнивает ln b к значению хорды над b. Логарифм строго вогнут, поэтому при трёх различных аргументах такое равенство невозможно.",
+    "suggestion": "Показывать условие и действие «Показать доказательство». Скрывать пустую строку «Ответ». Вывод можно показать лишь внутри раскрытого решения, как редакционное пояснение."
+  }
+]

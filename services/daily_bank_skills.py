@@ -20,19 +20,21 @@ def _load():
         return {}
 
 
-@lru_cache(maxsize=1)
-def _grade_ten_methods():
+@lru_cache(maxsize=2)
+def _grade_methods(grade):
     """Only links from an independently checked training statement to a real paper."""
     try:
-        return json.loads(SKILLS.with_name("G10_METHOD_LINKS.json").read_bytes())
+        if grade not in (10, 11):
+            return {}
+        return json.loads(SKILLS.with_name(f"G{grade}_METHOD_LINKS.json").read_bytes())
     except (OSError, ValueError):
-        logging.getLogger(__name__).exception("Reviewed grade ten methods unavailable")
+        logging.getLogger(__name__).exception("Reviewed grade %s methods unavailable", grade)
         return {}
 
 
-def grade_ten_method(slug, topic, text):
+def archive_method(slug, grade, topic, text):
     key = hashlib.sha256(statement_key(text).encode("utf-8")).hexdigest()
-    note = _grade_ten_methods().get(key)
+    note = _grade_methods(grade).get(key)
     if note and note["theme_id"] == topic and any(ref["slug"] == slug for ref in note["archive"]):
         return note
     return None
@@ -42,13 +44,13 @@ def applies_to(olympiad_slug, grade, topic, level):
     if level not in (1, 2, 3):
         return False
     from services.daily_bank_source import theme_id_for
-    if grade == 10 and olympiad_slug in ("kurchatov", "rosatom"):
+    if grade in (10, 11) and olympiad_slug in ("kurchatov", "rosatom"):
         theme = theme_id_for(grade, topic)
         if theme == "G10_T07":
             return True
         return any(note["theme_id"] == theme and note["level"] == level
                    and any(ref["slug"] == olympiad_slug for ref in note["archive"])
-                   for note in _grade_ten_methods().values())
+                   for note in _grade_methods(grade).values())
     return grade == 9 and olympiad_slug == "kurchatov" and theme_id_for(grade, topic) == PILOT
 
 
@@ -83,12 +85,12 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
     bound and construct a case of equality. Do not promise that every bank
     contains both skills.
     """
-    if grade == 10:
+    if grade in (10, 11):
         # Only rank the already filtered, fresh rows. A different paper, class
         # or level cannot become a priority through a substring match.
-        target = _grade_ten_first().get((olympiad_slug, level))
+        target = _grade_ten_first().get((olympiad_slug, level)) if grade == 10 else None
         priority = {
-            key for key, note in _grade_ten_methods().items()
+            key for key, note in _grade_methods(grade).items()
             if note["level"] == level and any(ref["slug"] == olympiad_slug for ref in note["archive"])
         }
 

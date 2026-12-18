@@ -35,7 +35,7 @@ def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper(
     from utils.math_text_fixer import wrap_bare_math
 
     links = read("data/daily_archive_links.json")
-    methods = read("data/G10_METHOD_LINKS.json")
+    methods = read("data/G10_METHOD_LINKS.json") | read("data/G11_METHOD_LINKS.json")
     expected = set(methods) | set().union(*(group.keys() for group in links.values()))
     by_key = {}
     for raw in (ROOT / "FORMYLA_BANK.jsonl").read_bytes().splitlines():
@@ -68,7 +68,7 @@ def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper(
 
 
 def test_reviewable_sources_are_direct_and_proofs_complete():
-    for slug, grade in (("kurchatov", 9), ("kurchatov", 10), ("rosatom", 10)):
+    for slug, grade in (("kurchatov", 9), ("kurchatov", 10), ("kurchatov", 11), ("rosatom", 10)):
         approved = daily._reviewed_by_uid(slug, grade)
         for option in daily.practice_variants(slug, grade):
             for task in option["variant"]["tasks"]:

@@ -633,5 +633,59 @@
       "answer_sha256": "2fca346db656187102ce806ac732e06a62df0dbb2829e511a770556d398e1a6e",
       "canonical": "54"
     }
+  },
+  "G11_T07": {
+    "3fdd11a3eec7e19c146ddd3f12aac351ca713eb3105b9375edea00a912263465": {
+      "answer_sha256": "ede6eacfa02db85a4d9a2283d1d4d5aa6d3ac74a5741ece84fbb461fcc31a199",
+      "canonical": "4"
+    },
+    "a2898eac96217da040d3b17469f45854b8c194fe7993d22e767858a28b253184": {
+      "answer_sha256": "d3ebf3523b0938d367d93dc66a3f5adf65a9e73aa903c7031e9740cf65e903d9",
+      "canonical": "6"
+    },
+    "4e6ff9cac206629f533529aa09426c9e4dc47f6aea3be37e7db37cc8598f10cd": {
+      "answer_sha256": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+      "canonical": "25"
+    },
+    "75119705cfff93a069ca397bb6ed310763255fd8f0bd4762c308210e05efdbc6": {
+      "answer_sha256": "9e4c09b0a278b31ebcd0e36dbf98c8ee6cb45af4989b32adfe3e092bed3a4623",
+      "canonical": "12"
+    }
+  },
+  "G11_T05": {
+    "de7623d6b797a0f74917e024b6fb91c6d6de93c2095667bc563fb40b2483b7b9": {
+      "answer_sha256": "4744619e242f97cd64e0c3fa5235121acb49f6a19f3dfcd735549eb1213916c8",
+      "canonical": "3"
+    }
+  },
+  "G11_T17": {
+    "9908d0e9e940fee29e3784f988b6a9d189cd55353438bf152303a09f2b26e3d1": {
+      "answer_sha256": "6affdae3b3c1aa6aa7689e9b6a7b3225a636aa1ac0025f490cca1285ceaf1487",
+      "canonical": "124"
+    }
+  },
+  "G11_T15": {
+    "9d0c37dd3c13d6fb5270842c17e3ebe56293ac970fa5a0d006158c5e99c49a99": {
+      "answer_sha256": "f4b3f923b183846aeaae8976cec3271a283b401457616aca7deaa27ae0c41bfd",
+      "canonical": "33"
+    }
+  },
+  "G11_T13": {
+    "006b51a5881475ba6666a81ff1bd739dc1e770cac70b10b8e2fae332bf33d708": {
+      "answer_sha256": "6f4b6612125fb3a0daecd2799dfd6c9c299424fd920f9b308110a2c1fbd8f443",
+      "canonical": "21"
+    }
+  },
+  "G11_T12": {
+    "deb8f07beb2464d4c8a09ce201b7298acf46279aa8e7eeada90332b93af3f916": {
+      "answer_sha256": "e011756c80740dc15dd7377f0480156cc8ee27b985b5e6b0c343d4a23977ceb6",
+      "canonical": "32"
+    }
+  },
+  "G11_T02": {
+    "43120d573733cd57b6494560bb07a4b73f8c35055c2ff1dde4ba2064755bc1ef": {
+      "answer_sha256": "29070d6989570ad68ac3f823c9cf1e387c71da14a83d15ce264ea399a94479bc",
+      "canonical": "30"
+    }
   }
 }

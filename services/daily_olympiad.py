@@ -829,14 +829,14 @@ def _method_links():
 def _related_exercise(slug, grade, theme, text):
     import hashlib
     from services.daily_bank_keys import statement_key
-    from services.daily_bank_skills import grade_ten_method
+    from services.daily_bank_skills import archive_method
 
     key = hashlib.sha256(statement_key(text).encode()).hexdigest()
     rule = _method_links().get(slug, {}).get(key)
     if rule and rule["theme_id"] == theme:
         options = rule["options"]
     else:
-        note = grade_ten_method(slug, theme, text) if grade == 10 else None
+        note = archive_method(slug, grade, theme, text)
         if not note:
             return None
         options = [{"uid": ref["uid"], "skill": note["skill"]}

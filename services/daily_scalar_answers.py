@@ -45,7 +45,8 @@ def _reviewed():
             return {}
         # The same exact condition in two classes must have one interpretation.
         verified = {}
-        for theme in ("G9_T05", "G9_T07", "G9_T16", "G9_T17", "G9_T18", "G10_T07", "G10_T09", "G10_T16", "G10_T17"):
+        for theme in ("G9_T05", "G9_T07", "G9_T16", "G9_T17", "G9_T18", "G10_T07", "G10_T09", "G10_T16", "G10_T17",
+                      "G11_T02", "G11_T05", "G11_T07", "G11_T12", "G11_T13", "G11_T15", "G11_T17"):
             table = data.get(theme)
             if isinstance(table, dict):
                 for key, entry in table.items():
