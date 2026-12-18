@@ -52,3 +52,24 @@ def test_no_priority_for_other_topics_or_levels():
             return bank.get_tasks(9, theme_title(topic), level, count=5, user_id=14,
                                   day_seed=1, use_plan_grade=True, olympiad_slug=slug)
         assert pick(None) == pick('kurchatov')
+
+
+@pytest.mark.parametrize("slug", ["kurchatov", "rosatom"])
+def test_tenth_grade_first_choice_preserves_level_and_history(slug):
+    from pathlib import Path
+    import json
+
+    path = Path(__file__).resolve().parents[1] / "data/G10_T07_FIRST.json"
+    initial = json.loads(path.read_bytes())[slug]
+    for step in initial["steps"]:
+        level = step["level"]
+        for student in (1, 23, 100):
+            def get(previous=None):
+                return bank.get_tasks(10, "G10_T07", level, count=5, user_id=student,
+                                      use_plan_grade=True, day_seed=1, olympiad_slug=slug,
+                                      exclude_texts=previous)
+            group = get()
+            assert len(group) == 5 and group[0]["task_text"] == step["text"]
+            assert all(t["grade"] == 10 and t["level"] == level for t in group)
+            history = {t["task_text"] for t in group}
+            assert not history.intersection(t["task_text"] for t in get(history))

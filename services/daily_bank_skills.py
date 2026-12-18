@@ -1,4 +1,4 @@
-"""Reviewed exercise types for the grade-nine Kurchatov inequalities pilot."""
+"""Reviewed methods and first exercises for the olympiad inequalities pilots."""
 import hashlib
 import json
 import logging
@@ -21,32 +21,52 @@ def _load():
 
 
 def applies_to(olympiad_slug, grade, topic, level):
-    if olympiad_slug != 'kurchatov' or grade != 9 or level not in (1, 2, 3):
+    if level not in (1, 2, 3):
         return False
     from services.daily_bank_source import theme_id_for
-    return theme_id_for(grade, topic) == PILOT
+    if grade == 10 and olympiad_slug in ("kurchatov", "rosatom"):
+        return theme_id_for(grade, topic) == "G10_T07"
+    return grade == 9 and olympiad_slug == "kurchatov" and theme_id_for(grade, topic) == PILOT
+
+
+@lru_cache(maxsize=1)
+def _grade_ten_first():
+    try:
+        by_slug = json.loads(SKILLS.with_name("G10_T07_FIRST.json").read_bytes())
+        return {(slug, step["level"]): statement_key(step["text"])
+                for slug, group in by_slug.items() for step in group["steps"]}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        logging.getLogger(__name__).exception("Reviewed grade ten exercises unavailable")
+        return {}
+
+
+def _statement(task):
+    return statement_key((task.get("task_text") or task.get("statement"))
+                         if isinstance(task, dict) else task.statement)
 
 
 def _entry(row):
-    # JSONL tasks use task_text. SQL candidates have not been serialized yet.
-    if isinstance(row, dict):
-        text = statement_key(row.get("task_text") or row.get("statement"))
-        level = row.get("level")
-    else:
-        text = statement_key(row.statement)
-        level = row.level
+    text = _statement(row)
+    level = row.get("level") if isinstance(row, dict) else row.level
     key = hashlib.sha256(text.encode("utf-8")).hexdigest()
     info = _load().get(key)
     return info if info and info["level"] == level else {}
 
 
-def order_practice(fresh, assigned):
+def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
     """Only rank fresh candidates at the requested level. Keep all reserves.
 
     Prepare for the two-circle problem in the 2024 final: estimate an upper
     bound and construct a case of equality. Do not promise that every bank
     contains both skills.
     """
+    if grade == 10:
+        # Keep the shuffled order and level. Never reintroduce a seen statement.
+        target = _grade_ten_first().get((olympiad_slug, level))
+        if not target or any(_statement(task) == target for task in assigned):
+            return fresh
+        return sorted(fresh, key=lambda task: _statement(task) != target)
+
     used = set()
     covered = set()
     for task in assigned:

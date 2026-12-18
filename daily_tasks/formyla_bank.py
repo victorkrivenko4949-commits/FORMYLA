@@ -277,7 +277,9 @@ def get_tasks(grade: int, topic: str, level: int,
 
     from services.daily_bank_skills import applies_to, order_practice
     if applies_to(olympiad_slug, grade, topic, level):
-        fresh[level] = order_practice(fresh[level], from_table)
+        fresh[level] = order_practice(
+            fresh[level], from_table, olympiad_slug=olympiad_slug, grade=grade, level=level,
+        )
 
     picked: List[Tuple[int, Dict[str, Any]]] = []
 

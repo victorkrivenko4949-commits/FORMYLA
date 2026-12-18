@@ -95,7 +95,7 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
                                 issued, prior_texts.union(exclude_texts or ()))
     from services.daily_bank_skills import applies_to, order_practice
     if applies_to(olympiad_slug, grade, theme_id, level):
-        chosen = order_practice(chosen, ())
+        chosen = order_practice(chosen, (), olympiad_slug=olympiad_slug, grade=grade, level=level)
     chosen = chosen[:count]
     if not chosen:
         return []

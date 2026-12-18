@@ -47,3 +47,28 @@ def test_full_table_preserves_pilot_skills_and_history(app, monkeypatch):
         fresh = choose('kurchatov', seen)
         assert len(fresh) == 5 and not seen.intersection(t['task_text'] for t in fresh)
     assert not BankIssue.query.count()
+
+
+def test_tenth_grade_olympiads_use_different_first_exercises(app, monkeypatch):
+    from models import BankIssue, DailyTaskBank, User, db
+    from daily_tasks import formyla_bank as bank
+
+    monkeypatch.setenv("DAILY_BANK_PRIORITY", "1")
+    monkeypatch.setattr(bank, "_fallback_disabled", lambda: True)
+    user = User(email="g10-table@example.invalid", nickname="g10-table", role="student")
+    db.session.add(user)
+    catalog = json.loads((Path(__file__).resolve().parents[1] / "data/G10_T07_FIRST.json").read_bytes())
+    for i, group in enumerate(catalog.values(), 1):
+        for step in group["steps"]:
+            db.session.add(DailyTaskBank(subtopic="G10_T07", section="algebra", level=step["level"],
+                           statement=step["text"], answer=step["expected"], solution="test",
+                           position=i, source_model="test"))
+    db.session.commit()
+    for slug, group in catalog.items():
+        for step in group["steps"]:
+            def choose(exclude=None):
+                return bank.get_tasks(10, "G10_T07", step["level"], count=1, user_id=user.id,
+                                      use_plan_grade=True, exclude_texts=exclude, olympiad_slug=slug)
+            assert choose()[0]["task_text"] == step["text"]
+            assert choose({step["text"]})[0]["task_text"] != step["text"]
+    assert not BankIssue.query.count()

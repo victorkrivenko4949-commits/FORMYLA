@@ -429,5 +429,31 @@
       "answer_sha256": "5f9c4ab08cac7457e9111a30e4664920607ea2c115a1433d7be98e97e64244ca",
       "canonical": "26"
     }
+  },
+  "G10_T07": {
+    "14c148e33b7d2adaa1626d7b5c8090edc147d03bbbe3e46b0d34a071ad15ecf9": {
+      "answer_sha256": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+      "canonical": "8"
+    },
+    "4a39ddf9ab0d91e587cb5893be455f541c0aa8883dc922ee8e83d3f2af392362": {
+      "answer_sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+      "canonical": "9"
+    },
+    "71fd5b0af3b85c8040128dfb23bded67e35121529b1f69d3f6a05a5fe9c88b40": {
+      "answer_sha256": "4ec9599fc203d176a301536c2e091a19bc852759b255bd6818810a42c5fed14a",
+      "canonical": "18"
+    },
+    "77ee7f3bb9f1db679fc92a6d38694f6dc8b9e4aededde626cbbf96c3083baf79": {
+      "answer_sha256": "670671cd97404156226e507973f2ab8330d3022ca96e0c93bdbdb320c41adcaf",
+      "canonical": "27"
+    },
+    "77eee0afc694c8fb66ada7684333f7360e28631842dd0a67081a7bf6ca1fe463": {
+      "answer_sha256": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+      "canonical": "25"
+    },
+    "ee9db203162eb91342d1092cf573664b364b9e315c6c449034c9893cb2344855": {
+      "answer_sha256": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+      "canonical": "16"
+    }
   }
 }

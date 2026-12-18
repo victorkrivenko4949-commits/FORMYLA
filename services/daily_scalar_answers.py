@@ -40,10 +40,22 @@ _FOURTH = re.compile(
 @lru_cache(maxsize=1)
 def _reviewed():
     try:
-        table = json.loads(_PROFILE.read_bytes())["G9_T07"]
-    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        data = json.loads(_PROFILE.read_bytes())
+        if not isinstance(data, dict):
+            return {}
+        # The same exact condition in two classes must have one interpretation.
+        verified = {}
+        for theme in ("G9_T07", "G10_T07"):
+            table = data.get(theme)
+            if isinstance(table, dict):
+                for key, entry in table.items():
+                    if key in verified and verified[key] != entry:
+                        verified[key] = None
+                    else:
+                        verified[key] = entry
+        return {key: v for key, v in verified.items() if isinstance(v, dict)}
+    except (OSError, ValueError, TypeError, RecursionError):
         return {}
-    return table if isinstance(table, dict) else {}
 
 
 def _sha(text):
