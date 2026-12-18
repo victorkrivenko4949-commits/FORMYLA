@@ -1804,6 +1804,7 @@
     if (!items.length) return;
     items.forEach(function(it, idx) {
       var card = document.createElement('div');
+      card.dataset.dailyAction = 'card';
       card.className = 'dt-card' + (it.is_answered ? (it.is_correct ? ' dt-done' : ' dt-flagged') : '');
       if (it.is_calibration) card.className += ' dt-calibration';
       card.setAttribute('data-item-id', it.id);
@@ -1855,13 +1856,14 @@
       card.addEventListener('keydown', function(e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          openTask(it);
+          card.click();
         }
       });
       card.addEventListener('click', function() { openTask(it); });
       grid.appendChild(card);
       if (typeof renderMath === 'function') renderMath(card);
     });
+    document.dispatchEvent(new Event('daily:grid-ready'));
   }
 
   // ── Answer modal ────────────────────────────────────────

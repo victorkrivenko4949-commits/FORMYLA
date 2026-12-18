@@ -28,7 +28,7 @@ import uuid
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify, make_response, request, session
 from flask_login import current_user, user_logged_in
 from sqlalchemy import text
 
@@ -45,10 +45,10 @@ ONCE_EVENTS = ('signup', 'intake_done', 'first_task_solved')
 # события, которые можно присылать с клиента через /api/ev
 DAILY_CONTROL_EVENTS = tuple(
     f'daily_{action}_v1_{stage}'
-    for action in ('next', 'review', 'week', 'archive')
+    for action in ('next', 'review', 'week', 'archive', 'card')
     for stage in ('shown', 'open')
 )
-CLIENT_EVENTS = DAILY_CONTROL_EVENTS + ('intake_done', 'first_task_solved', 'limit_hit', 'paywall_view',
+CLIENT_EVENTS = DAILY_CONTROL_EVENTS + ('limit_hit', 'paywall_view',
                  'subscribe_view', 'founder_offer_click', 'mock_start', 'mock_complete',
                  'daily_tasks_start_shown', 'daily_tasks_start_yes', 'daily_tasks_start_later')
 SOURCES = ('tg', 'teacher', 'parent', 'referral', 'organic', 'social', 'direct_visit', 'internal')
@@ -348,7 +348,7 @@ def _wrap_daily_submit(app):
                 resp = o(*a, **kw)
                 try:
                     data = _json_of(resp)
-                    if data and data.get('is_correct') is True:
+                    if data and data.get('is_correct') is True and 200 <= make_response(resp).status_code < 300:
                         track('first_task_solved', {'ai': 'submit_ai' in (request.path or '')})
                 except Exception as e:
                     logger.debug('funnel daily wrapper: %r', e)
@@ -364,12 +364,18 @@ def _wrap_daily_submit(app):
 def api_event():
     if _user_id_or_none() is None:
         return jsonify(ok=False), 401
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error='event_not_allowed'), 400
     ev = str(data.get('event') or '')[:40]
     if ev not in CLIENT_EVENTS:
         return jsonify(ok=False, error='event_not_allowed'), 400
     props = data.get('props') if isinstance(data.get('props'), dict) else {}
-    return jsonify(ok=track(ev, {} if ev in DAILY_CONTROL_EVENTS else props))
+    if ev in DAILY_CONTROL_EVENTS or ev.startswith('daily_tasks_start_'):
+        # No answer text, identifiers or other client fields in analytics.
+        click = ev.endswith('_open') or ev in ('daily_tasks_start_yes', 'daily_tasks_start_later')
+        props = {'after_view': True} if click and props.get('after_view') is True else {}
+    return jsonify(ok=track(ev, props))
 
 
 # ──────────────────────────── install ────────────────────────────

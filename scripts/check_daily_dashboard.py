@@ -151,7 +151,10 @@ def exercise(page, width, source):
     close.click()
     expect(archive).to_be_hidden()
     expect(nxt).to_have_text("Продолжить с задачи №2")
-    el(".dt-card").first.click()
+    if width == 1280:
+        el(".dt-card").first.press("Enter")
+    else:
+        el(".dt-card").first.click()
     expect(solution).to_be_disabled()
     close.click()
     nxt.click()
@@ -203,9 +206,9 @@ def exercise(page, width, source):
         for i, store, value in [(3, source, "4"), (3, other, "9"), (3, other, "9"), (5, source, "5")]
     ], requests
     events = page.evaluate('window.dailyEvents')
-    for action in ['next', 'archive', 'review']:
+    for action in ['next', 'archive', 'review', 'card']:
         shown = ['daily_' + action + '_v1_shown']
-        opened = ['daily_' + action + '_v1_open']
+        opened = ['daily_' + action + '_v1_open', {'after_view': True}]
         assert events.count(shown) == events.count(opened) == 1, events
         assert events.index(shown) < events.index(opened)
     html = dashboard(source, complete=True)
@@ -237,6 +240,102 @@ def exercise(page, width, source):
     print(width, source, "OK")
 
 
+def check_intake(browser, width):
+    loader = ChoiceLoader([
+        DictLoader({"base.html": BASE.split("<script defer")[0]}),
+        FileSystemLoader(str(ROOT / "templates")),
+    ])
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.add_init_script("""
+        window.ev = [];
+        window.track = (...args) => ev.push(args);
+        window.tabState = "hidden";
+        Object.defineProperty(document, 'visibilityState', {get: () => window.tabState});
+        window.IntersectionObserver = class {
+          constructor(fn) { window.reveal = () => fn([{isIntersecting:true, intersectionRatio:1}]); }
+          observe() {}
+          disconnect() {}
+        };
+        document.addEventListener("click", e => {
+          if (e.target.closest("a")) e.preventDefault();
+        }, true);
+        document.addEventListener("submit", e => {
+          e.preventDefault();
+          window.formData = Object.fromEntries(new FormData(e.target));
+        }, true);
+    """)
+    env = Environment(autoescape=True, loader=loader)
+    html = env.get_template("intake.html").render(config={})
+    picker = dict(grade=9, selected=None, csrf_token="token", choices=[
+        dict(name="Курчатов", slug="kurchatov"), dict(name="Росатом", slug="rosatom")
+    ])
+
+    def handle(route):
+        path = urlsplit(route.request.url).path
+        if path == "/intake/":
+            return route.fulfill(content_type="text/html; charset=utf-8", body=html)
+        if path == "/intake/start":
+            return route.fulfill(json=dict(done=True, result=dict(
+                anchors_count=5, anchors_correct=4, daily_focus_picker=picker)))
+        return route.abort()
+
+    page.route("**/*", handle)
+    page.goto("http://127.0.0.1/intake/")
+    later = page.locator("#intake-later")
+    expect(later).to_be_visible(timeout=30000)
+    later.scroll_into_view_if_needed()
+    page.evaluate("window.reveal()")
+    assert page.evaluate("ev") == []
+    page.evaluate("window.tabState = 'visible'")
+    later.click()
+    assert page.evaluate("ev") == [
+        ["daily_tasks_start_shown"], ["daily_tasks_start_later", {"after_view": True}]
+    ]
+    page.reload()
+    start = page.locator("#intake-daily-start")
+    expect(start).to_be_visible(timeout=30000)
+    page.locator("#intake-focus-select").select_option("kurchatov")
+    start.scroll_into_view_if_needed()
+    page.evaluate("""() => {
+        window.tabState = "visible";
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.reveal();
+    }""")
+    assert page.evaluate("ev") == [["daily_tasks_start_shown"]]
+    start.click()
+    assert page.evaluate("window.formData") == {"slug": "kurchatov", "csrf_token": "token"}
+    assert page.evaluate("ev") == [
+        ["daily_tasks_start_shown"], ["daily_tasks_start_yes", {"after_view": True}]
+    ]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors, errors
+    page.close()
+    print(width, "intake OK")
+
+
+def check_beacon(browser):
+    for accepted in (False, True):
+        page = browser.new_page()
+        page.route("**/*", lambda route: route.abort())
+        page.evaluate("""accepted => {
+            window.now = 100000;
+            Date.now = () => window.now;
+            window.beats = [];
+            navigator.sendBeacon = () => accepted;
+            window.fetch = (url, opts) => {
+              if (url === '/api/track/beat') beats.push([opts.keepalive, JSON.parse(opts.body).seconds]);
+              return Promise.resolve({ok:false});
+            };
+        }""", accepted)
+        page.add_script_tag(path=str(ROOT / "static/js/site_time.js"))
+        page.evaluate("""() => { window.now += 13000; window.dispatchEvent(new Event('pagehide')); }""")
+        assert page.evaluate("beats") == ([] if accepted else [[True, 13]])
+        page.close()
+    print("beacon OK")
+
+
 def main():
     with sync_playwright() as pw:
         exe = next(p for p in (pw.chromium.executable_path,
@@ -244,7 +343,9 @@ def main():
                    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe") if Path(p).exists())
         browser = pw.chromium.launch(headless=True, executable_path=exe)
         try:
+            check_beacon(browser)
             for width, source in [(360, "set"), (1280, "bank")]:
+                check_intake(browser, width)
                 page = browser.new_page(viewport={"width": width, "height": 800})
                 exercise(page, width, source)
                 page.close()

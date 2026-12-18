@@ -522,7 +522,10 @@
 
   function trackDailyStart(eventName) {
     try {
-      if (typeof window.track === 'function') window.track(eventName);
+      if (typeof window.track === 'function') {
+        if (eventName === 'daily_tasks_start_shown') window.track(eventName);
+        else window.track(eventName, {after_view: true});
+      }
     } catch (e) {}
     try {
       if (typeof ym === 'function') {
@@ -564,29 +567,39 @@
   function bindDailyStart(card) {
     const start = card.querySelector('#intake-daily-start');
     let shown = false;
-    function recordView() {
-      if (shown) return;
+    let observer;
+    function recordView(activated) {
+      if (shown || document.visibilityState !== 'visible') return;
+      if (!activated) {
+        const box = start.getBoundingClientRect();
+        const width = Math.min(innerWidth, box.right) - Math.max(0, box.left);
+        const height = Math.min(innerHeight, box.bottom) - Math.max(0, box.top);
+        if (height <= 0 || width <= 0 || height * width < 0.5 * box.width * box.height) return;
+      }
       shown = true;
+      if (observer) observer.disconnect();
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
       trackDailyStart('daily_tasks_start_shown');
     }
+    function check() { recordView(false); }
     if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
-          recordView();
-          observer.disconnect();
-        }
-      }, { threshold: 0.5 });
+      observer = new IntersectionObserver(check, { threshold: 0.5 });
       observer.observe(start);
     } else {
-      recordView();
+      window.addEventListener('scroll', check, {passive: true});
+      window.addEventListener('resize', check);
+      requestAnimationFrame(check);
     }
-    start.addEventListener('click', () => {
-      recordView();
-      trackDailyStart('daily_tasks_start_yes');
-    });
-    card.querySelector('#intake-later').addEventListener('click', () => {
-      trackDailyStart('daily_tasks_start_later');
-    });
+    document.addEventListener('visibilitychange', check);
+    function choose(eventName) {
+      if (document.visibilityState !== 'visible') return;
+      recordView(true);
+      trackDailyStart(eventName);
+    }
+    start.addEventListener('click', () => choose('daily_tasks_start_yes'));
+    card.querySelector('#intake-later').addEventListener('click', () => choose('daily_tasks_start_later'));
   }
 
   function renderFinish(result) {

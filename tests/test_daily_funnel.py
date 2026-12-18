@@ -195,3 +195,45 @@ def test_dashboard_controls_deduplicate_and_respect_action_order(snapshot):
     assert controls['archive'] is None
     assert controls['week']['opened_among_shown'] == {'n': 0, 'eligible': 1, 'pct': 0.0}
     assert stats(snapshot, exclude_ids=[2])['activation_24h']['daily_controls_v1']['week'] is None
+
+
+def test_marked_click_carries_its_impression_even_when_delivered_first(snapshot):
+    from scripts.daily_funnel import _after_view
+    assert _after_view({'after_view': True})
+    assert not any(_after_view(value) for value in (None, '', 'not json', 'true', [], {'after_view': 1}))
+    db = sqlite3.connect(snapshot)
+    db.executescript("""
+        ALTER TABLE funnel_events ADD COLUMN props TEXT;
+        DELETE FROM funnel_events;
+        INSERT INTO funnel_events (user_id,event,created_at,props) VALUES
+        (2,'daily_card_v1_open','2026-11-30 22:00:00','{"after_view":true}'),
+        (2,'daily_card_v1_shown','2026-11-30 22:00:01',NULL),
+        (2,'daily_tasks_start_later','2026-11-30 22:00:02','{"after_view":true}'),
+        (2,'daily_tasks_start_shown','2026-11-30 22:00:03',NULL),
+        (3,'daily_tasks_start_yes','2026-12-01 22:00:03','{"after_view":true}'),
+        (3,'daily_tasks_start_yes','2026-12-01 22:00:05','{"after_view":true}'),
+        (4,'daily_card_v1_open','2026-12-08 01:00:00','{"after_view":"true"}'),
+        (4,'daily_tasks_start_yes','2026-12-08 01:00:00','{}'),
+        (4,'daily_tasks_start_shown','2026-12-08 01:00:01',NULL);
+    """)
+    db.close()
+    result = stats(snapshot)['activation_24h']
+    assert result['cta_shown']['n'] == 3
+    for name in ('cta_yes_among_shown', 'cta_later_among_shown'):
+        assert result[name] == {'n': 1, 'eligible': 3, 'pct': 33.33}
+    assert result['daily_controls_v1']['card']['opened_among_shown'] == {
+        'n': 1, 'eligible': 1, 'pct': 100.0
+    }
+
+
+def test_unrelated_events_do_not_imply_observed_zero(snapshot):
+    db = sqlite3.connect(snapshot)
+    db.executescript("""
+        DELETE FROM funnel_events;
+        INSERT INTO funnel_events (user_id,event,created_at)
+        VALUES (2,'visit','2026-11-30 22:00:00');
+    """)
+    db.close()
+    a = stats(snapshot)['activation_24h']
+    assert a['intake_done'] is None and a['cta_shown'] is None
+    assert a['cta_yes_among_shown'] is None and a['daily_controls_v1'] is None

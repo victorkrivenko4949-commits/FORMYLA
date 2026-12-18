@@ -12,6 +12,9 @@ python scripts/daily_funnel.py --postgres --start 2026-12-01 --end 2026-12-15
 Открытие — успешная загрузка HTML /daily_tasks, включая экраны без задач.
 Готовый набор может появиться в фоне. Выдача не доказывает посещения.
 CTR считается по ученикам с показом кнопки, затем кликом в первые 24 ч.
+Новые клиенты отмечают совершённое после показа действие в самом клике.
+Для старых клиентов учитывается только подтверждённый порядок на сервере.
+answered_after_open учитывает любой последующий ответ ученика в этом окне.
 D1/D7 — среди активных в день создания доля тех, у кого снова было активное
 время на сайте ровно на 1-й/7-й календарный день. Учитываем только полные дни.
 Отдельный ряд answer_returns_among_d0_answerers_msk учитывает только
@@ -64,6 +67,16 @@ def _utc(value):
 
 def _rate(n, eligible):
     return {'n': n, 'eligible': eligible, 'pct': round(100 * n / eligible, 2) if eligible else None}
+
+
+def _after_view(props):
+    """JSONB may already be decoded. Old events have no view marker."""
+    if isinstance(props, str):
+        try:
+            props = json.loads(props)
+        except ValueError:
+            return False
+    return isinstance(props, dict) and props.get("after_view") is True
 
 
 def report(conn, start, end, *, as_of=None, exclude_ids=()):
@@ -157,14 +170,19 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
 
     if 'funnel_events' in tables and conn.execute(text('SELECT 1 FROM funnel_events LIMIT 1')).first():
         done, shown, yes, later = set(), set(), set(), set()
-        controls = {key: (set(), {}) for key in ('next', 'review', 'week', 'archive')}
-        for uid, event, ts in rows("""
-            SELECT s.id, f.event, f.created_at FROM students s JOIN funnel_events f ON f.user_id = s.id
+        controls = {key: (set(), {}) for key in ('next', 'review', 'week', 'archive', 'card')}
+        # Legacy offline snapshots can omit the props column.
+        columns = {col["name"] for col in inspect(conn).get_columns("funnel_events")}
+        payload = "f.props" if "props" in columns else "NULL"
+        for uid, event, ts, props in rows(f"""
+            SELECT s.id, f.event, f.created_at, {payload}
+            FROM students s JOIN funnel_events f ON f.user_id = s.id
             WHERE f.event IN ('intake_done', 'daily_tasks_start_shown',
                               'daily_tasks_start_yes', 'daily_tasks_start_later',
                               'daily_next_v1_shown', 'daily_next_v1_open',
                               'daily_review_v1_shown', 'daily_review_v1_open',
                               'daily_archive_v1_shown', 'daily_archive_v1_open',
+                              'daily_card_v1_shown', 'daily_card_v1_open',
                               'daily_week_v1_shown', 'daily_week_v1_open')
               AND f.created_at < :stop ORDER BY f.created_at, f.id
         """):
@@ -173,20 +191,27 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
             if '_v1_' in event:
                 name, stage = event.removeprefix('daily_').split('_v1_')
                 impressions, opens = controls[name]
-                if stage == 'shown':
+                if stage == 'shown' or _after_view(props):
                     impressions.add(uid)
-                elif uid in impressions:
+                if stage == 'open' and uid in impressions:
                     opens.setdefault(uid, _utc(ts))
                 continue
             if event == 'intake_done':
                 done.add(uid)
             elif event == 'daily_tasks_start_shown':
                 shown.add(uid)
-            elif uid in shown:
-                (yes if event == 'daily_tasks_start_yes' else later).add(uid)
-        metrics.update(intake_done=among_mature(done), cta_shown=among_mature(shown),
-                       cta_yes_among_shown=_rate(len(yes), len(shown)),
-                       cta_later_among_shown=_rate(len(later), len(shown)))
+            else:
+                if _after_view(props):
+                    shown.add(uid)
+                if uid in shown:
+                    (yes if event == 'daily_tasks_start_yes' else later).add(uid)
+        # The presence of unrelated funnel events does not imply CTA tracking.
+        if done:
+            metrics['intake_done'] = among_mature(done)
+        if shown:
+            metrics.update(cta_shown=among_mature(shown),
+                           cta_yes_among_shown=_rate(len(yes), len(shown)),
+                           cta_later_among_shown=_rate(len(later), len(shown)))
 
         if any(impressions for impressions, _ in controls.values()):
             observed = {}
