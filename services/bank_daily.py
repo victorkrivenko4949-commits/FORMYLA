@@ -138,16 +138,6 @@ def user_level(user_id: int, subtopic: str) -> int:
     return max(1, min(4, int(round(mu))))
 
 
-def _issued_task_ids(user_id: int) -> set:
-    """Все task_id из daily_task_bank, уже выданные этому ученику."""
-    rows = (
-        db.session.query(BankIssue.task_id)
-        .filter(BankIssue.user_id == user_id)
-        .all()
-    )
-    return {int(r[0]) for r in rows if r[0] is not None}
-
-
 def _bank_has_rows() -> bool:
     return db.session.query(func.count(DailyTaskBank.id)).scalar() > 0
 
@@ -157,11 +147,12 @@ def pick_tasks(user_id: int, subtopic: str, level: int, count: int):
 
     Порядок детерминированно перемешан по ученику: сортировка по
     md5(str(user_id) + ':' + str(task_id)), взять первые count.
-    Уже выданные (bank_issues) исключаются.
+    Уже выданные через банк или DailyTaskSet исключаются.
     Возвращает (список DailyTaskBank, bank_exhausted: bool).
     """
     level = max(1, min(4, int(level)))
-    issued = _issued_task_ids(user_id)
+    from services.daily_bank_link import issued_bank_tasks
+    issued, prior_texts = issued_bank_tasks(user_id)
 
     candidates = (
         DailyTaskBank.query
@@ -169,16 +160,15 @@ def pick_tasks(user_id: int, subtopic: str, level: int, count: int):
         .all()
     )
 
-    fresh = [t for t in candidates if t.id not in issued]
+    from services.daily_bank_keys import unique_fresh_tasks
+    candidates.sort(key=lambda task: hashlib.md5(
+        f"{user_id}:{task.id}".encode("utf-8")).hexdigest())
+    fresh = unique_fresh_tasks(candidates, issued, prior_texts)
 
     if candidates and not fresh:
         # Задачи есть, но ученик видел все -> нужен более глубокий запас.
         return [], True
 
-    def _sort_key(task: DailyTaskBank) -> str:
-        return hashlib.md5(f"{user_id}:{task.id}".encode("utf-8")).hexdigest()
-
-    fresh.sort(key=_sort_key)
     return fresh[:count], False
 
 
@@ -221,6 +211,42 @@ def _existing_issues_for_date(user_id: int, target_date: date) -> Dict[int, List
     # Восстанавливаем порядок по subtopic: группируем task_id по subtopic,
     # но для идемпотентности важен детерминированный порядок подтем недели.
     return issues
+
+
+def _issued_dashboard_tasks(user_id: int, target_date: date):
+    return (DailyTaskBank.query.join(BankIssue, BankIssue.task_id == DailyTaskBank.id)
+            .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
+            .order_by(BankIssue.id).all())
+
+
+def dashboard_practice(user_id: int, target_date: date, context: dict,
+                       max_items: Optional[int] = None) -> Dict[str, Any]:
+    """Выбрать один источник. У старых DailyTaskSet могли остаться BankIssue."""
+    from daily_tasks.models import DailyTaskSet
+    has_set = DailyTaskSet.query.filter_by(
+        user_id=user_id, target_date=target_date,
+    ).filter(DailyTaskSet.status.in_(('ready', 'partial'))).first()
+    if has_set:
+        return {'items': [], 'plan_missing': True}
+    if context.get('status') in ('applied', 'stale_set'):
+        # Старые задания возвращаем как есть, даже если недельный план
+        # уже сменился. В отсутствие набора маршрут вызовет pick_daily_set
+        # по теме цикла (точный класс, таблица с добором из JSONL).
+        prior = _issued_dashboard_tasks(user_id, target_date)
+        return {'items': prior, 'plan_missing': not prior}
+    result = build_daily_set(user_id, target_date, max_items=max_items)
+    if result.get("plan_missing") and not result.get("items"):
+        # План мог исчезнуть после выдачи. В build_daily_set проверка плана
+        # предшествует поиску старых задач. Повторно ничего не назначаем.
+        prior = _issued_dashboard_tasks(user_id, target_date)
+        if prior:
+            from services.probnik_daily import PROBNIK_BANK_PREFIX
+            count = BankIssue.query.filter_by(user_id=user_id, issued_date=target_date).count()
+            if len(prior) == count and not any(
+                (task.subtopic or "").startswith(PROBNIK_BANK_PREFIX) for task in prior
+            ):
+                return dict(result, items=prior, plan_missing=False, bank_empty=False)
+    return result
 
 
 def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = None) -> Dict[str, Any]:

@@ -172,13 +172,12 @@ def _utc_bounds(d_from: date, d_to: date):
     return start, end
 
 
-def _day_expr() -> str:
-    try:
-        if _db().engine.dialect.name == 'postgresql':
-            return "DATE(created_at + INTERVAL '3 hours')"
-    except Exception:
-        pass
-    return "DATE(created_at, '+3 hours')"
+def _day_expr(column='created_at') -> str:
+    # SQL timestamps are naive UTC. Avoid SQLite rounding xx:59:59.999999
+    # to the next day. Callers use only fixed column names.
+    if _db().engine.dialect.name == 'postgresql':
+        return f"DATE({column} + INTERVAL '3 hours')"
+    return f"DATE(substr({column}, 1, 19), '+3 hours')"
 
 
 def _q(sql: str, **params):
@@ -264,42 +263,98 @@ def app_users() -> int | None:
     return int(rows[0][0] or 0) if rows else None
 
 
+# Идентификаторы аккаунтов и браузеров могут совпадать по значению.
+# Для анонимного визита и показа лимита считаем браузер. Переходы только по user_id.
+_AUDIENCE = """COUNT(DISTINCT CASE
+    WHEN user_id IS NOT NULL THEN 'u:' || CAST(user_id AS TEXT)
+    WHEN event IN ('visit', 'limit_hit', 'limit_shown') THEN 'a:' || NULLIF(anon_id, '')
+    END)"""
+_PAYERS = """COUNT(DISTINCT COALESCE('u:' || CAST(user_id AS TEXT),
+                                      'p:' || NULLIF(payment_id, '')))"""
+
+
 def funnel_counts(d_from: date, d_to: date) -> dict:
-    """Уникальные пользователи/аноны по каждому шагу за период."""
+    """Отдельный охват каждого действия за весь период."""
     start, end = _utc_bounds(d_from, d_to)
-    rows = _q("""
+    rows = _q(f"""
         SELECT CASE WHEN event = 'limit_shown' THEN 'limit_hit' ELSE event END AS ev,
-               COUNT(DISTINCT COALESCE(CAST(user_id AS TEXT), anon_id, CAST(id AS TEXT))) AS n
+               {_AUDIENCE} AS n
         FROM funnel_events WHERE created_at >= :s AND created_at < :e
-        GROUP BY CASE WHEN event = 'limit_shown' THEN 'limit_hit' ELSE event END
+        GROUP BY 1
     """, s=start, e=end)
     counts = {str(r[0]): int(r[1] or 0) for r in rows}
     from services.payment_stats import payment_query
     counts['payment_success'] = int(payment_query(
-        "COUNT(DISTINCT COALESCE(CAST(user_id AS TEXT), payment_id))",
-        'paid_at >= :s AND paid_at < :e', s=start, e=end)[0][0])
+        _PAYERS, 'paid_at >= :s AND paid_at < :e', s=start, e=end)[0][0])
     return counts
 
 
 def funnel_by_day(d_from: date, d_to: date):
+    """Тот же охват в границах каждого московского дня."""
     start, end = _utc_bounds(d_from, d_to)
     rows = _q(f"""
-        SELECT {_day_expr()} AS day, CASE WHEN event = 'limit_shown' THEN 'limit_hit' ELSE event END AS ev, COUNT(*) AS n
+        SELECT {_day_expr()} AS day,
+               CASE WHEN event = 'limit_shown' THEN 'limit_hit' ELSE event END AS ev,
+               {_AUDIENCE} AS n
         FROM funnel_events WHERE created_at >= :s AND created_at < :e
-        GROUP BY 1, 2 ORDER BY 1 DESC
+          AND event <> 'payment_success'
+        GROUP BY 1, 2
     """, s=start, e=end)
     out = {}
     for day, ev, n in rows:
         out.setdefault(str(day), {})[str(ev)] = int(n or 0)
     from services.payment_stats import payment_query
-    from routes.admin_stats_sections import _day_expr as payment_day
-    for values in out.values():
-        values.pop('payment_success', None)
-    for day, n in payment_query(f"{payment_day('paid_at')}, COUNT(*)",
+    for day, n in payment_query(f"{_day_expr('paid_at')}, {_PAYERS}",
                                'paid_at >= :s AND paid_at < :e',
                                'GROUP BY 1', s=start, e=end):
         out.setdefault(str(day), {})['payment_success'] = int(n)
-    return out
+    return dict(sorted(out.items(), reverse=True))
+
+
+def _funnel_time(column):
+    # В SQLite один момент может храниться как hh:mm:ss и hh:mm:ss.000000.
+    if _db().engine.dialect.name == 'sqlite':
+        return f"substr({column}, 1, 19) || '.' || substr(substr({column}, 21) || '000000', 1, 6)"
+    return column
+
+
+def funnel_transitions(d_from: date, d_to: date):
+    """Один и тот же аккаунт проходит все предыдущие этапы по порядку."""
+    from services.payment_stats import ledger_sql
+    start, end = _utc_bounds(d_from, d_to)
+    # При равном времени событий используем порядок записи. У платежа
+    # свой источник без общего id, поэтому нужен строго более поздний момент.
+    rows = _q(f"""
+        WITH steps AS (
+            SELECT id, user_id, event, {_funnel_time('created_at')} AS ts
+            FROM funnel_events WHERE user_id IS NOT NULL
+              AND event IN ('signup', 'intake_done', 'first_task_solved')
+              AND created_at >= :s AND created_at < :e
+        ), payers AS (
+            SELECT user_id, MAX({_funnel_time('paid_at')}) AS last_paid
+            FROM ({ledger_sql()}) AS ledger
+            WHERE user_id IS NOT NULL AND paid_at >= :s AND paid_at < :e
+            GROUP BY user_id
+        )
+        SELECT COUNT(DISTINCT r.user_id), COUNT(DISTINCT i.user_id),
+               COUNT(DISTINCT t.user_id), COUNT(DISTINCT p.user_id)
+        FROM steps r
+        LEFT JOIN steps i ON i.user_id = r.user_id AND i.event = 'intake_done'
+          AND (i.ts > r.ts OR (i.ts = r.ts AND i.id > r.id))
+        LEFT JOIN steps t ON t.user_id = i.user_id AND t.event = 'first_task_solved'
+          AND (t.ts > i.ts OR (t.ts = i.ts AND t.id > i.id))
+        LEFT JOIN payers p ON p.user_id = t.user_id AND p.last_paid > t.ts
+        WHERE r.event = 'signup'
+    """, s=start, e=end)
+    if not rows:
+        return None
+    path = []
+    previous = None
+    for (event, title), reached in zip(FUNNEL_STEPS[1:], rows[0]):
+        path.append(dict(event=event, title=title, reached=reached,
+                         eligible=previous, pct=_pct(reached, previous)))
+        previous = reached
+    return path
 
 
 def revenue(d_from: date, d_to: date) -> float:
@@ -468,21 +523,35 @@ def view_overview(s):
 def view_funnel(s):
     d_from, d_to, _ = period_from_request()
     counts = funnel_counts(d_from, d_to)
-    steps = []
-    prev = None
-    for ev, title in FUNNEL_STEPS:
-        n = counts.get(ev, 0)
-        steps.append({'event': ev, 'title': title, 'n': n,
-                      'cr_prev': _pct(n, prev) if prev is not None else None,
-                      'cr_first': _pct(n, counts.get('visit', 0)) if ev != 'visit' else None})
-        prev = n
     days = funnel_by_day(d_from, d_to)
+    path = funnel_transitions(d_from, d_to)
+    audience = FUNNEL_STEPS + (('limit_hit', 'Столкнулись с лимитом'),)
+    keys = tuple(ev for ev, _ in audience)
     if request.args.get('csv') == '1':
-        rows = [(day,) + tuple(d.get(ev, 0) for ev, _ in FUNNEL_STEPS) for day, d in sorted(days.items())]
-        return csv_response(rows, ('day',) + tuple(ev for ev, _ in FUNNEL_STEPS), 'funnel.csv')
-    max_n = max([st['n'] for st in steps] + [1])
-    return _render(s, 'admin/stats_funnel.html', steps=steps, days=days, step_keys=[ev for ev, _ in FUNNEL_STEPS],
-                   max_n=max_n)
+        if request.args.get('summary') != '1':
+            # Keep the existing daily-only CSV contract and date order.
+            columns = tuple(ev for ev, _ in FUNNEL_STEPS)
+            daily = [(day,) + tuple(data.get(k, 0) for k in columns)
+                     for day, data in sorted(days.items())]
+            return csv_response(daily, ('day',) + columns, 'funnel.csv')
+        # Первые колонки сохраняют прежний порядок. Переходы могут занимать
+        # несколько дней, для них заполняем только итоговую строку.
+        header = ('day', *keys, 'scope', 'from_msk', 'to_msk', 'signup_reached')
+        for event, _ in FUNNEL_STEPS[2:]:
+            header += (event + '_reached', event + '_eligible', event + '_pct')
+        rows = []
+        for day, data in days.items():
+            row = (day, *(data.get(k, 0) for k in keys), 'day', day, day)
+            rows.append(row + ('',) * (len(header) - len(row)))
+        summary = ('', *(counts.get(k, 0) for k in keys), 'period', d_from, d_to)
+        if path:
+            summary += (path[0]['reached'],)
+            for step in path[1:]:
+                summary += (step['reached'], step['eligible'], step['pct'])
+        rows.append(summary + ('',) * (len(header) - len(summary)))
+        return csv_response(rows, header, 'funnel.csv')
+    return _render(s, 'admin/stats_funnel.html', audience=audience, counts=counts,
+                   days=days, path=path, report_start=d_from, report_end=d_to)
 
 
 def view_sources(s):

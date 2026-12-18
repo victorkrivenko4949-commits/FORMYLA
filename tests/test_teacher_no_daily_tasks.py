@@ -50,12 +50,11 @@ def test_teacher_gets_teacher_state_not_daily_set():
         db.session.commit()
 
     with app.test_client() as c:
-        login_rv = c.get(f'/dev_login?uid={teacher_id}')
-        assert login_rv.status_code in (302, 200), (
-            f"dev_login failed: {login_rv.status_code} "
-            f"{login_rv.get_data(as_text=True)[:200]}"
-        )
-
+        with c.session_transaction() as sess:
+            sess['_user_id'] = str(teacher_id)
+            sess['_fresh'] = True
+            sess['_csrf_token'] = 'teacher-token'
+        assert c.post('/daily_tasks/focus', data={'slug': 'kurchatov', 'csrf_token': 'teacher-token'}).status_code == 403
         rv = c.get('/daily_tasks')
 
     # Страница отдаётся успешно (не 402/403/404)

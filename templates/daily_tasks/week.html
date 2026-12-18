@@ -1,0 +1,29 @@
+{% if daily_activity %}
+<details class="dt-week">
+  <summary data-daily-action="week">За 7 полных дней · верно {{ daily_activity.correct }} из {{ daily_activity.answered }}</summary>
+  <div class="dt-week-intro">Дней с ответами — {{ daily_activity.active }} из 7. Последний результат каждой задачи учитывается в день проверки по Москве.</div>
+  <ul aria-label="Результаты по дням">
+  {% for day in daily_activity.days %}
+    <li>
+      <time datetime="{{ day.date.isoformat() }}">{{ day.date.strftime('%d.%m') }}</time>
+      {% if day.answered %}
+        <span aria-label="Верно {{ day.correct }} из {{ day.answered }}">{{ day.correct }}/{{ day.answered }}</span>
+      {% else %}
+        <span class="dt-week-empty" aria-label="Нет ответов">—</span>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% if daily_activity.comparison %}
+  {% set pair = daily_activity.comparison %}
+  <section aria-label="Результаты по одной теме" style="border-top:1px solid var(--border);padding:12px 0;">
+    <strong style="color:var(--text);">{{ pair.title }} · {{ pair.grade }} класс · сложность {{ pair.level }}</strong>
+    {% for day in (pair.earlier, pair.later) %}
+    <div><time datetime="{{ day.date.isoformat() }}">{{ day.date.strftime('%d.%m') }}</time> · верно {{ day.correct }} из {{ day.answered }}</div>
+    {% endfor %}
+    <div>Сравниваем два последних дня с разными задачами этой темы и сложности. Повторы с заменой чисел пропускаем. Использование подсказок не учитывается.</div>
+  </section>
+  {% endif %}
+  <div>Показаны только задачи дня. Прочерк означает, что за этот день нет сохранённых результатов.</div>
+</details>
+{% endif %}

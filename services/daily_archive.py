@@ -1,0 +1,138 @@
+"""Self-check of the one archive exercise offered after today's training."""
+from hashlib import sha256
+from pathlib import PurePosixPath
+from urllib.parse import urlsplit
+
+from flask import current_app
+from itsdangerous import BadData, URLSafeSerializer
+
+from services.daily_olympiad import daily_context, practice_variants
+from services.olymp_solution_origin import solution_status
+
+
+def _signer():
+    return URLSafeSerializer(current_app.secret_key, salt="daily-archive-v1")
+
+
+def _digest(text):
+    return sha256(text.encode("utf-8")).hexdigest()
+
+
+def _context_key(context):
+    return [context.get(k) for k in ("slug", "grade", "profile_version")]
+
+
+def _eligible(context):
+    return context.get("status") == "applied" and context.get("reviewed_tasks")
+
+
+def sign_exercise(user_id, dashboard, example):
+    """Sign the rendered training list. There is no solution or student text here."""
+    from daily_tasks.services import today_in_user_tz
+
+    context = dashboard["daily_context"]
+    if not example or not _eligible(context):
+        return None
+    ids = [int(item["id"]) for item in dashboard["items"]]
+    if not ids or len(ids) != len(set(ids)) or any(i < 1 for i in ids):
+        return None
+    return _signer().dumps({
+        "user": user_id, "day": today_in_user_tz().isoformat(),
+        "focus": _context_key(context), "set": dashboard.get("daily_set_id"),
+        "items": ids, "code": example["code"], "number": example["number"],
+        "statement": _digest(example["text"]),
+    })
+
+
+def _answered(user_id, today, ticket):
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from models import BankIssue
+
+    ids = ticket["items"]
+    if ticket["set"] is not None:
+        found = DailyTaskItem.query.join(
+            DailyTaskSet, DailyTaskSet.id == DailyTaskItem.daily_set_id
+        ).filter(
+            DailyTaskSet.id == ticket["set"], DailyTaskSet.user_id == user_id,
+            DailyTaskSet.target_date == today, DailyTaskItem.id.in_(ids),
+            DailyTaskItem.answered_at.isnot(None), DailyTaskItem.user_answer.isnot(None),
+        ).with_entities(DailyTaskItem.id)
+    else:
+        found = BankIssue.query.filter(
+            BankIssue.user_id == user_id, BankIssue.issued_date == today,
+            BankIssue.task_id.in_(ids), BankIssue.answered_at.isnot(None),
+            BankIssue.user_answer.isnot(None),
+        ).with_entities(BankIssue.task_id)
+    return {i for i, in found} == set(ids)
+
+
+def _source(value):
+    """Only provide external links to the organizers and the publishers in this pilot."""
+    try:
+        parts = urlsplit(value)
+        if parts.scheme == "https" and parts.hostname in {
+            "olimpiadakurchatov.ru", "old.olimpiadakurchatov.ru",
+            "tasks.olimpiada.ru", "rsr-olymp.ru", "olymp.mephi.ru", "mephi.ru",
+        } and not parts.username and not parts.password:
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def _review(task):
+    from utils.math_text_fixer import wrap_bare_math
+
+    status = solution_status(task)
+    if status not in {"official", "official_found", "editorial"}:
+        return None
+    solution = (task.get("solution") or "").strip()
+    answer = (task.get("answer") or "").strip()
+    if solution.startswith("Ответ:"):
+        body = solution.removeprefix("Ответ:").lstrip()
+        prefix = answer.rstrip(".")
+        if not prefix or not body.startswith(prefix + "."):
+            return None
+        solution = body[len(prefix) + 1:].strip()
+    if not solution or solution.startswith("Решение в источнике") or solution.rstrip(".") == answer.rstrip("."):
+        return None
+    figures = []
+    for file in task.get("fig_solution") or ():
+        path = PurePosixPath(file)
+        if not path.is_absolute() and ".." not in path.parts and "\\" not in file:
+            figures.append("/static/olymp_figures/" + file)
+    return {
+        "origin": "Редакционный разбор" if status == "editorial" else "Разбор из каталога",
+        "source": _source(task.get("source_url") or task.get("source") or ""),
+        "solution": wrap_bare_math(solution),
+        "answer": wrap_bare_math(answer),
+        "figures": figures,
+    }
+
+
+def exercise_review(user_id, token):
+    """Resolve the same exercise for this user, date and goal. Read-only."""
+    from daily_tasks.services import today_in_user_tz
+
+    if not token or len(token) > 4096:
+        return None
+    try:
+        ticket = _signer().loads(token)
+    except BadData:
+        return None
+    today = today_in_user_tz()
+    if ticket["user"] != user_id or ticket["day"] != today.isoformat():
+        return None
+    context = daily_context(user_id)
+    if not _eligible(context) or ticket["focus"] != _context_key(context):
+        return None
+    if not _answered(user_id, today, ticket):
+        return None
+    for option in practice_variants(context["slug"], context["grade"]):
+        if option["code"] == ticket["code"]:
+            for task in option["variant"]["tasks"]:
+                if (task["num"] == ticket["number"]
+                        and str(task["grade"]) == str(context["grade"])
+                        and _digest(task["text"]) == ticket["statement"]):
+                    return _review(task)
+    return None

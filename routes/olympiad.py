@@ -50,7 +50,7 @@ def probnik(code):
                     .filter_by(user_id=current_user.id)
                     .filter(TaskAttempt.task_id.in_([t.id for t in tasks]))
                     .all())
-        attempt_map = {a.task_id: a.status for a in attempts}
+        attempt_map = {a.task_id: a for a in attempts}
     # РўРµРѕСЂРёСЏ РґР»СЏ РїСЂРѕР±РЅРёРєР°
     pt_links = (ProbnikTheory.query
                 .filter_by(probnik_id=p.id)
@@ -97,6 +97,7 @@ def task(task_id):
     return render_template('olympiad/task.html',
                            task=t, probnik=p,
                            attempt=attempt,
+                           statement_image=figs.get('statement_image'),
                            condition_figures=condition_figures,
                            solution_figures=solution_figures)
 
@@ -338,20 +339,38 @@ def stage_active(code):
 def stage_submit(code):
     """РЎРґР°С‡Р° РїСЂРѕР±РЅРёРєР° (POST) РёР»Рё СЃС‚СЂР°РЅРёС†Р° РѕС‚С‡С‘С‚Р° (GET)."""
     p = Probnik.query.filter_by(code=code).first_or_404()
-    attempt = (StageAttempt.query
-               .filter_by(user_id=current_user.id, probnik_id=p.id)
-               .order_by(StageAttempt.started_at.desc())
-               .first())
+    data = (request.get_json(silent=True) or {}) if request.method == 'POST' else {}
+    if not isinstance(data, dict):
+        return jsonify(ok=False), 400
+    query = StageAttempt.query.filter_by(user_id=current_user.id, probnik_id=p.id)
+    attempt_id = data.get('attempt_id', request.args.get('attempt_id'))
+    if attempt_id is not None:
+        if not str(attempt_id).isdigit() or len(str(attempt_id)) > 10:
+            return jsonify(ok=False), 400
+        query = query.filter_by(id=int(attempt_id))
+    attempt = query.order_by(StageAttempt.started_at.desc()).first()
     if not attempt:
+        if attempt_id is not None:
+            return jsonify(ok=False), 404
         return redirect(url_for('olympiad.probnik', code=code))
     if request.method == 'POST':
-        data = request.get_json(force=True, silent=True) or {}
-        attempt.finished_at = datetime.utcnow()
-        attempt.total_score = data.get('total_score')
-        attempt.task_scores = json.dumps(data.get('task_scores', {}), ensure_ascii=False)
-        result = data.get('result')
-        if result in ('winner', 'prize', 'participant'):
-            attempt.result = result
+        scores = data.get('scores', data.get('task_scores', {}))
+        limits = {str(t.number): t.max_score for t in p.tasks}
+        if not isinstance(scores, dict) or any(
+                num not in limits or type(value) is not int or not 0 <= value <= limits[num]
+                for num, value in scores.items()):
+            return jsonify(ok=False), 400
+        # Страница отчёта сохраняет оценки повторно после сдачи.
+        total = sum(scores.values()) if scores or 'scores' in data else data.get('total_score', 0)
+        if type(total) is not int or not 0 <= total <= sum(limits.values()):
+            return jsonify(ok=False), 400
+        attempt.finished_at = attempt.finished_at or datetime.utcnow()
+        attempt.total_score = total
+        attempt.task_scores = scores
+        if p.threshold_winner and total >= p.threshold_winner:
+            attempt.result = 'winner'
+        elif p.threshold_prize and total >= p.threshold_prize:
+            attempt.result = 'prize'
         else:
             attempt.result = 'participant'
         db.session.commit()
@@ -362,14 +381,20 @@ def stage_submit(code):
             maybe_complete_probnik(current_user.id, code)
         except Exception:
             current_app.logger.exception("session_plan probnik hook failed")
-        return jsonify({'ok': True, 'result': attempt.result})
+        return jsonify({'ok': True, 'result': attempt.result, 'total_score': attempt.total_score})
     # GET вЂ” СЃС‚СЂР°РЅРёС†Р° РѕС‚С‡С‘С‚Р°
     tasks = (OlympiadTask.query
              .filter_by(probnik_id=p.id)
              .order_by(OlympiadTask.sort_order)
              .all())
-    return render_template('olympiad/stage_report.html',
-                           probnik=p, attempt=attempt, tasks=tasks)
+    scores = attempt.task_scores
+    if isinstance(scores, str):  # старые записи были закодированы дважды
+        try:
+            scores = json.loads(scores)
+        except ValueError:
+            scores = {}
+    return render_template('olympiad/stage_report.html', probnik=p, attempt=attempt,
+                           tasks=tasks, scores=scores if isinstance(scores, dict) else {})
 
 
 # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ

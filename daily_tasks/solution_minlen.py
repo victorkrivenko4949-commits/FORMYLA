@@ -13,9 +13,8 @@ DT_SOLUTION_MIN_LEN символов (по умолчанию 15) — либо �
   * before_request — серверная проверка POST /daily_tasks/<id>/submit и
     /daily_tasks/<id>/submit_ai. При нарушении -> 400 JSON
     {"status": "error", "error": "...", "code": "solution_too_short"}.
-    Уровень берётся как в submit_ai: сначала банк (BankIssue -> DailyTaskBank.level),
-    затем DailyTaskItem.difficulty_level. Если задача не найдена — не вмешиваемся
-    (роут сам вернёт 404).
+    Для submit_ai учитываем источник задачи. Старые клиенты без source
+    сначала проверяют банк. Для submit используется только DailyTaskItem.
   * after_request — в HTML дашборда (есть dt-init-data) добавляет
     <script defer src="/static/js/dt_solution_minlen.js"> — клиентская проверка
     и счётчик символов до отправки на сервер.
@@ -58,11 +57,12 @@ def _disabled() -> bool:
     return os.environ.get('DT_SOLUTION_MINLEN_DISABLED', '0').strip().lower() in ('1', 'true', 'yes')
 
 
-def _task_level(item_id: int, user_id: int):
+def _task_level(item_id: int, user_id: int, source=None):
     """Уровень задачи или None, если задачу определить не удалось."""
     try:
         from models import db, BankIssue, DailyTaskBank
-        issue = BankIssue.query.filter_by(user_id=user_id, task_id=item_id).first()
+        issue = None if source == 'set' else BankIssue.query.filter_by(
+            user_id=user_id, task_id=item_id).first()
         if issue is not None:
             task = db.session.get(DailyTaskBank, item_id)
             if task is None:
@@ -71,8 +71,13 @@ def _task_level(item_id: int, user_id: int):
     except Exception as exc:  # pragma: no cover
         log.warning('solution_minlen: bank lookup failed item=%s: %s', item_id, exc)
     try:
-        from .models import DailyTaskItem
-        item = DailyTaskItem.query.get(item_id)
+        if source == 'bank':
+            return None
+        from .models import DailyTaskItem, DailyTaskSet
+        item = (DailyTaskItem.query
+                .join(DailyTaskSet, DailyTaskSet.id == DailyTaskItem.daily_set_id)
+                .filter(DailyTaskItem.id == item_id, DailyTaskSet.user_id == user_id)
+                .first())
         if item is not None:
             return int(item.difficulty_level or 1)
     except Exception as exc:  # pragma: no cover
@@ -125,7 +130,10 @@ def check_solution_minlen():
         have = _solution_len(data)
         if have >= need:
             return None
-        level = _task_level(int(m.group(1)), current_user.id)
+        source = request.args.get('source') if request.path.endswith('/submit_ai') else 'set'
+        if source not in (None, 'set', 'bank'):
+            return None
+        level = _task_level(int(m.group(1)), current_user.id, source)
         if level is None or level < min_level():
             return None
         msg = (

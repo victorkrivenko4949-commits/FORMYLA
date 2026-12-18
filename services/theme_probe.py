@@ -16,7 +16,7 @@ Implements the "лесенка" (ladder) adaptive test:
 
 V3 FIXES:
   - is_flagged NULL treated as NOT flagged (was: .is_(False) missed 8738 NULL rows)
-  - Fallback: if no tasks in grade+level, try same section other themes, 
+  - Fallback: if no tasks in grade+level, try same section other themes,
     then same section any grade, then any task
   - Save probe state AFTER every task selection (previously only on answer)
 """
@@ -79,11 +79,11 @@ def _not_anchor():
 
 def _get_probe_state(cs: CuratorState) -> Optional[Dict[str, Any]]:
     """Get active probe state from CuratorState, or None.
-    
+
     Uses a separate text field if available, otherwise prep_state JSON.
     """
     import json as _json
-    
+
     # Primary: check dedicated probe_json field
     raw = getattr(cs, 'probe_json', None)
     if raw and isinstance(raw, str):
@@ -91,7 +91,7 @@ def _get_probe_state(cs: CuratorState) -> Optional[Dict[str, Any]]:
             return _json.loads(raw)
         except (_json.JSONDecodeError, TypeError):
             pass
-    
+
     # Fallback: prep_state['active_probe']
     ps = cs.prep_state or {}
     if isinstance(ps, str):
@@ -109,12 +109,12 @@ def _save_probe_state(cs: CuratorState, probe: Optional[Dict[str, Any]]):
     """Save probe state into CuratorState.probe_json (dedicated field)."""
     import json as _json
     from sqlalchemy.orm.attributes import flag_modified
-    
+
     if probe is None:
         cs.probe_json = None
     else:
         cs.probe_json = _json.dumps(probe, ensure_ascii=False)
-    
+
     # Also update prep_state for backward compat
     # prep_state на проде — JSON-строка (TEXT), а не dict. Парсим оба варианта.
     _raw = cs.prep_state
@@ -306,7 +306,7 @@ def _current_task_state(cs: CuratorState, probe: Dict[str, Any], grade: int) -> 
     seen_ids = probe.get('seen_task_ids', [])
     idx = probe['current_index']
 
-    if not seen_ids or idx >= len(seen_ids):
+    if _current_probe_task_id(probe) is None:
         # No task selected yet — select one
         return _select_and_advance(cs, probe, grade)
 
@@ -377,11 +377,11 @@ def _current_task_state(cs: CuratorState, probe: Dict[str, Any], grade: int) -> 
 
 def _select_and_advance(cs: CuratorState, probe: Dict[str, Any], grade: int) -> Dict[str, Any]:
     """Select the next task, save state, and return result.
-    
+
     V3: Multi-stage fallback ensures probe always finds tasks:
       1. Same grade + same level (±0, ±1, ±2)
       2. Same grade, any level
-      3. Same section (from theme), nearby grades, any level  
+      3. Same section (from theme), nearby grades, any level
       4. Any non-flagged, non-anchor task
     Also saves probe state immediately after selection.
     """
@@ -476,6 +476,20 @@ def _select_and_advance(cs: CuratorState, probe: Dict[str, Any], grade: int) -> 
     }
 
 
+def _current_probe_task_id(probe):
+    if not probe:
+        return None
+    ids = probe.get("seen_task_ids") or []
+    index = int(probe.get("current_index", 0))
+    if not 0 <= index < PROBE_SIZE or len(ids) <= index:
+        return None
+    # Если задача удалена или заменена, число выданных ID больше номера шага.
+    latest = str(ids[-1])
+    if any(str(answer.get("task_id")) == latest for answer in probe.get("answers", [])):
+        return None
+    return latest
+
+
 def record_answer(user_id: int, task_id: int, verdict: str,
                   user_solution: str = '') -> Dict[str, Any]:
     """Record an answer for the current probe task.
@@ -485,7 +499,10 @@ def record_answer(user_id: int, task_id: int, verdict: str,
 
     Returns the next task or probe-completion result.
     """
-    cs = CuratorState.query.filter_by(user_id=user_id).first()
+    # После проверки решения заново читаем актуальный шаг.
+    # В PostgreSQL эта блокировка удерживается до сохранения результата.
+    cs = (CuratorState.query.filter_by(user_id=user_id)
+          .populate_existing().with_for_update().first())
     if not cs:
         return {'error': 'no_state'}
 
@@ -495,6 +512,15 @@ def record_answer(user_id: int, task_id: int, verdict: str,
 
     idx = probe['current_index']
     current_level = probe['current_level']
+
+    # Повторный клик, устаревшая вкладка или ещё не выданный следующий шаг.
+    if _current_probe_task_id(probe) != str(task_id):
+        return {"error": "stale_probe_task"}
+
+    from curator.monthly_cycle import get_cycle_info
+    cycle = get_cycle_info(user_id)
+    if not cycle.get("blocked") or cycle.get("current_theme") != probe.get("theme_id"):
+        return {"error": "stale_probe_task"}
 
     # Record answer
     answers = list(probe.get('answers', []))
@@ -522,10 +548,12 @@ def record_answer(user_id: int, task_id: int, verdict: str,
         return _finish_probe(cs, probe, user_id)
 
     _save_probe_state(cs, probe)
-    db.session.commit()
-
-    # Select next task and save state
-    return _select_and_advance(cs, probe, probe.get('grade', 9))
+    # Ученик уже ответил. Сбой банка не должен предлагать ответить второй раз.
+    result = _select_and_advance(cs, probe, probe.get('grade', 9))
+    if result.get("error") == "no_tasks":
+        db.session.commit()
+        return {"probe_id": probe.get("probe_id"), "next_unavailable": True}
+    return result
 
 
 def _final_level(probe: Dict[str, Any]) -> int:
@@ -621,16 +649,18 @@ def _finish_probe(cs: CuratorState, probe: Dict[str, Any], user_id: int) -> Dict
     except Exception as _xp_err:
         logger.warning(f"[probe] +XP за срез не начислен user={user_id}: {_xp_err}")
 
-    db.session.commit()
-
-    # ── Разблокировать задачи дня: пометить тему цикла как пройденную. ──
-    # Без этого get_cycle_info оставляет blocked=True, и после 5-й задачи
-    # /prep/probe снова запускает срез с первой задачи (второй круг).
+    # advance_day сохраняет тему в той же транзакции, что и результат среза.
+    # При ошибке сохраняется пятый вопрос. Не начинаем тест заново с +20 XP.
     try:
         from curator.monthly_cycle import advance_day as _advance_day
-        _advance_day(user_id)
-    except Exception as _adv_err:
-        logger.warning("[probe] advance_day failed after finish: %s", _adv_err)
+        progress = _advance_day(user_id)
+        if progress.get("error"):
+            db.session.rollback()
+            return {"error": "stale_probe_task"}
+    except Exception:
+        db.session.rollback()
+        logger.exception("[probe] failed to save completion user=%s", user_id)
+        return {"error": "probe_finish_failed"}
 
     return {
         'done': True,

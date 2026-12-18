@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="870" viewBox="0 0 860 870" role="img" aria-labelledby="title description" xml:lang="ru">
+  <title id="title">Построение симметричной точки C′</title>
+  <desc id="description">Точки M, P, E и D лежат на одной прямой в указанном порядке. Окружности пересекаются в A и P. Точки C и C′ симметричны относительно середины ED. Проекция B на MP делит MP пополам.</desc>
+  <rect width="860" height="870" fill="#081224"/>
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="3.2">
+    <circle id="abp" cx="336" cy="235" r="193.2588937" stroke="#7896c3"/>
+    <circle id="acp" cx="284" cy="599" r="234.3608329" stroke="#7896c3"/>
+    <polygon id="triangle" points="420.76,408.68 154,170 50,586" stroke="#dae8fc"/>
+    <line id="bisector" x1="420.76" y1="408.68" x2="206" y2="378" stroke="#89b9ff"/>
+    <line id="bp" x1="154" y1="170" x2="206" y2="378" stroke="#89b9ff"/>
+    <line id="axis" x1="102" y1="378" x2="466" y2="378" stroke="#ffc265"/>
+    <line id="sym" x1="50" y1="586" x2="778" y2="170" stroke="#44e3c4" stroke-dasharray="9 9" stroke-width="2.4"/>
+    <line id="parallel" x1="154" y1="170" x2="778" y2="170" stroke="#44e3c4"/>
+    <line id="bd" x1="154" y1="170" x2="466" y2="378" stroke="#44e3c4" stroke-width="2.4"/>
+    <line id="dc1" x1="466" y1="378" x2="778" y2="170" stroke="#44e3c4" stroke-width="2.4"/>
+    <line id="proj" x1="154" y1="170" x2="154" y2="378" stroke="#89b9ff" stroke-dasharray="9 9" stroke-width="2.4"/>
+    <line id="mid" x1="466" y1="378" x2="466" y2="170" stroke="#44e3c4" stroke-dasharray="9 9" stroke-width="2.4"/>
+    <path d="M 154 362 h 16 v 16" stroke="#89b9ff" stroke-width="2.4"/>
+    <path d="M 466 186 h 16 v -16" stroke="#44e3c4" stroke-width="2.4"/>
+    <path d="M 128 370 v 16 M 180 370 v 16 M 388 370 v 16 M 440 370 v 16" stroke="#ffc265" stroke-width="2.4"/>
+  </g>
+  <g stroke="#081224" stroke-width="1.5">
+    <circle id="A" cx="420.76" cy="408.68" r="5.6" fill="#dae8fc"/>
+    <circle id="B" cx="154" cy="170" r="5.6" fill="#dae8fc"/>
+    <circle id="C" cx="50" cy="586" r="5.6" fill="#dae8fc"/>
+    <circle id="M" cx="102" cy="378" r="5.6" fill="#ffc265"/>
+    <circle id="P" cx="206" cy="378" r="5.6" fill="#ffc265"/>
+    <circle id="E" cx="362" cy="378" r="5.6" fill="#ffc265"/>
+    <circle id="D" cx="466" cy="378" r="5.6" fill="#ffc265"/>
+    <circle id="C1" cx="778" cy="170" r="5.6" fill="#44e3c4"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif" font-weight="600" text-anchor="middle" stroke="#081224" stroke-linejoin="round" stroke-width="6" paint-order="stroke">
+    <text x="436" y="449" fill="#dae8fc" font-size="30">A</text>
+    <text x="132" y="145" fill="#dae8fc" font-size="30">B</text>
+    <text x="31" y="624" fill="#dae8fc" font-size="30">C</text>
+    <text x="73" y="388" fill="#ffc265" font-size="30">M</text>
+    <text x="210" y="417" fill="#ffc265" font-size="30">P</text>
+    <text x="352" y="351" fill="#ffc265" font-size="30">E</text>
+    <text x="494" y="392" fill="#ffc265" font-size="30">D</text>
+    <text x="797" y="151" fill="#44e3c4" font-size="30">C′</text>
+  </g>
+</svg>

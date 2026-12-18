@@ -8,9 +8,9 @@
      x-data="olympiadTask({
         taskId: {{ task.id }},
         csrf: '',
-        initialStatus: {{ (attempt.status if attempt else 'viewed') | tojson }},
+        initialStatus: {{ (attempt.status if attempt else 'viewed') | tojson|forceescape }},
         initialSelfScore: {{ (attempt.self_score if attempt and attempt.self_score is not none else 'null') | safe }},
-        initialNote: {{ (attempt.note if attempt and attempt.note else '') | tojson }},
+        initialNote: {{ (attempt.note if attempt and attempt.note else '') | tojson|forceescape }},
         authenticated: {{ 'true' if current_user.is_authenticated else 'false' }},
         attemptUrl: '{{ url_for('olympiad.task_attempt', task_id=task.id) }}',
         submitUrl: '{{ url_for('olympiad.task_submit', task_id=task.id) }}'
@@ -28,7 +28,9 @@
             {% if task.difficulty %}
             <span class="oly-badge oly-badge-{{ task.difficulty }}">{{ task.difficulty }}</span>
             {% endif %}
+            {% if not probnik.code.startswith('real-') %}
             <span class="oly-badge oly-badge-topic">{{ task.method_primary }}</span>
+            {% endif %}
             {% if task.method_secondary %}
             <span class="oly-badge oly-badge-topic" style="opacity:.7;">{{ task.method_secondary }}</span>
             {% endif %}
@@ -46,7 +48,8 @@
     <!-- Условие -->
     <section class="oly-card">
         <h2 style="margin-top:0;"> Условие</h2>
-        <div class="oly-md">{{ task.condition_md | md_render }}</div>
+        {% from '_olympiad_statement.html' import statement %}
+    {{ statement(statement_image, task.condition_md, 'oly-md', True) }}
     </section>
 
     {% if condition_figures %}

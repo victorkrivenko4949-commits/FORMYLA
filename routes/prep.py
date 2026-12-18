@@ -828,28 +828,30 @@ def _evaluate_solution(task, user_answer, user_solution, images_b64=None):
         difficulty_level=getattr(task, 'difficulty_level', 4) or 4,
     )
 
-    # ── Детекция сбоя AI (как в app.py:check_adaptive_answer) ──────────
-    ai_failure = bool(verdict.get('ai_failure')) or (verdict.get('status') == 'failed')
+    # Не превращаем сбой проверки, ошибки распознавания или битый ответ
+    # в математический вердикт. Срез остаётся на прежнем шаге.
+    import math
+    ocr_failed = isinstance(verdict, dict) and verdict.get("ocr_failed")
+    failed = (not isinstance(verdict, dict) or ocr_failed or verdict.get("ai_failure")
+              or verdict.get("status", "success") != "success"
+              or type(verdict.get("is_correct")) is not bool)
+    try:
+        score = float(verdict.get("score", 0)) if not failed else 0
+    except (ValueError, TypeError, OverflowError):
+        failed = True
+    if failed or not math.isfinite(score):
+        message = ("Не удалось прочитать фото. Прикрепи другое фото или напиши решение."
+                   if ocr_failed else "Не удалось проверить решение. Повтори отправку.")
+        return False, {"verdict": "partial", "message": message, "ai_checked": False,
+                       "retryable": True, "ocr_failed": bool(ocr_failed)}
 
-    is_correct = bool(verdict.get('is_correct'))
-    category = verdict.get('category', '')
-    score = verdict.get('score', 0.0)
-    if score >= 1.0:
-        is_correct = True
-
-    if ai_failure:
-        verdict_label = 'partial'
-        is_correct = False
-        message = (
-            verdict.get('feedback')
-            or 'AI-проверка временно недоступна — оценка нейтральная, уровень не изменится.'
-        )
-    else:
-        verdict_label = 'correct' if is_correct else (
-            'partial' if category in ('wrong_answer_good_method', 'correct_no_justification')
-            else 'wrong'
-        )
-        message = verdict.get('feedback', '')
+    is_correct = verdict["is_correct"] or score >= 1.0
+    category = verdict.get("category", "")
+    verdict_label = "correct" if is_correct else (
+        "partial" if category in ("wrong_answer_good_method", "correct_no_justification")
+        else "wrong"
+    )
+    message = verdict.get("feedback", "")
 
     model = _checking_model_name()
 
@@ -861,7 +863,7 @@ def _evaluate_solution(task, user_answer, user_solution, images_b64=None):
         'hint': '',
         'correct_answer': correct_answer,
         'solution': _md_solution(verdict.get('solution', '') or reference_solution),
-        'ai_checked': not ai_failure,
+        'ai_checked': True,
         'checking_model': model,
     }
 
@@ -1554,7 +1556,7 @@ def coach():
                         }
         except Exception as _cc_err:
             current_app.logger.warning('coach: curator_card failed: %s', _cc_err)
-    
+
         # ── Build per-section radars (TASK 1 V4): one radar per canonical section ──
         section_radars = []
         if _user_grade_int:
@@ -1562,7 +1564,7 @@ def coach():
                 from services.theme_registry import themes_of_section, theme_title
                 from services.level_engine import get_level_by_theme as _lbt_radar
                 _lbt = _lbt_radar(current_user.id)
-    
+
                 _SECTION_ORDER = ['algebra', 'geometry', 'combinatorics', 'logic', 'number_theory']
                 _SECTION_RU = {
                     'algebra': 'Алгебра',
@@ -1571,7 +1573,7 @@ def coach():
                     'logic': 'Логика и методы',
                     'number_theory': 'Теория чисел',
                 }
-    
+
                 for _sec in _SECTION_ORDER:
                     _theme_ids = themes_of_section(_user_grade_int, _sec)
                     _subtopics = []
@@ -1602,10 +1604,10 @@ def coach():
                     })
             except Exception as _radar_err:
                 current_app.logger.warning('coach: section_radars build failed: %s', _radar_err)
-    
+
         import json as _json_coach
         section_radars_json = _json_coach.dumps(section_radars, ensure_ascii=False)
-    
+
         return render_template('prep/coach.html',
                                radar=ctx['radar'],
                                topic_names=ctx['topic_names'],
@@ -1644,6 +1646,61 @@ def morning_probe():
     return _morning_probe_impl()
 
 
+def _check_probe_step(task, answer, solution, photos=None):
+    """На временном сбое сохраняем ввод и номер текущего задания."""
+    try:
+        if photos is None:
+            correct, feedback = _evaluate_solution(task, answer, solution)
+        else:
+            correct, feedback = _evaluate_solution(task, answer, solution, photos)
+        if feedback.get('retryable') or feedback.get('verdict') not in ('correct', 'partial', 'wrong'):
+            if feedback.get('ocr_failed'):
+                return None, (jsonify(error=feedback['message'], retryable=True), 400)
+            return None, _probe_retry()
+        return (correct, feedback), None
+    except Exception:
+        current_app.logger.exception("Probe check unavailable")
+        return None, _probe_retry()
+
+
+def _probe_retry():
+    return jsonify(error="Проверка сейчас недоступна. Решение осталось в форме. Повтори отправку.",
+                   retryable=True), 503
+
+
+def _probe_failure():
+    message = "Не удалось подобрать задачу для этой темы. Повтори попытку чуть позже или напиши в поддержку."
+    if _wants_json():
+        return jsonify(error=message, retryable=True), 503
+    return render_template("prep/probe.html", error=message, retryable=True), 503
+
+
+def _public_probe_result(result):
+    # Разбор относится только к пройденному шагу. Следующее задание
+    # попадает в ответ без эталона и чертежа к решению.
+    task = result.get("task")
+    if isinstance(task, dict):
+        result = dict(result, task={k: v for k, v in task.items()
+                                   if k not in ("correct_answer", "solution", "figure_svg")})
+    return result
+
+
+def _probe_task_is_current(task_id):
+    from models_curator import CuratorState
+    from services.theme_probe import _get_probe_state, _current_probe_task_id
+    cs = CuratorState.query.filter_by(user_id=current_user.id).first()
+    probe = _get_probe_state(cs) if cs else None
+    if _current_probe_task_id(probe) != str(task_id):
+        return False
+    from curator.monthly_cycle import get_cycle_info
+    cycle = get_cycle_info(current_user.id)
+    return cycle.get("blocked") and cycle.get("current_theme") == probe.get("theme_id")
+
+
+def _probe_task_status():
+    return jsonify(error="Задача уже сменилась. Обнови тест, чтобы продолжить.", reload_probe=True), 409
+
+
 def _morning_probe_impl():
     """Страница теста подтемы (5 задач, лесенка)."""
     # 2026-11-01 (владелец): тест — функция Premium. Доступен пилотным
@@ -1674,13 +1731,9 @@ def _morning_probe_impl():
 
     # 1. Guard: onboarding must be complete and grade must be known
     onboarding_done = _is_onboarding_done(user_id)
-    grade = getattr(current_user, 'preferred_grade', None)
-    if not grade:
-        # Try from questionnaire level if stored
-        from services.questionnaire_storage import get_questionnaire_level
-        ql = get_questionnaire_level(user_id)
-        if ql:
-            grade = None  # level != grade
+    # Класс подготовки может отличаться от класса в профиле.
+    from services.daily_olympiad import user_cycle_grade
+    grade = user_cycle_grade(user_id)
     if not onboarding_done or not grade:
         if _wants_json():
             return jsonify(redirect='/intake', message='Сначала пройди анкету.')
@@ -1732,10 +1785,7 @@ def _morning_probe_impl():
         # Need to start the probe
         result = start_probe(user_id, current_theme, grade)
         if result.get('error'):
-            if _wants_json():
-                return jsonify(redirect='/daily_tasks',
-                               message=f'Не удалось начать срез: {result.get("error")}')
-            return redirect('/daily_tasks')
+            return _probe_failure()
 
     # 3. Get current probe state
     cs = CuratorState.query.filter_by(user_id=user_id).first()
@@ -1793,10 +1843,7 @@ def _morning_probe_impl():
         # No probe started yet -> start it
         result = start_probe(user_id, current_theme, grade)
         if result.get('error'):
-            if _wants_json():
-                return jsonify(redirect='/daily_tasks',
-                               message='Не удалось начать срез.')
-            return redirect('/daily_tasks')
+            return _probe_failure()
         probe = _get_probe_state(cs)
 
     if not probe:
@@ -1863,7 +1910,8 @@ def _morning_probe_impl():
     task_level = probe.get('current_level', 1)
     seen_ids = probe.get('seen_task_ids', [])
 
-    if seen_ids and current_index > 0:
+    from services.theme_probe import _current_probe_task_id
+    if current_index > 0 and _current_probe_task_id(probe) is not None:
         # Get the last seen task (the current one).
         # Negative pseudo-id → задача утреннего среза из FORMYLA_SREZ.jsonl;
         # положительный id → обычная AdaptiveTask.
@@ -1909,14 +1957,10 @@ def _morning_probe_impl():
             current_task = result['task']
             task_level = result.get('current_level', 1)
         elif result.get('error'):
-            if _wants_json():
-                return jsonify(error=result.get('error'))
-            return render_template('prep/probe.html', error=result.get('error'))
+            return _probe_failure()
 
     if current_task is None:
-        if _wants_json():
-            return jsonify(error='no_tasks')
-        return render_template('prep/probe.html', error='Нет доступных задач.')
+        return _probe_failure()
 
     # Нормализуем LaTeX условия задачи для корректного отображения KaTeX:
     # степени x^2, Unicode-², \sqrt и т.п. оборачиваем в \(...\).
@@ -1932,7 +1976,7 @@ def _morning_probe_impl():
             'current_index': current_index,
             'total': total_tasks,
             'current_level': task_level,
-            'task': current_task,
+            'task': _public_probe_result({'task': current_task})['task'],
         })
 
     return render_template('prep/probe.html',
@@ -1979,15 +2023,25 @@ def _probe_submit_impl():
     from services.theme_probe import record_answer as probe_record_answer
     from models import AdaptiveTask as _PTask
 
+    if not _probe_task_is_current(task_id):
+        return _probe_task_status()
     # Evaluate via AI — the system decides correct/partial/wrong
     task = _resolve_probe_task(task_id)
-    is_correct, feedback = _evaluate_solution(task, user_answer, user_solution)
-    verdict = feedback.get('verdict', 'wrong')
+    checked, error = _check_probe_step(task, user_answer, user_solution)
+    if error is not None:
+        return error
+    is_correct, feedback = checked
+    verdict = feedback["verdict"]
 
     result = probe_record_answer(
         current_user.id, int(task_id), verdict,
         user_solution or user_answer
     )
+    if result.get("error") in ("no_state", "no_active_probe", "stale_probe_task"):
+        return _probe_task_status()
+    if result.get("error") == "probe_finish_failed":
+        return jsonify(error="Не удалось сохранить результат. Повтори отправку пятого ответа."), 503
+    result = _public_probe_result(result)
 
     # «Банк неточностей»: ставим решение в очередь на скрининг (фоновый анализ).
     try:
@@ -2096,6 +2150,8 @@ def _prep_answer_impl():
         _task_level = None
 
     if solution_method == 'text':
+        if _task_level == 1 and not solution_text:
+            return jsonify(error="Опиши ход решения. Можно коротко."), 400
         if _task_level is None or _task_level >= 2:
             if len(solution_text) < 30:
                 return jsonify(error='Текстовое решение должно содержать минимум 30 символов. Опишите ход решения подробнее.'), 400
@@ -2105,6 +2161,8 @@ def _prep_answer_impl():
         photo_file = request.files['solution_photo']
         if not photo_file or not photo_file.filename:
             return jsonify(error='Файл фотографии пуст.'), 400
+        if not _probe_task_is_current(task_id):
+            return _probe_task_status()
         photo_bytes = photo_file.read()
         content_type = photo_file.content_type or 'application/octet-stream'
 
@@ -2116,6 +2174,31 @@ def _prep_answer_impl():
         except PhotoError as pe:
             return jsonify(error=pe.message), pe.status
 
+    # ── Фото для единого OCR-pipeline (base64 без data: префикса) ──
+    images_b64 = []
+    if solution_method == 'photo':
+        try:
+            import base64 as _b64
+            images_b64 = [_b64.b64encode(photo_bytes).decode("utf-8")]
+        except Exception:
+            images_b64 = []
+
+    if solution_method == 'text' and not _probe_task_is_current(task_id):
+        return _probe_task_status()
+    # Evaluate via AI
+    from services.theme_probe import record_answer as probe_record_answer
+    from models import AdaptiveTask as _PTask
+
+    task = _resolve_probe_task(task_id)
+    if not task:
+        return jsonify(error='Задача не найдена'), 404
+
+    checked, error = _check_probe_step(task, user_answer, solution_text, images_b64)
+    if error is not None:
+        return error
+    is_correct, feedback = checked
+    verdict = feedback["verdict"]
+    if solution_method == 'photo':
         # Store photo in the same unified storage used by TaskSolution.
         from services.storage import upload_photo, StorageError
         try:
@@ -2126,26 +2209,6 @@ def _prep_answer_impl():
     else:
         file_path_rel = None
         file_size = None
-
-    # ── Фото для единого OCR-pipeline (base64 без data: префикса) ──
-    images_b64 = []
-    if solution_method == 'photo':
-        try:
-            import base64 as _b64
-            images_b64 = [_b64.b64encode(photo_bytes).decode("utf-8")]
-        except Exception:
-            images_b64 = []
-
-    # Evaluate via AI
-    from services.theme_probe import record_answer as probe_record_answer
-    from models import AdaptiveTask as _PTask
-
-    task = _resolve_probe_task(task_id)
-    if not task:
-        return jsonify(error='Задача не найдена'), 404
-
-    is_correct, feedback = _evaluate_solution(task, user_answer, solution_text, images_b64)
-    verdict = feedback.get('verdict', 'wrong')
 
     # Чертёж к задаче — отдаём вместе с разбором, чтобы показать его
     # ПОСЛЕ отправки решения (в блоке решения), а не в условии.
@@ -2164,6 +2227,11 @@ def _prep_answer_impl():
         current_user.id, int(task_id), verdict,
         solution_text or user_answer
     )
+    if result.get("error") in ("no_state", "no_active_probe", "stale_probe_task"):
+        return _probe_task_status()
+    if result.get("error") == "probe_finish_failed":
+        return jsonify(error="Не удалось сохранить результат. Повтори отправку пятого ответа."), 503
+    result = _public_probe_result(result)
 
     # Save SolutionAttempt
     # ВАЖНО: для задач среза task_id — отрицательный pseudo-id, которого нет
@@ -3728,7 +3796,7 @@ def coach_chat():
 @login_required
 def coach_faq():
     """Ответить на частый вопрос по данным из curator_faq.json.
-    
+
     Не использует внешний сервис — ответы локальные.
     Работает даже при недоступном DeepSeek API.
     """
@@ -3792,7 +3860,7 @@ def coach_faq():
 @login_required
 def onboarding_page():
     """GET /prep/onboarding — страница ветвящейся анкеты онбординга.
-    
+
     Если анкета уже пройдена — редирект на /prep/coach, повторно не пускаем.
     """
     # /prep/onboarding now redirects to /intake

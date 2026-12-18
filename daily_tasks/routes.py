@@ -20,7 +20,7 @@ from datetime import datetime, date, timedelta
 from calendar import monthrange
 from typing import Any, Dict, Optional
 
-from flask import jsonify, render_template, request, current_app
+from flask import jsonify, render_template, request, current_app, abort, redirect, url_for
 from flask_login import current_user, login_required
 from models import db
 from models_curator import CuratorState
@@ -132,6 +132,49 @@ def _save_solution_photos(user_id: int, images_b64: list) -> list:
     return urls
 
 
+_DAILY_CHECK_TIMEOUT = 60
+
+
+def _daily_check(**kwargs):
+    """Keep outages out of student grades for both daily-task stores."""
+    import concurrent.futures
+    import math
+    try:
+        from services.solution_check_pipeline import check_solution
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        try:
+            job = executor.submit(check_solution, entity_type='daily_task', **kwargs)
+            verdict = job.result(timeout=_DAILY_CHECK_TIMEOUT)
+        finally:
+            # A context manager would wait for the worker even after a timeout.
+            executor.shutdown(wait=False)
+        if isinstance(verdict, dict) and verdict.get('ocr_failed'):
+            return verdict
+        if (not isinstance(verdict, dict) or verdict.get('ai_failure')
+                or verdict.get('status', 'success') != 'success'
+                or type(verdict.get('is_correct')) is not bool):
+            logger.warning('No valid daily-task verdict')
+            return None
+        score = float(verdict.get('score', 0.0))
+        if not math.isfinite(score):
+            return None
+        return dict(verdict, score=score)
+    except concurrent.futures.TimeoutError:
+        logger.warning('Daily-task check timed out')
+    except Exception:
+        logger.exception('Daily-task check failed')
+    return None
+
+
+def _retry_daily_check(*, saving=False):
+    message = ('Не удалось сохранить результат.' if saving
+               else 'Сейчас не получилось проверить решение.')
+    return jsonify({
+        'status': 'error', 'retryable': True,
+        'message': message + ' Попробуй ещё раз. Не закрывай окно, чтобы сохранить введённое.',
+    }), 503
+
+
 def _submit_bank_answer(task_id: int, issue):
     """AI-проверка и сохранение ответа на задачу из банка (DailyTaskBank).
 
@@ -140,6 +183,7 @@ def _submit_bank_answer(task_id: int, issue):
     Сохраняем в BankIssue (user_answer/is_correct/answered_at).
     """
     from models import DailyTaskBank
+    from services.probnik_daily import bank_task_media
     task = db.session.get(DailyTaskBank, task_id)
     if not task:
         return jsonify({"status": "error", "message": "Задача не найдена"}), 404
@@ -147,7 +191,6 @@ def _submit_bank_answer(task_id: int, issue):
     if issue.user_answer is not None:
         # Уже отвечено — отдаём ранее сохранённые ответ и разбор, чтобы
         # фронт показал то же самое, что после ответа (а не пустую форму).
-        from services.md_render import md_render as _mdr
         from utils.math_text_fixer import wrap_bare_math as _wbm
         return jsonify({
             "status": "already_answered",
@@ -155,12 +198,14 @@ def _submit_bank_answer(task_id: int, issue):
             "already_answered": True,
             "is_correct": bool(issue.is_correct),
             "user_answer": issue.user_answer or "",
+            "feedback": issue.ai_feedback or "",
             "correct_answer": task.answer or "",
             # LATEX_FIX_V2: сырой текст решения (без md_render) — фронт
             # экранирует HTML и рендерит LaTeX через KaTeX. Раньше отдавали
             # готовый HTML, который экранировался фронтом и показывался
             # как видимый текст <p>/<br>.
             "solution": _wbm(task.solution or ""),
+            **bank_task_media(task, answered=True),
         }), 409
 
     data = request.get_json(silent=True) or {}
@@ -189,35 +234,14 @@ def _submit_bank_answer(task_id: int, issue):
             "error": "Опиши решение или прикрепи фото.",
         }), 400
 
-    # ── AI-проверка (тот же pipeline) ───────────────────────────────
-    is_correct = False
-    feedback = ""
-    score = None
-    try:
-        from services.solution_check_pipeline import check_solution
-        import concurrent.futures as _cf
-        with _cf.ThreadPoolExecutor(max_workers=1) as _executor:
-            _future = _executor.submit(
-                check_solution,
-                entity_type="daily_task",
-                task_text=task.statement or "",
-                correct_answer=task.answer or "",
-                solution_ref=task.solution or "",
-                user_answer=user_answer,
-                user_solution=user_solution,
-                images_b64=images_b64,
-                difficulty_level=task.level or 1,
-            )
-            try:
-                _verdict = _future.result(timeout=60)
-            except _cf.TimeoutError:
-                _verdict = None
-        if _verdict:
-            is_correct = bool(_verdict.get("is_correct"))
-            feedback = _verdict.get("feedback") or ""
-            score = _verdict.get("score")
-    except Exception as e:
-        logger.exception("_submit_bank_answer: pipeline failed: %s", e)
+    _verdict = _daily_check(
+        task_text=task.statement or "", correct_answer=task.answer or "",
+        solution_ref=task.solution or "", user_answer=user_answer,
+        user_solution=user_solution, images_b64=images_b64,
+        difficulty_level=task.level or 1,
+    )
+    if _verdict is None:
+        return _retry_daily_check()
 
     # 2026-09-15: фото не распозналось — не пишем «неверно», просим
     # переслать. Ответ не сохраняем, чтобы можно было попробовать ещё раз.
@@ -231,17 +255,9 @@ def _submit_bank_answer(task_id: int, issue):
             ),
         }), 422
 
-    if not feedback:
-        # Fallback без AI: умное сравнение ответа с эталоном
-        # (0,5↔0.5, «x=5»↔«5», пробелы, регистр — как в банке неточностей).
-        try:
-            from utils.math_answer_utils import compare_math_answers
-            is_correct = bool(compare_math_answers(
-                user_answer, task.answer or ""
-            ))
-        except Exception:
-            is_correct = False
-        feedback = "Молодец, верно!" if is_correct else "Неверно. Посмотри решение ниже."
+    is_correct = _verdict['is_correct']
+    score = _verdict['score']
+    feedback = _verdict.get('feedback') or ('Верно!' if is_correct else 'Посмотри разбор решения.')
 
     # ── Сохраняем в BankIssue ────────────────────────────────────────
     # ОДНА транзакция: ответ и +5 XP коммитятся вместе. Раньше было два
@@ -249,6 +265,11 @@ def _submit_bank_answer(task_id: int, issue):
     # а XP терялся молча (баг 15.09: верный ответ без +5 в лидерборде).
     from datetime import datetime as _dt
     try:
+        from services.daily_bank_link import claim_bank_answer, credit_answer
+        if not claim_bank_answer(issue, user_answer[:4000]):
+            db.session.rollback()
+            return jsonify({"status": "conflict",
+                            "message": "Ответ уже изменился. Обновите страницу."}), 409
         issue.user_answer = user_answer[:4000]
         issue.is_correct = is_correct
         issue.answered_at = _dt.utcnow()
@@ -264,18 +285,8 @@ def _submit_bank_answer(task_id: int, issue):
         except (TypeError, ValueError):
             issue.time_spent_seconds = 0
 
-        if is_correct and not issue.xp_awarded:
-            from models import User as _User
-            _u = db.session.get(_User, current_user.id)
-            if _u is not None:
-                _u.experience_points = (_u.experience_points or 0) + 5
-                _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
-                issue.xp_awarded = True
-            else:
-                logger.error(
-                    "_submit_bank_answer: user %s not found — XP не начислен",
-                    current_user.id,
-                )
+        if is_correct:
+            credit_answer(issue, current_user.id)
         db.session.commit()
         _saved_ok = True
     except Exception as e:  # pragma: no cover
@@ -286,6 +297,9 @@ def _submit_bank_answer(task_id: int, issue):
             "_submit_bank_answer: db commit failed — ответ и/или XP ПОТЕРЯНЫ task=%d user=%s: %s",
             task_id, getattr(current_user, "id", None), e,
         )
+
+    if not _saved_ok:
+        return _retry_daily_check(saving=True)
 
     # STREAK_V2: верный ответ на задачу из банка тоже засчитывает день —
     # только если ответ реально сохранён (не после rollback).
@@ -318,6 +332,7 @@ def _submit_bank_answer(task_id: int, issue):
         "correct_answer": task.answer or "",
         "user_answer": issue.user_answer or "",
         "solution": wrap_bare_math(task.solution or ""),
+        **bank_task_media(task, answered=True),
     })
 
 
@@ -421,13 +436,97 @@ def _attach_debt(data: dict, user_id: int) -> None:
 # ──────────────────────────────────────────────────────────────────────
 
 
+@daily_tasks_bp.route("/focus/variant", methods=["POST"])
+@login_required
+def open_focus_variant():
+    """Открыть доступный вариант своей олимпиады без замены задач дня."""
+    from services.security import validate_csrf
+    from services.free_access import free_access_for
+    from services.daily_olympiad import catalog_slug, practice_variants, user_olympiad
+    from services.real_probnik import ensure_real_probnik
+    from models import db
+
+    if (current_user.role != 'student' or not free_access_for(current_user)
+            or not validate_csrf(request.form.get('csrf_token'))):
+        abort(403)
+    focus = user_olympiad(current_user.id)
+    if not focus:
+        abort(400)
+    code = request.form.get('code')
+    selected = next((v for v in practice_variants(focus['slug'], focus['grade'])
+                     if v['code'] == code), None)
+    if not selected:
+        abort(400)
+    if not ensure_real_probnik(code, selected['variant'], catalog_slug(focus['slug'])):
+        db.session.rollback()
+        abort(503)
+    db.session.commit()
+    return redirect(url_for('olympiad.probnik', code=code), code=303)
+
+
+@daily_tasks_bp.route("/focus/review", methods=["POST"])
+@login_required
+def review_focus_exercise():
+    """Самопроверка одной архивной задачи после ежедневной тренировки."""
+    from flask import abort
+    from services.daily_archive import exercise_review
+    from services.free_access import free_access_for
+    from services.security import validate_csrf
+
+    if (current_user.role != "student" or not free_access_for(current_user)
+            or not validate_csrf(request.form.get("csrf_token"))):
+        abort(403)
+    result = exercise_review(current_user.id, request.form.get("ticket"))
+    if not result:
+        return jsonify(error="unavailable"), 409
+    response = jsonify(result)
+    response.cache_control.no_store = True
+    return response
+
+
+@daily_tasks_bp.route("/focus", methods=["POST"])
+@login_required
+def choose_focus():
+    """Выбор темы подготовки не выдаёт новый набор взамен начатого."""
+    from services.security import validate_csrf
+    from services.daily_olympiad import set_daily_focus
+    if current_user.role != 'student' or not validate_csrf(request.form.get('csrf_token')):
+        abort(403)
+    slug = request.form.get('slug')
+    if slug is None or not set_daily_focus(current_user.id, slug):
+        abort(400, description='Для этого класса пока нет такого плана.')
+    from curator.monthly_cycle import apply_olympiad_cycle
+    apply_olympiad_cycle(current_user.id)
+    return redirect(url_for('daily_tasks.get_daily_tasks'), code=303)
+
+
+def _hide_unanswered_solutions(data):
+    """Do not put the reference answer in the initial dashboard or its JSON."""
+    def protect(row):
+        if row.get("is_answered"):
+            return
+        for key in ("correct_answer", "solution", "ai_feedback", "solution_figures",
+                    "aux_reason", "aux_svg_path"):
+            row.pop(key, None)
+        # Legacy static diagrams can contain steps and even numerical answers.
+        # Only explicit statement illustrations belong in the unanswered card.
+        if row.get("figure_url") not in (row.get("condition_figures") or []):
+            row.pop("figure_url", None)
+
+    for row in data.get("items") or []:
+        protect(row)
+    for group in (data.get("debt") or {}).get("by_date") or []:
+        for row in group.get("tasks") or []:
+            protect(row)
+
+
 @daily_tasks_bp.route("/", methods=["GET"])
 @login_required
 def get_daily_tasks():
     """Получить сегодняшний набор задач или статус генерации.
 
-    * Нет сета -> 404 ``{"status": "no_set", "message": "..."}`` (JSON)
-                 или рендер шаблона с теми же данными (HTML)
+    * Если занятие не удалось подготовить, ученику показываем
+      штатную ошибку с безопасным обновлением страницы.
     * Генерация -> 202 ``{"status": "generating", "progress_pct": ..., ...}``
     * Готов / частично -> 200 с полным набором задач
     """
@@ -451,6 +550,33 @@ def get_daily_tasks():
                 and _d.get("status") != "teacher"
                 and not _d.get("debt")):
             _attach_debt(_d, user_id)
+        if (tpl == "daily_tasks/daily_tasks_dashboard.html"
+                and current_user.role == "student" and isinstance(_d, dict)
+                and not _d.get("probnik_code") and _d.get("status") != "probnik_assignment"):
+            from services.daily_olympiad import user_cycle_grade, focus_choices
+            grade = user_cycle_grade(user_id)
+            from services.security import get_csrf_token
+            kw['focus_csrf'] = get_csrf_token()
+            kw['focus_grade'] = grade
+            if _d.get('status') in ('ready', 'partial'):
+                from services.daily_activity import recent_daily_activity
+                kw['daily_activity'] = recent_daily_activity(user_id)
+            kw['focus_choices'] = focus_choices(grade, user_id)
+            from services.daily_olympiad import practice_options
+            from services.free_access import free_access_for
+            slug = (_d.get('daily_context') or {}).get('slug')
+            if slug and free_access_for(current_user):
+                kw['practice_variants'] = practice_options(slug, grade)
+                if _d.get('status') in ('ready', 'partial') and _d.get('items') and not _d.get('assignment') and not _d.get('parent_children'):
+                    try:
+                        from services.daily_olympiad import archive_example
+                        from services.daily_archive import sign_exercise
+                        kw['archive_example'] = archive_example(_d['daily_context'], _d['items'])
+                        kw['archive_ticket'] = sign_exercise(user_id, _d, kw['archive_example'])
+                    except (OSError, ValueError, KeyError, TypeError):
+                        logger.exception('Could not match an optional archive example')
+        if tpl == "daily_tasks/daily_tasks_dashboard.html" and isinstance(_d, dict):
+            _hide_unanswered_solutions(_d)
         return _flask_render(tpl, **kw)
 
     # ── SESSION_PLAN_V1: план 6 занятий и долги — на ЛЮБОМ варианте
@@ -596,12 +722,13 @@ def get_daily_tasks():
             # Бесплатник не должен видеть окно лимита ВМЕСТО своей задачи
             # дня: возвращаем одну задачу и выдаём её (списание повторится).
             try:
-                _limits_svc.refund(user_id, "free_tasks", 1)
+                _limits_svc.refund(user_id, "free_tasks", 1, day=_lctx.get("usage_date"))
                 _lctx["tasks_remaining"] = 1
             except Exception:
                 return -1
         cap = _lctx["tasks_remaining"]
-        if not _limits_svc.try_consume(user_id, "free_tasks", _lctx["tasks_limit"], n=cap):
+        if not _limits_svc.try_consume(user_id, "free_tasks", _lctx["tasks_limit"],
+                                       n=cap, day=_lctx.get("usage_date")):
             # конкурентный запрос списал одновременно: возможно, набор уже создан
             if (_DTS.query.filter_by(user_id=user_id, target_date=today).first() is not None
                     or BankIssue.query.filter_by(user_id=user_id, issued_date=today).first() is not None):
@@ -613,7 +740,7 @@ def get_daily_tasks():
         """Выдали меньше резерва — вернуть разницу (день не теряем)."""
         if cap and issued is not None and issued < cap:
             try:
-                _limits_svc.refund(user_id, "free_tasks", cap - issued)
+                _limits_svc.refund(user_id, "free_tasks", cap - issued, day=_lctx.get("usage_date"))
             except Exception:
                 pass
 
@@ -848,15 +975,44 @@ def get_daily_tasks():
     # UserSubtopicAssignment (plan_missing), НЕ показываем empty-state:
     # проваливаемся ниже к pick_daily_set — ротации по monthly_cycle +
     # FORMYLA_BANK.jsonl, которая умеет выдать задачи дня.
+    def _unavailable(reason, *, probe=False):
+        # Только служебный код причины из приложения, без текста задачи,
+        # ошибок внешних систем и идентификатора ученика.
+        logger.warning("daily_tasks: no_set reason=%s", reason)
+        student = current_user.role == "student"
+        probe = bool(student and probe and _test_required)
+        data = {
+            "status": "blocked" if probe else ("failed" if student else "no_set"),
+            "daily_set_id": None, "target_date": today.isoformat(),
+            "message": ("Пройди тест по теме дня. 5 задач, примерно 15 минут."
+                        if probe else "Не удалось подготовить занятие."),
+            "class_level": None, "summary": None, "generated_at": None,
+            "total_cost_usd": None, "progress": {"completed": 0, "total": 0},
+            "items": [], "session": _session_ctx, "theme_today": real_theme_title,
+            "daily_context": _daily_ctx, "parent_children": _parent_children,
+        }
+        if probe:
+            data.update(blocked=True, probe_url="/prep/probe")
+        return render_template("daily_tasks/daily_tasks_dashboard.html", data=data)
+
+    # Один резерв на оба источника. До окончательного выбора не возвращаем
+    # его в лимит, иначе второй запрос может занять те же места.
+    _cap = _limit_cap_for_new_set()
+    if _cap == -1:
+        return _render_limit_reached()
+    _reserved = _cap
+
+    def _settle(issued):
+        nonlocal _reserved
+        if _reserved is not None:
+            _refund_unused(_reserved, issued)
+            _reserved = None
+
     try:
-        from services.bank_daily import build_daily_set as _build_bank_set
-        # LIMITS_V1: для нового набора — атомарный резерв, затем кап
-        _cap = _limit_cap_for_new_set()
-        if _cap == -1:
-            return _render_limit_reached()
-        _bank = _build_bank_set(user_id, today, max_items=_cap)
-        if _cap is not None:
-            _refund_unused(_cap, len(_bank.get("items") or []))
+        from services.bank_daily import dashboard_practice
+        _bank = dashboard_practice(user_id, today, _daily_ctx, max_items=_cap)
+        if _bank.get("items"):
+            _settle(len(_bank["items"]))
         if _bank.get("bank_empty"):
             logger.info(
                 "daily_tasks: bank_empty для user=%d — fallback на pick_daily_set",
@@ -900,6 +1056,7 @@ def get_daily_tasks():
                     data={**_bank_data, "session": _session_ctx, "theme_today": real_theme_title, "daily_context": _daily_ctx, "parent_children": _parent_children},
                 )
     except Exception as _bank_err:
+        db.session.rollback()
         logger.exception("daily_tasks: build_daily_set failed for user=%d: %s", user_id, _bank_err)
 
     # ── всегда отдаём HTML (страница, а не API) ──────────────────────
@@ -911,6 +1068,9 @@ def get_daily_tasks():
         user_id=user_id,
         target_date=today,
     ).first()
+
+    if daily_set is not None:
+        _settle(0)  # набор уже существовал или появился в другом запросе
 
     # ── P4 DEBT: при первом заходе ученика обновляем долг ────────────────
     try:
@@ -948,7 +1108,7 @@ def get_daily_tasks():
     #    после активации платного доступа досдаём недостающие задачи.
     #    Ответы/прогресс не трогаем (прод-инцидент 2026-11-19: весь
     #    пробный день ученик видел «ВЫПОЛНЕНО 1/1» вместо нормы).
-    if daily_set is not None:
+    if daily_set is not None and _daily_ctx.get('status') != 'stale_set':
         try:
             _added = services.top_up_undersized_set_for_paid(current_user)
             if _added:
@@ -978,6 +1138,7 @@ def get_daily_tasks():
         pass
 
     if blocked and not _method_day and _test_required:
+        _settle(0)
         data = {
             "status": "blocked",
             "daily_set_id": None,
@@ -1005,60 +1166,38 @@ def get_daily_tasks():
             "probe_url": "/prep/probe",
         }), 200
 
-    # ── нет сета (или только что протух) ─────────────────────────────
     if not daily_set:
-        # Попытка создать набор через pick_daily_set
-        # (анкета + level_engine). Если нет данных — классический empty-state.
-        # LIMITS_V1: атомарный резерв для нового набора + кап числа задач
-        _cap = _limit_cap_for_new_set()
-        if _cap == -1:
-            return _render_limit_reached()
+        from models import BankIssue
+        # Пустой ответ банка ещё не означает, что ничего не выдано.
+        # Например, сохранение прошло, а сериализация сорвалась.
+        issued = BankIssue.query.filter_by(user_id=user_id, issued_date=today).count()
+        if issued:
+            _settle(issued)
+            return _unavailable("bank_already_issued")
+        if today_in_user_tz() != today:
+            _settle(0)
+            return _unavailable("date_changed")
+        if _lctx.get("active") and not _cap:
+            return _unavailable("existing_source_changed")
+
         try:
             from services.daily_task_rotation import pick_daily_set
-            pick_daily_set(user_id, force_regenerate=False, max_tasks=_cap)
-            # Перезапрашиваем только что созданный сет
-            daily_set = DailyTaskSet.query.filter_by(
-                user_id=user_id, target_date=today,
-            ).first()
-            if daily_set and daily_set.status in ("ready", "partial"):
-                logger.info(
-                    "DailyTaskSet auto-created via pick_daily_set for user=%d", user_id,
-                )
-                if _cap is not None:
-                    _n_items = (DailyTaskItem.query
-                                .filter_by(daily_set_id=daily_set.id).count())
-                    _refund_unused(_cap, _n_items)
-        except Exception as _pds_err:
-            logger.warning(
-                "pick_daily_set fallback failed for user=%d: %s", user_id, _pds_err,
-            )
+            selection = pick_daily_set(user_id, force_regenerate=False, max_tasks=_cap) or {}
+        except Exception:
+            db.session.rollback()
+            logger.exception("daily_tasks: pick_daily_set failed")
+            selection = {"empty_reason": "rotation_exception"}
 
-    if not daily_set:
-        data = {
-            "status": "no_set",
-            "daily_set_id": None,
-            "target_date": today.isoformat(),
-            "message": (
-                # день метода (пилоты): не дёргаем адаптивным тестом — занятие
-                # дня на /method_week (владелец, 26.10)
-                ("Сегодня — день метода: разбор и 3 задачи по методу на странице метода.")
-                if _method_day else
-                ("Пройди адаптивный тест, чтобы получить персональные задачи на день. "
-                 "Или нажми «Сгенерировать» вручную.")
-            ),
-            "class_level": None,
-            "summary": None,
-            "generated_at": None,
-            "total_cost_usd": None,
-            "progress": {"completed": 0, "total": 0},
-            "items": [],
-        }
-        if wants_html:
-            return render_template("daily_tasks/daily_tasks_dashboard.html", data={**data, "session": data.get("session") or _session_ctx, "theme_today": _theme_for_day(today, data.get("class_level")), "daily_context": _daily_ctx, "parent_children": _parent_children})
-        return jsonify({
-            "status": "no_set",
-            "message": data["message"],
-        }), 404
+        # Даже после сбоя записи другой запрос мог уже сохранить набор.
+        daily_set = DailyTaskSet.query.filter_by(user_id=user_id, target_date=today).first()
+        if not daily_set:
+            _settle(0)
+            if selection.get("probe_required"):
+                return _unavailable("probe_required", probe=True)
+            reason = selection.get("empty_reason") or "missing_after_selection"
+            return _unavailable(reason)
+        if _reserved is not None:
+            _settle(DailyTaskItem.query.filter_by(daily_set_id=daily_set.id).count())
 
     # ── генерация в процессе ─────────────────────────────────────────
     if daily_set.status == "generating":
@@ -1136,6 +1275,8 @@ def get_daily_tasks():
     # ── failed / ready / partial ─────────────────────────────────────
     # пользуемся сервисной функцией, которая уже умеет сериализовать
     svc_data = services.get_daily_tasks(user_id)
+    if svc_data.get("status") == "no_set":
+        return _unavailable("missing_on_read")
 
     # добавляем вычисляемое поле progress
     items = svc_data.get("items", [])
@@ -1209,6 +1350,7 @@ def get_daily_tasks():
 
     if wants_html:
         return render_template("daily_tasks/daily_tasks_dashboard.html", data={**data, "theme_today": real_theme_title, "daily_context": _daily_ctx, "parent_children": _parent_children})
+    _hide_unanswered_solutions(data)
     return jsonify(data), 200
 
 
@@ -1300,6 +1442,7 @@ def submit_answer(item_id: int):
             "is_correct": item.is_correct,
             "correct_answer": item.correct_answer,
             "solution": item.solution,
+            "figure_url": services._get_item_figure_url(item),
         }), 409
 
     # ── парсим тело запроса (JSON или multipart) ────────────────────
@@ -1313,16 +1456,6 @@ def submit_answer(item_id: int):
 
     if not answer:
         return jsonify({"success": False, "message": "Поле 'answer' обязательно"}), 400
-
-    # ── сохраняем ответ через сервис ────────────────────────────────
-    result = services.submit_answer(
-        item_id=item_id,
-        answer=answer,
-        time_spent=time_spent,
-    )
-
-    if not result.get("success"):
-        return jsonify(result), 400
 
     # ── D1: сохраняем SolutionAttempt если решение прислано ─────────
     file_path_rel = None
@@ -1348,6 +1481,18 @@ def submit_answer(item_id: int):
                 return jsonify(error=str(se)), 500
             file_size = len(photo_bytes)
 
+    # ── сохраняем ответ через сервис ────────────────────────────────
+    result = services.submit_answer(
+        item_id=item_id,
+        answer=answer,
+        time_spent=time_spent,
+    )
+
+    if not result.get("success"):
+        if result.get("retryable"):
+            return jsonify(result), 503
+        return jsonify(result), (409 if result.get("conflict") else 400)
+
     # D1: запись в solution_attempts только если решение присутствует
     if solution_method in ('text', 'photo'):
         has_solution = (solution_method == 'text' and len(solution_text) > 0) or \
@@ -1368,7 +1513,8 @@ def submit_answer(item_id: int):
                 db.session.add(attempt)
                 db.session.commit()
             except Exception:
-                pass  # SolutionAttempt save failure must not block answer
+                db.session.rollback()
+                logger.exception('Не удалось сохранить приложение к ответу #%s', item_id)
 
     # ── считаем прогресс сета ────────────────────────────────────────
     all_items = DailyTaskItem.query.filter_by(daily_set_id=item.daily_set_id).all()
@@ -1380,7 +1526,7 @@ def submit_answer(item_id: int):
     explanation = (
         "Молодец, верно!"
         if is_correct
-        else "Неверно. Попробуй ещё раз или посмотри решение."
+        else "Проверь ход решения и сравни с разбором."
     )
 
     # ── weakness_update (заглушка — в MVP обновляем через адаптивный тест) ─
@@ -1394,6 +1540,7 @@ def submit_answer(item_id: int):
         "is_correct": is_correct,
         "correct_answer": result.get("correct_answer"),
         "solution": item.solution,
+        "figure_url": services._get_item_figure_url(item),
         "explanation": explanation,
         "set_progress": {
             "completed": completed,
@@ -1627,11 +1774,14 @@ def _daily_tasks_context(user_id: int):
 # ──────────────────────────────────────────────────────────────────────
 
 
+def _review_locked():
+    return jsonify(status="error", message="Разбор откроется после отправки ответа."), 409
+
+
 @daily_tasks_bp.route("/<int:item_id>/solve", methods=["POST"])
 @login_required
 def solve_task_preview(item_id: int):
-    """AI решает задачу с нуля (превью) — вызывается при открытии задачи до того,
-    как ученик написал свой ответ."""
+    """Compatibility endpoint for a review requested after a saved attempt."""
     item = DailyTaskItem.query.get(item_id)
     if not item:
         return jsonify({"status": "error", "message": "Задача не найдена"}), 404
@@ -1642,6 +1792,9 @@ def solve_task_preview(item_id: int):
             "status": "error",
             "message": "Задача не принадлежит текущему пользователю",
         }), 403
+
+    if item.user_answer is None:
+        return _review_locked()
 
     if solve_task is None:
         # Fallback: отдаём эталонное решение из БД
@@ -1704,7 +1857,12 @@ def analyze_techniques(item_id: int):
     task_label = ""
 
     # 1) Сгенерированная ежедневная задача
-    item = DailyTaskItem.query.get(item_id)
+    requested_source = request.args.get('source')
+    if requested_source not in (None, 'bank', 'set'):
+        return jsonify({"status": "error", "message": "Неизвестный источник задачи"}), 400
+    item = None if requested_source == 'bank' else DailyTaskItem.query.get(item_id)
+    if not item and requested_source == 'set':
+        return jsonify({"status": "error", "message": "Задача не найдена"}), 404
     if item:
         daily_set = DailyTaskSet.query.get(item.daily_set_id)
         if not daily_set or daily_set.user_id != current_user.id:
@@ -1712,6 +1870,8 @@ def analyze_techniques(item_id: int):
                 "status": "error",
                 "message": "Задача не принадлежит текущему пользователю",
             }), 403
+        if item.user_answer is None:
+            return _review_locked()
         task_text = item.task_text or ""
         solution = item.solution or ""
         task_label = f"Задача #{item.position or '—'}"
@@ -1727,6 +1887,8 @@ def analyze_techniques(item_id: int):
                 "status": "error",
                 "message": "Задача не найдена или не принадлежит пользователю",
             }), 404
+        if issue.user_answer is None:
+            return _review_locked()
         bank_task = db.session.get(DailyTaskBank, item_id)
         if not bank_task:
             return jsonify({
@@ -1877,8 +2039,17 @@ def submit_answer_ai(item_id: int):
     _bank_issue = BankIssue.query.filter_by(
         user_id=current_user.id, task_id=item_id,
     ).first()
-    if _bank_issue is not None:
+    # Числовые ключи DailyTaskItem и DailyTaskBank могут совпасть.
+    # Новые клиенты явно указывают источник, старые сохраняют прежний путь.
+    source = request.args.get('source')
+    if source not in (None, 'bank', 'set'):
+        return jsonify({"status": "error", "message": "Неизвестный источник задачи"}), 400
+    if source == 'bank' and _bank_issue is None:
+        return jsonify({"status": "error", "message": "Задача не найдена"}), 404
+    if _bank_issue is not None and source != 'set':
         _resp = _submit_bank_answer(item_id, _bank_issue)
+        if isinstance(_resp, tuple) and _resp[1] != 200:
+            return _resp
         # PROBNIK_DAILY_V1: отвечены все задачи варианта пробника —
         # завершаем занятие-пробник (идемпотентно, вне пилота — no-op).
         try:
@@ -1899,14 +2070,17 @@ def submit_answer_ai(item_id: int):
             "message": "Задача не принадлежит текущему пользователю",
         }), 403
 
-    if item.user_answer is not None and item.is_correct:
+    if item.user_answer is not None:
         return jsonify({
             "status": "error",
             "message": "На эту задачу уже отвечено.",
             "already_answered": True,
+            "user_answer": item.user_answer,
+            "feedback": item.ai_feedback or "",
             "is_correct": item.is_correct,
             "correct_answer": item.correct_answer,
             "solution": item.solution,
+            "figure_url": services._get_item_figure_url(item),
         }), 409
 
     data = request.get_json(silent=True) or {}
@@ -1943,58 +2117,17 @@ def submit_answer_ai(item_id: int):
             "error": "Опиши решение или прикрепи фото.",
         }), 400
 
-    # Если AI-проверка недоступна (нет файла services/ai_tutor_review.py на проде)
-    if review_attempt is None:
-        return jsonify({
-            "status": "error",
-            "message": "AI-проверка временно недоступна",
-        }), 503
-
-    # Единый pipeline проверки (OCR + checker) с жёстким таймаутом 60 секунд.
-    import concurrent.futures as _cf
-    _verdict = None
-    try:
-        from services.solution_check_pipeline import check_solution
-        with _cf.ThreadPoolExecutor(max_workers=1) as _executor:
-            _future = _executor.submit(
-                check_solution,
-                entity_type="daily_task",
-                task_text=item.task_text or "",
-                correct_answer=item.correct_answer or "",
-                solution_ref=item.solution or "",
-                user_answer=user_answer,
-                user_solution=user_solution,
-                images_b64=images_b64,
-                difficulty_level=getattr(item, "difficulty_level", 4) or 4,
-            )
-            try:
-                _verdict = _future.result(timeout=60)
-            except _cf.TimeoutError:
-                logger.warning("submit_answer_ai: pipeline timed out after 60s — fallback")
-    except Exception as e:  # pragma: no cover
-        logger.exception("submit_answer_ai: pipeline failed: %s", e)
-
+    _verdict = _daily_check(
+        task_text=item.task_text or "", correct_answer=item.correct_answer or "",
+        solution_ref=item.solution or "", user_answer=user_answer,
+        user_solution=user_solution, images_b64=images_b64,
+        difficulty_level=getattr(item, "difficulty_level", 4) or 4,
+    )
     from services.md_render import md_render
     from utils.math_text_fixer import wrap_bare_math
 
     if _verdict is None:
-        # Таймаут или ошибка — сохраняем ответ без AI-проверки.
-        # Fallback: сверяем введённый ответ с эталоном тем же умным
-        # сравнением, что в банке неточностей (учитывает 0,5↔0.5, x=5↔5).
-        # Иначе XP за верные ответы терялись при каждом сбое AI (баг 15.09).
-        score = 0.0
-        try:
-            from utils.math_answer_utils import compare_math_answers
-            is_correct = bool(compare_math_answers(
-                user_answer, item.correct_answer or ""
-            ))
-        except Exception:
-            is_correct = False
-        feedback = (
-            "Молодец, верно!"
-            if is_correct
-            else "AI-проверка временно недоступна. Ответ сохранён."
-        )
+        return _retry_daily_check()
     elif _verdict.get("ocr_failed"):
         # 2026-09-15: фото не распозналось — НЕ считаем «неверно», просто
         # просим перефотографировать. Ответ в БД не пишем, чтобы можно было
@@ -2026,6 +2159,11 @@ def submit_answer_ai(item_id: int):
     # Сохраняем ответ ученика в БД
     from datetime import datetime as _dt
     try:
+        from services.daily_bank_link import claim_set_answer, credit_answer
+        if not claim_set_answer(item, user_answer[:4000]):
+            db.session.rollback()
+            return jsonify({"status": "conflict",
+                            "message": "Ответ уже изменился. Обновите страницу."}), 409
         item.user_answer = user_answer[:4000]
         item.is_correct = is_correct
         item.answered_at = _dt.utcnow()
@@ -2045,18 +2183,8 @@ def submit_answer_ai(item_id: int):
         except (TypeError, ValueError):
             item.time_spent_seconds = 0
         # ОДНА транзакция: ответ и +5 XP коммитятся вместе (см. _submit_bank_answer).
-        if is_correct and not item.xp_awarded:
-            from models import User as _User
-            _u = db.session.get(_User, current_user.id)
-            if _u is not None:
-                _u.experience_points = (_u.experience_points or 0) + 5
-                _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
-                item.xp_awarded = True
-            else:
-                logger.error(
-                    "submit_answer_ai: user %s not found — XP не начислен",
-                    current_user.id,
-                )
+        if is_correct:
+            credit_answer(item, current_user.id)
         db.session.commit()
         _saved_ok = True
 
@@ -2074,6 +2202,9 @@ def submit_answer_ai(item_id: int):
         db.session.rollback()
         logger.exception("submit_answer_ai: db commit failed: %s", e)
         _saved_ok = False
+
+    if not _saved_ok:
+        return _retry_daily_check(saving=True)
 
     # STREAK_V2: верный ответ на задачу дня засчитывает день в серию —
     # только если ответ реально сохранён (не после rollback).
@@ -2132,6 +2263,7 @@ def submit_answer_ai(item_id: int):
         "is_correct": is_correct,
         "correct_answer": item.correct_answer or "",
         "solution": str(md_render(wrap_bare_math(item.solution or ""))),
+        "figure_url": services._get_item_figure_url(item),
         "set_progress": {"completed": completed, "total": total},
     })
 
@@ -2164,55 +2296,22 @@ def calendar_stats():
     except (TypeError, ValueError):
         return jsonify({"success": False, "message": "Неверный year/month"}), 400
 
-    if month < 1 or month > 12:
-        return jsonify({"success": False, "message": "Неверный month"}), 400
+    if not 1 <= year <= 9999 or not 1 <= month <= 12:
+        return jsonify({"success": False, "message": "Неверный год или месяц"}), 400
 
     last_day = monthrange(year, month)[1]
     first_dt = date(year, month, 1)
     last_dt = date(year, month, last_day)
 
-    # Берём ВСЕ сеты пользователя за этот месяц (включая expired).
-    # expired-сеты тоже видны на календаре — их данные сохраняются,
-    # пользователь видит свою историю.
-    sets = (
-        DailyTaskSet.query
-        .filter(
-            DailyTaskSet.user_id == current_user.id,
-            DailyTaskSet.target_date >= first_dt,
-            DailyTaskSet.target_date <= last_dt,
-        )
-        .all()
-    )
-    set_ids = [s.id for s in sets]
-    set_by_id = {s.id: s for s in sets}
-
-    # Подтягиваем items одним запросом (избегаем N+1).
-    items_by_set: Dict[int, list] = {sid: [] for sid in set_ids}
-    if set_ids:
-        items = (
-            DailyTaskItem.query
-            .filter(DailyTaskItem.daily_set_id.in_(set_ids))
-            .all()
-        )
-        for it in items:
-            items_by_set.setdefault(it.daily_set_id, []).append(it)
-
-    # Собираем массив с статистикой по каждому дню месяца.
+    from services.daily_calendar import assignments
+    month_data = assignments(current_user.id, first_dt, last_dt)
     days = []
     for d in range(1, last_day + 1):
         the_date = date(year, month, d)
-        ds = next(
-            (s for s in sets if s.target_date == the_date),
-            None,
-        )
-        solved = 0
-        total = 0
-        status = None
-        if ds is not None:
-            ds_items = items_by_set.get(ds.id, [])
-            total = len(ds_items)
-            solved = sum(1 for it in ds_items if it.is_correct)
-            status = ds.status
+        day = month_data.get(the_date, {})
+        solved = day.get("solved", 0)
+        total = day.get("total", 0)
+        status = day.get("status")
 
         # Категория для подсветки на фронте (информативно — фронт может
         # сам пересчитать, но сервер тоже отдаёт для удобства).
@@ -2262,7 +2361,7 @@ def calendar_stats():
 @daily_tasks_bp.route("/day_history/<date_iso>", methods=["GET"])
 @login_required
 def day_history(date_iso: str):
-    """Список задач, решённых пользователем в указанную дату."""
+    """Задания пользователя за выбранную дату выдачи, включая поздние ответы."""
     try:
         target = date.fromisoformat(date_iso)
     except (TypeError, ValueError):
@@ -2271,57 +2370,9 @@ def day_history(date_iso: str):
             "message": "Неверный формат даты (ожидается YYYY-MM-DD)",
         }), 400
 
-    daily_set = DailyTaskSet.query.filter_by(
-        user_id=current_user.id,
-        target_date=target,
-    ).first()
-
-    if not daily_set:
-        return jsonify({
-            "success": True,
-            "date": date_iso,
-            "has_set": False,
-            "solved": 0,
-            "total": 0,
-            "status": None,
-            "items": [],
-        }), 200
-
-    items = (
-        DailyTaskItem.query
-        .filter_by(daily_set_id=daily_set.id)
-        .order_by(DailyTaskItem.position.asc())
-        .all()
-    )
-
-    items_payload = []
-    for it in items:
-        # Краткий превью текста задачи (для модалки).
-        preview = wrap_bare_math((it.task_text or "").strip())
-        if len(preview) > 220:
-            preview = preview[:220].rstrip() + "…"
-        items_payload.append({
-            "id": it.id,
-            "position": it.position,
-            "topic": it.topic,
-            "subject": it.subject,
-            "difficulty_level": it.difficulty_level,
-            "preview": preview,
-            "is_correct": it.is_correct,
-            "is_answered": it.user_answer is not None,
-            "answered_at": it.answered_at.isoformat() + "Z" if it.answered_at else None,
-        })
-
-    solved = sum(1 for it in items if it.is_correct)
-    total = len(items)
-
+    from services.daily_calendar import assignments
+    day = assignments(current_user.id, target, target, previews=True).get(target)
     return jsonify({
-        "success": True,
-        "date": date_iso,
-        "has_set": True,
-        "daily_set_id": daily_set.id,
-        "status": daily_set.status,
-        "solved": solved,
-        "total": total,
-        "items": items_payload,
+        "success": True, "date": date_iso, "has_set": day is not None,
+        **(day or {"solved": 0, "total": 0, "status": None, "items": []}),
     }), 200

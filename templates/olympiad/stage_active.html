@@ -11,7 +11,7 @@
         startedAt: '{{ attempt.started_at.isoformat() }}Z',
         durationMinutes: {{ probnik.duration_minutes if probnik.duration_minutes is not none else 'null' }},
         submitUrl: '{{ url_for('olympiad.stage_submit', code=probnik.code) }}',
-        taskNumbers: {{ tasks|map(attribute='number')|list|tojson }}
+        taskNumbers: {{ tasks|map(attribute='number')|list|tojson|forceescape }}
      })"
      x-init="startTicker()">
 
@@ -31,7 +31,9 @@
     </div>
 
     <p style="color: var(--text-muted);">
-        Решай по порядку. Когда время истечёт — попытка отправится автоматически.
+        Открой задачу, чтобы прочитать условие.
+        {% if probnik.duration_minutes %}Когда время истечёт, попытка отправится автоматически.
+        {% else %}В этом варианте нет ограничения времени.{% endif %}
         После сдачи выстави самооценку 0…7 за каждую задачу.
     </p>
 
@@ -44,7 +46,11 @@
                 <span class="oly-badge oly-badge-{{ t.difficulty }}">{{ t.difficulty }}</span>
                 {% endif %}
             </h3>
-            <p class="oly-card-sub">Метод: <strong>{{ t.method_primary }}</strong></p>
+            {% if probnik.code.startswith('real-') %}
+            <p class="oly-card-sub">Открыть условие ↗</p>
+            {% else %}
+            <p class="oly-card-sub">Метод — <strong>{{ t.method_primary }}</strong></p>
+            {% endif %}
         </a>
         {% endfor %}
     </div>

@@ -36,13 +36,35 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_admins(monkeypatch):
-    """Частотные профили пока только админам (id=1 — админ); здесь
-    проверяется поведение для обычных учеников — редакционные профили."""
+    """Обычный ученик, даже если его ID в чистой базе равен 1."""
     from models import User
     monkeypatch.setattr(User, 'is_admin', property(lambda self: False))
 
 
 # ─── Хелперы ─────────────────────────────────────────────────────────────
+
+
+def _moscow_today():
+    from daily_tasks.services import today_in_user_tz
+    return today_in_user_tz()
+
+
+def test_cycle_respects_moscow_midnight(app, monkeypatch):
+    from datetime import date
+    from curator.monthly_cycle import _compute_day_index
+
+    monkeypatch.setattr('daily_tasks.services.today_in_user_tz', lambda: date(2026, 12, 18))
+    assert _compute_day_index('2026-12-17T20:59:59+00:00') == 2
+    assert _compute_day_index('2026-12-17T21:00:00+00:00') == 1
+    assert _compute_day_index('2026-12-18') == 1
+
+    from services import daily_task_rotation as rotation
+    cycle = {'active': True, 'blocked': False, 'last_probe_date': '2026-12-18'}
+    monkeypatch.setattr('curator.monthly_cycle.get_cycle_info', lambda uid: cycle)
+    assert rotation.get_daily_task_count(123) == max(
+        rotation.DAILY_TASKS_PER_DAY - 5, rotation.MIN_DAILY_TASKS)
+    cycle['last_probe_date'] = '2026-12-17'
+    assert rotation.get_daily_task_count(123) == rotation.DAILY_TASKS_PER_DAY
 
 
 def _mk_user(app, email: str, grade: int = 9):
@@ -89,8 +111,8 @@ def _mk_plan(app, user_id: int, olympiad_id: int):
         else:
             plan = PrepPlan(user_id=user_id, olympiad_id=olympiad_id,
                             status='active',
-                            start_date=datetime.utcnow().date(),
-                            target_date=datetime.utcnow().date() + timedelta(days=90))
+                            start_date=_moscow_today(),
+                            target_date=_moscow_today() + timedelta(days=90))
             db.session.add(plan)
         db.session.commit()
         return plan.id
@@ -119,7 +141,7 @@ def _set_probe_done_today(app, user_id: int):
         if isinstance(prep, str):
             prep = json.loads(prep)
         mc = prep.get('monthly_cycle') or {}
-        mc['last_probe_date'] = datetime.now(timezone.utc).date().isoformat()
+        mc['last_probe_date'] = _moscow_today().isoformat()
         # тема дня считается протестированной
         from curator.monthly_cycle import get_cycle_info
         cur = get_cycle_info(user_id).get('current_theme')
@@ -549,7 +571,7 @@ def test_http_regression_switch_shows_stale_marking(app, client):
     # сначала зафиксируем прежний сет (ревью раунда 5: неизменность)
     from daily_tasks.models import DailyTaskSet as _DTS
     from daily_tasks.models import DailyTaskItem as _DTI
-    _today = datetime.now(timezone.utc).date()
+    _today = _moscow_today()
     _set_before = _DTS.query.filter_by(user_id=uid, target_date=_today).first()
     assert _set_before is not None, 'сет должен был быть создан первым GET'
     _ctx_before = _set_before.olympiad_context
@@ -601,7 +623,7 @@ def test_grade_switch_marks_stale_set(app, client):
     with app.app_context():
         # сет «выдан» сегодня под ВсОШ-9: контекст зафиксирован
         set_row = DailyTaskSet(
-            user_id=uid, target_date=datetime.now(timezone.utc).date(),
+            user_id=uid, target_date=_moscow_today(),
             status='ready', triggered_by='formyla_bank',
             generated_at=datetime.now(timezone.utc), class_level=9,
             olympiad_context=_context_json(uid),
@@ -716,3 +738,338 @@ def test_route_hides_olympiad_badge(app, client):
     assert 'подготовка к олимпиаде' not in body, (
         'бейдж «подготовка к олимпиаде …» удалён с дашборда задач дня'
     )
+
+
+def test_student_selects_kurchatov_and_keeps_today(app, client, monkeypatch):
+    """Путь без старого PrepPlan, от выбора до задач и смены цели."""
+    from curator import session_plan
+    from curator.monthly_cycle import build_or_get_cycle, get_cycle_info
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from models import db, BankIssue, DailyTaskBank
+    from services import bank_daily
+    from services.daily_olympiad import daily_context, topic_stats, user_olympiad
+    from services.theme_registry import theme_title
+
+    monkeypatch.setenv('FORMYLA_FREE_ACCESS', '1')
+    _mk_user(app, 'reserved@test.local')
+    uid = _mk_user(app, 'student-focus@test.local')
+    _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    _mk_olympiad(app, 'euler', 'Эйлер')
+    _mk_olympiad(app, 'rosatom', 'Росатом')
+    # В реальном приложении из анкеты уже пришёл общий цикл.
+    build_or_get_cycle(uid, 9)
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(uid)
+        sess['_csrf_token'] = 'test-token'
+
+    def choose(slug, token='test-token'):
+        return client.post('/daily_tasks/focus', data={'slug': slug, 'csrf_token': token})
+
+    assert choose('kurchatov', '').status_code == 403
+    assert choose('euler').status_code == 400
+    assert choose('bad').status_code == 400
+    assert not user_olympiad(uid)
+    assert choose('kurchatov').status_code == 303
+    assert session_plan._user_olympiad(uid) == 'kurchatov'
+    assert daily_context(uid)['status'] == 'applied'
+    top = topic_stats('kurchatov', 9)['themes'][0]['id']
+    assert get_cycle_info(uid)['current_theme'] == top
+    stats = topic_stats('kurchatov', 9)
+    if stats.get('n_reviewed'):
+        assert daily_context(uid)['reviewed_tasks'] == stats['n_reviewed']
+        assert daily_context(uid)['sample_size'] == stats['n_classified']
+        assert top == 'G9_T07'  # 2026-12-18, проверено по решениям
+    db.session.rollback()
+    _set_probe_done_today(app, uid)
+    # Наличие недельного плана и таблицы не должно перебить тему олимпиады.
+    called = []
+    monkeypatch.setattr(bank_daily, 'build_daily_set', lambda *a, **k: called.append(1))
+    from services.theme_registry import section_of_theme
+    db.session.add(DailyTaskBank(subtopic=top, section=section_of_theme(top), level=3,
+        statement='Контрольная задача из таблицы', answer='1', solution='Один',
+        position=1, source_model='test'))
+    db.session.commit()
+    rv = client.get('/daily_tasks/')
+    assert rv.status_code == 200 and 'Курчатов' in rv.get_data(as_text=True)
+    from services.daily_olympiad import practice_variants
+    variants = practice_variants('kurchatov', 9)
+    code = next(v['code'] for v in variants if v['images'] and v['variant']['year'] == 2024)
+    assert code in rv.get_data(as_text=True)
+    url = '/daily_tasks/focus/variant'
+    assert client.post(url, data={'code': code}).status_code == 403
+    assert client.post(url, data={'code': code.replace('g9', 'g8'), 'csrf_token': 'test-token'}).status_code == 400
+    preview = client.post(url, data={'code': code, 'csrf_token': 'test-token'})
+    assert preview.status_code == 303 and preview.location.endswith(code)
+    assert client.get(preview.location).status_code == 200
+    daily = DailyTaskSet.query.filter_by(user_id=uid).one()
+    items = DailyTaskItem.query.filter_by(daily_set_id=daily.id).all()
+    assert items and {i.topic for i in items} == {theme_title(top)}
+    assert any('из таблицы' in i.task_text for i in items)
+    # Выданная в составе набора задача имеет только одну попытку.
+    from services.daily_bank_link import linked_task_id
+    original_task = DailyTaskBank.query.filter_by(statement='Контрольная задача из таблицы').one()
+    linked = [i for i in items if linked_task_id(i.gemini_spec_json) == original_task.id]
+    assert len(linked) == 1 and 'из таблицы' in linked[0].task_text
+    assert BankIssue.query.filter_by(user_id=uid).count() == 0
+    original = {i.id for i in items}
+    items[0].user_answer = '42'
+    first_id = items[0].id
+    db.session.commit()
+    assert choose('rosatom').status_code == 303
+    assert daily_context(uid)['status'] == 'stale_set'
+    again = client.get('/daily_tasks/')
+    assert 'со следующей выдачи' in again.get_data(as_text=True)
+    assert not called
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
+    assert {i.id for i in DailyTaskItem.query.filter_by(daily_set_id=daily.id)} == original
+    assert db.session.get(DailyTaskItem, first_id).user_answer == '42'
+    assert choose('').status_code == 303 and not user_olympiad(uid)
+
+
+def test_target_grade_reaches_bank_and_monthly_cycle(app):
+    from models import db, PrepPlan
+    from curator.monthly_cycle import build_or_get_cycle
+    from services.daily_task_rotation import pick_daily_set
+    from daily_tasks.models import DailyTaskSet, DailyTaskItem
+    uid = _mk_user(app, 'focus-higher@test.local', grade=8)
+    oid = _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    plan_id = _mk_plan(app, uid, oid)
+    db.session.get(PrepPlan, plan_id).target_grade = 9
+    db.session.commit()
+    cycle = build_or_get_cycle(uid, 8)
+    assert cycle['olympiad_grade'] == 9
+    assert all(t.startswith('G9_') for t in cycle['themes'])
+    db.session.rollback()
+    _set_probe_done_today(app, uid)
+    assert pick_daily_set(uid)['count'] > 0
+    daily = DailyTaskSet.query.filter_by(user_id=uid).one()
+    assert daily.class_level == 9
+    bank9 = {r['task_text'] for r in _bank_for_grade(9)}
+    assert all(t.task_text in bank9 for t in DailyTaskItem.query.filter_by(daily_set_id=daily.id))
+
+
+def _bank_for_grade(grade):
+    from pathlib import Path
+    with (Path(__file__).parents[1] / 'FORMYLA_BANK.jsonl').open(encoding='utf-8') as f:
+        for line in f:
+            if line.strip():
+                row = json.loads(line)
+                if row['grade'] == grade:
+                    yield row
+
+
+def test_rows_without_position_rotate():
+    from daily_tasks.formyla_bank import _shuffle
+    tasks = [{'task_text': str(i)} for i in range(20)]
+    first = _shuffle(tasks, 4, 8, 1)
+    assert first == _shuffle(tasks, 4, 8, 1)
+    assert first != _shuffle(tasks, 4, 8, 8)
+    assert first != _shuffle(tasks, 4, 9, 1)
+
+def test_intake_last_step_offers_focus_before_assignment(app, client, monkeypatch):
+    from models import BankIssue
+    from daily_tasks.models import DailyTaskSet
+    from routes.intake import intake_bp
+    from services import intake_service
+    from services.daily_olympiad import user_olympiad
+    if intake_bp.name not in app.blueprints:
+        app.register_blueprint(intake_bp)
+    uid = _mk_user(app, 'before-first-set@test.local')
+    _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    _mk_olympiad(app, 'euler', 'Эйлер')
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(uid)
+        sess['_csrf_token'] = 'intake-focus-check'
+
+    def finished(*args):
+        return {'done': True, 'result': {'class_level': 9}}
+    for method, url, data in [
+        ('start', 'start', {}),
+        ('answer', 'answer', {'qid': 'commitment', 'key': 'yes'}),
+        ('submit_anchor', 'anchor', {'task_id': 1, 'answer': '3'}),
+    ]:
+        monkeypatch.setattr(intake_service, method, finished)
+        response = client.post('/intake/' + url, json=data)
+        assert response.status_code == 200
+        picker = response.get_json()['result']['daily_focus_picker']
+        assert picker['grade'] == 9
+        assert picker['selected'] is None
+        names = {choice['slug'] for choice in picker['choices']}
+        assert 'kurchatov' in names and 'euler' not in names
+
+    assert not DailyTaskSet.query.filter_by(user_id=uid).count()
+    assert not BankIssue.query.filter_by(user_id=uid).count()
+    response = client.post('/daily_tasks/focus', data={
+        'slug': 'kurchatov', 'csrf_token': picker['csrf_token']})
+    assert response.status_code == 303
+    assert user_olympiad(uid)['slug'] == 'kurchatov'
+    assert not DailyTaskSet.query.filter_by(user_id=uid).count()
+    again = client.post('/intake/start', json={})
+    assert again.get_json()['result']['daily_focus_picker']['selected'] == 'kurchatov'
+    monkeypatch.setattr(intake_service, 'start', lambda uid: {'done': False, 'step': 'q1'})
+    assert client.post('/intake/start', json={}).get_json() == {'done': False, 'step': 'q1'}
+
+
+@pytest.mark.parametrize("grade,slug,expected", [
+    (9, "kurchatov", "G9_T07"),
+    (10, "rosatom", "G10_T07"),
+    (10, "kurchatov", "G10_T07"),
+    (11, "kurchatov", "G11_T07"),
+    (9, "unlisted-olympiad", None),
+])
+def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, slug, expected):
+    """Use actual intake persistence, rotation, bank and HTTP form handling."""
+    from curator.monthly_cycle import get_cycle_info
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from daily_tasks.services import today_in_user_tz
+    from models import BankIssue, User, db
+    from routes.intake import intake_bp
+    from services import intake_service
+    from services.daily_olympiad import daily_context, user_olympiad
+    from services.theme_registry import theme_title
+
+    if intake_bp.name not in app.blueprints:
+        app.register_blueprint(intake_bp)
+    monkeypatch.setenv('FORMYLA_FREE_ACCESS', '1')
+    monkeypatch.setattr('services.insight_queue.enqueue_screen', lambda **kw: None)
+    monkeypatch.setattr('services.probnik_daily.maybe_finish_probnik_day', lambda uid: None)
+    _mk_user(app, 'reserved-for-admin@test.local')
+    student = User(email="first-day@test.local", role="student", nickname="first-day")
+    db.session.add(student)
+    db.session.commit()
+    uid = student.id
+    _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    _mk_olympiad(app, 'rosatom', 'Росатом')
+    _mk_olympiad(app, 'unlisted-olympiad', 'Без профиля')
+    sections = ("geometry", "number_theory", "logic", "algebra", "combinatorics")
+    anchors = [dict(db_id=600+i, statement=f"{i}+1", section=section,
+                    answer=str(i+1), solution=f"Сумма равна {i+1}.", level=1, figure_url=None)
+               for i, section in enumerate(sections)]
+    monkeypatch.setattr(intake_service, "pick_anchors", lambda level: (anchors, {}))
+    with client.session_transaction() as sess:
+        sess["_user_id"] = str(uid)
+        sess["_fresh"] = True
+        sess["_csrf_token"] = "student-start"
+
+    def post(endpoint, **values):
+        res = client.post("/intake/" + endpoint, json=values)
+        assert res.status_code == 200 and not res.json.get("error"), res.get_data(as_text=True)[:350]
+        return res.json
+
+    result = post("start")
+    for bad in [True, [], "a", -1, 0, 3.4, "1"*50]:
+        assert client.post("/intake/anchor", json={"task_id": bad, "answer": "4"}).status_code == 400
+    assert client.post("/intake/answer", json={"qid": "class", "key": "4"}).status_code == 400
+    for question, key in [("class", str(grade)), ("goal", "region"),
+                          ("experience", "participated"), ("weak_sections", "geometry"),
+                          ("commitment", "yes")]:
+        assert result["question"]["id"] == question
+        result = post("answer", qid=question, key=key)
+        if question == "goal":
+            assert post("answer", qid="goal", key="just_grow") == result
+            assert post("back", step="q3")["saved_answer"] == "region"
+            assert post("answer", qid="goal", key="region") == result
+            assert post("skip")["done"]
+            assert post("start") == result
+    initial_xp = db.session.get(User, uid).experience_points or 0
+    assert post("anchor", task_id=601, answer="2") == result
+    for i in range(5):
+        assert not {"solution", "answer"}.intersection(result["anchor"])
+        assert result["anchor"]["task_id"] == 600+i
+        result = post("anchor", task_id=600+i, answer=str(i+1))
+    assert result["done"] and result["result"]["anchors_correct"] == 5
+    assert result["result"]["anchor_solutions"][0]["answer"] == "1"
+    assert post("anchor", task_id=604, answer="5")["result"]["anchors_correct"] == 5
+    assert post("skip")["done"]
+    assert post("start")["result"]["anchors_correct"] == 5
+    assert db.session.get(User, uid).experience_points == initial_xp + 20
+    picker = result["result"]["daily_focus_picker"]
+    assert picker["grade"] == grade and picker["selected"] is None
+    assert {row["slug"] for row in picker["choices"]} == {"kurchatov", "rosatom"}
+    assert post("start")["result"]["daily_focus_picker"]["grade"] == grade
+
+    def unissued():
+        assert not DailyTaskSet.query.filter_by(user_id=uid).count()
+        assert not BankIssue.query.filter_by(user_id=uid).count()
+
+    unissued()
+    answer = client.post("/daily_tasks/focus", data={"slug": slug, "csrf_token": picker["csrf_token"]})
+    unissued()
+    if expected is None:
+        assert answer.status_code == 400
+        assert user_olympiad(uid) is None
+        assert daily_context(uid)["status"] == "no_olympiad"
+        assert get_cycle_info(uid)["active"]
+        return
+    assert answer.status_code == 303
+    assert post("start")["result"]["daily_focus_picker"]["selected"] == slug
+    assert get_cycle_info(uid)["current_theme"] == expected
+    assert daily_context(uid)["status"] == "applied"
+    # Enter the same thematic test the child sees. Read the actual SREZ archive
+    # and persist all five responses. Only the external verdict is synthetic.
+    monkeypatch.setattr("services.kimi_review.review_solution", lambda **kw: None)
+    monkeypatch.setattr("services.solution_check_pipeline.check_solution", lambda **kw: {
+        "is_correct": True, "score": 1, "feedback": "Верно",
+    })
+    landing = client.get("/daily_tasks/")
+    assert landing.status_code == 200 and b'href="/prep/probe"' in landing.data
+    unissued()
+    seen = set()
+    for i in range(5):
+        probe = client.get("/prep/probe?format=json")
+        assert probe.status_code == 200 and probe.json.get("theme_id") == expected, probe.json
+        page = probe.json
+        assert page["current_index"] == i and page["total"] == 5
+        task = page["task"]
+        assert not {"correct_answer", "solution", "figure_svg"}.intersection(task)
+        assert task["id"] < 0 and task["task_text"] and task["task_text"] not in seen
+        seen.add(task["task_text"])
+        answer = client.post("/prep/answer", json={
+            "task_id": task["id"], "answer": "2", "solution_method": "text",
+            "solution_text": "Проверяем все возможные значения и оставляем второй случай.",
+        })
+        assert answer.status_code == 200 and not answer.json.get("error"), answer.json
+        assert bool(answer.json.get("done")) == (i == 4)
+    db.session.expire_all()
+    assert expected in get_cycle_info(uid)["done_themes"]
+    assert db.session.get(User, uid).experience_points == initial_xp + 40
+    response = client.get("/daily_tasks/")
+    assert response.status_code == 200
+    import re
+    page = response.get_data(as_text=True)
+    assert theme_title(expected) in page
+    ticket, = re.findall(r'data-ticket="([^"]+)"', page)
+    proof = {"ticket": ticket, "csrf_token": picker["csrf_token"]}
+    review_url = "/daily_tasks/focus/review"
+    assert client.post(review_url, data=proof).status_code == 409
+    daily = DailyTaskSet.query.filter_by(user_id=uid).one()
+    assert daily.target_date == today_in_user_tz()
+    rows = DailyTaskItem.query.filter_by(daily_set_id=daily.id).order_by(DailyTaskItem.position).all()
+    assert rows and {r.topic for r in rows} == {theme_title(expected)}
+    first = rows[0]
+    saved_id, text = first.id, first.task_text
+    payload = {"user_answer": first.correct_answer, "user_solution": first.solution}
+    attempts = iter([None, {"is_correct": True, "score": 1, "feedback": "Верно"}])
+    monkeypatch.setattr("services.solution_check_pipeline.check_solution", lambda **kw: next(attempts))
+    submit = f"/daily_tasks/{saved_id}/submit_ai?source=set"
+    retry = client.post(submit, json=payload)
+    assert retry.status_code == 503 and retry.json["retryable"]
+    db.session.expire_all()
+    assert not db.session.get(DailyTaskItem, saved_id).user_answer
+    accepted = client.post(submit, json=payload)
+    assert accepted.status_code == 200 and accepted.json["is_correct"]
+    assert client.post(submit, json=payload).status_code == 409
+    assert client.get("/daily_tasks/").status_code == 200
+    db.session.expire_all()
+    saved = db.session.get(DailyTaskItem, saved_id)
+    assert saved.task_text == text and saved.user_answer == payload["user_answer"]
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
+    from datetime import datetime
+    for other in rows[1:]:
+        other.user_answer = "1"
+        other.answered_at = datetime.utcnow()
+    db.session.commit()
+    result = client.post(review_url, data=proof)
+    assert result.status_code == 200
+    assert result.json["solution"] and result.json["solution"] not in page
+    assert result.json["source"].startswith("https://")

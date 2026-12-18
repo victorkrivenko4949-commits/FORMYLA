@@ -100,10 +100,11 @@ def test_municipal_fail_stays_pass_goes_perechen(student):
     mun2 = _peek(uid, 9)['code']
     assert parse_code(mun2)['stage'] == 'municipal' and mun2 != mun
     _sit(uid, mun2, correct=3)                   # сдан
-    per = _peek(uid, 9, pref='turnir-gorodov')
-    assert per['slug'] == 'turgor'               # выбор ученика — первым
-    st = ladder.ladder_state(uid, 9, _used(uid), 'turnir-gorodov')
-    assert st['rung'] == 2 and st['perechen'][0] == 'turgor'
+    # «Турнир городов» снят с выдачи, проверяем доступный комплект.
+    per = _peek(uid, 9, pref='kurchatov')
+    assert per['slug'] == 'kurchatov'               # выбор ученика — первым
+    st = ladder.ladder_state(uid, 9, _used(uid), 'kurchatov')
+    assert st['rung'] == 2 and st['perechen'][0] == 'kurchatov'
     assert 1 < len(st['perechen']) <= ladder.PERECHEN_PICK
     assert all(s in ladder.DEFAULT_PERECHEN[9] for s in st['perechen'])
 

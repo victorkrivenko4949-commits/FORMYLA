@@ -55,8 +55,7 @@
     var body = JSON.stringify({ section: section, page: path, seconds: sec });
     if (useBeacon && navigator.sendBeacon) {
       try {
-        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'application/json' }));
-        return;
+        if (navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'application/json' }))) return;
       } catch (e) { /* ниже — fetch */ }
     }
     fetch(ENDPOINT, {

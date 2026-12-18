@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Шаг 8.2. Единая выдача: daily_task_bank (приоритет) + JSONL (добор).
 
-Таблица подменяется фейковым модулем services.daily_bank_source — Flask/БД не нужны.
+Подменяем только запрос к таблице. Проверки ключей и тем работают без Flask и БД.
 Инварианты:
   * таблица пуста/недоступна -> выдача байт в байт как раньше (только JSONL);
   * таблица покрывает норму -> все задачи из таблицы, JSONL не трогается;
@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-import types
-from collections import Counter
 from pathlib import Path
+from unittest.mock import Mock, create_autospec
+
+from services import daily_bank_source
 
 ROOT = Path(__file__).resolve().parents[1]
 BANK_MODULE = ROOT / "daily_tasks" / "formyla_bank.py"
@@ -26,10 +27,8 @@ TOPIC = "Тест-тема"
 def _fresh(name, monkeypatch, fake_pick=None):
     monkeypatch.delenv("FORMYLA_JSONL_FALLBACK", raising=False)
     if fake_pick is not None:
-        pkg = types.ModuleType("services"); pkg.__path__ = []
-        mod = types.ModuleType("services.daily_bank_source"); mod.pick_from_table = fake_pick
-        monkeypatch.setitem(sys.modules, "services", pkg)
-        monkeypatch.setitem(sys.modules, "services.daily_bank_source", mod)
+        pick = create_autospec(daily_bank_source.pick_from_table, side_effect=fake_pick)
+        monkeypatch.setattr(daily_bank_source, "pick_from_table", pick)
     sys.modules.pop(name, None)
     spec = importlib.util.spec_from_file_location(name, BANK_MODULE)
     fb = importlib.util.module_from_spec(spec); spec.loader.exec_module(fb)
@@ -56,14 +55,14 @@ def test_empty_table_is_identical_to_jsonl_only(monkeypatch):
 
 
 def test_table_covers_norm(monkeypatch):
-    fb = _fresh("_u_b", monkeypatch, lambda g, t, lv, c, u, ex=None: _table_tasks(c, lv))
+    fb = _fresh("_u_b", monkeypatch, lambda g, t, lv, c, u, ex=None, **options: _table_tasks(c, lv))
     got = fb.get_tasks(9, TOPIC, 3, count=5, user_id=42, day_seed=1)
     assert [t["source"] for t in got] == ["daily_task_bank"] * 5
     assert all(t["level"] == 3 for t in got)
 
 
 def test_table_partial_then_jsonl_same_level(monkeypatch):
-    fb = _fresh("_u_c", monkeypatch, lambda g, t, lv, c, u, ex=None: _table_tasks(2, lv))
+    fb = _fresh("_u_c", monkeypatch, lambda g, t, lv, c, u, ex=None, **options: _table_tasks(2, lv))
     got = fb.get_tasks(9, TOPIC, 3, count=5, user_id=42, day_seed=1)
     assert len(got) == 5
     assert [t.get("source") for t in got[:2]] == ["daily_task_bank"] * 2
@@ -72,10 +71,10 @@ def test_table_partial_then_jsonl_same_level(monkeypatch):
 
 
 def test_none_user_skips_table(monkeypatch):
-    def boom(*a, **k):
-        raise AssertionError("таблица не должна опрашиваться при user_id=None")
-    fb = _fresh("_u_d", monkeypatch, boom)
+    pick = Mock(return_value=[])
+    fb = _fresh("_u_d", monkeypatch, pick)
     got = fb.get_tasks(9, TOPIC, 2, count=5, user_id=None)
+    pick.assert_not_called()
     assert len(got) == 5 and all(t["level"] == 2 for t in got)
 
 
@@ -88,9 +87,10 @@ def test_adapter_exception_falls_back_to_jsonl(monkeypatch):
 
 
 def test_table_tasks_excluded_from_jsonl_dedupe(monkeypatch):
-    def same_text(g, t, lv, c, u, ex=None):
+    def same_text(g, t, lv, c, u, ex=None, **options):
         return [{"task_text": "JSONL L3 #1", "correct_answer": "1", "solution": "", "level": lv,
                  "position": 1, "topic": TOPIC, "figure_svg_path": "", "source": "daily_task_bank"}]
     fb = _fresh("_u_f", monkeypatch, same_text)
     got = fb.get_tasks(9, TOPIC, 3, count=5, user_id=42)
+    assert got[0]["source"] == "daily_task_bank"
     assert len(got) == 5 and len({t["task_text"] for t in got}) == 5

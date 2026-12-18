@@ -11,7 +11,8 @@ services/real_probnik.py — REAL_PROBNIK_V1 (28.10.2026): реальные пр
 ------------
 * олимпиада пользователя — slug активного prep-плана; slug → файл
   data/olymp_catalog/<slug>.json (для двух slug есть алиасы);
-* варианты группируются по (year, round, grade) из задач каталога;
+* варианты группируются по году, этапу и классу, с учётом документа
+  и билета, если в одном документе даны разные варианты;
   класс берётся ТОЛЬКО точный: если класса пользователя нет в каталоге —
   пробника нет (без подмен классов); для grade=None (обход каталога) —
   ближайший к 9-му;
@@ -19,7 +20,8 @@ services/real_probnik.py — REAL_PROBNIK_V1 (28.10.2026): реальные пр
   названия + хеш названия + хеш состава (номеров задач) — код зависит
   только от собственного идентификатора варианта и стабилен при
   пополнении каталога; параллельные комплекты различаются тегом
-  состава (проверяется тестом по всем каталогам);
+  состава. Для отдельных билетов «Физтеха» в код включены номер
+  билета и версия его заданий;
 * пробник создаётся ЛЕНИВО, в момент назначения занятия-пробника:
   Probnik(type='stage') + OlympiadTask из задач каталога. Повторный
   вызов — no-op (идемпотентно по code). Ничего не удаляет и НЕ делает
@@ -41,6 +43,8 @@ services/real_probnik.py — REAL_PROBNIK_V1 (28.10.2026): реальные пр
 """
 from __future__ import annotations
 
+import hashlib
+from functools import lru_cache
 import json
 import logging
 import os
@@ -72,10 +76,25 @@ _SLUG_ALIASES = {
 # «Ломоносова» не выдаются (подмен и фрагментов не бывает).
 _EXCLUDED_SLUGS = {'lomonosov'}
 
-# Проверено по официальным PDF (tasks.olimpiada.ru): полный состав
+# РСОШ, «Физтех–2016», 10 класс. Билеты 5 и 6 находятся в одном PDF
+# на страницах 1–3 и 4–6. Последний номер нельзя вывести из длины списка.
+_PHYSTECH_2016_DOC = '5550804-ans-math-10-final-15-16.pdf'
+
+_PHYSTECH_2016_PAGES = {'5': {'1', '2', '3'}, '6': {'4', '5', '6'}}
+
+# Проверено по официальным PDF (РСОШ, tasks.olimpiada.ru): полный состав
 # комплекта = (год, этап, класс, документ) → число задач. Если группа
 # каталога меньше — она НЕПОЛНЫЙ фрагмент и пробником не выдаётся.
 _VERIFIED_VARIANT_SIZES: Dict[str, Dict[Tuple[int, str, int, str], int]] = {
+    'phystech': {
+        (2016, 'Заключительный этап', 10, _PHYSTECH_2016_DOC): 6,
+    },
+    'kurchatov': {
+        # Kurchatov_Math_2025.pdf и варианты № 1 отбора для 6–7, 8–9.
+        **{(2025, 'Заключительный этап', g, ''): 5 for g in range(6, 11)},
+        (2025, 'Заключительный этап', 11, ''): 6,
+        **{(2025, 'Отборочный этап', g, ''): 6 for g in range(6, 10)},
+    },
     'lomonosov': {
         # Заключительный этап 2023/24, 9 класс: задачи 1-7 (В-1).
         (2023, '2 тур', 9, '348-sol-math-9-final-23-24.pdf'): 7,
@@ -141,6 +160,9 @@ def _file_slug(slug: str) -> str:
 
 def _load_catalog(slug: str) -> Optional[List[Dict[str, Any]]]:
     """Задачи олимпиады из data/olymp_catalog/<file>.json (или None)."""
+    if (not re.fullmatch(r'[a-z0-9-]+', slug or '')
+            or _file_slug(slug) in {'quarantine', 'other'}):
+        return None
     path = os.path.join(_DATA_DIR, f'{_file_slug(slug)}.json')
     if not os.path.isfile(path):
         return None
@@ -171,7 +193,6 @@ def _name_tag(round_name: str) -> str:
     нового этапа/года не меняет теги существующих. Используется при
     коллизии слагов внутри одного года (разные названия -> один слаг).
     """
-    import hashlib
     h = hashlib.md5(str(round_name).strip().lower().encode('utf-8')).hexdigest()
     n = int(h[:8], 16) % (36 ** 3)
     out = ''
@@ -256,8 +277,85 @@ def _source_doc(task: Dict[str, Any]) -> str:
     return tail.rsplit('/', 1)[-1]
 
 
+def statement_image_url(task: Dict[str, Any]) -> Optional[str]:
+    """Только явная привязка. По номеру и похожему тексту файлы не подбираем."""
+    path = task.get('statement_image')
+    if not isinstance(path, str) or not re.fullmatch(r'v6/[a-f0-9]{24}\.png', path):
+        return None
+    if not os.path.isfile(os.path.join(_ROOT, 'static', 'olymp_figures', path)):
+        return None
+    return '/static/olymp_figures/' + path
+
+
+# Сломанные управляющие знаки PDF и глифы из пользовательской области
+# Юникода нечитаемы без шрифта-источника. Нельзя выдавать их как формулы.
+DAMAGED_GLYPH = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffd\uffff\ue000-\uf8ff]')
+ANSWER_IN_STATEMENT = re.compile(r'(?:^|[\s.])(?:Решение|Ответ)\s*[.:]|\\begin\{solution\}')
+
+
+def damaged_content(task):
+    return any(DAMAGED_GLYPH.search(task.get(field) or '')
+               for field in ('text', 'solution', 'answer'))
+
+
+def _ticket(slug: str, task: Dict[str, Any]) -> str:
+    """Номер билета из каталога, без вывода по номеру задачи или странице."""
+    if _file_slug(slug) != 'phystech':
+        return ''
+    value = task.get('variant')
+    return '' if value is None else str(value).strip()
+
+
+def usable_variant(slug: str, year: int, rnd: str, grade: int,
+                   tasks: List[Dict[str, Any]], doc: str = '') -> bool:
+    """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
+    if _file_slug(slug) in _EXCLUDED_SLUGS or len(tasks) < _MIN_VARIANT_TASKS:
+        return False
+    if any(t.get('garbled') or t.get('status') == 'needs_review'
+           or damaged_content(t) or ANSWER_IN_STATEMENT.search(t.get('text') or '')
+           or not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
+           or (t.get('answer') or '').strip().casefold().startswith('критерии')
+           for t in tasks):
+        return False
+    nums = [str(t.get('num') or '').strip().split(' ', 1)[0] for t in tasks]
+    if not all(nums) or len(set(nums)) != len(nums):
+        return False
+    if _file_slug(slug) == 'phystech':
+        tickets = {_ticket(slug, t) for t in tasks}
+        if len(tickets) != 1:
+            return False
+        ticket = next(iter(tickets))
+        if ticket:
+            # Прямые вызовы usable_variant тоже должны отсекать смесь PDF
+            # и пропущенный первый номер. Для размеченных билетов нумерация с 1.
+            docs = {_source_doc(t) for t in tasks}
+            if len(docs) != 1 or '' in docs or (doc and doc not in docs):
+                return False
+            doc = next(iter(docs))
+            if not re.fullmatch(r'[1-9][0-9]{0,3}', ticket):
+                return False
+            ticket_nums = {str(t.get('num')).strip() for t in tasks}
+            if ticket_nums != {str(i) for i in range(1, len(tasks) + 1)}:
+                return False
+            if doc == _PHYSTECH_2016_DOC:
+                pages = _PHYSTECH_2016_PAGES.get(ticket, set())
+                if any(t['source'].partition('#page=')[2] not in pages for t in tasks):
+                    return False
+        elif any(_source_doc(t) == _PHYSTECH_2016_DOC for t in tasks):
+            return False
+    need = _VERIFIED_VARIANT_SIZES.get(_file_slug(slug), {}).get((year, rnd, grade, doc))
+    if need is not None:
+        return set(nums) == {str(i) for i in range(1, need + 1)}
+    # Проверяем пропуски в простой нумерации. Подпункты и дни тура
+    # (1а, 1б, 2.1) имеют собственные правила.
+    if all(n.isdecimal() for n in nums):
+        ordered = sorted(int(n) for n in nums)
+        return ordered == list(range(ordered[0], ordered[0] + len(nums)))
+    return True
+
+
 def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str], Dict[int, list]]:
-    """(год, этап, документ) → {класс: [задачи]} — только задачи с условием.
+    """(год, этап, документ) → {класс: [задачи]}.
 
     Если внутри (год, этап, класс) есть задачи с ОДИНАКОВЫМИ номерами —
     это разные официальные комплекты (параллельные варианты или задачи
@@ -269,9 +367,6 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
     raw: Dict[Tuple[int, str], Dict[int, list]] = {}
     for t in tasks:
         if not isinstance(t, dict):
-            continue
-        text = (t.get('text') or '').strip()
-        if not text:
             continue
         year = _as_int(t.get('year'))
         rnd = t.get('round')
@@ -339,21 +434,26 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
         vt = groups[key].get(target)
         if not vt or len(vt) < _MIN_VARIANT_TASKS:
             continue
-        # после разбивки по документам дубликаты номеров ОСТАЛИСЬ —
-        # это не один официальный комплект, а неатрибуируемая склейка:
-        # такой «вариант» не выдаём (подмен и склеек не бывает)
-        nums = [str(t.get('num') or '') for t in vt]
-        if len(set(nums)) != len(nums):
-            continue
         year, rnd, doc = key
-        # проверенный по официальному PDF состав: группа каталога меньше
-        # полного комплекта — НЕПОЛНЫЙ фрагмент, не выдаём
-        need = _VERIFIED_VARIANT_SIZES.get(
-            _file_slug(slug), {}).get((year, rnd, target, doc))
-        if need is not None and len(vt) < need:
-            continue
-        out.append({'year': year, 'round': rnd, 'grade': target,
-                    'tasks': vt, 'doc': doc})
+        # В Росатоме номер хранит ещё вариант и площадку. Без разделения
+        # соединялись десятки разных работ одного года в один пробник.
+        variants: Dict[Tuple[str, str], list] = {}
+        if _file_slug(slug) == 'phystech':
+            vt = sorted(vt, key=lambda t: _as_int(_ticket(slug, t)) or 0)
+        for task in vt:
+            task_doc, label = doc, ''
+            if _file_slug(slug) == 'rosatom':
+                num, _, label = str(task.get('num') or '').strip().partition(' ')
+                task = dict(task, num=num)
+            elif ticket := _ticket(slug, task):
+                # Один PDF «Физтеха» содержит несколько самостоятельных билетов.
+                task_doc, label = _source_doc(task), f'билет {ticket}'
+            variants.setdefault((task_doc, label), []).append(task)
+        for (task_doc, label), tasks_in_variant in variants.items():
+            if not usable_variant(slug, year, rnd, target, tasks_in_variant, task_doc):
+                continue
+            out.append({'year': year, 'round': rnd, 'grade': target,
+                        'tasks': tasks_in_variant, 'doc': task_doc, 'label': label})
     return out
 
 
@@ -362,23 +462,36 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
 def variant_codes(slug: str, grade: Optional[int]) -> List[Tuple[str, Dict[str, Any]]]:
     """[(код, вариант)] по порядку выдачи; коды уникальны и СТАБИЛЬНЫ.
 
-    Тег названия (_name_tag) входит в код КАЖДОГО варианта ВСЕГДА:
-    код зависит только от собственного названия этапа, а не от того,
-    сколько ещё этапов даёт такой же слог. Второй тег — ХЕШ СОСТАВА
-    (_set_tag: короткий хеш отсортированных uid задач) — тоже ВСЕГДА:
-    код зависит от собственного стабильного идентификатора комплекта
-    (uid — а не номера: параллельные комплекты могут иметь одинаковую
-    нумерацию), а не от условного тега исходного PDF (ревью 28.10.2026:
-    doc-тег появлялся/исчезал при изменениях каталога и менял код).
-    Добавление в каталог новых лет/этапов НЕ меняет существующие коды —
-    сохранённые коди в curator_lessons остаются валидными."""
+    Каждому этапу соответствует тег полного названия (_name_tag).
+    Прежние комплекты различаются по хешу UID задач (_set_tag), а
+    билеты «Физтеха» с полем variant — по номеру и версии заданий.
+    Добавление в каталог других комплектов, лет и этапов не меняет
+    существующие коды в curator_lessons."""
     variants = ordered_variants(slug, grade)
     out: List[Tuple[str, Dict[str, Any]]] = []
     for v in variants:
-        part = f'{_round_slug(v["round"])}{_name_tag(v["round"])}{_set_tag(v["tasks"])}'
-        code = f'real-{_file_slug(slug)}-{v["year"]}-{part}-g{v["grade"]}'[:50]
-        out.append((code, v))
+        out.append((_variant_code(slug, v), v))
     return out
+
+
+def _ticket_revision(tasks: List[Dict[str, Any]]) -> str:
+    """Версия билета для ручных назначений и автоматической выдачи."""
+    fields = ('num', 'uid', 'text', 'solution', 'answer')
+    contents = sorted(tuple(str(t.get(k) or '') for k in fields) for t in tasks)
+    return hashlib.sha256(json.dumps(contents, ensure_ascii=False).encode()).hexdigest()[:10]
+
+
+def _variant_code(slug: str, variant: Dict[str, Any]) -> str:
+    rnd, tasks = variant['round'], variant['tasks']
+    part = _round_slug(rnd) + _name_tag(rnd)
+    ticket = _ticket(slug, tasks[0])
+    if ticket:
+        # В старой выдаче комплект хранится по коду. У переиздания новый
+        # код даже при сохранённых UID и перестановке номеров внутри билета.
+        part += f'-v{ticket}-{_ticket_revision(tasks)}'
+    else:
+        part += _set_tag(tasks)
+    return f'real-{_file_slug(slug)}-{variant["year"]}-{part}-g{variant["grade"]}'[:50]
 
 
 def _set_tag(vt: List[Dict[str, Any]]) -> str:
@@ -408,8 +521,10 @@ def _competition_name(slug: str) -> str:
 
 
 def _variant_title(slug: str, v: Dict[str, Any]) -> str:
-    return (f'{_competition_name(slug)} {v["year"]}, '
-            f'{v["round"]}, {v["grade"]} класс')[:200]
+    title = f'{_competition_name(slug)} {v["year"]}, {v["round"]}, {v["grade"]} класс'
+    if v.get('label'):
+        title += ' ' + v['label']
+    return title[:200]
 
 
 def _num_sort_key(v: Any) -> Tuple[int, str]:
@@ -505,6 +620,10 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 
         year, rnd, grade = variant['year'], variant['round'], variant['grade']
         vt = variant['tasks']
+        if vt and _ticket(slug, vt[0]) and code != _variant_code(slug, variant):
+            # Сохранённое назначение выше не меняем. Под чужим или старым
+            # кодом создавать новую редакцию билета нельзя.
+            return None
         is_vsosh = _file_slug(slug) == 'vsosh'
         # вариант в несколько дней (двухдневный региональный и т.п.) —
         # НЕ одна сессия: выдумывать единый таймер нельзя, длительность
@@ -593,6 +712,15 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 # ─── Выбор следующего пробника ────────────────────────────────────────────
 
 _CODE_RE = re.compile(r'^(.*)[0-9a-z]{3}(-g\d+)$')
+_TICKET_CODE_RE = re.compile(r'^(real-phystech-\d{4}-[a-z0-9]+)-v(\d+)-[0-9a-f]{10}(-g\d+)$')
+
+
+@lru_cache(maxsize=1)
+def _prior_variants():
+    """Only explicit predecessors. Old assignments keep their original task numbers."""
+    with open(os.path.join(_ROOT, 'data', 'olympiad_variant_history.json'),
+              encoding='utf-8') as stream:
+        return json.load(stream)
 
 
 def _code_key(code: str) -> str:
@@ -601,14 +729,22 @@ def _code_key(code: str) -> str:
     Переход на очищенный каталог поменял uid задач, а с ними хеш состава
     у уже выданных кодов. Выданность сверяем по ключу без этого хеша,
     чтобы ученики не получили повторно тот же (год, этап, класс).
-    Для параллельных комплектов одного этапа ключ общий — выданным
-    считается весь этап (консервативно: повторов нет)."""
-    m = _CODE_RE.match(code or '')
+    У билетов «Физтеха» номер входит в ключ. Для старого кода без
+    номера билета выданным по-прежнему считается весь этап."""
+    code = re.sub(r'^real-fiztekh-', 'real-phystech-', code or '')
+    code = _prior_variants().get(code, {}).get('current', code)
+    ticket = _TICKET_CODE_RE.match(code)
+    if ticket:
+        return ticket[1] + '-v' + ticket[2] + ticket[3]
+    m = _CODE_RE.match(code)
     return (m.group(1) + m.group(2)) if m else (code or '')
 
 
 def _is_used(code: str, used_codes: set, used_keys: set) -> bool:
-    return code in used_codes or _code_key(code) in used_keys
+    if code in used_codes or _code_key(code) in used_keys:
+        return True
+    ticket = _TICKET_CODE_RE.match(code)
+    return bool(ticket and ticket[1] + ticket[3] in used_keys)
 
 def stage_codes(slug: str, grade: Optional[int],
                 stage: Optional[str] = None) -> List[Tuple[str, Dict[str, Any]]]:
@@ -712,59 +848,35 @@ def peek_next_probnik(slug: str, grade: Optional[int],
 
 # ─── Чертежи к задачам реального пробника ─────────────────────────────────
 
+def figures_for_variant(probnik_code: str) -> Dict[str, Dict[str, list]]:
+    """Один поиск на вариант. Используем ту же нумерацию, что в OlympiadTask."""
+    info = parse_code(probnik_code)
+    if not info or not info['grade']:
+        return {}
+    prior = _prior_variants().get(probnik_code)
+    current_code = prior['current'] if prior else probnik_code
+    for code, variant in variant_codes(info['slug'], info['grade']):
+        if code == current_code:
+            if prior:
+                indexed = {task['uid']: task for task in variant['tasks']}
+                numbered = [(n, indexed[uid]) for n, uid in prior['tasks'].items() if uid in indexed]
+            else:
+                numbered = _variant_task_numbers(variant['tasks'])
+            return {
+                number: {
+                    'statement_image': statement_image_url(task),
+                    'condition': [_fig(f) for f in (task.get('fig_statement') or [])],
+                    'solution': [_fig(f) for f in (task.get('fig_solution') or [])],
+                }
+                for number, task in numbered
+            }
+    return {}
+
+
 def figures_for_task(probnik_code: str, task_number: str) -> Dict[str, list]:
-    """Чертежи условия/решения задачи реального пробника из каталога.
-
-    Возвращает {'condition': [{'file','url'}, ...], 'solution': [...]} —
-    url указывает на /static/olymp_figures/<путь> (каталогные чертежи
-    лежат там, а не в /static/figures — см. templates/olympiad/*).
-
-    Номер задачи ищется через ТУ ЖЕ нумерацию, что при создании
-    OlympiadTask (_variant_task_numbers): дубли номеров каталога
-    получают «день.номер» — прямое сравнение с полем num каталога
-    здесь было бы неверным.
-    """
-    empty = {'condition': [], 'solution': []}
-    if not probnik_code.startswith('real-'):
-        return empty
-    parts = probnik_code.split('-')
-    if len(parts) < 5 or not parts[-1].startswith('g'):
-        return empty
-    grade = _as_int(parts[-1][1:])
-    # код: real-<slug...>-<год>-<этап+теги>-g<класс>. Год — первый
-    # 4-значный сегмент после slug (slug может содержать дефисы,
-    # позиция года в parts не фиксирована)
-    year_idx = None
-    for idx in range(1, len(parts) - 1):
-        cand = _as_int(parts[idx])
-        if cand is not None and len(parts[idx]) == 4 and _MIN_YEAR <= cand <= 2100:
-            year_idx = idx
-            break
-    if year_idx is None or year_idx < 2:
-        return empty
-    year = _as_int(parts[year_idx])
-    slug = '-'.join(parts[1:year_idx])
-    if year is None or grade is None or not slug:
-        return empty
-
-    # ищем вариант с этим кодом (этап определяется по коду однозначно)
-    target = None
-    for code, v in variant_codes(slug, grade):
-        if code == probnik_code:
-            target = v
-            break
-    if target is None:
-        return empty
-
-    # та же нумерация, что в БД: номер -> задача каталога
-    numbers = dict(_variant_task_numbers(target['tasks']))
-    t = numbers.get(str(task_number or '').strip())
-    if t is None:
-        return empty
-    return {
-        'condition': [_fig(f) for f in (t.get('fig_statement') or [])],
-        'solution': [_fig(f) for f in (t.get('fig_solution') or [])],
-    }
+    """Чертежи только своего комплекта, включая многодневные варианты."""
+    return figures_for_variant(probnik_code).get(
+        str(task_number or '').strip(), {'condition': [], 'solution': []})
 
 
 def _fig(path: str) -> Dict[str, str]:

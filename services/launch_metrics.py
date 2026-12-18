@@ -198,7 +198,7 @@ def experiment(now_msk: datetime) -> dict | None:
     if not _table_exists('ab_cohort'):
         return NO_DATA
     try:
-        from routes.ab import build_report
+        from routes.ab import DAILY_ANSWERS_SQL, build_report
         rep = build_report(exp_id, now_msk.astimezone(UTC))
     except Exception as exc:  # noqa: BLE001
         logger.warning('launch.experiment: %r', exc)
@@ -227,12 +227,10 @@ def experiment(now_msk: datetime) -> dict | None:
     # DAU справочно: пользователи, ответившие хотя бы на одну задачу дня сегодня
     rep['dau_today'] = NO_DATA
     try:
-        today = now_msk.date().isoformat()
+        midnight = now_msk.replace(hour=0, minute=0, second=0, microsecond=0)
         rep['dau_today'] = _rows(
-            'SELECT COUNT(DISTINCT s.user_id) FROM daily_task_items i '
-            'JOIN daily_task_sets s ON i.daily_set_id = s.id '
-            'WHERE i.user_answer IS NOT NULL AND i.answered_at IS NOT NULL '
-            'AND s.target_date = :d', {'d': today})[0][0]
+            f'SELECT COUNT(DISTINCT user_id) FROM ({DAILY_ANSWERS_SQL}) AS answers',
+            {'lo': _naive_utc(midnight), 'hi': as_of_utc})[0][0]
     except Exception as exc:  # noqa: BLE001
         logger.warning('launch.experiment.dau: %r', exc)
         _rollback()

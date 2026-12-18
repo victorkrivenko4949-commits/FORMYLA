@@ -1,0 +1,309 @@
+"""Агрегаты по новым ученикам без импорта Flask, миграций и записи в базу.
+
+python scripts/daily_funnel.py --sqlite instance/formyla.db --start 2026-12-01 --end 2026-12-15
+python scripts/daily_funnel.py --postgres --start 2026-12-01 --end 2026-12-15
+
+--postgres берёт DATABASE_URL из окружения. Даты создания аккаунтов включительно, МСК.
+Из student исключаем гостей и ID 1. Строка users может появиться до ввода
+кода. Активацию считаем у тех, для кого на момент снимка заполнен last_login.
+Окно 24 ч отсчитываем от создания аккаунта, время первого входа неизвестно.
+У каждого показателя n учеников из eligible, pct = null при пустом знаменателе.
+Первая попытка здесь означает наличие сохранённого ответа, даже неверного.
+Открытие — успешная загрузка HTML /daily_tasks, включая экраны без задач.
+Готовый набор может появиться в фоне. Выдача не доказывает посещения.
+CTR считается по ученикам с показом кнопки, затем кликом в первые 24 ч.
+Новые клиенты отмечают совершённое после показа действие в самом клике.
+Для старых клиентов учитывается только подтверждённый порядок на сервере.
+answered_after_open учитывает любой последующий ответ ученика в этом окне.
+optional_steps_24h_v1 — добровольный выбор конкретной олимпиады и завершение
+теста по теме. Сохраняем первый момент каждого события и первый ответ за сутки.
+Доли first_answer_after считаются среди совершивших соответствующее действие.
+Группы first_answers_by_steps делят ответивших по событиям до первого ответа.
+neither_recorded включает прямой путь и возможные пропуски наблюдений.
+D1/D7 — среди активных в день создания доля тех, у кого снова было активное
+время на сайте ровно на 1-й/7-й календарный день. Учитываем только полные дни.
+Отдельный ряд answer_returns_among_d0_answerers_msk учитывает только
+дни с отправкой ответа, среди ответивших в день создания. Время ответа
+берём из сохранённой записи, при перезаписи раннюю попытку можно потерять.
+Пустые или отсутствующие журналы наблюдений дают null. На интервалах с
+отключённым сбором или пропусками в журналах метрики могут быть занижены.
+"""
+import argparse
+import json
+import os
+import sqlite3
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
+
+DAY = timedelta(days=1)
+MSK = timedelta(hours=3)
+
+
+@contextmanager
+def read_only(sqlite_path=None):
+    if sqlite_path is not None:
+        uri = Path(sqlite_path).resolve(strict=True).as_uri() + '?mode=ro'
+        engine = create_engine('sqlite://', creator=lambda: sqlite3.connect(uri, uri=True))
+    else:
+        url = make_url(os.environ['DATABASE_URL'])
+        if url.get_backend_name() not in ('postgres', 'postgresql'):
+            raise ValueError('Ожидался PostgreSQL в DATABASE_URL')
+        engine = create_engine(url.set(drivername='postgresql+psycopg'))
+    try:
+        with engine.connect() as conn:
+            if sqlite_path is not None:
+                conn.exec_driver_sql('PRAGMA query_only=ON')
+                conn.exec_driver_sql('BEGIN')
+            else:
+                conn.exec_driver_sql('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+            yield conn
+    finally:
+        engine.dispose()
+
+
+def _utc(value):
+    dt = datetime.fromisoformat(value) if isinstance(value, str) else value
+    return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+
+
+def _rate(n, eligible):
+    return {'n': n, 'eligible': eligible, 'pct': round(100 * n / eligible, 2) if eligible else None}
+
+
+def _after_view(props):
+    """JSONB may already be decoded. Old events have no view marker."""
+    if isinstance(props, str):
+        try:
+            props = json.loads(props)
+        except ValueError:
+            return False
+    return isinstance(props, dict) and props.get("after_view") is True
+
+
+def _optional_steps(first_answer, saved, completed, eligible):
+    if not saved and not completed:
+        return None
+
+    def before(events):
+        return {uid for uid, ts in events.items() if uid in first_answer and ts < first_answer[uid]}
+
+    focus, probe = before(saved), before(completed)
+    n = len(first_answer)
+    return {
+        'olympiad_saved': {'observed': _rate(len(saved), eligible),
+                           'first_answer_after': _rate(len(focus), len(saved))},
+        'probe_completed': {'observed': _rate(len(completed), eligible),
+                            'first_answer_after': _rate(len(probe), len(completed))},
+        'first_answers_by_steps': {
+            'both': _rate(len(focus & probe), n),
+            'olympiad_only': _rate(len(focus - probe), n),
+            'probe_only': _rate(len(probe - focus), n),
+            'neither_recorded': _rate(n - len(focus | probe), n),
+        },
+    }
+
+
+def report(conn, start, end, *, as_of=None, exclude_ids=()):
+    now = _utc(as_of or datetime.now(timezone.utc))
+    today = (now + MSK).date()
+    if not start <= end <= today:
+        raise ValueError('Ожидается start <= end <= сегодня (МСК)')
+    params = {
+        'lo': datetime.combine(start, datetime.min.time()) - MSK,
+        'return_stop': min(now, datetime.combine(end + 8 * DAY, datetime.min.time()) - MSK),
+        'hi': min(now, datetime.combine(end + DAY, datetime.min.time()) - MSK),
+        'stop': min(now, datetime.combine(end + 2 * DAY, datetime.min.time()) - MSK),
+    }
+    if conn.dialect.name == 'sqlite':
+        # SQLAlchemy text() не типизирует параметры. Не полагаемся на
+        # устаревшие адаптеры datetime в sqlite3, сохраняем границы суток.
+        params = {name: ts.isoformat(' ') for name, ts in params.items()}
+
+    cohort = """WITH students AS (
+        SELECT id, created_at, last_login IS NOT NULL AS has_login FROM users
+        WHERE role = 'student' AND NOT is_guest AND id <> 1
+          AND created_at >= :lo AND created_at < :hi
+    ) """
+    def rows(query):
+        return conn.execute(text(cohort + query), params)
+
+    excluded = set(exclude_ids)
+    accounts = [(uid, ts, logged_in) for uid, ts, logged_in in rows(
+        'SELECT id, created_at, has_login FROM students'
+    ) if uid not in excluded]
+    signup = {uid: _utc(ts) for uid, ts, logged_in in accounts if logged_in}
+    mature = {uid for uid, ts in signup.items() if ts + DAY <= now}
+
+    def in_window(uid, ts):
+        return uid in mature and ts is not None and signup[uid] <= _utc(ts) < signup[uid] + DAY
+
+    # Оба источника хранят итог проверки на самой задаче. Не считаем
+    # неудачную генерацию без задач или повторный ответ отдельным учеником.
+    bank, sets, answered, correct = set(), set(), set(), set()
+    answer_days = set()
+    first_answer, last_answer = {}, {}
+    saved, completed = {}, {}
+    for uid, source, issued, answer, ok in rows("""
+        SELECT s.id, 'bank', b.created_at, b.answered_at, b.is_correct
+        FROM students s JOIN bank_issues b ON b.user_id = s.id
+        WHERE b.created_at < :stop OR b.answered_at < :return_stop
+        UNION ALL
+        SELECT s.id, 'set', d.generated_at, i.answered_at, i.is_correct
+        FROM students s JOIN daily_task_sets d ON d.user_id = s.id
+        JOIN daily_task_items i ON i.daily_set_id = d.id
+        WHERE d.generated_at < :stop OR i.answered_at < :return_stop
+    """):
+        if in_window(uid, issued):
+            (bank if source == 'bank' else sets).add(uid)
+        if uid in signup and answer is not None:
+            timestamp = _utc(answer)
+            if signup[uid] <= timestamp < now:
+                answer_days.add((uid, (timestamp + MSK).date()))
+        if in_window(uid, answer):
+            answered.add(uid)
+            first_answer[uid] = min(first_answer.get(uid, timestamp), timestamp)
+            last_answer[uid] = max(last_answer.get(uid, timestamp), timestamp)
+            if ok:
+                correct.add(uid)
+
+    def among_mature(group):
+        return _rate(len(group), len(mature))
+
+    metrics = {
+        'eligible': len(mature),
+        'bank_issued': among_mature(bank),
+        'set_generated_with_items': among_mature(sets),
+        'either_source': among_mature(bank | sets),
+        'answered': among_mature(answered),
+        'solved': among_mature(correct),
+        'solved_among_answerers': _rate(len(correct), len(answered)),
+        'daily_page_opened': None,
+        'intake_done': None,
+        'cta_shown': None,
+        'cta_yes_among_shown': None,
+        'cta_later_among_shown': None,
+        'daily_controls_v1': None,
+    }
+    tables = set(inspect(conn).get_table_names())
+    # services/page_views.py удаляет историю старше 90 дней.
+    if 'page_views' in tables and conn.execute(text('SELECT 1 FROM page_views LIMIT 1')).first():
+        covered = {uid for uid in mature if signup[uid] >= now - 90 * DAY}
+        opened = {uid for uid, ts in rows("""
+            SELECT s.id, p.created_at FROM students s JOIN page_views p ON p.user_id = s.id
+            WHERE p.path IN ('/daily_tasks', '/daily_tasks/') AND p.created_at < :stop
+        """) if uid in covered and in_window(uid, ts)}
+        metrics['daily_page_opened'] = _rate(len(opened), len(covered))
+
+    if 'funnel_events' in tables and conn.execute(text('SELECT 1 FROM funnel_events LIMIT 1')).first():
+        done, shown, yes, later = set(), set(), set(), set()
+        controls = {key: (set(), {}) for key in ('next', 'review', 'week', 'archive', 'card')}
+        # Legacy offline snapshots can omit the props column.
+        columns = {col["name"] for col in inspect(conn).get_columns("funnel_events")}
+        payload = "f.props" if "props" in columns else "NULL"
+        for uid, event, ts, props in rows(f"""
+            SELECT s.id, f.event, f.created_at, {payload}
+            FROM students s JOIN funnel_events f ON f.user_id = s.id
+            WHERE f.event IN ('daily_olympiad_saved_v1', 'daily_probe_completed_v1',
+                              'intake_done', 'daily_tasks_start_shown',
+                              'daily_tasks_start_yes', 'daily_tasks_start_later',
+                              'daily_next_v1_shown', 'daily_next_v1_open',
+                              'daily_review_v1_shown', 'daily_review_v1_open',
+                              'daily_archive_v1_shown', 'daily_archive_v1_open',
+                              'daily_card_v1_shown', 'daily_card_v1_open',
+                              'daily_week_v1_shown', 'daily_week_v1_open')
+              AND f.created_at < :stop ORDER BY f.created_at, f.id
+        """):
+            if not in_window(uid, ts):
+                continue
+            if event == 'daily_olympiad_saved_v1':
+                saved.setdefault(uid, _utc(ts))
+                continue
+            if event == 'daily_probe_completed_v1':
+                completed.setdefault(uid, _utc(ts))
+                continue
+            if '_v1_' in event:
+                name, stage = event.removeprefix('daily_').split('_v1_')
+                impressions, opens = controls[name]
+                if stage == 'shown' or _after_view(props):
+                    impressions.add(uid)
+                if stage == 'open' and uid in impressions:
+                    opens.setdefault(uid, _utc(ts))
+                continue
+            if event == 'intake_done':
+                done.add(uid)
+            elif event == 'daily_tasks_start_shown':
+                shown.add(uid)
+            else:
+                if _after_view(props):
+                    shown.add(uid)
+                if uid in shown:
+                    (yes if event == 'daily_tasks_start_yes' else later).add(uid)
+        # The presence of unrelated funnel events does not imply CTA tracking.
+        if done:
+            metrics['intake_done'] = among_mature(done)
+        if shown:
+            metrics.update(cta_shown=among_mature(shown),
+                           cta_yes_among_shown=_rate(len(yes), len(shown)),
+                           cta_later_among_shown=_rate(len(later), len(shown)))
+
+        if any(impressions for impressions, _ in controls.values()):
+            observed = {}
+            for name, (impressions, opens) in controls.items():
+                if not impressions:
+                    observed[name] = None
+                    continue
+                measurement = {'opened_among_shown': _rate(len(opens), len(impressions))}
+                if name == 'next':
+                    followed = sum(uid in last_answer and last_answer[uid] >= ts
+                                   for uid, ts in opens.items())
+                    measurement['answered_after_open'] = _rate(followed, len(opens))
+                observed[name] = measurement
+            metrics['daily_controls_v1'] = observed
+
+    def return_rates(days):
+        starters = {(uid, (ts + MSK).date()) for uid, ts in signup.items()
+                    if (uid, (ts + MSK).date()) in days}
+        result = {}
+        for offset in (1, 7):
+            complete = {(uid, day + offset * DAY) for uid, day in starters
+                        if day + offset * DAY < today}
+            result[f'd{offset}'] = _rate(len(days & complete), len(complete))
+        return result
+
+    retention = {'d1': None, 'd7': None}
+    if 'site_time_sections' in tables:
+        active = {(uid, date.fromisoformat(str(day))) for uid, day in rows("""
+            SELECT s.id, a.day FROM students s JOIN site_time_sections a ON a.user_id = s.id
+            WHERE a.section = 'general' AND a.seconds > 0
+        """)}
+        if active:
+            retention = return_rates(active)
+
+    return {'start_msk': str(start), 'end_msk': str(end), 'as_of_utc': now.isoformat() + 'Z',
+            'created_student_accounts': len(accounts), 'with_recorded_login': len(signup),
+            'activation_24h': metrics, 'returns_among_d0_active_msk': retention,
+            'optional_steps_24h_v1': _optional_steps(first_answer, saved, completed, len(mature)),
+            'answer_returns_among_d0_answerers_msk': return_rates(answer_days)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--sqlite', type=Path, metavar='PATH')
+    source.add_argument('--postgres', action='store_true')
+    parser.add_argument('--start', type=date.fromisoformat, required=True)
+    parser.add_argument('--end', type=date.fromisoformat, required=True)
+    parser.add_argument('--exclude-id', type=int, action='append', default=[],
+                        help='Дополнительный служебный аккаунт. Можно повторять. ID 1 исключён всегда.')
+    args = parser.parse_args()
+    with read_only(args.sqlite) as conn:
+        result = report(conn, args.start, args.end, exclude_ids=args.exclude_id)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

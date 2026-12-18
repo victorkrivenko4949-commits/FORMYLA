@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import logging
 import os
@@ -35,9 +36,10 @@ logger = logging.getLogger(__name__)
 # месячные циклы помечаются устаревшими и пересобираются, а выданные
 # ранее сеты сверяются по ключу контекста.
 PROFILE_VERSION = 1
-# Частотные профили (OLYMPIAD_FREQ_V1) — своя версия: пока только админам,
-# у остальных версия и циклы остаются прежними
-FREQ_PROFILE_VERSION = 2
+# Частоты пересчитаны по каталогу после восстановления комплектов.
+FREQ_PROFILE_VERSION = 3
+# Отдельная версия меняет план только для классов с проверкой тем.
+REVIEWED_PROFILE_VERSION = 4
 
 # ── Редакционные профили ────────────────────────────────────────────────
 # Каждый профиль: класс → УПОРЯДОЧЕННЫЙ список theme_id (приоритет убывает).
@@ -323,7 +325,7 @@ def _freq_data() -> Dict:
     return _FREQ_CACHE
 
 
-def _freq_allowed(user_id: Optional[int]) -> bool:
+def _prefer_frequency(user_id: Optional[int]) -> bool:
     if not user_id:
         return False
     try:
@@ -360,12 +362,10 @@ def profile_for(slug: str, grade: Optional[int], user_id: Optional[int] = None,
     Возвращает None, если олимпиада не поддерживается или её нет в этом
     классе (не молча подменяя общим пулом).
 
-    Частотный профиль — только при freq=True или для админа (user_id);
-    иначе прежний редакционный профиль (OLYMPIAD_FREQ_V1, «пока только
-    для админов»).
+    Для олимпиад без редакционного плана частоты доступны всем.
+    Готовые редакционные планы учеников сохраняются. Явный freq=False
+    выбирает только редакционный план.
     """
-    if freq is None:
-        freq = _freq_allowed(user_id)
     if not slug or grade is None:
         return None
     try:
@@ -374,6 +374,8 @@ def profile_for(slug: str, grade: Optional[int], user_id: Optional[int] = None,
         return None
     prof = OLYMPIAD_PROFILES.get(slug) or {}
     editorial = list((prof.get('grade_plans') or {}).get(grade) or [])
+    if freq is None:
+        freq = not editorial or _prefer_frequency(user_id)
     stats = topic_stats(slug, grade)
     if freq and stats and int(stats.get('n_classified') or 0) >= FREQ_MIN_TASKS:
         bank = list((_freq_data().get('bank_themes') or {}).get(str(grade)) or [])
@@ -387,7 +389,8 @@ def profile_for(slug: str, grade: Optional[int], user_id: Optional[int] = None,
         return {
             'slug': slug,
             'name': prof.get('name') or _FREQ_NAMES.get(catalog_slug(slug), slug),
-            'version': FREQ_PROFILE_VERSION,
+            'version': (REVIEWED_PROFILE_VERSION if stats.get('n_reviewed')
+                        else FREQ_PROFILE_VERSION),
             'themes': themes,
             'pinned': pinned,
             'source': 'catalog_frequency',
@@ -404,33 +407,79 @@ def profile_for(slug: str, grade: Optional[int], user_id: Optional[int] = None,
     }
 
 
-def user_olympiad(user_id: int) -> Optional[Dict]:
-    """Выбранная учеником олимпиада: {'slug', 'name', 'grade'} или None.
+def _active_plan(user_id: int):
+    from models import PrepPlan
+    return (PrepPlan.query.filter_by(user_id=user_id, status='active')
+            .order_by(PrepPlan.id.desc()).first())
 
-    Источник: активный PrepPlan → OlympiadPrep.slug. Класс — из состояния
-    куратора (anketa), т.к. именно он управляет месячным циклом задач дня.
-    """
+
+def focus_choices(grade: Optional[int], user_id: int) -> list:
+    """Только активные олимпиады с планом для текущего класса."""
+    from models import OlympiadPrep
+    if not grade:
+        return []
+    choices = []
+    seen = set()
+    for row in (OlympiadPrep.query.filter_by(is_active=True)
+                .order_by(OlympiadPrep.sort_order, OlympiadPrep.id)):
+        key = catalog_slug(row.slug)
+        if key in seen or not profile_for(row.slug, grade, user_id=user_id):
+            continue
+        choices.append({'slug': row.slug, 'name': row.short_name or row.name})
+        seen.add(key)
+    return choices
+
+
+def set_daily_focus(user_id: int, slug: str) -> bool:
+    """Меняем предпочтение, сохраняя занятия, ответы и исходный план."""
+    from models import db
+    from models_curator import CuratorState
+    from curator.monthly_cycle import _prep_state_dict
+
+    grade = user_cycle_grade(user_id)
+    if not grade or (slug and slug not in {o['slug'] for o in focus_choices(grade, user_id)}):
+        return False
+    cs = CuratorState.query.filter_by(user_id=user_id).first()
+    if not cs:
+        cs = CuratorState(user_id=user_id, grade=grade)
+        db.session.add(cs)
+    plan = _active_plan(user_id)
+    # Смена плана куратором отменяет прежний локальный выбор.
+    state = dict(_prep_state_dict(cs))
+    state['daily_focus'] = {
+        'slug': slug, 'plan_id': plan.id if plan else None,
+        'olympiad_id': plan.olympiad_id if plan else None,
+    }
+    cs.prep_state = state
+    db.session.commit()
+    return True
+
+
+def user_olympiad(user_id: int) -> Optional[Dict]:
+    """Выбор ученика для тренировок, по умолчанию — активный план."""
     try:
-        from models import PrepPlan, OlympiadPrep, User
-        plan = (
-            PrepPlan.query.filter_by(user_id=user_id, status='active')
-            .order_by(PrepPlan.id.desc())
-            .first()
-        )
-        if not plan or not plan.olympiad_id:
-            return None
-        olympiad = db_get_olympiad(plan.olympiad_id)
+        from models import OlympiadPrep
+        from models_curator import CuratorState
+        from curator.monthly_cycle import _prep_state_dict
+
+        plan = _active_plan(user_id)
+        plan_id = plan.id if plan else None
+        olympiad_id = plan.olympiad_id if plan else None
+        cs = CuratorState.query.filter_by(user_id=user_id).first()
+        focus = _prep_state_dict(cs).get('daily_focus')
+        if (isinstance(focus, dict) and focus.get('plan_id') == plan_id
+                and focus.get('olympiad_id') == olympiad_id):
+            if not focus.get('slug'):
+                return None
+            olympiad = OlympiadPrep.query.filter_by(slug=focus['slug'], is_active=True).first()
+        else:
+            olympiad = db_get_olympiad(olympiad_id) if olympiad_id else None
         if not olympiad:
             return None
         grade = user_cycle_grade(user_id)
         if not grade:
             return None
-        return {
-            'slug': olympiad.slug,
-            'name': olympiad.name,
-            'grade': grade,
-            'plan_id': plan.id,
-        }
+        return {'slug': olympiad.slug, 'name': olympiad.name, 'grade': grade, 'plan_id': plan_id}
     except Exception:
         logger.exception('daily_olympiad.user_olympiad failed user=%s', user_id)
         return None
@@ -450,12 +499,7 @@ def user_cycle_grade(user_id: int) -> Optional[int]:
     """
     # 1. явный класс подготовки из активного плана
     try:
-        from models import PrepPlan
-        plan = (
-            PrepPlan.query.filter_by(user_id=user_id, status='active')
-            .order_by(PrepPlan.id.desc())
-            .first()
-        )
+        plan = _active_plan(user_id)
         if plan is not None and getattr(plan, 'target_grade', None):
             return int(plan.target_grade)
     except Exception:
@@ -483,8 +527,8 @@ def user_cycle_grade(user_id: int) -> Optional[int]:
             if isinstance(prep, dict):
                 for key in ('intake', 'onboarding'):
                     block = prep.get(key) or {}
-                    if isinstance(block, dict) and block.get('grade'):
-                        return int(block['grade'])
+                    if isinstance(block, dict) and (block.get('class_level') or block.get('grade')):
+                        return int(block.get('class_level') or block['grade'])
     except Exception:
         pass
     # 4. пользователь
@@ -528,10 +572,10 @@ def _today_set_context(user_id: int) -> Optional[Dict]:
     задачи выдаются из daily_task_bank; штамп ставится в build_daily_set).
     """
     try:
-        from datetime import date as _date
+        from daily_tasks.services import today_in_user_tz
         from daily_tasks.models import DailyTaskSet
         s = DailyTaskSet.query.filter_by(
-            user_id=user_id, target_date=_date.today(),
+            user_id=user_id, target_date=today_in_user_tz(),
         ).first()
         if s is not None and s.olympiad_context:
             import json as _json
@@ -544,7 +588,7 @@ def _today_set_context(user_id: int) -> Optional[Dict]:
             BankIssue.query
             .filter(
                 BankIssue.user_id == user_id,
-                BankIssue.issued_date == _date.today(),
+                BankIssue.issued_date == today_in_user_tz(),
                 BankIssue.olympiad_context.isnot(None),
             )
             .first()
@@ -565,17 +609,17 @@ def _today_set_exists(user_id: int) -> bool:
     автоматически совместимой с профилем — её тоже честно помечаем.
     """
     try:
-        from datetime import date as _date
+        from daily_tasks.services import today_in_user_tz
         from daily_tasks.models import DailyTaskSet
         if DailyTaskSet.query.filter_by(
-            user_id=user_id, target_date=_date.today(),
+            user_id=user_id, target_date=today_in_user_tz(),
         ).first() is not None:
             return True
         from models import BankIssue, db as _db
         return _db.session.query(
             BankIssue.query.filter(
                 BankIssue.user_id == user_id,
-                BankIssue.issued_date == _date.today(),
+                BankIssue.issued_date == today_in_user_tz(),
             ).exists()
         ).scalar() or False
     except Exception:
@@ -620,6 +664,7 @@ def daily_context(user_id: int) -> Dict:
         'slug': prof['slug'],
         'name': prof['name'],
         'grade': uo['grade'],
+        'source': prof['source'],
         'profile_version': prof['version'],
     }
     # Ревью раунда 5: сравниваем ПОЛНЫЙ ключ контекста (слаг+класс+версия),
@@ -649,7 +694,9 @@ def daily_context(user_id: int) -> Dict:
                 'slug': prof['slug'],
                 'name': prof['name'],
                 'grade': uo['grade'],
-                'former_name': former.get('name') or set_ctx.get('olympiad_slug'),
+                'former_slug': set_ctx.get('olympiad_slug'),
+                'former_grade': set_ctx.get('grade'),
+                'former_name': former.get('name') or _FREQ_NAMES.get(catalog_slug(set_ctx.get('olympiad_slug'))),
                 'profile_version': prof['version'],
             }
     # цикл действительно построен из профиля?
@@ -662,6 +709,12 @@ def daily_context(user_id: int) -> Dict:
     )
     if not marks_match:
         return {'status': 'pending', **base}
+    if prof['source'] == 'catalog_frequency':
+        stats = topic_stats(uo['slug'], uo['grade'])
+        base['sample_size'] = stats['n_classified']
+        base['reviewed_tasks'] = stats.get('n_reviewed', 0)
+        base['catalog_total'] = stats.get('n_tasks', 0)
+        base['top_themes'] = [t['title'] for t in stats['themes'][:2]]
     return {'status': 'applied', **base}
 
 
@@ -683,3 +736,141 @@ def context_key(user_id: int) -> Optional[Dict]:
         }
     except Exception:
         return None
+
+
+def practice_variants(slug, grade):
+    """Самостоятельный пробник по выбранной цели, отдельно от занятия куратора.
+
+    Полностью сверенные группы открываем и с текстовыми условиями.
+    Для остальных сохраняем прежний отбор по изображениям и году.
+    """
+    from services.real_probnik import variant_codes, statement_image_url
+    from services.olymp_solution_origin import solution_status
+    key = catalog_slug(slug)
+    if not grade or key not in ('kurchatov', 'rosatom'):
+        return []
+    choices = []
+    for code, variant in variant_codes(key, grade):
+        n = sum(bool(statement_image_url(t)) for t in variant['tasks'])
+        audited = ((key, grade) in {("kurchatov", 9), ("kurchatov", 10),
+                                     ("kurchatov", 11), ("rosatom", 10)}
+                   and all(t.get("text") and t.get("answer") and t.get("solution")
+                           and t.get("source") and solution_status(t) in {"official", "official_found", "editorial"}
+                           and str(t.get("grade")) == str(grade) for t in variant["tasks"]))
+        if not audited and not n and not (key == 'kurchatov' and variant['year'] == 2025):
+            continue
+        label = f"{variant['year']} · {variant['round']}"
+        if variant.get('label'):
+            label += ' ' + variant['label']
+        choices.append({'code': code, 'label': label, 'images': n, 'year': variant['year'],
+                        'count': len(variant['tasks']), 'variant': variant})
+    return choices
+
+
+@lru_cache(maxsize=32)
+def practice_options(slug, grade):
+    """Только подписи для формы. При POST состав снова проверяется по каталогу."""
+    return tuple({k: v[k] for k in ('code', 'label', 'images', 'count', 'year')}
+                 for v in practice_variants(slug, grade))
+
+
+@lru_cache(maxsize=32)
+def _reviewed_by_uid(slug, grade):
+    """Match only curated UIDs in variants available in the daily practice picker."""
+    from services.real_probnik import statement_image_url
+    from services.daily_archive import _review
+    from services.theme_registry import theme_title
+
+    key = catalog_slug(slug)
+    path = os.path.join(os.path.dirname(_FREQ_PATH), 'olympiad_topic_overrides.json')
+    with open(path, encoding='utf-8') as stream:
+        mapping = json.load(stream).get(key, {}).get(str(grade), {})
+    if not mapping:
+        return {}
+
+    examples = {}
+    for option in practice_variants(slug, grade):
+        for task in option['variant']['tasks']:
+            reviewed = mapping.get(task.get('uid')) or {}
+            theme = reviewed.get('theme_id')
+            if not theme or str(task.get('grade')) != str(grade):
+                continue
+            if not task.get('source') or not task.get('num'):
+                continue
+            image = statement_image_url(task)
+            if task.get('fig_statement') and not image:
+                continue  # Never show a statement without its required diagram.
+            review = _review(task)
+            if not review or not review["source"]:
+                continue
+            examples[task["uid"]] = (theme, dict(
+                title=theme_title(theme), code=option['code'], label=option['label'],
+                number=task['num'], text=task['text'], image=image,
+            ))
+    return examples
+
+
+@lru_cache(maxsize=32)
+def _reviewed_examples(slug, grade):
+    examples = {}
+    for theme, example in _reviewed_by_uid(slug, grade).values():
+        if theme not in examples or (example["image"] and not examples[theme]["image"]):
+            examples[theme] = example
+    return examples
+
+
+@lru_cache(maxsize=1)
+def _method_links():
+    path = os.path.join(os.path.dirname(_FREQ_PATH), "daily_archive_links.json")
+    with open(path, encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def _related_exercise(slug, grade, theme, text):
+    import hashlib
+    from services.daily_bank_keys import statement_key
+    from services.daily_bank_skills import archive_method
+
+    key = hashlib.sha256(statement_key(text).encode()).hexdigest()
+    rule = _method_links().get(slug, {}).get(key)
+    if rule and rule["theme_id"] == theme:
+        options = rule["options"]
+    else:
+        note = archive_method(slug, grade, theme, text)
+        if not note:
+            return None
+        options = [{"uid": ref["uid"], "skill": note["skill"]}
+                   for ref in note["archive"] if ref["slug"] == slug]
+    pool = _reviewed_by_uid(slug, grade)
+    # A technique can connect different topics. Keep both the class and goal
+    # fixed and accept only explicit, reviewed links to tasks in full papers.
+    for ref in options:
+        if ref["uid"] in pool:
+            _, exercise = pool[ref["uid"]]
+            return dict(exercise, skill=ref["skill"])
+    return None
+
+
+def archive_example(context, items):
+    """Choose one optional follow-up using the topic actually taught today."""
+    if not context or context.get('status') != 'applied' or not context.get('reviewed_tasks'):
+        return None
+    from services.daily_bank_source import theme_id_for
+
+    grade = context['grade']
+    slug = catalog_slug(context["slug"])
+    examples = _reviewed_examples(slug, grade)
+    fallback = None
+    for task in items:
+        theme = (theme_id_for(grade, task.get('subtopic'))
+                 or theme_id_for(grade, task.get('topic')))
+        text = task.get("task_text") or task.get("text")
+        if theme and text:
+            related = _related_exercise(slug, grade, theme, text)
+            if related:
+                return dict(related, practice_id=task.get("id"))
+        if not fallback and theme and theme in examples:
+            fallback = dict(examples[theme])
+            if task.get("id"):
+                fallback["practice_id"] = task["id"]
+    return fallback

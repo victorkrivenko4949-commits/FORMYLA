@@ -295,10 +295,10 @@ def test_paid_user_daily_count_full(app):
     assert n and n >= 5, f'на платном должна быть полная норма, got {n}'
 
 
-def test_non_admin_gets_old_profiles(app):
+def test_student_gets_missing_profiles_and_keeps_editorial_plans(app):
     from services.daily_olympiad import profile_for, PROFILE_VERSION
     uid = _user('kid@test.ru', grade=11, plan=None)
-    assert profile_for('rosatom', 11, user_id=uid) is None    # как раньше: нет профиля
+    assert profile_for('rosatom', 11, user_id=uid)['source'] == 'catalog_frequency'
     prof = profile_for('vsosh', 9, user_id=uid)
     assert prof['source'] == 'editorial' and prof['version'] == PROFILE_VERSION
     adm = _user('adm_x@test.ru', grade=11, plan=None)

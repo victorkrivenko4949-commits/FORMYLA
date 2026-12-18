@@ -40,11 +40,15 @@
 
   function itemKey() {
     var it = currentItem();
-    if (it && it.id !== undefined && it.id !== null) return 'id:' + it.id;
+    // Новый дашборд хранит оба поля вместе и сам очищает их после ответа.
+    if (it && 'draftKey' in it) return null;
+    var owner = window.dtStudentKey && window.dtStudentKey();
+    if (!owner) return null;
+    if (it && it.id !== undefined && it.id !== null) return owner + ':id:' + it.id;
     var st = document.getElementById('dt-modal-statement');
     var t = st ? (st.textContent || '') : '';
     t = t.replace(/\s+/g, ' ').trim();
-    return t ? 'txt:' + hash(t) : null;
+    return t ? owner + ':txt:' + hash(t) : null;
   }
 
   function isAnswered() {
@@ -68,6 +72,14 @@
   }
 
   function load(fieldId) {
+    var item = currentItem();
+    if (item && item.draftKey) {
+      try {
+        var draft = JSON.parse(localStorage.getItem(item.draftKey) || '{}');
+        if (!(draft.savedAt > 0) || Date.now() - draft.savedAt > TTL_MS) return '';
+        return (fieldId === 'dt-answer-input' ? draft.answer : draft.solution) || '';
+      } catch (_) { return ''; }
+    }
     var k = itemKey(), s = storage();
     if (!k || !s) return '';
     try {

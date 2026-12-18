@@ -726,7 +726,7 @@ def top_up_undersized_set_for_paid(user) -> int:
 
         from daily_tasks.formyla_bank import get_tasks as _fb_get
         new_tasks = _fb_get(grade, bank_topic, bank_level, count=missing,
-                            user_id=user.id, exclude_texts=exclude_texts)
+                            user_id=user.id, exclude_texts=exclude_texts, use_plan_grade=True)
         if not new_tasks:
             logger.warning(
                 '[daily_tasks] top-up set #%s: банк пуст для grade=%s '
@@ -734,6 +734,7 @@ def top_up_undersized_set_for_paid(user) -> int:
             return 0
 
         pos = max((it.position or 0) for it in items) if items else 0
+        from services.daily_bank_link import item_spec
         for t in new_tasks[:missing]:
             pos += 1
             db.session.add(DailyTaskItem(
@@ -745,10 +746,8 @@ def top_up_undersized_set_for_paid(user) -> int:
                 correct_answer=t.get('correct_answer', ''),
                 solution=t.get('solution', '') or '',
                 hints=json.dumps([], ensure_ascii=False),
-                gemini_spec_json=json.dumps({
-                    'source': 'formyla_bank', 'grade': grade,
-                    'topic': topic_slug, 'level': bank_level,
-                    'topup': True}, ensure_ascii=False),
+                gemini_spec_json=item_spec(
+                    t, grade=grade, topic=topic_slug, level=bank_level, topup=True),
                 status='approved',
                 figure_svg_path=(t.get('figure_svg_path') or '').strip() or None,
             ))
@@ -883,6 +882,9 @@ def submit_answer(
     if not item:
         return {"success": False, "message": "Задача не найдена"}
 
+    if item.user_answer is not None:
+        return {"success": False, "conflict": True, "message": "Ответ уже сохранён"}
+
     # ── AI-верификация ответа через DeepSeek ─────────────────────────
     is_correct = False
     if item.correct_answer and _HAVE_OPENROUTER and OpenRouterClient is not None:
@@ -899,6 +901,10 @@ def submit_answer(
     elif item.correct_answer:
         is_correct = _fallback_exact_match(answer, item.correct_answer)
 
+    from services.daily_bank_link import claim_set_answer, credit_answer
+    if not claim_set_answer(item, answer):
+        db.session.rollback()
+        return {"success": False, "conflict": True, "message": "Ответ уже изменился. Обновите страницу."}
     item.user_answer = answer
     item.is_correct = is_correct
     item.answered_at = datetime.utcnow()
@@ -911,21 +917,15 @@ def submit_answer(
         item.debt_status = None
         item.debt_until = None
 
-    # +5 рейтинга за каждую правильную задачу дня (переотправка невозможна —
-    # роут отвечает 409, если item.user_answer уже заполнен).
-    if is_correct:
-        try:
-            from models import User as _User
-            _ds = DailyTaskSet.query.get(item.daily_set_id)
-            if _ds is not None:
-                _u = db.session.get(_User, _ds.user_id)
-                if _u is not None:
-                    _u.experience_points = (_u.experience_points or 0) + 5
-                    _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
-        except Exception as _xp_err:
-            logger.warning("submit_answer: +XP не начислен item=%d: %s", item_id, _xp_err)
-
-    db.session.commit()
+    try:
+        if is_correct:
+            daily_set = db.session.get(DailyTaskSet, item.daily_set_id)
+            credit_answer(item, daily_set.user_id)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Не удалось записать ответ на задачу #%s", item_id)
+        return {"success": False, "retryable": True, "message": "Не удалось сохранить ответ. Попробуй ещё раз."}
 
     # ── Записать результат в level_engine ──────────────────────────
     try:
@@ -1595,6 +1595,17 @@ async def _run_pipeline_async(
         _fail_job(job_id, str(exc))
 
 
+def _has_saved_attempt(items) -> bool:
+    # Не фильтруем по признаку верного ответа. Фото и попытка с ошибкой
+    # так же важны, как текстовое решение с начисленными баллами.
+    rows = (items.with_entities(DailyTaskItem.user_answer, DailyTaskItem.is_correct,
+                                DailyTaskItem.answered_at, DailyTaskItem.xp_awarded,
+                                DailyTaskItem.solution_photos_json)
+            .order_by(DailyTaskItem.id).with_for_update().all())
+    return any(answer is not None or correct is not None or at is not None or xp or photos
+               for answer, correct, at, xp, photos in rows)
+
+
 def _persist_pipeline_result(
     daily_set_id: int,
     job_id: int,
@@ -1612,13 +1623,19 @@ def _persist_pipeline_result(
       чтобы UI мог показать понятное сообщение об ошибке, а не пустые
       карточки. ``error_message`` джоба содержит технические детали.
     """
-    daily_set = DailyTaskSet.query.get(daily_set_id)
+    # Сериализуем повторные результаты одного сета. Повторно читаем
+    # состояние из БД, включая ответы, сохранённые в другой сессии.
+    daily_set = (DailyTaskSet.query.filter_by(id=daily_set_id)
+                 .populate_existing().with_for_update().first())
     if not daily_set:
         logger.error("DailyTaskSet #%s не найден", daily_set_id)
         return
 
-    # ── удаляем старые items (если были) ─────────────────────────────
-    DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).delete()
+    old_items = DailyTaskItem.query.filter_by(daily_set_id=daily_set_id)
+    if _has_saved_attempt(old_items):
+        logger.info("Уже есть ответы, пропускаю повторную генерацию сета #%s", daily_set_id)
+        return
+    old_items.delete(synchronize_session="fetch")
 
     status = result.status  # 'ready' | 'partial' | 'failed'
     is_failed = (status == "failed") or (not result.tasks)
@@ -1626,7 +1643,7 @@ def _persist_pipeline_result(
     # ── ВАЖНО: при failed НЕ создаём пустые items ──────────────────
     # Раньше создавали 10 «zombie»-items с task_text='' — фронт рендерил
     # пустые карточки, пользователь видел «пустой блок без ошибки».
-    items_created = 0
+    issued_indices = []
     # Множество калибровочных тем — нужно для is_calibration на items.
     cal_topic_set = {
         (t or "").strip().lower()
@@ -1709,7 +1726,7 @@ def _persist_pipeline_result(
                 status="approved" if not is_flagged else "flagged",
             )
             db.session.add(item)
-            items_created += 1
+            issued_indices.append(i)
 
             if is_flagged:
                 logger.warning(
@@ -1719,6 +1736,8 @@ def _persist_pipeline_result(
                 )
 
     # ── обновляем DailyTaskSet ───────────────────────────────────────
+    if not issued_indices:
+        is_failed = True
     daily_set.status = "failed" if is_failed else status
     daily_set.generated_at = datetime.utcnow()
     daily_set.class_level = profile.get("class_level")
@@ -1742,7 +1761,7 @@ def _persist_pipeline_result(
     logger.info(
         "Персист: сет #%s, статус=%s, cost=$%.4f, items_created=%d, error=%r",
         daily_set_id, daily_set.status, result.total_cost,
-        items_created, result.error,
+        len(issued_indices), result.error,
     )
 
     # ── PER-TOPIC DIFFICULTY MATCHING: лог-сводка соответствия ────────
@@ -1756,18 +1775,19 @@ def _persist_pipeline_result(
     # ── сохраняем результат в task_pool (только если успех) ─────────
     if not is_failed:
         try:
-            _save_to_task_pool(result, profile, daily_set_id)
+            _cache_generated_daily_set(result, profile, daily_set_id, issued_indices)
         except Exception:
-            # ИСПРАВЛЕНО: было warning без exception, теперь полный stacktrace
+            db.session.rollback()  # сам набор уже сохранён отдельной транзакцией
             logger.exception(
                 "Не удалось сохранить в task_pool для сета #%s", daily_set_id,
             )
 
 
-def _save_to_task_pool(
+def _cache_generated_daily_set(
     result: PipelineResult,
     profile: Dict[str, Any],
     daily_set_id: int,
+    issued_indices: List[int],
 ) -> None:
     """Сохранить (или обновить) запись в ``task_pool`` после успешной генерации.
 
@@ -1775,8 +1795,9 @@ def _save_to_task_pool(
     * Проверяет дубликат по ``cache_key`` (race condition guard).
     * Записывает ``UserTaskAssignment`` для первого пользователя.
     """
-    if not result.tasks:
-        logger.warning("_save_to_task_pool: нет задач, пропускаем")
+    # Не раздаём пустые карточки из общего кэша. Пропускаем запись
+    # целиком, сохраняя исходные индексы задач, спецификаций и аудита.
+    if not issued_indices or any(not (t.get("task_text") or "").strip() for t in result.tasks):
         return
 
     cache_key = compute_cache_key(profile)
@@ -1832,7 +1853,7 @@ def _save_to_task_pool(
                 assignment = UserTaskAssignment(
                     user_id=daily_set.user_id,
                     pool_id=existing.id,
-                    task_positions=json.dumps(list(range(len(result.tasks)))),
+                    task_positions=json.dumps(issued_indices),
                 )
                 db.session.add(assignment)
 
@@ -1870,7 +1891,7 @@ def _save_to_task_pool(
         assignment = UserTaskAssignment(
             user_id=daily_set.user_id,
             pool_id=pool_entry.id,
-            task_positions=json.dumps(list(range(len(result.tasks)))),
+            task_positions=json.dumps(issued_indices),
         )
         db.session.add(assignment)
 
@@ -1932,8 +1953,9 @@ def _mark_set_failed(daily_set_id: int, reason: str) -> None:
     показал юзеру конкретное сообщение, а не «общая ошибка».
     """
     try:
-        s = DailyTaskSet.query.get(daily_set_id)
-        if not s:
+        s = (DailyTaskSet.query.filter_by(id=daily_set_id)
+             .populate_existing().with_for_update().first())
+        if not s or _has_saved_attempt(DailyTaskItem.query.filter_by(daily_set_id=daily_set_id)):
             return
         s.status = "failed"
         s.reason_summary = f"[ERROR] {reason[:400]}"

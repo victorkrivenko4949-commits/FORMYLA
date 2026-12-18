@@ -1,0 +1,81 @@
+{% set focus = data.daily_context or {} %}
+<style>
+  .dt-focus { margin: 0 0 16px; color: var(--text); font-size: 15px; line-height: 1.5; }
+  .dt-focus summary { cursor:pointer; padding: 10px 0; font-weight: 650; }
+  .dt-focus summary span { color:var(--accent-hi); text-decoration:underline; text-underline-offset:3px; }
+  .dt-focus p { margin: 0 0 10px; max-width: 70ch; color: var(--text-soft); }
+  .dt-focus form { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0; }
+  .dt-focus select, .dt-focus button { border-radius:10px; font:inherit; min-height:44px; padding:8px 14px; }
+  .dt-focus select { flex:1 1 220px; min-width:0; max-width:100%; background:var(--surface); color:var(--text); border:1px solid var(--border); }
+  .dt-focus button { flex:0 1 auto; background:#344fc5; color:white; border:0; cursor:pointer; font-weight:650; }
+  .dt-focus button:hover { background:#263c9f; }
+  .dt-focus :focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
+</style>
+<section class="dt-focus" aria-label="Цель занятий">
+  <details>
+    <summary>
+      {% if focus.slug %}
+        {{ focus.name }} · {{ focus_grade }} класс · <span>Изменить цель</span>
+      {% else %}
+        <span>Выбрать олимпиаду</span> · {{ focus_grade }} класс
+      {% endif %}
+    </summary>
+    <p>Выбор влияет на темы тренировок. В пробниках ты решаешь задания прошлых лет. Уже начатое занятие сохранится.</p>
+    <form method="post" action="{{ url_for('daily_tasks.choose_focus') }}">
+      <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">
+      <select aria-label="Олимпиада для тренировок" name="slug">
+        <option value="">Общая подготовка</option>
+        {% for opt in focus_choices %}
+          <option value="{{ opt.slug }}"{% if opt.slug == focus.slug %} selected{% endif %}>{{ opt.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Сохранить цель</button>
+    </form>
+  </details>
+  {% if focus.status == 'stale_set' %}
+    <p>{% if focus.former_slug == focus.slug and focus.former_grade == focus.grade %}План подготовки обновлён. Сегодняшние задачи и ответы сохранены.
+      {% elif focus.former_name %}Сегодняшний набор выдан под олимпиаду «{{ focus.former_name }}».
+      {% else %}Сегодняшние задачи и ответы сохранены.{% endif %}
+      Изменения вступят в силу со следующей выдачи.</p>
+  {% elif focus.status == 'no_profile' %}
+    <p>Для этой олимпиады в твоём классе пока нет плана. Сейчас действует общая подготовка.</p>
+  {% elif focus.status == 'pending' %}
+    <p>Цель сохранена. План занятий пока не обновился.</p>
+  {% elif focus.status == 'applied' and focus.source == 'catalog_frequency' %}
+    <details>
+      <summary>Как выбраны темы</summary>
+      <p>Для тренировок учитываем твой уровень и темы прошлых лет.
+      Среди частых тем {% for title in focus.top_themes %}«{{ title }}»{% if not loop.last %} и {% endif %}{% endfor %}.
+      {% if focus.reviewed_tasks and focus.reviewed_tasks == focus.catalog_total %}
+        Темы проверены по решениям. Для подбора использовано {{ focus.sample_size }} из {{ focus.catalog_total }} заданий.
+      {% elif focus.reviewed_tasks %}
+        Сверено по решениям {{ focus.reviewed_tasks }} из {{ focus.catalog_total }} заданий. Для остальных темы определяются автоматически.
+      {% else %}
+        Заданий с автоматически определённой темой — {{ focus.sample_size }}.
+      {% endif %}</p>
+    </details>
+  {% endif %}
+  {% if practice_variants %}
+    <details>
+      <summary><span>Решить вариант прошлых лет</span></summary>
+      <p>Пробник откроется отдельно. Задачи дня и твои ответы сохранятся. После решения ты сам оценишь свою работу по разбору.</p>
+      <form method="post" action="{{ url_for('daily_tasks.open_focus_variant') }}">
+        <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">
+        {% if practice_variants|length > 10 %}
+        <select id="dt-paper-year" aria-label="Год олимпиады" hidden>
+            <option value="">Все годы</option>
+            {% for year in practice_variants|map(attribute='year')|unique %}
+            <option value="{{ year }}">{{ year }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        <select name="code" aria-label="Год и этап олимпиады">
+          {% for v in practice_variants %}
+            <option value="{{ v.code }}" data-year="{{ v.year }}">{{ v.label }} · заданий {{ v.count }}{% if v.images %} · есть условия на картинках{% endif %}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Открыть вариант</button>
+      </form>
+    </details>
+  {% endif %}
+</section>

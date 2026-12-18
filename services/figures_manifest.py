@@ -191,7 +191,7 @@ def get_figures_for_probnik_task(probnik, task) -> dict:
         try:
             from services.real_probnik import figures_for_task
             figs = figures_for_task(code, task.number)
-            if figs and (figs.get('condition') or figs.get('solution')):
+            if figs and (figs.get('statement_image') or figs.get('condition') or figs.get('solution')):
                 return figs
         except Exception as _real_err:  # noqa: BLE001
             logger.warning('real probnik figures failed: %r', _real_err)

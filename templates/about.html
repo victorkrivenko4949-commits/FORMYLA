@@ -534,7 +534,7 @@
   {% if need_intake %}
   <div style="text-align:center;background:linear-gradient(135deg,rgba(56,189,248,.14),rgba(139,92,246,.14));border:1px solid rgba(56,189,248,.4);border-radius:20px;padding:26px 24px;margin-bottom:28px;">
     <div style="color:#eaf0fa;font-size:1.08em;font-weight:700;margin-bottom:6px;">Чтобы начать заниматься — пройди короткую анкету</div>
-    <div style="color:rgba(255,255,255,.7);font-size:.95em;margin-bottom:16px;">6 вопросов, 2 минуты. Дальше откроются задачи дня, куратор и весь остальной сайт.</div>
+    <div style="color:rgba(255,255,255,.7);font-size:.95em;margin-bottom:16px;">Сначала 5 вопросов, затем до 5 задач для подбора сложности.</div>
     <a href="/intake" data-track="cta" style="display:inline-block;padding:15px 40px;background:linear-gradient(135deg,#38bdf8 0%,#8b5cf6 100%);color:#fff;text-decoration:none;border-radius:12px;font-size:1.08em;font-weight:700;box-shadow:0 6px 20px rgba(56,189,248,.4);">Пройти анкету</a>
   </div>
   {% endif %}
@@ -1282,6 +1282,19 @@
       category = btn.dataset.category;
     });
   });
+
+  // Готовим только редактируемый черновик. В ссылке нет текста ответа,
+  // фото, имени пользователя или содержимого задачи.
+  const taskRef = /^((?:bank|set))-([1-9][0-9]{0,9})$/.exec(
+    new URLSearchParams(location.search).get('daily_task') || ''
+  );
+  if (taskRef && location.hash === '#contact' && !textEl.value) {
+    const kind = taskRef[1] === 'bank' ? 'банк' : 'набор';
+    textEl.value = 'Задача дня (' + kind + ' №' + taskRef[2] + ').\n';
+    const bug = quickWrap.querySelector('[data-category="bug"]');
+    if (bug) bug.click();
+    autoResize();
+  }
 
   attachBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', (e) => {

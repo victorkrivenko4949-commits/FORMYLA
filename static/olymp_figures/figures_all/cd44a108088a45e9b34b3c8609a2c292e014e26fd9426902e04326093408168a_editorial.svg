@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="660" viewBox="0 0 720 660" role="img" aria-labelledby="title description" xml:lang="ru">
+  <title id="title">Круги радиусов 2 и 3 в прямоугольнике 9 на 8</title>
+  <desc id="description">Из левого верхнего угла проведён разрез к точке (6, 0) на нижней стороне. Оба круга касаются разреза в одной точке.</desc>
+  <rect width="720" height="660" fill="#081224"/>
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="3.2">
+    <rect id="box" x="90" y="90" width="540" height="480" stroke="#dae8fc"/>
+    <circle id="small" cx="210" cy="450" r="120" stroke="#89b9ff" fill="#89b9ff" fill-opacity="0.09"/>
+    <circle id="large" cx="450" cy="270" r="180" stroke="#44e3c4" fill="#44e3c4" fill-opacity="0.09"/>
+    <line id="uv" x1="210" y1="450" x2="450" y2="270" stroke="#dae8fc" stroke-dasharray="9 9" stroke-width="2.4"/>
+    <line id="radius2" x1="90" y1="450" x2="210" y2="450" stroke="#89b9ff"/>
+    <line id="radius3" x1="450" y1="270" x2="630" y2="270" stroke="#44e3c4"/>
+    <line id="cut" x1="90" y1="90" x2="450" y2="570" stroke="#ffc265" stroke-width="4"/>
+    <path d="M 318.8 368.4 l 9.6 12.8 -12.8 9.6" stroke="#ffc265" stroke-width="2.4"/>
+    <path d="M 90 106 h 16 v -16 M 614 90 v 16 h 16 M 90 554 h 16 v 16 M 614 570 v -16 h 16" stroke="#7896c3" stroke-width="2.4"/>
+  </g>
+  <g stroke="#081224" stroke-width="1.5">
+    <circle id="U" cx="210" cy="450" r="5.6" fill="#89b9ff"/>
+    <circle id="V" cx="450" cy="270" r="5.6" fill="#44e3c4"/>
+    <circle id="T" cx="306" cy="378" r="5.6" fill="#ffc265"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif" font-weight="600" text-anchor="middle" stroke="#081224" stroke-linejoin="round" stroke-width="6" paint-order="stroke">
+    <text x="360" y="56" fill="#dae8fc" font-size="30">9</text>
+    <text x="48" y="340" fill="#dae8fc" font-size="30">8</text>
+    <text x="150" y="436" fill="#89b9ff" font-size="30">2</text>
+    <text x="540" y="256" fill="#44e3c4" font-size="30">3</text>
+    <text x="212" y="491" fill="#89b9ff" font-size="26">(2, 2)</text>
+    <text x="449" y="237" fill="#44e3c4" font-size="26">(6, 5)</text>
+    <text x="95" y="61" fill="#ffc265" font-size="25">(0, 8)</text>
+    <text x="452" y="610" fill="#ffc265" font-size="25">(6, 0)</text>
+  </g>
+</svg>

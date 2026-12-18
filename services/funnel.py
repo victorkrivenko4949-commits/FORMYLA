@@ -28,7 +28,7 @@ import uuid
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify, make_response, request, session
 from flask_login import current_user, user_logged_in
 from sqlalchemy import text
 
@@ -42,10 +42,17 @@ SIGNUP_WINDOW = timedelta(minutes=2)
 UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid')
 # события, которые считаются «первыми» и дедуплицируются по (user_id, event)
 ONCE_EVENTS = ('signup', 'intake_done', 'first_task_solved')
+# Только успешные ответы сервера. Повторы сводятся по ученику в отчёте.
+DAILY_SERVER_EVENTS = ('daily_olympiad_saved_v1', 'daily_probe_completed_v1')
 # события, которые можно присылать с клиента через /api/ev
-CLIENT_EVENTS = ('intake_done', 'first_task_solved', 'limit_hit', 'paywall_view',
+DAILY_CONTROL_EVENTS = tuple(
+    f'daily_{action}_v1_{stage}'
+    for action in ('next', 'review', 'week', 'archive', 'card')
+    for stage in ('shown', 'open')
+)
+CLIENT_EVENTS = DAILY_CONTROL_EVENTS + ('limit_hit', 'paywall_view',
                  'subscribe_view', 'founder_offer_click', 'mock_start', 'mock_complete',
-                 'daily_tasks_start_yes', 'daily_tasks_start_later')
+                 'daily_tasks_start_shown', 'daily_tasks_start_yes', 'daily_tasks_start_later')
 SOURCES = ('tg', 'teacher', 'parent', 'referral', 'organic', 'social', 'direct_visit', 'internal')
 
 _SEARCH_HOSTS = ('yandex.', 'ya.ru', 'google.', 'bing.com', 'duckduckgo.', 'mail.ru/search', 'go.mail.ru')
@@ -198,12 +205,15 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
             sql = ('INSERT INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer) '
                    'VALUES (:u, :a, :e, CAST(:p AS JSONB), :s, :r, :path, :rr) ON CONFLICT DO NOTHING')
         else:
-            sql = ('INSERT OR IGNORE INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer) '
-                   'VALUES (:u, :a, :e, :p, :s, :r, :path, :rr)')
+            # Для сравнения с answered_at важны доли секунды. Иначе выбор после
+            # попытки в ту же секунду может выглядеть более ранним.
+            sql = ('INSERT OR IGNORE INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer, created_at) '
+                   'VALUES (:u, :a, :e, :p, :s, :r, :path, :rr, COALESCE(:stamp, CURRENT_TIMESTAMP))')
         res = db.session.execute(text(sql), {
             'u': uid, 'a': (session.get('anon_id') if session else None),
             'e': str(event)[:40], 'p': payload, 's': (src or None),
             'r': (rf or None), 'path': path, 'rr': referrer or None,
+            'stamp': datetime.utcnow().isoformat(' ') if event in DAILY_SERVER_EVENTS else None,
         })
         db.session.commit()
         return bool(getattr(res, 'rowcount', 0))
@@ -343,7 +353,7 @@ def _wrap_daily_submit(app):
                 resp = o(*a, **kw)
                 try:
                     data = _json_of(resp)
-                    if data and data.get('is_correct') is True:
+                    if data and data.get('is_correct') is True and 200 <= make_response(resp).status_code < 300:
                         track('first_task_solved', {'ai': 'submit_ai' in (request.path or '')})
                 except Exception as e:
                     logger.debug('funnel daily wrapper: %r', e)
@@ -354,16 +364,44 @@ def _wrap_daily_submit(app):
         app.view_functions[ep] = make(orig)
 
 
+def _daily_milestones(resp):
+    """Фиксировать сохранение, а не клик, открытие итогов или отказ в доступе."""
+    if request.method != 'POST':
+        return resp
+    try:
+        # choose_focus возвращает 303 после set_daily_focus и обновления цикла.
+        # Пустой slug означает общую подготовку. Текст формы не сохраняем.
+        if (request.endpoint == 'daily_tasks.choose_focus' and resp.status_code == 303
+                and request.form.get('slug', '').strip()):
+            track('daily_olympiad_saved_v1')
+        elif (request.endpoint in ('prep.prep_answer', 'prep.probe_submit')
+              and resp.status_code == 200):
+            # Оба обработчика возвращают done только после фиксации результата
+            # среза и отметки о пройденной теме в одной транзакции.
+            data = _json_of(resp)
+            if isinstance(data, dict) and data.get('done') is True and not data.get('error'):
+                track('daily_probe_completed_v1')
+    except Exception as exc:
+        logger.debug('funnel daily milestones skipped: %r', exc)
+    return resp
+
+
 # ──────────────────────────── API ────────────────────────────
 @bp.route('/api/ev', methods=['POST'])
 def api_event():
     if _user_id_or_none() is None:
         return jsonify(ok=False), 401
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error='event_not_allowed'), 400
     ev = str(data.get('event') or '')[:40]
     if ev not in CLIENT_EVENTS:
         return jsonify(ok=False, error='event_not_allowed'), 400
     props = data.get('props') if isinstance(data.get('props'), dict) else {}
+    if ev in DAILY_CONTROL_EVENTS or ev.startswith('daily_tasks_start_'):
+        # No answer text, identifiers or other client fields in analytics.
+        click = ev.endswith('_open') or ev in ('daily_tasks_start_yes', 'daily_tasks_start_later')
+        props = {'after_view': True} if click and props.get('after_view') is True else {}
     return jsonify(ok=track(ev, props))
 
 
@@ -391,6 +429,7 @@ def install(app) -> None:
         except Exception as e:
             logger.warning('funnel: wrapping views failed: %r', e)
     app.before_request(_once(_late_wrap))
+    app.after_request(_daily_milestones)
 
     @app.after_request
     def _inject_track(resp):

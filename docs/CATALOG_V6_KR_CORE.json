@@ -1,0 +1,83 @@
+[
+  {
+    "uid": "41a625decdbb7d864b6fab131321ac4cc3964a63e9e13d31b671771466e3e6f4",
+    "slug": "kurchatov",
+    "file": "19f6a67b42721971eefef019.png",
+    "sha256": "294a0d814f1f5f1bf3fb58678e7f0198a985055e76ee05ab532fe2d15eee052e",
+    "git": "96ef2f4b5d92154e56bfb22e60836c92cecd421f",
+    "page": 3,
+    "evidence": "Возвращены точные границы 10 и 17. Шесть различных целых чисел от 1 до 10.",
+    "url": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-6-final-23-24.pdf",
+    "ocr": "41a625de",
+    "link": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-6-final-23-24.pdf#page=3",
+    "num": "4",
+    "grade": "6",
+    "year": 2024,
+    "note": "Восстановлены границы 10–17 и ответ, дан пример без рисунка.",
+    "changes": [
+      "answer",
+      "source",
+      "text",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "a2869ecae7807b784ffaac058be4aa969176c06bc4e85db02e352f8d78bcdb4e",
+      "answer": "06bfa6e648ed6023d697a1842ef5691f552d7aa5818edd705d7354a224cf0121",
+      "solution": "5a7c074d189e5339a968c7ebc19cd96390fde3ff0f3f272b0a9ac8a4eb29f122"
+    }
+  },
+  {
+    "uid": "b68c252b6910934f4c82637f3074963e1866ce3a84202473545a1200c1c972be",
+    "slug": "kurchatov",
+    "url": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf",
+    "page": 7,
+    "link": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=7",
+    "num": "2",
+    "grade": "7",
+    "year": 2023,
+    "note": "Вопрос относится к оставшимся участникам. В прежней карточке ошибочно стояло общее число ответов «Да».",
+    "changes": [
+      "status",
+      "answer",
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "2a672367cb4a5bd1c07cd26e4cb81d509858b105c76d145fd22c18351400ceda",
+      "answer": "892f6e09c02c35b5381a165395599f21770c19b4f05d2ed71ccd2a45af414b1c",
+      "solution": "837f376ad0ec233cf2ab379d51254ca3928406f62cab0ee26fab726dc9401a9b"
+    }
+  },
+  {
+    "uid": "0a2d6eaf345c2f3a169c35155d004f64ef294de859e17a71218316bd62170260",
+    "slug": "kurchatov",
+    "file": "0a583a548d4b5aa07093290c.png",
+    "sha256": "af60964fe9dc244f579e2235878e3326cb0fc92d369cc99d2a8b43e9062af128",
+    "git": "4c77da16a9ef021058ca1933daac2e4f36652538",
+    "page": 5,
+    "evidence": "x, y и z действительны, сумма 2, сумма попарных произведений 1. Максимум x − y.",
+    "url": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-10-final-21-22.pdf",
+    "ocr": "0a2d6eaf",
+    "link": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-10-final-21-22.pdf#page=5",
+    "num": "5",
+    "grade": "10",
+    "year": 2022,
+    "note": "Восстановлены дроби и показатели степеней.",
+    "changes": [
+      "answer",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "8a5ceab72001338fc5a02ddd5d40b77ae4c1d0d88129067861aeba145d97a5cc",
+      "answer": "cfda329eead669c29c125037d374ad68667a8a41415e233a9925ff01fef695a0",
+      "solution": "380f6130e577a16b939095067697490710d414e3af957f19d51eeffcb2d22453"
+    }
+  }
+]

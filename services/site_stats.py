@@ -108,6 +108,8 @@ def ensure_tables():
     serial = 'SERIAL PRIMARY KEY' if pg else 'INTEGER PRIMARY KEY AUTOINCREMENT'
     ts_default = 'TIMESTAMP NOT NULL DEFAULT NOW()' if pg else 'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP'
     ts_null = 'TIMESTAMP' if pg else 'DATETIME'
+    # Unix seconds need binary64. PostgreSQL REAL loses 20-second beats.
+    beat_type = 'DOUBLE PRECISION' if pg else 'REAL'
     stmts = [
         """CREATE TABLE IF NOT EXISTS site_time_sections (
                 user_id INTEGER NOT NULL,
@@ -116,9 +118,9 @@ def ensure_tables():
                 seconds INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (user_id, section, day)
             )""",
-        """CREATE TABLE IF NOT EXISTS site_time_beat (
+        f"""CREATE TABLE IF NOT EXISTS site_time_beat (
                 user_id INTEGER PRIMARY KEY,
-                last_beat REAL NOT NULL DEFAULT 0,
+                last_beat {beat_type} NOT NULL DEFAULT 0,
                 last_section VARCHAR(24),
                 last_page VARCHAR(160)
             )""",
@@ -219,6 +221,7 @@ def credit_time(user_id: int, section: str, claimed_sec: int, page: str = '') ->
         db.session.commit()
     except Exception as e:
         db.session.rollback()
+        credited = 0
         logger.warning('site_stats.credit_time: %r', e)
     return {'credited': credited, 'totals': user_totals(user_id)}
 

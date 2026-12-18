@@ -100,8 +100,10 @@
     var n = solutionLen(el);
     var c = ensureBlock(COUNTER_ID, el, 'rgba(255,255,255,0.45)');
     var ok = n >= MIN_LEN || hasPhoto();
-    c.textContent = 'Уровень ' + currentLevel() + ': опиши ход решения минимум на ' + MIN_LEN +
+    var label = 'Уровень ' + currentLevel() + ': опиши ход решения минимум на ' + MIN_LEN +
       ' символов или прикрепи фото · ' + n + ' / ' + MIN_LEN;
+    // Our observer also sees added text nodes in this counter.
+    if (c.textContent !== label) c.textContent = label;
     c.style.color = ok ? '#3ecf8e' : 'rgba(255,255,255,0.45)';
     if (ok) {
       var h = document.getElementById(HINT_ID);

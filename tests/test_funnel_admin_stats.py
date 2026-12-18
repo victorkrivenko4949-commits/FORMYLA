@@ -90,6 +90,8 @@ def app(tmp_path, monkeypatch):
 
     @daily.route('/<int:item_id>/submit', methods=['POST'])
     def submit(item_id):
+        if item_id == 409:
+            return jsonify({'is_correct': True, 'already_answered': True}), 409
         return jsonify({'is_correct': True, 'xp': 10})
 
     @app.route('/login/<int:uid>')
@@ -271,3 +273,31 @@ def test_intake_steps_are_logged(app):
         qids = [r[0] for r in app.db.session.execute(app.db.text(
             "SELECT json_extract(props, '$.qid') FROM funnel_events WHERE event='intake_answer' ORDER BY id")).fetchall()]
     assert qids == ['goal', 'grade']
+
+
+def test_browser_events_do_not_award_server_milestones(app):
+    c = app.test_client()
+    c.get(f'/login/{_mk_user(app)}')
+    for event in ('first_task_solved', 'intake_done'):
+        assert c.post('/api/ev', json={'event': event}).status_code == 400
+        assert _count(app, event) == 0
+    assert c.post('/daily_tasks/409/submit').status_code == 409
+    assert _count(app, 'first_task_solved') == 0
+    assert c.post('/daily_tasks/1/submit').status_code == 200
+    assert _count(app, 'first_task_solved') == 1
+
+
+def test_control_events_accept_only_the_boolean_view_marker(app):
+    import json
+    c = app.test_client()
+    c.get(f'/login/{_mk_user(app)}')
+    for event, flag in [('daily_tasks_start_later', True), ('daily_card_v1_open', True),
+                        ('daily_tasks_start_shown', True), ('daily_next_v1_open', 'true')]:
+        assert c.post('/api/ev', json={
+            'event': event, 'props': {'after_view': flag, 'answer': 'private'}
+        }).status_code == 200
+    with app.app_context():
+        saved = app.db.session.execute(app.db.text(
+            "SELECT props FROM funnel_events WHERE event LIKE 'daily_%' ORDER BY id"
+        )).scalars()
+        assert [json.loads(p) for p in saved] == [{'after_view': True}]*2 + [{}, {}]

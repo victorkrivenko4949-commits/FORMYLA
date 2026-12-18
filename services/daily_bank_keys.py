@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -109,3 +110,69 @@ def section_of_title(title: Optional[str]) -> Optional[str]:
     if not title:
         return None
     return title_section_map().get(title.strip())
+
+
+def statement_key(text: str) -> str:
+    """Один ключ для условий в JSONL и БД. Сохраняет регистр, числа и знаки."""
+    return ' '.join((text or '').replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
+
+
+@lru_cache(maxsize=1)
+def _reviewed_families():
+    """Only group exact, reviewed statements. Never infer a method from a keyword."""
+    try:
+        with open(os.path.join(_DATA_DIR, "daily_exercise_families.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return {key: name for name, keys in data.items() for key in keys}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def reviewed_family(text):
+    key = hashlib.sha256(statement_key(text).encode()).hexdigest()
+    return _reviewed_families().get(key)
+
+
+def _number_pattern(text: str) -> str:
+    family = reviewed_family(text)
+    if family:
+        return "reviewed:" + family
+    return re.sub(r"\d+", "#", statement_key(text))
+
+
+def prefer_different_patterns(tasks, text_of, previous=(), assigned=()):
+    """Prefer a mix of statements without dropping valid numerical variations.
+
+    A change of numbers alone can produce a new problem. Keep such tasks as
+    reserves at the same grade and difficulty, preserving the seeded order.
+    """
+    past = {_number_pattern(text) for text in previous}
+    seen = {_number_pattern(text) for text in assigned}
+    new, familiar, reserves = [], [], []
+    for task in tasks:
+        pattern = _number_pattern(text_of(task))
+        if pattern in seen:
+            reserves.append(task)
+        elif pattern in past:
+            familiar.append(task)
+        else:
+            new.append(task)
+        seen.add(pattern)
+    return new + familiar + reserves
+
+
+def unique_fresh_tasks(tasks, issued, exclude_texts=()):
+    """Исключить дубли до записи BankIssue, сохраняя порядок отбора."""
+    from services.daily_bank_hold import is_deferred
+
+    seen = {statement_key(text) for text in exclude_texts}
+    seen.update(statement_key(t.statement) for t in tasks if t.id in issued)
+    history = seen.copy()
+    result = []
+    for task in tasks:
+        key = statement_key(task.statement)
+        grade = grade_of_theme(getattr(task, 'subtopic', None))
+        if key and key not in seen and not is_deferred(grade, task.statement):
+            seen.add(key)
+            result.append(task)
+    return prefer_different_patterns(result, lambda t: t.statement, previous=history)

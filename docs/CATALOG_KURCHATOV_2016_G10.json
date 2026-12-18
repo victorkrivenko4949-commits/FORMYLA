@@ -1,0 +1,43 @@
+[
+  {
+    "uid": "cc1dde037bf0504af234f29f9a5118beb32a266136c6c4606f4a3fd95f3eebac",
+    "num": "1",
+    "page": 1,
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-10-final-15-6.pdf#page=1",
+    "note": "Приведён точный рациональный контрпример. В варианте 9 класса стоят иные степени.",
+    "image": "v6/164e6a67c3d0c2959dcd8290.png",
+    "png_sha256": "20f177587679895a24148ec3fd480f7f546d042705cfa4b67c343000df6b6617",
+    "git": "72461fa658fa9d9e4b7827a6d0046e80c2243f09"
+  },
+  {
+    "uid": "a63885c45baeaf1dccb2e7d387ebff59cdd26e1737e415999ee4435cf1f49ce3",
+    "num": "2",
+    "page": 2,
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-10-final-15-6.pdf#page=2",
+    "note": "Сохранено существенное требование о двух многозначных множителях. У младших классов этого требования нет."
+  },
+  {
+    "uid": "a11a0588989b418a95860ba2b641094f98ffad9086da80a4fc4e1304cd5e36ee",
+    "num": "3",
+    "page": 3,
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-10-final-15-6.pdf#page=3",
+    "note": "Восстановлены обозначения оснований обоих уровней проекций. Чертёж не обязателен."
+  },
+  {
+    "uid": "5256504d03e4dcc8faddf1dde28a93582d8f3f46251d090936fb23bc3355863d",
+    "num": "4",
+    "page": 4,
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-10-final-15-6.pdf#page=4",
+    "note": "В источнике указан ответ 867. При подсчёте там учтены только 17 пересечений из 18. Направление 135° не кратно 10°, поэтому параллельной секущей прямой в наборе нет. Ответ 918 — редакционный.",
+    "image": "v6/185b0a4974b70fd40508855b.png",
+    "png_sha256": "eea6a71a88ca9c2e57f5aebfb2589abfc9af2ec0fada344eb3e9f2b7a0c0e4ed",
+    "git": "d90627de93fe6819e046f01e374aa9bab29b9eca"
+  },
+  {
+    "uid": "7efa25f0c341b2e23db7ab0655706437d1c388b83ac53f9407995602b0105ff3",
+    "num": "5",
+    "page": 5,
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-10-final-15-6.pdf#page=5",
+    "note": "Проверена граница 32 и существование разделяющего ряда для трёх групп."
+  }
+]

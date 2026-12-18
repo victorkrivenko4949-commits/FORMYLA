@@ -70,7 +70,13 @@ html[data-theme="light"] .probe-header .sub { color: #52607a; }
 html[data-theme="light"] .probe-progress { color: #475569; }
 html[data-theme="light"] .progress-bar { background: rgba(15,23,42,.08); }
 html[data-theme="light"] .task-text { background: #f6f9fd; border-color: rgba(15,23,42,.08); }
-html[data-theme="light"] .answer-label { color: #52607a; }
+html[data-theme="light"] .probe-card .answer-label,
+html[data-theme="light"] #solutionTextCounter { color:#34435e !important; background:transparent !important; }
+@media(max-width:600px) {
+  .probe-card .answer-label { flex-direction:row !important; }
+  .probe-card .solution-method-body { min-height:0; }
+  .probe-card textarea#solutionText { min-height:96px; height:96px; }
+}
 html[data-theme="light"] .answer-input,
 html[data-theme="light"] .solution-method-body textarea.solution-textarea { background: #ffffff; border-color: rgba(15,23,42,.18); color: #0f172a; }
 html[data-theme="light"] .solution-method-tabs { border-color: rgba(15,23,42,.12); }
@@ -88,16 +94,28 @@ html[data-theme="light"] .verdict-wrong .verdict-text { color: #b91c1c; }
 html[data-theme="light"] .final-card .big-number { color: #15803d; }
 html[data-theme="light"] .final-card .comparison { color: #52607a; }
 html[data-theme="light"] .error-msg { color: #b91c1c; }
+.probe-explainer, #probeNotice { font-size: 15px; line-height: 1.5; color: #c1cee4; }
+#probeNotice { color: #ffb097; overflow-wrap: anywhere; }
+html[data-theme="light"] .probe-explainer { color: #334155; }
+html[data-theme="light"] #probeNotice { color: #9a3412; }
+#verdictText { scroll-margin-block: 84px; }
+.probe-card .big-number { font-size: clamp(32px, 8vw, 52px); }
 </style>
 {% endblock %}
 
 {% block content %}
+{% set short_solution = task and task.difficulty_level is defined and task.difficulty_level|int == 1 %}
 <div class="probe-wrap">
 {% if error %}
   <div class="probe-card">
     <div class="error-msg">{{ error }}</div>
     <div style="margin-top:16px; text-align:center;">
-      <a href="/daily_tasks" class="next-btn">Перейти к задачам дня</a>
+      {% if retryable %}
+        <a href="{{ url_for('prep.morning_probe') }}" class="next-btn">Повторить</a>
+        <a href="/about#contact">Поддержка</a>
+      {% else %}
+        <a href="/daily_tasks" class="next-btn">Перейти к задачам дня</a>
+      {% endif %}
     </div>
   </div>
 
@@ -106,8 +124,8 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
   <div class="probe-card final-card">
     <h1>✅ Тест завершён</h1>
     <p style="color:rgba(255,255,255,0.65);">{{ theme_title }} &middot; {{ section }}</p>
-    <div class="big-number">{{ "%.1f"|format(final_mu) }}</div>
-    <p style="color:rgba(255,255,255,0.55);">уровень подтемы</p>
+    <div class="big-number">{{ "%g"|format(final_mu) }} из 4</div>
+    <p class="probe-explainer">Это уровень сложности для тренировки по теме «{{ theme_title }}». Теперь можно перейти к задачам дня.</p>
     {% if previous_mu is not none %}
     <div class="comparison">
       {% set diff = final_mu - previous_mu %}
@@ -131,7 +149,10 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
   <!-- ── Активная задача ── -->
   <div class="probe-card">
     <div class="probe-header">
-      <h1>🌅 Тест</h1>
+      <h1>Тест по теме</h1>
+      {% if current_index == 0 %}
+      <p class="probe-explainer">Эти пять задач помогут подобрать сложность тренировки. Если задача трудная, покажи, с чего начал.</p>
+      {% endif %}
       <div class="sub">{{ theme_title }} &middot; {{ section }}</div>
     </div>
     <div class="probe-progress">
@@ -154,7 +175,7 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
 
     <div id="verdictBlock" style="display:none;">
       <div class="verdict-section" id="verdictEl">
-        <div class="verdict-text" id="verdictText"></div>
+        <div class="verdict-text" id="verdictText" tabindex="-1"></div>
         <!-- Чертёж к задаче (НАД решением) -->
         <div id="solutionFigureBlock" style="display:none; margin: 16px 0; padding: 16px; background: rgba(76,125,255,0.05); border: 1px solid rgba(76,125,255,0.15); border-radius: 10px;">
           <div style="font-size:13px; color:rgba(255,255,255,0.55); margin-bottom:8px;">Чертёж к задаче:</div>
@@ -175,10 +196,10 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
 
     <div id="inputBlock">
       <div class="answer-section" id="answerSection">
-        <label class="answer-label" for="userAnswer">Ваш ответ:</label>
+        <label class="answer-label" for="userAnswer">Краткий ответ</label>
         <div style="display:flex; align-items:center; gap:8px;">
           <input type="text" id="userAnswer" class="answer-input" data-kb data-kb-label="Ответ"
-                 placeholder="Введите краткий ответ (число, выражение)"
+                 placeholder="Число или выражение"
                  autocomplete="off" style="flex:1;">
           <button type="button" class="kb-field-btn" data-kb-target="userAnswer" onclick="openKbFor('userAnswer')" title="Открыть клавиатуру">⌨️</button>
         </div>
@@ -186,8 +207,8 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
 
       <!-- D9: Как решал — обязательный блок -->
       <div class="answer-section">
-        <label class="answer-label" style="display:flex; align-items:center; gap:8px;">
-          <span>Как решал:</span>
+        <label for="solutionText" class="answer-label" style="display:flex; align-items:center; gap:8px;">
+          <span>{% if short_solution %}Решение · можно коротко или фото{% else %}Решение · от 30 символов или фото{% endif %}</span>
           <button type="button" class="kb-field-btn" data-kb-target="solutionText" onclick="openKbFor('solutionText')" title="Открыть клавиатуру" style="font-size:13px;min-width:32px;height:30px;">⌨️</button>
         </label>
         <div class="solution-method-tabs">
@@ -200,9 +221,9 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
         </div>
         <div class="solution-method-body" id="methodBodyText">
           <textarea id="solutionText" class="solution-textarea" data-kb data-kb-label="Решение"
-                    placeholder="Опишите ход решения по шагам (минимум 30 символов)..."
+                    placeholder="{% if short_solution %}Как ты получил ответ?{% else %}Опиши ход решения по шагам (минимум 30 символов){% endif %}"
                     rows="5"></textarea>
-          <div id="solutionTextCounter" style="text-align:right;font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">0 / 30 символов</div>
+          <div id="solutionTextCounter"{% if short_solution %} hidden{% endif %} style="text-align:right;font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">0 / 30 символов</div>
         </div>
         <div class="solution-method-body" id="methodBodyPhoto" style="display:none;">
           <label class="photo-upload-area" id="photoDropArea" for="photoInput" style="cursor:pointer;">
@@ -216,6 +237,7 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
         </div>
       </div>
 
+      <p id="probeNotice" role="alert" hidden></p>
       <button class="submit-btn" id="submitBtn" onclick="submitAnswer()" style="width:100%;">
         Отправить решение
       </button>
@@ -230,6 +252,16 @@ let taskIndex = {{ current_index if current_index is defined else 0 }};
 let totalTasks = {{ total if total is defined else 5 }};
 let taskText = {{ (task.task_text if task else '')|tojson }};
 let currentMethod = 'text';
+const shortSolution = {{ 'true' if short_solution else 'false' }};
+const explanation = document.getElementById('solutionText');
+if (explanation) {
+  const count = document.getElementById('solutionTextCounter');
+  function reportLength() {
+    count.textContent = Array.from(explanation.value.trim()).length + ' / 30 символов';
+  }
+  explanation.addEventListener('input', reportLength);
+  reportLength();
+}
 let selectedPhotoFile = null;
 
 function switchSolutionMethod(method) {
@@ -372,30 +404,45 @@ function _hideModelNames(s) {
   return s.replace(/(\s*<br\s*\/?>\s*){2,}$/i, '').trim();
 }
 
+function probeNotice(message) {
+  const box = document.getElementById('probeNotice');
+  box.textContent = message;
+  box.hidden = !message;
+}
+
 async function submitAnswer() {
+  const submitBtn = document.getElementById('submitBtn');
+  if (submitBtn.disabled) return;
+  probeNotice('');
   const answerInput = document.getElementById('userAnswer');
   const answer = answerInput ? answerInput.value.trim() : '';
 
   if (!isProofTask() && !answer) {
-    alert('Введи ответ.');
+    probeNotice('Введи ответ.');
+    answerInput.focus();
     return;
   }
 
   // Validate solution
   if (currentMethod === 'text') {
     const solutionText = document.getElementById('solutionText').value.trim();
-    if (solutionText.length < 30) {
-      alert('Текстовое решение должно содержать минимум 30 символов. Опишите ход решения подробнее.');
+    if (shortSolution && !solutionText) {
+      probeNotice('Опиши ход решения.');
+      explanation.focus();
+      return;
+    }
+    if (!shortSolution && Array.from(solutionText).length < 30) {
+      probeNotice('Опиши ход решения подробнее. Нужно не меньше 30 символов.');
+      explanation.focus();
       return;
     }
   } else if (currentMethod === 'photo') {
     if (!selectedPhotoFile) {
-      alert('Прикрепите фотографию решения.');
+      probeNotice('Прикрепи фотографию решения.');
       return;
     }
   }
 
-  const submitBtn = document.getElementById('submitBtn');
   submitBtn.disabled = true;
   submitBtn.textContent = 'Проверяем...';
   const waitHintEl = document.getElementById('photoWaitHint');
@@ -430,22 +477,17 @@ async function submitAnswer() {
       });
     }
 
-    if (resp.status === 400) {
-      const errData = await resp.json();
-      alert(errData.error || 'Ошибка: заполните решение.');
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Отправить решение';
-      if (waitHintEl) waitHintEl.style.display = 'none';
+    const data = await resp.json();
+    if (resp.status === 409 && data && data.reload_probe) {
+      window.location.reload();
       return;
     }
-
-    const data = await resp.json();
-
-    // Сервер ответил ошибкой — показываем её, а не молчаливое «Неверно»
-    if (!resp.ok || data.error) {
-      alert(data.error || 'Ошибка проверки. Попробуй ещё раз.');
+    const ai = data && data.ai_feedback;
+    if (!resp.ok || !data || data.error || !ai ||
+        !['correct', 'partial', 'wrong'].includes(ai.verdict)) {
+      probeNotice((data && data.error) || 'Нет результата проверки. Повтори отправку.');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Отправить решение';
+      submitBtn.textContent = 'Отправить ещё раз';
       if (waitHintEl) waitHintEl.style.display = 'none';
       return;
     }
@@ -457,8 +499,7 @@ async function submitAnswer() {
     const verdictExplain = document.getElementById('verdictExplain');
     const verdictEl = document.getElementById('verdictEl');
 
-    const ai = data.ai_feedback || {};
-    const verdict = ai.verdict || 'wrong';
+    const verdict = ai.verdict;
 
     verdictEl.className = 'verdict-section verdict-' + verdict;
     if (verdict === 'correct') {
@@ -489,6 +530,7 @@ async function submitAnswer() {
 
     inputBlock.style.display = 'none';
     verdictBlock.style.display = 'block';
+    verdictText.focus();
 
     // CH8: show aux figure if available after answer
     if (data.has_aux && data.aux_svg_path) {
@@ -534,14 +576,17 @@ async function submitAnswer() {
       if (lb) lb.textContent = 'уровень ' + data.current_level;
     }
 
+    if (data.next_unavailable) {
+      document.getElementById('nextBtn').textContent = 'Ответ принят. Загрузить следующую задачу';
+    }
     if (data.done) {
       document.getElementById('nextBtn').textContent = 'Смотреть итог →';
     }
 
   } catch(e) {
-    alert('Ошибка: ' + e.message);
+    probeNotice('Нет связи с сервисом проверки. Решение осталось в форме. Повтори отправку.');
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Отправить решение';
+    submitBtn.textContent = 'Отправить ещё раз';
     if (waitHintEl) { waitHintEl.textContent = 'Проверка фото займёт около 15 секунд'; waitHintEl.style.display = 'none'; }
   }
 }

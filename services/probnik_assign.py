@@ -31,6 +31,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
+from services.olymp_solution_origin import solution_status
+
 logger = logging.getLogger('formyla.probnik_assign')
 
 MODEL = 'deepseek-v4-pro'
@@ -115,7 +117,10 @@ def candidate_variants(slug: str, grade: Optional[int],
     Порядок: свежий год → старый; при равенстве — где все решения
     официальные; затем по номеру варианта.
     """
-    from services.real_probnik import _load_catalog
+    from services.real_probnik import (
+        _load_catalog, _source_doc, _ticket, _ticket_revision,
+        statement_image_url, usable_variant,
+    )
     tasks = _load_catalog(slug) or []
     groups: Dict[Tuple, List[Dict[str, Any]]] = {}
     for t in tasks:
@@ -136,40 +141,45 @@ def candidate_variants(slug: str, grade: Optional[int],
             continue
         var = _VAR_RE.search(num)
         tags = tuple(_TAG_RE.findall(num))
-        key = (y, str(t.get('round')), g, var.group(1).strip() if var else '', tags)
+        ticket = _ticket(slug, t)
+        label = ticket or (var.group(1).strip() if var else '')
+        key = (y, str(t.get('round')), g, label, tags, _source_doc(t) if ticket else '')
         groups.setdefault(key, []).append(t)
 
     out = []
     for key, vt in groups.items():
-        y, rnd, g, var, tags = key
+        y, rnd, g, var, tags, doc = key
         bases = [_NUM_RE.match(str(t['num'])).group(1) for t in vt]
-        if len(vt) < 3 or len(set(bases)) != len(bases):
-            continue
-        if any(not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
-               for t in vt):
-            continue
-        if any(t.get('status') == 'needs_review' for t in vt):
+        if not usable_variant(slug, y, rnd, g, vt, doc):
             continue
         snap = []
         for base, t in sorted(zip(bases, vt), key=lambda p: _nat(p[0])):
             snap.append({
                 'num': base,
                 'uid': t.get('uid'),
+                'statement_image': statement_image_url(t),
                 'text': (t.get('text') or '').strip(),
                 'solution': (t.get('solution') or '').strip(),
+                'solution_status': solution_status(t),
                 'answer': (t.get('answer') or '').strip(),
                 'fig_statement': [_fig_url(f) for f in (t.get('fig_statement') or [])],
                 'fig_solution': [_fig_url(f) for f in (t.get('fig_solution') or [])],
             })
         label = []
-        if var:
+        ticket = _ticket(slug, vt[0])
+        if ticket:
+            label.append(f'билет {ticket}')
+        elif var:
             label.append(f'вариант {var}')
         label += [x for x in tags]
         vkey = f'{slug}|{y}|{rnd}|{g}|{var}|{"/".join(tags)}'
+        if ticket:
+            # Ответы и фото привязаны к ключу и позиции внутри комплекта.
+            vkey += '|' + _ticket_revision(vt)
         out.append({
             'key': vkey[:200],
             'year': y, 'round': rnd, 'grade': g, 'variant': var, 'tags': list(tags),
-            'all_official': all(t.get('status') == 'official_found' for t in vt),
+            'all_official': all(t['solution_status'] == 'official_found' for t in snap),
             'label': ', '.join(label),
             'tasks': snap,
         })
@@ -189,6 +199,8 @@ def _olympiad_name(slug: str) -> str:
 def _variant_title(slug: str, v: Dict[str, Any]) -> str:
     # учебный год: «2023/24» (каталог хранит год начала сезона)
     season = f"{v['year']}/{str(v['year'] + 1)[-2:]}"
+    if slug in ('phystech', 'fiztekh') and v.get('variant'):
+        season = str(v['year'])  # «Физтех–2016» датирован годом финала
     t = f"{_olympiad_name(slug)}, {v['round'].lower()} {season}, {v['grade']} класс"
     if v.get('label'):
         t += f" ({v['label']})"
@@ -277,7 +289,10 @@ def assign(user_id: int, on_date: date, slug: str = 'rosatom', stage: str = 'fin
     g, variants = _grade_with_variants(slug, grade or user_grade(user_id), stage)
     if not variants:
         raise ValueError(f'нет полных вариантов {slug}/{stage}')
-    v = next((x for x in variants if x['key'] == variant_key), None) or variants[0]
+    v = next((x for x in variants if x['key'] == variant_key), None)
+    if variant_key and v is None:
+        raise ValueError('Выбранный вариант больше недоступен. Обновите список вариантов.')
+    v = v or variants[0]
     a = PA(
         user_id=user_id, assigned_date=on_date, olympiad_slug=slug,
         olympiad_name=_olympiad_name(slug), stage=stage, grade=g,

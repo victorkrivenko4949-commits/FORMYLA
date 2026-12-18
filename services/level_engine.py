@@ -223,6 +223,17 @@ def get_state(user_id: int) -> Dict[str, Any]:
     }
 
 
+def apply_prior(cs: CuratorState, mu: float, sigma: float) -> None:
+    """Обновить уровень в транзакции вызывающего кода."""
+    cs.level_mu = max(MIN_MU, min(MAX_MU, float(mu)))
+    cs.level_sigma = max(MIN_SIGMA, float(sigma))
+    cs.level_by_section = "{}"
+    cs.level_updated_at = datetime.utcnow().isoformat()
+
+    if not cs.onboarding_done:
+        cs.onboarding_done = True
+
+
 def set_prior(user_id: int, mu: float, sigma: float,
               source: str = "") -> Dict[str, Any]:
     """Задать начальное значение уровня (вызывается анкетой или вручную).
@@ -236,22 +247,13 @@ def set_prior(user_id: int, mu: float, sigma: float,
     Возвращает:
         Результат get_state() после установки.
     """
-    mu = max(MIN_MU, min(MAX_MU, float(mu)))
-    sigma = max(MIN_SIGMA, float(sigma))
-
     cs = CuratorState.query.filter_by(user_id=user_id).first()
     if cs is None:
         cs = CuratorState(user_id=user_id)
         db.session.add(cs)
 
-    cs.level_mu = mu
-    cs.level_sigma = sigma
-    cs.level_by_section = "{}"
-    cs.level_updated_at = datetime.utcnow().isoformat()
-
-    if not cs.onboarding_done:
-        cs.onboarding_done = True
-
+    apply_prior(cs, mu, sigma)
+    mu, sigma = cs.level_mu, cs.level_sigma
     db.session.commit()
     logger.info(f"level_engine set_prior: user={user_id} mu={mu:.3f} "
                 f"sigma={sigma:.3f} source={source!r}")

@@ -11,9 +11,9 @@
   * тема передаётся русским названием (как в JSONL) — здесь переводится в theme_id
     через data/theme_titles.json с учётом класса; класс из ключа обязан совпасть;
   * берётся только ТОЧНЫЙ уровень (соседние уровни добирает JSONL по своим правилам);
-  * уже выданные этому ученику задачи (bank_issues) исключаются;
-  * выданное помечается строкой в bank_issues (flush без commit — коммитит вызывающий
-    код вместе с созданием DailyTaskSet); по этим строкам бейдж админа (#128) видит источник;
+  * учитываем выдачи из bank_issues и привязанные к банку DailyTaskItem;
+  * при сборке DailyTaskSet владельцем ответа будет его DailyTaskItem.
+    Самостоятельный вызов по-прежнему регистрирует BankIssue без commit;
   * любая ошибка (нет app context, нет таблицы) -> пустой список, выдача идёт из JSONL.
 
 Отключение без деплоя: DAILY_BANK_PRIORITY=0.
@@ -65,12 +65,11 @@ def _msk_today():
     return (datetime.utcnow() + timedelta(hours=3)).date()
 
 
-def _norm(s: str) -> str:
-    return " ".join((s or "").split()).strip()
-
-
 def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int,
-                    exclude_texts: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
+                    exclude_texts: Optional[Set[str]] = None, *,
+                    for_daily_set: bool = False,
+                    history_texts: Optional[Set[str]] = None,
+                    olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
     """Задачи точного уровня из daily_task_bank в формате formyla_bank (list[dict]).
 
     Пустой список — если выключено, тема не распознана, таблица пуста или произошла ошибка.
@@ -83,28 +82,30 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
 
     from models import db, DailyTaskBank, BankIssue
 
-    issued = {
-        int(r[0]) for r in db.session.query(BankIssue.task_id)
-        .filter(BankIssue.user_id == user_id).all() if r[0] is not None
-    }
+    from services.daily_bank_link import issued_bank_tasks
+    issued, prior_texts = issued_bank_tasks(user_id)
+    if history_texts is not None:
+        history_texts.update(prior_texts)
     rows = (DailyTaskBank.query
             .filter_by(subtopic=theme_id, level=int(level))
             .all())
-    excluded = {_norm(t) for t in (exclude_texts or set())}
-    fresh = [t for t in rows
-             if t.id not in issued and _norm(t.statement) and _norm(t.statement) not in excluded
-             and (t.answer or "").strip()]
-    if not fresh:
+    from services.daily_bank_keys import unique_fresh_tasks
+    rows.sort(key=lambda t: hashlib.md5(f"{user_id}:{t.id}".encode("utf-8")).hexdigest())
+    chosen = unique_fresh_tasks([t for t in rows if (t.answer or "").strip()],
+                                issued, prior_texts.union(exclude_texts or ()))
+    from services.daily_bank_skills import applies_to, order_practice
+    if applies_to(olympiad_slug, grade, theme_id, level):
+        chosen = order_practice(chosen, (), olympiad_slug=olympiad_slug, grade=grade, level=level)
+    chosen = chosen[:count]
+    if not chosen:
         return []
 
-    fresh.sort(key=lambda t: hashlib.md5(f"{user_id}:{t.id}".encode("utf-8")).hexdigest())
-    chosen = fresh[:count]
-
-    today = _msk_today()
-    for t in chosen:
-        db.session.add(BankIssue(user_id=user_id, task_id=t.id, subtopic=t.subtopic,
-                                 level=t.level, issued_date=today))
-    db.session.flush()
+    if not for_daily_set:
+        today = _msk_today()
+        for t in chosen:
+            db.session.add(BankIssue(user_id=user_id, task_id=t.id, subtopic=t.subtopic,
+                                     level=t.level, issued_date=today))
+        db.session.flush()
 
     out: List[Dict[str, Any]] = []
     for t in chosen:

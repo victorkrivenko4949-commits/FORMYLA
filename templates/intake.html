@@ -324,57 +324,28 @@
     font-size: 13px;
   }
 
-  /* ── Responsive ────────────────────────────────── */
-  /* ── Поп-ап подтверждения перед задачами дня ── */
-  .dt-modal-overlay {
-    position: fixed; inset: 0;
-    background: rgba(6, 9, 18, 0.72);
-    backdrop-filter: blur(3px);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 1000;
-    animation: dtFadeIn .18s ease-out;
-  }
-  .dt-modal {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 32px 34px 28px;
-    max-width: 430px; width: calc(100% - 40px);
-    text-align: center;
-    box-shadow: 0 18px 50px rgba(0,0,0,0.5);
-    animation: dtPopIn .22s cubic-bezier(.2,.9,.3,1.2);
-  }
-  .dt-modal-icon {
-    width: 54px; height: 54px; margin: 0 auto 16px;
-    background: rgba(76,125,255,0.12);
-    border: 1px solid rgba(76,125,255,0.3);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 24px;
-  }
-  .dt-modal h3 { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
-  .dt-modal p { color: var(--text-soft); font-size: 14px; line-height: 1.6; margin-bottom: 22px; }
-  .dt-modal-actions { display: flex; flex-direction: column; gap: 10px; }
-  .dt-modal .btn-yes {
-    padding: 13px 20px; font-size: 15px; border: none; border-radius: 10px;
-    cursor: pointer; font-weight: 700; font-family: inherit;
-    background: linear-gradient(135deg, #4c7dff, #7c5cff); color: #fff;
-  }
-  .dt-modal .btn-yes:hover { filter: brightness(1.12); }
-  .dt-modal .btn-later {
-    padding: 11px 20px; font-size: 14px; border-radius: 10px;
-    cursor: pointer; font-family: inherit;
-    background: transparent; border: 1px solid var(--border); color: var(--muted);
-  }
-  .dt-modal .btn-later:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
-  @keyframes dtFadeIn { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes dtPopIn { from { opacity: 0; transform: scale(.92) translateY(8px); } to { opacity: 1; transform: none; } }
+  .intake-focus { display:grid; gap:7px; width:min(100%,340px); margin:18px auto 0; text-align:left; }
+  .intake-focus label { font-size:15px; font-weight:600; }
+  .intake-focus select { display:block; font:inherit; font-size:16px; max-width:100%;
+      width:100%; min-width:0; color:var(--text); background:var(--surface2);
+      border:1px solid var(--border); border-radius:12px; min-height:46px; padding:8px; }
+  .intake-focus small { font-size:13px; color:var(--text-soft); line-height:1.45; }
+  .intake-focus select:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
+  .intake-next { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:20px; }
+  .intake-next a { display:inline-flex; align-items:center; justify-content:center;
+    text-decoration:none; min-height:44px; max-width:100%; box-sizing:border-box; }
+  .intake-next a:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
+  .intake-next .intake-btn-primary { width:min(100%, 340px); }
+  .intake-next .intake-later { color:var(--text-soft); font-size:14px; text-decoration:underline; }
 
   @media (max-width: 480px) {
     .intake-container { padding: 30px 14px 60px; }
     .intake-card { padding: 24px 18px; }
     .intake-card h2 { font-size: 16px; }
     .intake-option { padding: 12px 14px; font-size: 14px; }
+    .intake-classes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .intake-classes .intake-option { padding:10px 4px; min-height:44px; text-align:center; }
+    .intake-classes .intake-option.is-pending::after { display:none; }
     .intake-btn { padding: 10px 20px; font-size: 14px; }
   }
 </style>
@@ -384,9 +355,9 @@
 <div class="intake-container">
   <div class="intake-header">
     <h1>Анкета</h1>
-    <p>Ответь на 5 вопросов, чтобы мы подобрали задачи под тебя</p>
+    <p>Сначала 5 вопросов, затем до 5 задач для подбора сложности.</p>
     <p style="margin-top:14px;font-size:13px;">
-      <a href="#" onclick="skipIntake(event)" style="color:var(--muted);text-decoration:underline;text-underline-offset:3px;">Пропустить анкету и посмотреть, что это за сайт</a>
+      <a href="#" onclick="skipIntake(event)" style="color:var(--muted);text-decoration:underline;text-underline-offset:3px;">Пройти позже и узнать о подготовке</a>
     </p>
   </div>
 
@@ -394,10 +365,10 @@
   <div class="intake-progress-wrap">
     <div class="intake-progress-label">
       <span id="intake-progress-text">Вопрос 1 из 5</span>
-      <span id="intake-progress-pct">20%</span>
+      <span id="intake-progress-pct">10%</span>
     </div>
     <div class="intake-progress-bar">
-      <div class="intake-progress-fill" id="intake-progress-fill" style="width: 20%;"></div>
+      <div class="intake-progress-fill" id="intake-progress-fill" style="width: 10%;"></div>
     </div>
   </div>
 
@@ -414,11 +385,6 @@
   const API_BASE = '/intake';
   let currentState = null;
   let selectedMulti = [];
-  let currentAnchorSolution = '';
-  let currentAnchorStatement = '';
-  let currentAnchorAnswer = '';
-  let currentAnchorTaskId = null;
-  let currentAnchorSectionRu = '';
 
   async function apiCall(url, body) {
     const resp = await fetch(url, {
@@ -426,13 +392,19 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    return await resp.json();
+    const result = await resp.json();
+    if (!resp.ok && !result.error) throw new Error('HTTP ' + resp.status);
+    return result;
   }
 
   function updateProgress(qIndex, total) {
-    const pct = Math.round((qIndex / total) * 100);
-    document.getElementById('intake-progress-text').textContent =
-      total > 6 ? `Задача ${qIndex - 5} из 5` : `Вопрос ${qIndex} из ${total}`;
+    const anchor = currentState && currentState.anchor;
+    const pct = anchor
+      ? 50 + Math.round(50 * anchor.anchor_idx / anchor.total_anchors)
+      : Math.round(50 * qIndex / total);
+    document.getElementById('intake-progress-text').textContent = anchor
+      ? `Задача ${anchor.anchor_idx} из ${anchor.total_anchors}`
+      : `Вопрос ${qIndex} из ${total}`;
     document.getElementById('intake-progress-pct').textContent = pct + '%';
     document.getElementById('intake-progress-fill').style.width = pct + '%';
   }
@@ -440,6 +412,12 @@
   function renderQuestion(q, qIndex, total) {
     updateProgress(qIndex, total);
     const isMulti = q.multi;
+    const saved = currentState && currentState.saved_answer;
+    selectedMulti = [];
+    if (isMulti) {
+      const keys = String(saved || '').split(',');
+      selectedMulti = q.options.filter(opt => keys.includes(opt.key)).map(opt => opt.key);
+    }
     let html = `<h2>${q.text}</h2>`;
 
     if (isMulti) {
@@ -447,7 +425,7 @@
       html += '<div class="intake-options">';
       for (const opt of q.options) {
         const sel = selectedMulti.includes(opt.key) ? ' multi-selected' : '';
-        html += `<button class="intake-option${sel}" data-key="${opt.key}" onclick="toggleMulti(this, '${opt.key}')">${opt.label}</button>`;
+        html += `<button class="intake-option${sel}" aria-pressed="${!!sel}" data-key="${opt.key}" onclick="toggleMulti(this, '${opt.key}')">${opt.label}</button>`;
       }
       html += '</div>';
       html += '<div class="intake-btn-row">';
@@ -455,9 +433,10 @@
       html += `<button class="intake-btn intake-btn-primary" id="intake-submit-btn" onclick="submitMulti()">Далее →</button>`;
       html += '</div>';
     } else {
-      html += '<div class="intake-options">';
+      html += q.id === 'class' ? '<div class="intake-options intake-classes">' : '<div class="intake-options">';
       for (const opt of q.options) {
-        html += `<button class="intake-option" onclick="selectSingle('${q.id}', '${opt.key}', this)">${opt.label}</button>`;
+        const picked = opt.key === saved ? ' multi-selected' : '';
+        html += `<button class="intake-option${picked}" onclick="selectSingle('${q.id}', '${opt.key}', this)">${opt.label}</button>`;
       }
       html += '</div>';
       if (qIndex > 1) {
@@ -472,9 +451,11 @@
 
   function escapeHtml(s) {
     return String(s == null ? '' : s)
-      .replace(/&/g, '&')
-      .replace(/</g, '<')
-      .replace(/>/g, '>');
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function solutionToHtml(solution) {
@@ -496,9 +477,9 @@
     // Экранируем HTML-опасные символы (вне математики), НЕ трогая $ и слэши.
     let html = escapeHtml(s).replace(/\n/g, '<br>');
 
-    // Возвращаем display-блоки в первозданном виде.
+    // Внутри формулы сохраняем переносы строк, теги остаются текстом.
     html = html.replace(/\u0000(\d+)\u0000/g, function(_m, idx) {
-      return mathBlocks[+idx];
+      return escapeHtml(mathBlocks[+idx]);
     });
 
     return html;
@@ -506,27 +487,20 @@
 
   function renderAnchor(anchor, qIndex, total) {
     updateProgress(qIndex, total);
-    currentAnchorSolution = anchor.solution || '';
-    currentAnchorStatement = anchor.statement || '';
-    currentAnchorAnswer = anchor.answer || '';
-    currentAnchorTaskId = anchor.task_id;
-    currentAnchorSectionRu = anchor.section_ru || '';
-    // Решение/ответ НЕ показываем во время прохождения анкеты — только на финальном экране.
     let figureHtml = '';
     if (anchor.figure_url) {
-      figureHtml = `<div class="intake-anchor-figure"><img src="${anchor.figure_url}" alt="Чертёж" loading="lazy"></div>`;
+      figureHtml = `<div class="intake-anchor-figure"><img src="${escapeHtml(anchor.figure_url)}" alt="Чертёж" loading="lazy"></div>`;
     }
     const html = `
-      <div class="intake-anchor-label">Задача по разделу «${anchor.section_ru}» (${anchor.anchor_idx} из ${anchor.total_anchors})</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;">Это не экзамен — ответь, как получится. По этим задачам мы просто подберём тебе стартовый уровень. Зашла в тупик — смело жми «Не знаю».</div>
+      <div class="intake-anchor-label">Задача по разделу «${escapeHtml(anchor.section_ru)}» (${anchor.anchor_idx} из ${anchor.total_anchors})</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;">Это не экзамен — ответь, как получится. По этим задачам мы просто подберём тебе стартовый уровень. Если пока не знаешь ответ, нажми «Не знаю».</div>
       ${figureHtml}
       <div class="intake-anchor-statement">${escapeHtml(anchor.statement).replace(/\n/g, '<br>')}</div>
-      <input type="text" class="intake-answer-input" id="anchor-answer" placeholder="Твой ответ..." autofocus>
+      <input type="text" class="intake-answer-input" id="anchor-answer" aria-label="Твой ответ" autocomplete="off" placeholder="Твой ответ..." autofocus>
       <div class="intake-btn-row">
         <button class="intake-btn intake-btn-back" onclick="submitAnchor(${anchor.task_id}, true)">Не знаю →</button>
         <button class="intake-btn intake-btn-primary" onclick="submitAnchor(${anchor.task_id})">Проверить</button>
       </div>
-      <div id="anchor-solution" style="display:none;margin-top:16px;padding:16px;background:var(--surface2);border:1px solid var(--border-soft);border-radius:var(--radius-sm);font-size:14px;line-height:1.7;color:var(--text-soft);"></div>
     `;
     document.getElementById('intake-card').innerHTML = html;
     document.getElementById('anchor-answer').focus();
@@ -535,71 +509,99 @@
     });
   }
 
-  // Кнопка «Проверить решение» убрана из анкеты: решение и ответ показываются
-  // только после прохождения (см. renderFinish). Функция оставлена на случай,
-  // если её вызовут из других мест шаблона, но сама кнопка больше не рендерится.
-  function toggleSolution() {
-    const box = document.getElementById('anchor-solution');
-    if (!box) return;
-    if (box.style.display === 'none') {
-      box.innerHTML = '<strong style="color:var(--accent-hi);">Решение:</strong><br>' +
-        solutionToHtml(currentAnchorSolution) +
-        '<br><strong style="color:var(--accent-hi);">Ответ:</strong> ' + escapeHtml(currentAnchorAnswer);
-      box.style.display = 'block';
-      if (typeof reRenderMath === 'function') reRenderMath(box);
-    } else {
-      box.style.display = 'none';
-    }
+  function trackDailyStart(eventName) {
+    try {
+      if (typeof window.track === 'function') {
+        if (eventName === 'daily_tasks_start_shown') window.track(eventName);
+        else window.track(eventName, {after_view: true});
+      }
+    } catch (e) {}
+    try {
+      if (typeof ym === 'function') {
+        ym({{ config.YANDEX_METRIKA_ID | default(109394525) | tojson }}, 'reachGoal', eventName);
+      }
+    } catch (e) {}
   }
 
-  // ── Поп-ап «Готов решать задачи дня?» перед переходом ──
-  function showDailyTasksConfirm() {
-    if (document.querySelector('.dt-modal-overlay')) return;
-    const overlay = document.createElement('div');
-    overlay.className = 'dt-modal-overlay';
-    overlay.innerHTML =
-      '<div class="dt-modal" role="dialog" aria-modal="true" aria-label="Готов решать задачи дня?">' +
-        '<div class="dt-modal-icon">&#9200;</div>' +
-        '<h3>Готов решать задачи дня?</h3>' +
-        '<p>Без этого не будет прогресса — план держится только на ежедневной практике. Сегодня это займёт примерно 30 минут.</p>' +
-        '<div class="dt-modal-actions">' +
-          '<button class="btn-yes" id="dt-modal-yes">Да, погнали</button>' +
-          '<button class="btn-later" id="dt-modal-later">Позже</button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(overlay);
-    document.getElementById('dt-modal-yes').addEventListener('click', function () {
-      // Цель Метрики: нажатие «Да, погнали» в поп-апе после анкеты
-      try {
-        if (typeof ym === 'function') {
-          ym({{ config.YANDEX_METRIKA_ID | default(109394525) }}, 'reachGoal', 'daily_tasks_start_yes');
-        }
-      } catch (e) {}
-      window.location.href = '/daily_tasks';
+  function prepareDailyFocus(card, picker) {
+    if (!picker || !Array.isArray(picker.choices) || !picker.choices.length || !picker.csrf_token) return;
+    const form = card.querySelector('#intake-focus');
+    const select = form.querySelector('select');
+    const start = card.querySelector('#intake-daily-start');
+    form.querySelector('input[name="csrf_token"]').value = picker.csrf_token;
+    select.add(new Option(picker.selected ? 'Общая подготовка' : 'Пока не знаю', ''));
+    for (const opt of picker.choices) select.add(new Option(opt.name, opt.slug));
+    const original = picker.selected || '';
+    if (Array.from(select.options).some(opt => opt.value === original)) select.value = original;
+    else if (original) return; // Do not silently clear a curator plan.
+    form.querySelector('label').textContent = 'К чему готовишься? · ' + picker.grade + ' класс';
+    function update() {
+      start.textContent = select.value !== original ? 'Сохранить и открыть задачи →' : 'Открыть задачи дня →';
+    }
+    select.addEventListener('change', update);
+    start.addEventListener('click', event => {
+      if (select.value === original) return;
+      event.preventDefault();
+      if (form.dataset.busy === '1') return;
+      form.dataset.busy = '1';
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
     });
-    document.getElementById('dt-modal-later').addEventListener('click', function () {
-      // Цель Метрики: нажатие «Позже» в том же поп-апе
-      try {
-        if (typeof ym === 'function') {
-          ym({{ config.YANDEX_METRIKA_ID | default(109394525) }}, 'reachGoal', 'daily_tasks_start_later');
-        }
-      } catch (e) {}
-      overlay.remove();
-    });
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) overlay.remove();
-    });
+    window.addEventListener('pageshow', () => { form.dataset.busy = ''; });
+    form.hidden = false;
+    card.querySelector('#intake-start-note').textContent =
+      'Выбери олимпиаду, чтобы чаще тренировать темы из её заданий. Можно начать и без выбора.';
+    update();
+  }
+
+  function bindDailyStart(card) {
+    const start = card.querySelector('#intake-daily-start');
+    let shown = false;
+    let observer;
+    function recordView(activated) {
+      if (shown || document.visibilityState !== 'visible') return;
+      if (!activated) {
+        const box = start.getBoundingClientRect();
+        const width = Math.min(innerWidth, box.right) - Math.max(0, box.left);
+        const height = Math.min(innerHeight, box.bottom) - Math.max(0, box.top);
+        if (height <= 0 || width <= 0 || height * width < 0.5 * box.width * box.height) return;
+      }
+      shown = true;
+      if (observer) observer.disconnect();
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+      trackDailyStart('daily_tasks_start_shown');
+    }
+    function check() { recordView(false); }
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(check, { threshold: 0.5 });
+      observer.observe(start);
+    } else {
+      window.addEventListener('scroll', check, {passive: true});
+      window.addEventListener('resize', check);
+      requestAnimationFrame(check);
+    }
+    document.addEventListener('visibilitychange', check);
+    function choose(eventName) {
+      if (document.visibilityState !== 'visible') return;
+      recordView(true);
+      trackDailyStart(eventName);
+    }
+    start.addEventListener('click', () => choose('daily_tasks_start_yes'));
+    card.querySelector('#intake-later').addEventListener('click', () => choose('daily_tasks_start_later'));
   }
 
   function renderFinish(result) {
-    updateProgress(6, 6);
+    document.querySelector('.intake-header').hidden = true;
+    document.querySelector('.intake-progress-wrap').hidden = true;
     const correct = result.anchors_correct || 0;
     const hasAnchors = (result.anchors_count || 0) > 0;
     let solutionsHtml = '';
     const anchorSolutions = result.anchor_solutions || [];
     if (anchorSolutions.length > 0) {
       solutionsHtml += '<div style="margin-top:24px;text-align:left;border-top:1px solid var(--border);padding-top:20px;">';
-      solutionsHtml += '<h3 style="color:#e2e8f0;font-size:16px;font-weight:700;margin:0 0 12px;">Решения якорных задач</h3>';
+      solutionsHtml += '<h3 style="color:var(--text);font-size:16px;font-weight:700;margin:0 0 12px;">Разбор стартовых задач</h3>';
       anchorSolutions.forEach(function(sol) {
         const okIcon = sol.correct === true ? '✅' : (sol.correct === false ? '❌' : '');
         solutionsHtml += '<div style="background:var(--surface2);border:1px solid var(--border-soft);border-radius:10px;padding:14px 16px;margin-bottom:10px;">';
@@ -611,127 +613,135 @@
       });
       solutionsHtml += '</div>';
     }
-    let finishMsg;
-    if (!hasAnchors) {
-      finishMsg = 'Анкета пройдена! Мы уже настроили план и начальную сложность под твои ответы.';
-    } else if (correct >= 4) {
-      finishMsg = 'Сильный старт — уровень заметно выше школьного. План соберём под серьёзную подготовку.';
-    } else if (correct >= 2) {
-      finishMsg = 'Хороший старт — видна база. Теперь докрутим до уверенного уровня.';
-    } else {
-      finishMsg = 'Нормально — большинство начинает именно так. Система уже поняла, с чего начать, и подберёт задачи, которые получаются.';
-    }
-    const html = `
+    const card = document.getElementById('intake-card');
+    const score = hasAnchors
+      ? `<p>Верных ответов — <strong>${Number(correct)} из ${Number(result.anchors_count)}</strong>.</p>`
+      : '';
+    card.innerHTML = `
       <div class="intake-finish">
-        <h2>Готово — день 1 из 7 начался</h2>
-        <p style="color:var(--text);font-size:15px;line-height:1.6;">${finishMsg}</p>
-        <div style="display:flex;justify-content:center;gap:24px;margin:18px 0 4px;">
-          ${hasAnchors ? `<div style="text-align:center;"><div style="font-size:28px;font-weight:800;color:var(--accent-hi);">${correct}/5</div><div style="font-size:12px;color:var(--muted);">якорных задач</div></div>` : ''}
-          <div style="text-align:center;"><div style="font-size:28px;font-weight:800;color:var(--accent-hi);">${result.daily_tasks}</div><div style="font-size:12px;color:var(--muted);">задач в день</div></div>
-          <div style="text-align:center;"><div style="font-size:28px;font-weight:800;color:#38ef7d;">1</div><div style="font-size:12px;color:var(--muted);">день серии</div></div>
+        <h2 tabindex="-1">Анкета готова</h2>
+        ${score}
+        <p id="intake-start-note" style="color:var(--text-soft);line-height:1.55;">
+          В «Задачах дня» ты увидишь план занятия.
+        </p>
+        <form id="intake-focus" method="post" action="/daily_tasks/focus" hidden>
+          <div class="intake-focus">
+            <label for="intake-focus-select">К чему готовишься?</label>
+            <input type="hidden" name="csrf_token">
+            <select id="intake-focus-select" name="slug"></select>
+            <small>Если на сегодня уже есть задачи, новая цель изменит следующий набор. Ответы сохранятся.</small>
+          </div>
+        </form>
+        <p id="intake-test-note">Перед новой темой может быть тест из пяти задач. Он поможет подобрать сложность именно по этой теме.</p>
+        <div class="intake-next">
+          <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>
+          <a id="intake-later" href="/" class="intake-later">Позже, на главную</a>
         </div>
-        <div style="margin:18px 0;padding:14px 16px;background:rgba(76,125,255,0.07);border:1px solid rgba(76,125,255,0.22);border-radius:10px;color:var(--text-soft);font-size:14px;line-height:1.6;">
-          <b style="color:var(--text);">Задачи дня уже готовы.</b><br>
-          Уровень подобран по анкете, темы — все разделы по кругу. Завтра в 10:30 пришлём письмо со следующим днём — серия уже идёт.
-        </div>
-        <div style="margin:18px 0;padding:16px 18px;background:linear-gradient(135deg,rgba(56,189,248,0.10),rgba(139,92,246,0.10));border:1px solid rgba(139,92,246,0.35);border-radius:12px;color:var(--text-soft);font-size:14px;line-height:1.65;text-align:left;">
-          <b style="color:var(--text);">Почему это стоит твоего времени?</b><br>
-          Олимпиадный диплом даёт <b style="color:var(--text);">БВИ или 100 баллов по профильному предмету</b> вместо ЕГЭ — и это реально не так сложно, как кажется. Раздел «102 метода» заменяет кружок: полный набор приёмов с разборами, в своём темпе.<br>
-          <a href="/olympiad-start" style="color:#7dd3fc;font-weight:700;text-decoration:underline;text-underline-offset:3px;">Прочитать, как войти в олимпиадную математику →</a>
-        </div>
-        <button class="intake-btn intake-btn-primary" onclick="showDailyTasksConfirm()" style="margin-top:8px;font-size:16px;padding:14px 34px;">Начать задачи дня →</button>
-
         ${solutionsHtml}
-
-        <!-- Баннер генерации чертежей -->
       </div>
     `;
-    document.getElementById('intake-card').innerHTML = html;
-    if (typeof reRenderMath === 'function') reRenderMath(document.getElementById('intake-card'));
+    bindDailyStart(card);
+    prepareDailyFocus(card, result.daily_focus_picker);
+    card.querySelector('h2').focus();
+    if (typeof reRenderMath === 'function') reRenderMath(card);
   }
 
   function renderError(msg) {
     document.getElementById('intake-card').innerHTML = `
       <div class="intake-finish">
         <h2>Ошибка</h2>
-        <p>${msg}</p>
-        <a href="/intake" class="intake-btn intake-btn-primary" style="display:inline-block;text-decoration:none;">Начать заново</a>
+        <p>${escapeHtml(msg)}</p>
+        <a href="/intake/" class="intake-btn intake-btn-primary" style="display:inline-block;text-decoration:none;">Загрузить анкету</a>
       </div>
     `;
   }
 
-  async function selectSingle(qid, key, btn) {
-    // Мгновенный отклик на тап: подсвечиваем выбор и блокируем повторные нажатия,
-    // пока сервер отвечает (на телефоне иначе кажется, что ничего не нажалось).
+  function showStepError(message) {
+    const card = document.getElementById('intake-card');
+    let note = document.getElementById('intake-step-error');
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'intake-step-error';
+      note.setAttribute('role', 'alert');
+      note.tabIndex = -1;
+      card.append(note);
+    }
+    note.textContent = message;
+    note.focus();
+  }
+
+  async function submitStep(path, body, selected) {
     const card = document.getElementById('intake-card');
     if (card.dataset.busy === '1') return;
     card.dataset.busy = '1';
-    if (btn) btn.classList.add('multi-selected', 'is-pending');
-    card.querySelectorAll('.intake-option, .intake-btn').forEach(b => { b.disabled = true; });
-    try {
-      const result = await apiCall(API_BASE + '/answer', { qid, key });
-      processResponse(result);
-    } catch (e) {
-      renderError('Не получилось отправить ответ. Проверь интернет и попробуй ещё раз.');
-    } finally {
-      card.dataset.busy = '';
+    card.setAttribute('aria-busy', 'true');
+    const buttons = card.querySelectorAll('button:not(:disabled)');
+    buttons.forEach(btn => { btn.disabled = true; });
+    const answer = document.getElementById('anchor-answer');
+    if (answer) answer.readOnly = true;
+    const note = document.getElementById('intake-step-error');
+    if (note) note.remove();
+    if (selected) {
+      card.querySelectorAll('.multi-selected').forEach(el => el.classList.remove('multi-selected'));
+      selected.classList.add('multi-selected', 'is-pending');
     }
+    try {
+      const result = await apiCall(API_BASE + path, body);
+      if (result.error && !result.done) showStepError(result.error);
+      else processResponse(result);
+    } catch (e) {
+      showStepError('Нет ответа от сервера. Проверь соединение и попробуй ещё раз.');
+    } finally {
+      if (selected) selected.classList.remove('is-pending');
+      buttons.forEach(btn => { btn.disabled = false; });
+      if (answer) answer.readOnly = false;
+      card.dataset.busy = '';
+      card.removeAttribute('aria-busy');
+    }
+  }
+
+  function selectSingle(qid, key, btn) {
+    return submitStep('/answer', { qid, key }, btn);
   }
 
   function toggleMulti(btn, key) {
     if (selectedMulti.includes(key)) {
       selectedMulti = selectedMulti.filter(k => k !== key);
-      btn.classList.remove('multi-selected');
     } else {
+      if (key === 'dont_know' || selectedMulti.includes('dont_know')) selectedMulti = [];
       selectedMulti.push(key);
-      btn.classList.add('multi-selected');
     }
+    btn.parentElement.querySelectorAll('button').forEach(option => {
+      const on = selectedMulti.includes(option.dataset.key);
+      option.classList.toggle('multi-selected', on);
+      option.setAttribute('aria-pressed', String(on));
+    });
   }
 
-  async function submitMulti() {
-    if (selectedMulti.length === 0) {
-      selectedMulti = ['dont_know'];
+  function submitMulti() {
+    const key = selectedMulti.join(',') || 'dont_know';
+    return submitStep('/answer', { qid: currentState.question.id, key });
+  }
+
+  function submitAnchor(taskId, skip) {
+    const field = document.getElementById('anchor-answer');
+    if (!field) return;
+    const answer = skip ? '__skip__' : field.value.trim();
+    if (!answer) {
+      showStepError('Введи ответ или выбери «Не знаю».');
+      field.focus();
+      return;
     }
-    const key = selectedMulti.join(',');
-    const qid = currentState.question ? currentState.question.id : 'weak_sections';
-    const result = await apiCall(API_BASE + '/answer', { qid, key });
-    selectedMulti = [];
-    processResponse(result);
+    return submitStep('/anchor', { task_id: taskId, answer });
   }
 
-  async function submitAnchor(taskId, skip) {
-    const answerEl = document.getElementById('anchor-answer');
-    if (!answerEl) return;
-    const answer = skip ? '__skip__' : answerEl.value.trim();
-    if (!answer) return;
-
-    document.getElementById('intake-card').innerHTML =
-      '<div style="text-align:center;padding:40px;"><div class="intake-spinner"></div><span style="color:var(--muted);">Проверяю...</span></div>';
-
-    const result = await apiCall(API_BASE + '/anchor', { task_id: taskId, answer });
-    processResponse(result);
+  function goBack() {
+    return submitStep('/back', { step: currentState.step });
   }
 
-  async function goBack() {
-    const result = await apiCall(API_BASE + '/back', {});
-    processResponse(result);
-  }
-
-  async function skipIntake(e) {
+  function skipIntake(e) {
     if (e) e.preventDefault();
-    try {
-      const resp = await fetch(API_BASE + '/skip', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      const data = await resp.json();
-      if (data.redirect_url) {
-        window.location.href = data.redirect_url;
-        return;
-      }
-    } catch (err) {}
-    window.location.href = '/olympiad-start';
+    return submitStep('/skip', {});
   }
 
   function processResponse(data) {
@@ -764,8 +774,11 @@
 
   // Start on load
   (async function init() {
-    const result = await apiCall(API_BASE + '/start', {});
-    processResponse(result);
+    try {
+      processResponse(await apiCall(API_BASE + '/start', {}));
+    } catch (error) {
+      renderError('Не удалось загрузить анкету. Проверь соединение и обнови страницу.');
+    }
   })();
 </script>
 {% endblock %}

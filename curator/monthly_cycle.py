@@ -350,6 +350,7 @@ def _olympiad_cycle_themes(user_id: int, grade: int, covered: set, mc: Optional[
         uo = user_olympiad(user_id)
         if not uo:
             return None
+        grade = uo['grade']
         prof = profile_for(uo['slug'], grade, user_id=user_id)
         if not prof or not prof['themes']:
             return None
@@ -443,7 +444,7 @@ def _olympiad_cycle_themes(user_id: int, grade: int, covered: set, mc: Optional[
         # Следующий месяц начинается с первой темы, пропущенной из-за
         # лимита раздела (иначе она терялась бы при сдвиге), а если таких
         # нет — сразу после последней взятой.
-        # (пока только для частотных профилей админов — у остальных прежний сдвиг)
+        # (пока только для частотных профилей — у остальных прежний сдвиг)
         if prof.get('source') != 'catalog_frequency':
             step = len(window)
         elif first_skipped is not None and first_skipped > 0:
@@ -493,10 +494,10 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
     """
     try:
         cs = CuratorState.query.filter_by(user_id=user_id).first()
-        if not cs or not getattr(cs, 'grade', None):
+        from services.daily_olympiad import user_olympiad, profile_for, user_cycle_grade
+        grade = user_cycle_grade(user_id)
+        if not cs or not grade:
             return {'applied': False, 'reason': 'no_grade'}
-        grade = int(cs.grade)
-        from services.daily_olympiad import user_olympiad, profile_for
         uo = user_olympiad(user_id)
         mc = _get_monthly_cycle(cs)
 
@@ -527,13 +528,22 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
             same = all(mc.get(k) == v for k, v in mark.items())
             if same:
                 return {'applied': True, 'reason': 'already'}
-            res = _olympiad_cycle_themes(user_id, grade, covered=set(), mc=mc)
+            # Новая цель начинает ротацию с её приоритетов, а не с
+            # позиции, на которой остановилась предыдущая олимпиада.
+            res = _olympiad_cycle_themes(user_id, grade, covered=set())
             if res:
                 themes, res_mark = res
                 # тема дня: если она в пуле нового профиля, но не попала в
                 # окно месяца — включаем её вместо последней темы окна
                 # (сохранение дня приоритетнее лимита секций в момент
                 # пересборки; сам месяц уже пересобран)
+                if prof['source'] == 'catalog_frequency':
+                    # Все темы класса входят в частотный пул. Сохранение
+                    # произвольной старой темы вытеснило бы приоритетную.
+                    # Уже выданные задания хранятся отдельно, их не меняем.
+                    shift = (day_idx - 1) % len(themes)
+                    themes = themes[-shift:] + themes[:-shift]
+                    cur = None
                 if cur and cur in prof['themes'] and cur not in themes:
                     themes = [cur] + themes[:len(themes) - 1]
                 if cur:
@@ -673,8 +683,11 @@ def _compute_day_index(started_at_iso: Optional[str], themes_count: int = 0) -> 
     if not started_at_iso:
         return 1
     try:
-        started_date = date.fromisoformat(started_at_iso[:10])
-        delta = (date.today() - started_date).days
+        from daily_tasks.services import DAILY_TASKS_TZ, today_in_user_tz
+        started = datetime.fromisoformat(started_at_iso)
+        if started.tzinfo is not None:
+            started = started.astimezone(DAILY_TASKS_TZ)
+        delta = (today_in_user_tz() - started.date()).days
         if delta < 0:
             return 1
         return delta + 1
@@ -834,7 +847,8 @@ def advance_day(user_id: int) -> Dict[str, Any]:
 
     mc['done_themes'] = done
     # День, в который пройден тест (для нормы задач дня: 5 вместо 10).
-    mc['last_probe_date'] = date.today().isoformat()
+    from daily_tasks.services import today_in_user_tz
+    mc['last_probe_date'] = today_in_user_tz().isoformat()
     _save_monthly_cycle(cs, mc)
     db.session.commit()
 
@@ -864,8 +878,9 @@ def get_today_info(user_id: int) -> Dict[str, Any]:
     has_tasks = False
     try:
         from daily_tasks.models import DailyTaskSet
+        from daily_tasks.services import today_in_user_tz
         has_tasks = DailyTaskSet.query.filter_by(
-            user_id=user_id, target_date=date.today()
+            user_id=user_id, target_date=today_in_user_tz()
         ).first() is not None
     except Exception:
         pass

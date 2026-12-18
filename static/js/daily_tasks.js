@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // ── Route to the correct state ──
     switch (data.status) {
         case 'blocked':
-            showBlockedState(data);
+            showBlockedState();
             break;
         case 'teacher':
             showTeacherState(data);
@@ -104,21 +104,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ── State Display Functions ──
 
-function showBlockedState(data) {
+function showBlockedState() {
+    // The server already rendered the current theme and the reason for the test.
     var el = document.getElementById('dt-blocked-state');
-    if (el) {
-        // Update message with theme title
-        var msgEl = document.getElementById('dt-blocked-message');
-        // 2026-11-02 (владелец): срез снова включён — показываем
-        // серверное сообщение («нужно пройти тест: <тема>. 5 задач…»),
-        // а не нейтральный текст из временного отключения 2026-09-15:
-        // без него ученик не понимает, почему задач нет и что делать.
-        if (msgEl) {
-            msgEl.textContent = (data && data.message) ||
-                'Пройди тест по теме дня: 5 задач, примерно 15 минут. После него откроются задачи дня.';
-        }
-        el.classList.remove('dt-hidden');
-    }
+    if (el) el.classList.remove('dt-hidden');
 }
 
 /**
@@ -136,25 +125,16 @@ function showTeacherState(data) {
 /**
  * Показать состояние «генерация провалилась».
  *
- * Берём сообщение из data.error_message (приходит из routes.py для
- * status='failed') либо data.summary, либо общий fallback. Кнопка
- * «Попробовать снова» вызывает startGeneration() — он сам сбросит
- * failed-сет и запустит новую генерацию. Failed-сет НЕ считается
- * израсходованной попыткой 1/день (см. routes.regenerate).
+ * Показываем только код ошибки. Ручная генерация отключена.
  */
 function showFailedState(data) {
     var el = document.getElementById('dt-failed-state');
-    var msg = (data && (data.error_message || data.summary)) || '';
-    msg = String(msg || '').replace(/^(✗|\[ERROR\])\s*/, '');  // убираем дубликат значка
-
-    if (el) {
-        // Заполняем сообщение, если шаблон содержит #dt-failed-message
-        var msgEl = document.getElementById('dt-failed-message');
-        if (msgEl && msg) {
-            msgEl.textContent = msg;
-        }
-        el.classList.remove('dt-hidden');
-    }
+    if (!el) return;
+    var msg = document.getElementById('dt-failed-message');
+    // Старые сообщения джоба могли содержать инструкции для администратора.
+    var code = String(data.error_message || data.summary || '').match(/\bHTTP\s+([45]\d\d)\b/i);
+    if (msg) msg.textContent = code ? 'Код для поддержки — HTTP ' + code[1] : '';
+    el.classList.remove('dt-hidden');
 }
 
 function showGeneratingState(data) {
@@ -181,11 +161,12 @@ function showReadyState(data) {
     // баннер «Некоторые задачи не удалось сгенерировать» больше не показываем.
 
     // Date badge
-    if (data.date) {
+    var date = data.date || data.target_date;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
         var dateBadge = document.getElementById('dt-date');
         if (dateBadge) {
-            var parts = data.date.split('-');
-            dateBadge.textContent = parts[2] + '.' + parts[1] + '.' + parts[0];
+            var parts = date.split('-');
+            dateBadge.textContent = ' на ' + parts[2] + '.' + parts[1] + '.' + parts[0];
         }
     }
 
@@ -1014,17 +995,36 @@ function getHint(itemId) {
 /**
  * Fallback LaTeX → styled spans when KaTeX CDN is unavailable.
  * Converts \(...\) to <span class="dt-latex-fallback">...</span>
- * and \[...\] to <div class="dt-latex-fallback dt-latex-display">...</div>.
+ * and display math to a block span. Never replace the enclosing form:
+ * rebuilding innerHTML would erase edits and detach its event handlers.
  */
 function renderLatexFallback(root) {
     if (!root) return;
-    // Inline: \(...\)
-    root.innerHTML = root.innerHTML.replace(/\\\(([\s\S]*?)\\\)/g, function(m, inner) {
-        return '<span class="dt-latex-fallback">' + inner.trim() + '</span>';
-    });
-    // Display: \[...\]
-    root.innerHTML = root.innerHTML.replace(/\\\[([\s\S]*?)\\\]/g, function(m, inner) {
-        return '<div class="dt-latex-fallback dt-latex-display">' + inner.trim() + '</div>';
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    var node;
+    while ((node = walker.nextNode())) {
+        if (!node.parentElement || node.parentElement.closest(
+            'input,textarea,select,script,style,pre,code,.katex,.dt-latex-fallback,[contenteditable]'
+        )) continue;
+        if (/[\\$]/.test(node.data)) nodes.push(node);
+    }
+    nodes.forEach(function(text) {
+        var formula = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]|\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
+        var match, offset = 0, fragment = document.createDocumentFragment();
+        while ((match = formula.exec(text.data))) {
+            var display = match[2] !== undefined || match[3] !== undefined;
+            var span = document.createElement('span');
+            span.className = 'dt-latex-fallback' + (display ? ' dt-latex-display' : '');
+            if (display) span.style.display = 'block';
+            span.textContent = (match[1] || match[2] || match[3] || match[4] || '').trim();
+            fragment.appendChild(document.createTextNode(text.data.slice(offset, match.index)));
+            fragment.appendChild(span);
+            offset = formula.lastIndex;
+        }
+        if (!offset) return;
+        fragment.appendChild(document.createTextNode(text.data.slice(offset)));
+        text.replaceWith(fragment);
     });
 }
 

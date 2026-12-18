@@ -46,13 +46,37 @@ def intake_page():
 # POST /intake/start
 # ══════════════════════════════════════════════════════════════════════
 
+def _intake_response(payload):
+    """Offer a real olympiad before opening the first daily set."""
+    result = payload.get('result')
+    if (payload.get('done') and isinstance(result, dict)
+            and current_user.role == 'student'):
+        try:
+            from services.daily_olympiad import focus_choices, user_cycle_grade, user_olympiad
+            from services.security import get_csrf_token
+            grade = user_cycle_grade(current_user.id)
+            choices = focus_choices(grade, current_user.id)
+            if choices:
+                current = user_olympiad(current_user.id) or {}
+                result['daily_focus_picker'] = {
+                    'grade': grade,
+                    'choices': choices,
+                    'selected': current.get('slug'),
+                    'csrf_token': get_csrf_token(),
+                }
+        except Exception:
+            # The completed questionnaire must survive missing catalog data.
+            logger.exception('Could not offer daily focus after intake')
+    return jsonify(payload), 200
+
+
 @intake_bp.route('/start', methods=['POST'])
 @login_required
 def start_intake():
     """Начать анкету. Возвращает первый вопрос."""
     from services.intake_service import start
     result = start(current_user.id)
-    return jsonify(result), 200
+    return _intake_response(result)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -67,6 +91,8 @@ def answer_intake():
     Request JSON: {"qid": "goal", "key": "region"}
     """
     data: Dict[str, Any] = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'done': False, 'error': 'Нужен объект с ответом.'}), 400
     qid = str(data.get('qid', '') or '')
     key = str(data.get('key', '') or '')
 
@@ -75,7 +101,9 @@ def answer_intake():
 
     from services.intake_service import answer
     result = answer(current_user.id, qid, key)
-    return jsonify(result), 200
+    if result.get('error') and not result.get('done'):
+        return jsonify(result), 400
+    return _intake_response(result)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -87,10 +115,7 @@ def answer_intake():
 def skip_intake():
     """Пользователь пропускает анкету и уходит читать, что за сайт.
 
-    Отмечаем intake.completed=True (skipped=True) в CuratorState, чтобы
-    гейт app.before_request больше не редиректил на /intake. Пройти анкету
-    можно в любой момент позже — ссылка остаётся на странице /about и
-    на /olympiad-start.
+    Незавершённые ответы сохранятся, анкету можно продолжить позже.
     """
     from services.intake_service import _mark_intake_skipped
     _mark_intake_skipped(current_user.id)
@@ -140,15 +165,19 @@ def submit_intake_anchor():
     Request JSON: {"task_id": 1234, "answer": "42"}
     """
     data: Dict[str, Any] = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'done': False, 'error': 'Нужен объект с ответом.'}), 400
     task_id = data.get('task_id')
     user_answer = str(data.get('answer', '') or '')
 
-    if not task_id or not user_answer:
+    if (type(task_id) not in (str, int) or not str(task_id).isascii()
+            or not str(task_id).isdecimal() or len(str(task_id)) > 20 or int(task_id) <= 0
+            or not user_answer.strip()):
         return jsonify({'done': False, 'error': 'task_id и answer обязательны.'}), 400
 
     from services.intake_service import submit_anchor
     result = submit_anchor(current_user.id, int(task_id), user_answer)
-    return jsonify(result), 200
+    return _intake_response(result)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -162,55 +191,10 @@ def intake_back():
 
     Возвращает предыдущий вопрос с сохранённым ответом.
     """
-    from services.intake_service import _get_session_state
-    state = _get_session_state()
-    if not state:
-        return jsonify({'done': False, 'error': 'Нет активной анкеты.'}), 400
-
-    current_step = state.get('step', 'q1')
-
-    from services.intake_questions import (
-        Q1_CLASS, Q2_GOAL, Q3_EXPERIENCE, Q4_TIME, Q5_WEAK_SECTIONS,
-        Q6_COMMITMENT,
-    )
-
-    # Определяем предыдущий шаг
-    steps = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']
-    if current_step not in steps:
-        return jsonify({'done': False, 'error': f'Нельзя вернуться с шага {current_step}.'}), 400
-
-    idx = steps.index(current_step)
-    if idx == 0:
-        return jsonify({'done': False, 'error': 'Вы на первом вопросе.'}), 400
-
-    prev_step = steps[idx - 1]
-    questions = {
-        'q1': Q1_CLASS,
-        'q2': Q2_GOAL,
-        'q3': Q3_EXPERIENCE,
-        'q4': Q4_TIME,
-        'q5': Q5_WEAK_SECTIONS,
-        'q6': Q6_COMMITMENT,
-    }
-    q_index = idx  # 1-based after going back
-
-    state['step'] = prev_step
-    state['q_index'] = q_index
-    from services.intake_service import _save_session_state
-    _save_session_state(state)
-
-    prev_q = questions[prev_step]
-    return jsonify({
-        'done': False,
-        'question': {
-            'id': prev_q['id'],
-            'text': prev_q['text'],
-            'options': [{'key': o['key'], 'label': o['label']} for o in prev_q['options']],
-            'multi': prev_q.get('multi', False),
-        },
-        'step': prev_step,
-        'q_index': q_index,
-        'total_questions': 6,
-        'saved_answer': state['answers'].get(prev_q['id'], None),
-        'anchor': None,
-    }), 200
+    from services.intake_service import back
+    body = request.get_json(silent=True) or {}
+    step = body.get('step') if isinstance(body, dict) else None
+    payload = back(current_user.id, step)
+    if payload.get('error'):
+        return jsonify(payload), 400
+    return _intake_response(payload)

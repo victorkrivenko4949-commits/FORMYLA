@@ -30,6 +30,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from services.daily_bank_keys import prefer_different_patterns, statement_key as _statement_key
+
 logger = logging.getLogger(__name__)
 _BANK_PATH: Path = Path(__file__).resolve().parents[1] / "FORMYLA_BANK.jsonl"
 _index: Dict[Tuple[int, str, int], List[Dict[str, Any]]] = {}
@@ -75,6 +77,12 @@ def load() -> None:
         logger.warning("formyla_bank: %s not found", _BANK_PATH)
         return
     index: Dict[Tuple[int, str, int], List[Dict[str, Any]]] = {}
+    from services.daily_bank_keys import title_of_theme
+    from services.daily_bank_source import theme_id_for
+    from services.daily_reviewed_topics import reviewed_theme_id
+    from services.daily_bank_hold import is_deferred
+
+    aliases = 0
     with open(_BANK_PATH, "r", encoding="utf-8") as f:
         for line in f:
             try:
@@ -87,11 +95,19 @@ def load() -> None:
                 key = (int(d["grade"]), topic, int(d["level"]))
             except (ValueError, TypeError, KeyError, json.JSONDecodeError):
                 continue
+            if is_deferred(key[0], d.get("task_text") or ""):
+                continue
             index.setdefault(key, []).append(d)
+            if theme_id_for(key[0], topic) is None:
+                title = title_of_theme(reviewed_theme_id(d))
+                if title and title != topic:
+                    # Keep historical topic lookups and worksheet identities intact.
+                    index.setdefault((key[0], title, key[2]), []).append(dict(d, topic=title))
+                    aliases += 1
     _index = index
     _loaded = True
     logger.info("formyla_bank: loaded %d tasks for %d keys",
-                sum(map(len, _index.values())), len(_index))
+                sum(map(len, _index.values())) - aliases, len(_index))
 
 
 def has_rows() -> bool:
@@ -145,7 +161,7 @@ def _collect(grade: int, topic: str, levels: List[int],
     out: Dict[int, List[Dict[str, Any]]] = {lv: [] for lv in levels}
     for lv in levels:
         for task in _index.get((grade, topic, lv), ()):
-            text = _task_text(task)
+            text = _statement_key(_task_text(task))
             if not text or text in seen_texts:
                 continue
             try:
@@ -167,8 +183,14 @@ def _collect(grade: int, topic: str, levels: List[int],
 def _shuffle(tasks: List[Dict[str, Any]], lv: int, user_id: Optional[int], day_part: int) -> List[Dict[str, Any]]:
     if user_id is None:
         return sorted(tasks, key=lambda t: int(t.get("position") or 0))
-    return sorted(tasks, key=lambda t: hashlib.md5(
-        f"{user_id}:{day_part}:{lv}:{t.get('position')}".encode("utf-8")).hexdigest())
+
+    def order(task):
+        key = task.get('position')
+        if key is None:
+            key = _task_text(task)
+        return hashlib.md5(f"{user_id}:{day_part}:{lv}:{key}".encode("utf-8")).hexdigest()
+
+    return sorted(tasks, key=order)
 
 
 def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[str, Any]]:
@@ -179,30 +201,67 @@ def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[s
 
 
 def _from_main_bank(grade: int, topic: str, level: int, count: int,
-                    user_id: Optional[int], exclude_texts: Optional[Set[str]]) -> List[Dict[str, Any]]:
+                    user_id: Optional[int], exclude_texts: Optional[Set[str]],
+                    history_texts: Set[str], *,
+                    olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
     """Шаг 8.2: задачи точного уровня из daily_task_bank. Любая ошибка -> []."""
     if user_id is None or count <= 0:
         return []
     try:
         from services.daily_bank_source import pick_from_table
-        return list(pick_from_table(grade, topic, level, count, user_id, exclude_texts) or [])
+        return list(pick_from_table(grade, topic, level, count, user_id, exclude_texts,
+                                    for_daily_set=True, history_texts=history_texts,
+                                    olympiad_slug=olympiad_slug) or [])
     except Exception as _tbl_err:
         logger.warning("formyla_bank: daily_task_bank недоступен, выдача из JSONL: %s", _tbl_err)
         return []
+
+
+def _repeated_families(tasks):
+    """Only replace duplicates from an explicitly reviewed family."""
+    from services.daily_bank_keys import reviewed_family
+    seen = set()
+    repeats = []
+    for i, task in enumerate(tasks):
+        family = reviewed_family(_task_text(task))
+        if family and family in seen:
+            repeats.append(i)
+        seen.add(family)
+    return repeats
+
+
+def _vary_reviewed_tasks(tasks, repeat_indices, fresh, count):
+    # A full table can still contain only versions of the same exercise.
+    # Do not displace a distinct table row or use a neighbouring level.
+    from services.daily_bank_keys import _number_pattern
+    used = {_number_pattern(_task_text(row)) for row in tasks}
+    available = []
+    for row in fresh:
+        key = _number_pattern(_task_text(row))
+        if key not in used:
+            available.append(row)
+            used.add(key)
+    # First fill the open slots. Only then exchange redundant versions.
+    room = max(0, len(available) - (count - len(tasks)))
+    replaced = set(repeat_indices[:room])
+    return [task for i, task in enumerate(tasks) if i not in replaced]
 
 
 def get_tasks(grade: int, topic: str, level: int,
               count: int = 5, user_id: Optional[int] = None,
               exclude_positions: Optional[Set[int]] = None,
               exclude_texts: Optional[Set[str]] = None,
-              day_seed: Optional[int] = None) -> List[Dict[str, Any]]:
+              day_seed: Optional[int] = None, *,
+              use_plan_grade: bool = False,
+              olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
     """Pick same-grade, same-topic tasks of the requested level.
 
     Сначала daily_task_bank (точный уровень), затем добор из JSONL.
     """
     if count <= 0:
         return []
-    grade = _student_grade(user_id, grade)
+    if not use_plan_grade:
+        grade = _student_grade(user_id, grade)
     topic = (topic or "").strip()
     if not topic:
         return []
@@ -214,10 +273,13 @@ def get_tasks(grade: int, topic: str, level: int,
             pass
 
     # ── 1. Основной банк: точный уровень ────────────────────────────────
-    from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts)
-    if len(from_table) >= count:
-        return from_table[:count]
-    need_jsonl = count - len(from_table)
+    history_texts: Set[str] = set()
+    from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts,
+                                 history_texts, olympiad_slug=olympiad_slug)
+    from_table = from_table[:count]
+    redundant = _repeated_families(from_table) if len(from_table) > 1 else []
+    if len(from_table) == count and not redundant:
+        return from_table
 
     # ── 2. JSONL: добор ─────────────────────────────────────────────
     if _fallback_disabled():
@@ -227,16 +289,35 @@ def get_tasks(grade: int, topic: str, level: int,
     levels = [level] + [lv for lv in (level - 1, level + 1, level - 2, level + 2)
                         if 1 <= lv <= 4 and lv != level]
     day_part = int(day_seed) if day_seed else 0
-    excluded = set(exclude_texts or set()) | {_task_text(t) for t in from_table}
-
+    excluded = {_statement_key(text) for text in (exclude_texts or set())}
+    current_texts = {_statement_key(_task_text(t)) for t in from_table}
+    # Запасные повторы из JSONL не дублируют задачи, уже выданные из таблицы.
+    current_texts.update(_statement_key(text) for text in history_texts)
     by_level = _collect(grade, topic, levels, exclude_positions)
     fresh: Dict[int, List[Dict[str, Any]]] = {}
     repeats: Dict[int, List[Dict[str, Any]]] = {}
     for lv in levels:
-        f = [t for t in by_level[lv] if _task_text(t) not in excluded]
-        r = [t for t in by_level[lv] if _task_text(t) in excluded]
-        fresh[lv] = _shuffle(f, lv, user_id, day_part)
-        repeats[lv] = _shuffle(r, lv, user_id, day_part)
+        f, r = [], []
+        for task in by_level[lv]:
+            key = _statement_key(_task_text(task))
+            if key not in current_texts:
+                (r if key in excluded else f).append(task)
+        fresh[lv] = prefer_different_patterns(
+            _shuffle(f, lv, user_id, day_part), _task_text, previous=excluded, assigned=current_texts,
+        )
+        repeats[lv] = prefer_different_patterns(
+            _shuffle(r, lv, user_id, day_part), _task_text, assigned=current_texts,
+        )
+
+    if redundant:
+        from_table = _vary_reviewed_tasks(from_table, redundant, fresh[level], count)
+    need_jsonl = count - len(from_table)
+
+    from services.daily_bank_skills import applies_to, order_practice
+    if applies_to(olympiad_slug, grade, topic, level):
+        fresh[level] = order_practice(
+            fresh[level], from_table, olympiad_slug=olympiad_slug, grade=grade, level=level,
+        )
 
     picked: List[Tuple[int, Dict[str, Any]]] = []
 

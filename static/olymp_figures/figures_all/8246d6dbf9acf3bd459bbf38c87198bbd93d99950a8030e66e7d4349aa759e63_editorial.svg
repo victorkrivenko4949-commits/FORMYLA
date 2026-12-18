@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="810" viewBox="0 0 620 810" role="img" aria-labelledby="title description" xml:lang="ru">
+  <title id="title">Биссектриса NH и медиана BK</title>
+  <desc id="description">Равнобедренный треугольник ABC, точки M и N внутри сторон AB и BC. Равные отрезки CM и CA отмечены одной чертой, BN и MN — двумя. Биссектриса NH пересекает CM на медиане BK.</desc>
+  <rect width="620" height="810" fill="#081224"/>
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="3.2">
+    <polygon id="triangle" points="90,730 310,70 530,730" stroke="#dae8fc"/>
+    <line id="median" x1="310" y1="70" x2="310" y2="730" stroke="#89b9ff" stroke-dasharray="12 8"/>
+    <line id="cm" x1="530" y1="730" x2="178" y2="466" stroke="#44e3c4"/>
+    <line id="mn" x1="178" y1="466" x2="392.5" y2="317.5" stroke="#44e3c4"/>
+    <line id="nh" x1="392.5" y1="317.5" x2="310" y2="565" stroke="#ffc265" stroke-width="4"/>
+    <path d="M 213 720 v20 M 409.6 627.2 l -12 16" stroke="#dae8fc" stroke-width="2.4"/>
+    <path d="M 340.2 192.2 l 19.2 -6.4 M 343.4 201.8 l 19.2 -6.4 M 257.3 398.9 l 11.4 16.4 M 265.5 393.2 l 11.4 16.4" stroke="#dae8fc" stroke-width="2.4"/>
+    <path d="M 310 714 h 16 v 16" stroke="#89b9ff" stroke-width="2.4"/>
+  </g>
+  <g stroke="#081224" stroke-width="1.5">
+    <circle id="A" cx="90" cy="730" r="5.6" fill="#dae8fc"/>
+    <circle id="B" cx="310" cy="70" r="5.6" fill="#dae8fc"/>
+    <circle id="C" cx="530" cy="730" r="5.6" fill="#dae8fc"/>
+    <circle id="M" cx="178" cy="466" r="5.6" fill="#44e3c4"/>
+    <circle id="N" cx="392.5" cy="317.5" r="5.6" fill="#44e3c4"/>
+    <circle id="H" cx="310" cy="565" r="5.6" fill="#ffc265"/>
+    <circle id="K" cx="310" cy="730" r="5.6" fill="#89b9ff"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif" font-weight="600" text-anchor="middle" stroke="#081224" stroke-linejoin="round" stroke-width="6" paint-order="stroke">
+    <text x="69" y="765" fill="#dae8fc" font-size="30">A</text>
+    <text x="310" y="46" fill="#dae8fc" font-size="30">B</text>
+    <text x="552" y="765" fill="#dae8fc" font-size="30">C</text>
+    <text x="145" y="469" fill="#44e3c4" font-size="30">M</text>
+    <text x="425" y="317" fill="#44e3c4" font-size="30">N</text>
+    <text x="286" y="598" fill="#ffc265" font-size="30">H</text>
+    <text x="310" y="773" fill="#89b9ff" font-size="30">K</text>
+  </g>
+</svg>

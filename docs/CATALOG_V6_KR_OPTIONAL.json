@@ -1,0 +1,351 @@
+[
+  {
+    "uid": "5f8dae952d506f8f91192ba652e95cda917a565b98f08b221bd9ba320b1a3a71",
+    "slug": "rosatom",
+    "file": "2f1f6bd47d90f3bdee0d85cf.png",
+    "sha256": "552c5ca78e5b71b3c3fee7ee44cff548534412af383ae5470a3ee16ea4b33c2b",
+    "git": "ba3b57f5bcef9ecdb99e5f619575addb4ab1acae",
+    "page": 5,
+    "evidence": "СНГ, февраль 2020, вариант 1. К числителю и знаменателю прибавлено 7, рост втрое, НОД 2.",
+    "url": "https://rsr-olymp.ru/upload/files/tasks/411/2019/14211318-tasks-math-10-final-19-20.pdf",
+    "ocr": "5f8dae95",
+    "link": "https://rsr-olymp.ru/upload/files/tasks/411/2019/14211318-tasks-math-10-final-19-20.pdf#page=5",
+    "num": "3 (вар. СНГ-1)",
+    "grade": "10",
+    "year": 2019,
+    "note": "Исправлена таблица значений p в прежнем разборе, проверен случай отрицательных целых чисел.",
+    "changes": [
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "89d2cbe9cea9aa6ffee0134623b5bb88d9579c001f15b97a97702556549ca12c",
+      "answer": "135b28cf80b2212471a96a95fcf2c4df1519f8d1a5ab34220d891c3069d334d0",
+      "solution": "fd12b73e5a9b31f2dfea63046b06f8ec795b733d229a35822caa974cda843282"
+    }
+  },
+  {
+    "uid": "3dffb9a6a4621fcce0708af158cce203ebb98f3536ba65bdde33e308052f4b39",
+    "slug": "rosatom",
+    "file": "2a2fb474fe21c64126e4d6a4.png",
+    "sha256": "02825724d00ee390d2e1b4c2905463c869cef8e1b8792f7c74ef70eb6d6eab60",
+    "git": "55d79bab9391ee2197645243150bef124369743e",
+    "page": 1,
+    "evidence": "Вариант 1. Середины K, L и M сторон AB, BC и CD, R(KLP) = 1, найти R(LMP).",
+    "url": "https://tasks.olimpiada.ru/upload/files/tasks/411/2022/411-tasks-math-10-final-22-23.pdf",
+    "ocr": "3dffb9a6",
+    "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2022/411-tasks-math-10-final-22-23.pdf#page=1",
+    "num": "5 (вар. 1)",
+    "grade": "10",
+    "year": 2022,
+    "note": "В теореме синусов используется общая сторона LP. Исправлено соответствие вписанных углов.",
+    "changes": [
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "a952219ebb8ec07ba2f55ebb53ff0c8334e39c749567e481b2eeb42869e0e08f",
+      "answer": "3e70364135a2dc14c3b95ac1791d70881b9e900c353285859b4ce1e97583ddad",
+      "solution": "9a6abe4ece4d84783b88add787b5b9c52b4e8a1de88bc881621ec7507e96c7b7"
+    }
+  },
+  {
+    "uid": "c8f21e3223980478367424b2d88b58d9cbf6e1bdb4e1f6ade1a0c1e9b043b17e",
+    "slug": "rosatom",
+    "file": "2095f284d97e740f337f2515.png",
+    "sha256": "b07529a94546927e7101e14d055826b99c6171bdc682155ef89cda08bdb79a93",
+    "git": "8596a4b2779a29785717114beb0d06b8d0de0b0b",
+    "page": 3,
+    "evidence": "Выездной вариант 1. P(17) = P(23) = 2023, наименьшее строго положительное P(0).",
+    "url": "https://tasks.olimpiada.ru/upload/files/tasks/411/2022/411-tasks-math-11-final-22-23.pdf",
+    "ocr": "c8f21e32",
+    "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2022/411-tasks-math-11-final-22-23.pdf#page=3",
+    "num": "1 (вар. выезд 1)",
+    "grade": "11",
+    "year": 2022,
+    "note": "Исправлены обозначения частного многочлена.",
+    "changes": [
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "79577ac80a211cdedcc17f16324df161a03d1b6119825ff4412bcb61081ea2f9",
+      "answer": "4f7c9f466c2260b79a3d8257dcbc053f1d9b8788bcf3399046b48030ee111a40",
+      "solution": "ca622a74435af0f0f4fb63ad1abda4bf2c2a482d29e7e6e84895d992bf87a354"
+    }
+  },
+  {
+    "uid": "1e1b19265eaedab3fc444f2c66e6cdeedfcf5c0442baefba6007431b617171ee",
+    "slug": "rosatom",
+    "file": "028a9a5898919434247f5f54.png",
+    "sha256": "f75058dc2ff4fefc888c3398b538d06102a560432471abc3d7c22302c923437f",
+    "git": "29fa795ff4b6fa4793cc2855afc53da2794cbe19",
+    "page": 4,
+    "evidence": "Москва, 17.02.2024, вариант 1. Сто прямоугольников, y = (2x + 3)/x. Площадь ровно однократного покрытия.",
+    "url": "https://tasks.olimpiada.ru/upload/files/tasks/411/2023/411-tasks-math-11-final-23-24.pdf",
+    "ocr": "1e1b1926",
+    "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2023/411-tasks-math-11-final-23-24.pdf#page=4",
+    "num": "4 (вар. Москва-1)",
+    "grade": "11",
+    "year": 2023,
+    "note": "Добавлен вывод формулы площади по вертикальным полосам.",
+    "changes": [
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "a06b585a9cc6679436d2e48c5c6d0b85c63f4e99881abbca6a1f6d659b8e4887",
+      "answer": "540dd397b2d380dcc3f59796c4facc43379929f1a3b5e6cc9a218274391b635b",
+      "solution": "ede52efcd87f4152f797c85445e7f3e8d30a38bf69abcfd2e3ae610c6c1db38a"
+    }
+  },
+  {
+    "uid": "79e5d78cd56488d88a112ba406280f5df3ce196870b61478955bd25cd7583885",
+    "slug": "rosatom",
+    "file": "37f2ac3079305895cd83800c.png",
+    "sha256": "089fdc2cb221e89f6f123de3e44ae6c577c67d2a5f35b13dca8918c030d33885",
+    "git": "23fc5d0b7b12d6fbb940d4656eb530f39fae35ed",
+    "page": 1,
+    "evidence": "Вариант 1. Квадраты длин 1 и 4, скалярное произведение −2, максимум y + z, определить t.",
+    "url": "https://tasks.olimpiada.ru/upload/files/tasks/411/2024/411-tasks-math-10-final-24-25.pdf",
+    "ocr": "79e5d78c",
+    "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2024/411-tasks-math-10-final-24-25.pdf#page=1",
+    "num": "4 (вар. 1)",
+    "grade": "10",
+    "year": 2024,
+    "note": "Уточнены знак скалярного произведения и условие максимума.",
+    "changes": [
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "cf81fa4649e59bccdf30a91e97e0df583a18db1ad8231385c3f7d88115fdff3f",
+      "answer": "44392d4157345e183ac57a2b8a4c50c04827ec450b5f29684db90412d457787a",
+      "solution": "94317001be12fbe86a059c3edcfc784f5824547732e6da06b45fb1659f9665c8"
+    }
+  },
+  {
+    "uid": "a18def219f29e25a5fe951d6604127425655d0b6208a998712fffacfa91ce57d",
+    "slug": "kurchatov",
+    "file": "1331b4fa1e6a196a3b9d44fa.png",
+    "sha256": "bd603adb121b5e21b103f3f6010f99d8bacc417b98fe000f9d1137b4bc39b437",
+    "git": "8513caa85878e506feef8372cb22a6e4917b017e",
+    "page": 1,
+    "evidence": "Грузоподъёмность 7 пудов, веса 3, 3 и 5 пудов, требуется переправа.",
+    "url": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf",
+    "ocr": "a18def21",
+    "link": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf#page=1",
+    "num": "1",
+    "grade": "6",
+    "year": 2020,
+    "note": "Убраны посторонние числовые пары из ответа про переправу.",
+    "changes": [
+      "answer",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "577ccbd92e631c68bd58e148d41aa1b34211804008a7dc45ba5d483d90f1940f",
+      "answer": "7e0353fd15544c14b80b684aa0cfcb5288be468d1002dee48dc305ed94f122d0",
+      "solution": "c33599a87f478b0c0b0c584dd7be4cd54120644abe27498f0c2ef88fe08659e8"
+    }
+  },
+  {
+    "uid": "736b360f1e6908596a2f5ea783b09f866c44853b693e074995c96ad2d9581e4d",
+    "slug": "kurchatov",
+    "file": "2782d8d2554ab5f26c12fef4.png",
+    "sha256": "c66f4aa9163ab5b03a7413c40e86699a68027c39e10b9f826aac3e381d616f1f",
+    "git": "373cb5ddd7534d7523bf088e3224eeab0ddb0304",
+    "page": 2,
+    "evidence": "Изначально все рыцари на чужих местах. Один общий поворот должен вернуть хотя бы двоих.",
+    "url": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov_2024_math_sol_7.pdf",
+    "ocr": "736b360f",
+    "link": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov_2024_math_sol_7.pdf#page=2",
+    "num": "3",
+    "grade": "7",
+    "year": 2024,
+    "note": "Восстановлено число ненулевых сдвигов, убран номер страницы.",
+    "changes": [
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "ebec3ace48eb9ea27592e4329abc8f29c5577a4ae2a738618cbe2ae0b3fb86f9",
+      "answer": "d5a6b7b1ab4b906d03a69c63fced6762150b0d9c149217f3f555b2d7ad43bbeb",
+      "solution": "6ce67b32a432654cfc52814176cc1a61ed8f0150f8f5a1fcc146728d4a578911"
+    }
+  },
+  {
+    "uid": "496b5e57be27dd84a37efc40d3b81fbfda3546787a28216a0befa53a14f47a7b",
+    "slug": "kurchatov",
+    "file": "1d008df6992852c9621711d3.png",
+    "sha256": "bf064e66ff2b394a3251fc52ccbfa8cb9febcab8b79a6d9bbf59d8f13795c2a5",
+    "git": "c34c7e47d27a2858ae25bf67f201de5473ab603c",
+    "page": 29,
+    "evidence": "Угол A равен 60°, P и Q — середины BC и CD, APQD вписан. Требуется угол ADB.",
+    "url": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf",
+    "ocr": "496b5e57",
+    "link": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=29",
+    "num": "4",
+    "grade": "11",
+    "year": 2023,
+    "note": "Из ответа убраны подписи к рисунку решения.",
+    "changes": [
+      "answer",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "710a415f229aa3aa589ee866ced5224f700ae4edf110204ffc1b249867f6c4cf",
+      "answer": "890df8c5739406a8148bd01a37f93547dbcf946248b3f66daff30a83e32e59e6",
+      "solution": "3b91fb76a8ef799b648771fe49f65fa1740204a426fdebc3d47493abe064dde4"
+    }
+  },
+  {
+    "uid": "8bd868c45733f0c15cd92ef12fcb2fe6a921eb98c94088ff2649b4ad99c60a04",
+    "slug": "kurchatov",
+    "file": "1ef017bcb869f33775f52b9f.png",
+    "sha256": "52a7d6b2f7196de1c907a2d6e8ba0ce2a6e7a63fa75dd4e583090ec4f14cf1f5",
+    "git": "ca829ef06409376ce6fe26db3cbc25322032708d",
+    "page": 3,
+    "evidence": "От 7 до 1 в порядке убывания, одновременная смена двух соседних знаков, делимость на 7.",
+    "url": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-6-final-20-21.pdf",
+    "ocr": "8bd868c4",
+    "link": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-6-final-20-21.pdf#page=3",
+    "num": "4",
+    "grade": "6",
+    "year": 2021,
+    "note": "Сумма чисел от 1 до 7 исправлена на 28 вместо 21.",
+    "changes": [
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "3f8c106f77caf174f085f020c0d862b99057ce5c7f65f5ee72b63b90051153c0",
+      "answer": "659442a33c26803e474d3e151c241ace1ea1b110e11eb7cb6920506a60535649",
+      "solution": "cde50e85fc3becaea9399494fbb59d97c441867f160ba0d57e4be8f0c3592367"
+    }
+  },
+  {
+    "uid": "e222dd4a147ceeecf8c4d0de5a37bfd806bd408874f03005fa914d9cd1a02913",
+    "slug": "kurchatov",
+    "file": "348868e895e419244c8b27da.png",
+    "sha256": "268a2d15fa0a0918afb5f50873eb9d8f481f8917f49733bdc8e2c71543306ab7",
+    "git": "ab1c554283b8c255386918fe1608019a890d31c8",
+    "page": 1,
+    "evidence": "Знаменатели a + x, b + y и c + x + y. Значения 6, 3 и 2. Требуется равенство одного числа сумме двух других.",
+    "url": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-8-final-20-21.pdf",
+    "ocr": "e222dd4a",
+    "link": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-8-final-20-21.pdf#page=1",
+    "num": "2",
+    "grade": "8",
+    "year": 2021,
+    "note": "Восстановлены дробные черты в трёх равенствах.",
+    "changes": [
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "aa59dd6cd0b71283aab337ffc0aae3eef22afdcbc968137345d2fc2fc288db54",
+      "answer": "d5a6b7b1ab4b906d03a69c63fced6762150b0d9c149217f3f555b2d7ad43bbeb",
+      "solution": "541972f00c439700e0ef5d34853d8dba0342562618b74ae1989168de0bce9a5b"
+    }
+  },
+  {
+    "uid": "adc9fe98b9ab4c53b5ea4e3a587379d59301f0a351f99be917838e24bfda93a9",
+    "slug": "kurchatov",
+    "file": "2ceb59e204c9f5abc35a070f.png",
+    "sha256": "88c3eae70edb76b93fe94cc86e3c6eb088f4f14e4bc76aa675f22abe883f48f1",
+    "git": "f164f2dcc6148d6333c27d78c65f1dafd0b6b865",
+    "page": 1,
+    "evidence": "Корни d и e многочлена ax² + bx + c. Все пять чисел подряд в некотором порядке.",
+    "url": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-10-final-20-21.pdf",
+    "ocr": "adc9fe98",
+    "link": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-10-final-20-21.pdf#page=1",
+    "num": "2",
+    "grade": "10",
+    "year": 2021,
+    "note": "В последнем перечне восстановлен знак перед 2, убраны критерии оценивания.",
+    "changes": [
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "4ea0089c410da2a76b92369fe16fd56cff1532388e38cb10c91e91b5fbe7d041",
+      "answer": "06bfa6e648ed6023d697a1842ef5691f552d7aa5818edd705d7354a224cf0121",
+      "solution": "03eeadf25b938cea69b816afe61db2e970b10271608cd6ca0133bebe76782b1b"
+    }
+  },
+  {
+    "uid": "d69afaabb150debc46b16a9bd5d64e87eb22d8c4d42c3396db25beeae072c1c8",
+    "slug": "kurchatov",
+    "file": "11e8abdc3d5e97794b61e4a0.png",
+    "sha256": "4eb84f29da9e83d2d77fa9ac728add087e7573110a4852c431dc97cbe67c1f63",
+    "git": "0e2d467cb3a61ff0c07dce92c8a61342e7bbe044",
+    "page": 7,
+    "evidence": "Прямой угол при A, BL — биссектриса, E на BC и D на CL, угол LDE равен 90°, AL = DE, цель AB = LD + BE.",
+    "url": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf",
+    "ocr": "d69afaab",
+    "link": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf#page=7",
+    "num": "4",
+    "grade": "7",
+    "year": 2020,
+    "note": "Восстановлены углы, очищены подписи к рисунку. Использовано доказательство через отражение.",
+    "changes": [
+      "answer",
+      "text",
+      "solution",
+      "check_note",
+      "statement_image"
+    ],
+    "new_image": true,
+    "hashes": {
+      "text": "42b137312fb80e97c944fecb36cae0f9d1e402e49f51a87c5f561abe6c56f49c",
+      "answer": "a9abf8a7fb7c8536550edae397455f7bc480d8722c239a13e586cab6def782e8",
+      "solution": "14d77b5d2d322dfad67bf20577a6b40ca56ead067ae4d56be27207512cc7e772"
+    }
+  },
+  {
+    "uid": "f21c40ab11e2191412d23c3eff25d323d915476c878f184f3363544cd54a3ddd",
+    "slug": "kurchatov",
+    "file": "357d8d955e0b6a54decf2c50.png",
+    "sha256": "be8426c1df97ae1c541d0e9c85a569810ce1b040ea14c2fdd83fb8a7fe9abbec",
+    "git": "719ffe0d799575340b2bfb5ae5d96369a3151088",
+    "page": 2,
+    "evidence": "Неравнобедренный остроугольный ABC, OX ∥ AN, OY ∥ CN, Z на BH, требуется XY ∥ OZ.",
+    "url": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-10-final-21-22.pdf",
+    "ocr": "f21c40ab",
+    "link": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-10-final-21-22.pdf#page=2",
+    "num": "2",
+    "grade": "10",
+    "year": 2022,
+    "note": "Восстановлены дробь и знаки направленных углов, убраны посторонние критерии.",
+    "changes": [
+      "answer",
+      "solution",
+      "check_note"
+    ],
+    "new_image": false,
+    "hashes": {
+      "text": "852766775eb46f8fe43e6a3f9298c357557d17ec3f1bd07b82bd7accb6d4eaad",
+      "answer": "fd052851be21db8c3379e731a3d68f10b84010b15ceb1d943e031e028da51469",
+      "solution": "9775ae3f1d0edcde1546767c7cf25fe7cce526262f07cb6f508dfb6b1a008826"
+    }
+  }
+]

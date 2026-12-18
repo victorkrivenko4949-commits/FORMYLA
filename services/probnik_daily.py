@@ -167,6 +167,41 @@ def _summary_text(probnik, task_count: int) -> str:
             'олимпиаде: к каждой задаче ответ и решение.')
 
 
+def _task_media(code, tasks):
+    from services.real_probnik import figures_for_variant
+
+    figures = figures_for_variant(code)
+    return {
+        (i, task.condition_md or ""): figures[str(task.number)]
+        for i, task in enumerate(tasks, start=1) if str(task.number) in figures
+    }
+
+
+def bank_task_media(row, *, answered, cache=None):
+    """Match saved copies by variant, position and statement. Cache only within a request."""
+    subtopic = row.subtopic or ''
+    if not subtopic.startswith(PROBNIK_BANK_PREFIX):
+        return {}
+    code = subtopic[len(PROBNIK_BANK_PREFIX):]
+    if cache is None:
+        cache = {}
+    if code not in cache:
+        from models_olympiad import Probnik, OlympiadTask
+
+        tasks = (OlympiadTask.query.join(Probnik, Probnik.id == OlympiadTask.probnik_id)
+                 .filter(Probnik.code == code).order_by(OlympiadTask.sort_order, OlympiadTask.id).all())
+        cache[code] = _task_media(code, tasks)
+    fig = cache[code].get((row.position, row.statement or ""))
+    if not fig:
+        return {}
+    conditions = [f["url"] for f in fig.get("condition", [])]
+    out = dict(statement_image=fig.get("statement_image"), condition_figures=conditions,
+               figure_url=conditions[0] if conditions else None)
+    if answered:
+        out["solution_figures"] = [f["url"] for f in fig.get("solution", [])]
+    return out
+
+
 def get_probnik_day_data(user_id: int, today) -> Optional[Dict[str, Any]]:
     """Данные дня пробника для дашборда задач дня.
 
@@ -189,7 +224,7 @@ def get_probnik_day_data(user_id: int, today) -> Optional[Dict[str, Any]]:
         return None
     tasks = (OlympiadTask.query
              .filter_by(probnik_id=probnik.id)
-             .order_by(OlympiadTask.sort_order)
+             .order_by(OlympiadTask.sort_order, OlympiadTask.id)
              .all())
     if not tasks:
         logger.warning('[probnik_daily] probnik %s has no tasks', code)
@@ -211,7 +246,9 @@ def get_probnik_day_data(user_id: int, today) -> Optional[Dict[str, Any]]:
         label += f' · {probnik.season_year}'
     if probnik.grade:
         label += f' · {probnik.grade} класс'
-    for it in items:
+    media = {code: _task_media(code, tasks)}
+    for it, row in zip(items, rows):
+        it.update(bank_task_media(row, answered=True, cache=media))
         it['subtopic'] = label
         it['topic'] = label
 

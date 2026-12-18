@@ -1,8 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Q6 «Готов заниматься регулярно?» в анкете: переходы q5 -> q6 -> finish.
-2026-09-15: срез (якорные задачи) временно отключён — после Q6 анкета
-сразу финализируется, ответ сохраняется в intake.answers."""
-import json
+"""Пять вопросов, затем стартовые задачи или завершение без среза."""
 
 import pytest
 
@@ -16,7 +13,6 @@ def intake_flow(app, monkeypatch):
     monkeypatch.setattr(svc, '_get_session_state', lambda: state_holder.get('s'))
     monkeypatch.setattr(svc, '_save_session_state', lambda s: state_holder.__setitem__('s', s))
     monkeypatch.setattr(svc, '_clear_session_state', lambda: state_holder.pop('s', None))
-    monkeypatch.setattr(svc, '_call_set_prior', lambda *a, **k: None)
 
     fake_anchors = [
         {'db_id': 9000 + i, 'statement': f'A{i}', 'section': 'algebra',
@@ -33,36 +29,35 @@ def intake_flow(app, monkeypatch):
 def test_q6_flow(intake_flow):
     svc = intake_flow
     r = svc.start(user_id=1)
-    assert r['question']['id'] == 'class' and r['total_questions'] == 6 and r['q_index'] == 1
-
+    assert r['question']['id'] == 'class' and r['total_questions'] == 5 and r['q_index'] == 1
     r = svc.answer(1, 'class', '8')
-    assert r['step'] == 'q2' and r['q_index'] == 2 and r['total_questions'] == 6
+    assert r['step'] == 'q2' and r['q_index'] == 2
     r = svc.answer(1, 'goal', 'region')
     assert r['step'] == 'q3' and r['q_index'] == 3
     r = svc.answer(1, 'experience', 'participated')
-    assert r['step'] == 'q4' and r['q_index'] == 4
-    r = svc.answer(1, 'time', 'm30')
-    assert r['step'] == 'q5' and r['q_index'] == 5
+    assert r['step'] == 'q5' and r['q_index'] == 4
     r = svc.answer(1, 'weak_sections', 'geometry')
-    # теперь идёт Q6, а не якоря
-    assert r['step'] == 'q6' and r['q_index'] == 6 and r['total_questions'] == 6
+    assert r['step'] == 'q6' and r['q_index'] == 5
     assert r['question']['id'] == 'commitment'
     labels = [o['label'] for o in r['question']['options']]
     assert labels == ['Да, готов', 'Нет']
 
     r = svc.answer(1, 'commitment', 'yes')
-    # срез временно отключён — после Q6 сразу финал
+    for idx in range(5):
+        assert r['step'] == 'anchors' and r['q_index'] == 6 + idx
+        assert r['total_questions'] == 10
+        r = svc.submit_anchor(1, r['anchor']['task_id'], '1')
     assert r['done'] is True
     assert r['result']['answers'].get('commitment') == 'yes'
 
 
-def test_q6_answer_no_stored(intake_flow):
+def test_q6_answer_no_stored(intake_flow, monkeypatch):
+    monkeypatch.setattr(intake_flow, 'pick_anchors', lambda grade: ([], {}))
     svc = intake_flow
     svc.start(user_id=1)
     svc.answer(1, 'class', '8')
     svc.answer(1, 'goal', 'just_grow')
     svc.answer(1, 'experience', 'none')
-    svc.answer(1, 'time', 'm30')
     svc.answer(1, 'weak_sections', 'dont_know')
     r = svc.answer(1, 'commitment', 'no')  # «Нет» не блокирует — просто сохраняется
     assert r['done'] is True
@@ -75,9 +70,61 @@ def test_resume_at_q6(intake_flow):
     svc.answer(1, 'class', '8')
     svc.answer(1, 'goal', 'region')
     svc.answer(1, 'experience', 'participated')
-    svc.answer(1, 'time', 'm30')
     svc.answer(1, 'weak_sections', 'geometry')
     # перезагрузка страницы на шаге q6
     r = svc.start(user_id=1)
-    assert r['step'] == 'q6' and r['q_index'] == 6 and r['total_questions'] == 6
+    assert r['step'] == 'q6' and r['q_index'] == 5 and r['total_questions'] == 5
     assert r['question']['id'] == 'commitment'
+
+
+def test_history_resumes_saved_answers_and_legacy_time_skips_q4(intake_flow):
+    svc = intake_flow
+    assert svc.start(1)["saved_answer"] == "8"
+    assert svc.answer(1, "class", "10")["q_index"] == 2
+    assert svc.answer(1, "class", "7")["step"] == "q2"
+    assert svc._get_session_state()["answers"] == {"class": "10"}
+    assert svc.answer(1, "goal", "wrong").get("error")
+    assert svc.start(1)["step"] == "q2"
+    svc.answer(1, "goal", "just_grow")
+    svc.answer(1, "experience", "none")
+    for key in ["logic,dont_know", "geometry,geometry", "unknown", ""]:
+        assert svc.answer(1, "weak_sections", key).get("error")
+        assert svc.start(1)["step"] == "q5"
+    svc.answer(1, "weak_sections", "geometry,logic")
+    for _ in range(2):
+        payload = svc.back(1, "q6")
+        assert payload["q_index"] == 4 and payload["total_questions"] == 5
+        assert payload["saved_answer"] == "geometry,logic"
+    assert svc.back(1, "q5")["step"] == "q3"
+    assert svc.start(1)["saved_answer"] == "none"
+    state = svc._get_session_state()
+    state["step"] = "q4"
+    assert svc.start(1)["step"] == "q5"
+    assert state["step"] == "q5"
+    state["step"] = "q4"
+    assert svc.back(1)["step"] == "q3"
+    assert svc.back(1)["saved_answer"] == "just_grow"
+    assert svc.back(1)["saved_answer"] == "10"
+    assert svc.back(1).get("error")
+
+
+def test_short_diagnostic_rejects_late_answers_and_hides_solutions(intake_flow, monkeypatch):
+    svc = intake_flow
+    tasks = svc.pick_anchors(8)[0][:2]
+    monkeypatch.setattr(svc, "pick_anchors", lambda grade: (tasks, {}))
+    svc.start(1)
+    for qid, key in [("class", "8"), ("goal", "region"), ("experience", "none"),
+                     ("weak_sections", "dont_know"), ("commitment", "yes")]:
+        result = svc.answer(1, qid, key)
+    assert result["total_questions"] == 7 and result["q_index"] == 6
+    assert result == svc.start(1) == svc.answer(1, "commitment", "yes")
+    assert result == svc.submit_anchor(1, 9001, "1")
+    assert not svc._get_session_state()["anchor_results"]
+    assert not {"solution", "answer"}.intersection(result["anchor"])
+    latest = svc.submit_anchor(1, 9000, "1")
+    assert latest["total_questions"] == 7 and latest["q_index"] == 7
+    assert svc._get_session_state()["q_index"] == 7
+    assert latest == svc.start(1) == svc.submit_anchor(1, 9000, "2")
+    assert len(svc._get_session_state()["anchor_results"]) == 1
+    assert svc.submit_anchor(1, 9001, "__skip__")["done"]
+    assert [r["correct"] for r in svc._get_session_state()["anchor_results"]] == [True, False]

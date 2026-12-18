@@ -7,7 +7,8 @@ import re
 
 from flask import Response, request, url_for
 
-from routes.olymp_catalog_clean import STATUS_LABEL
+from routes.olymp_catalog_clean import solution_label
+from services.olymp_solution_origin import solution_status
 
 
 def _fig_url(f: str) -> str:
@@ -30,7 +31,7 @@ def task_md(t: dict, slug: str, with_solution: bool = True) -> str:
         out += ["", "_Источник: %s_" % t["source"]]
     out += ["", "_%s · статус решения: %s · %s_" % (
         request.host_url.rstrip("/") + url_for("olymp_catalog.task", slug=slug, uid=t["uid"][:12]),
-        STATUS_LABEL.get(t.get("status"), t.get("status")), t["uid"][:12])]
+        solution_label(t), t["uid"][:12])]
     return "\n".join(out) + "\n"
 
 
@@ -63,7 +64,8 @@ def task_tex(t: dict) -> str:
     if t.get("answer"):
         body += ["\\textbf{Ответ.} " + tex_escape_text(str(t["answer"]).strip()), ""]
     if t.get("solution"):
-        body += ["\\textbf{Решение.} " + tex_escape_text(t["solution"].strip()), ""]
+        title = "Редакционное решение" if solution_status(t) == "editorial" else "Решение"
+        body += ["\\textbf{" + title + ".} " + tex_escape_text(t["solution"].strip()), ""]
         for f in t.get("fig_solution") or []:
             body += ["% рисунок к решению: " + f, ""]
     if t.get("source"):
@@ -79,7 +81,8 @@ def task_txt(t: dict) -> str:
     if t.get("answer"):
         out += ["ОТВЕТ", str(t["answer"]).strip(), ""]
     if t.get("solution"):
-        out += ["РЕШЕНИЕ", t["solution"].strip(), ""]
+        title = "РЕДАКЦИОННОЕ РЕШЕНИЕ" if solution_status(t) == "editorial" else "РЕШЕНИЕ"
+        out += [title, t["solution"].strip(), ""]
     if t.get("source"):
         out += ["Источник: " + str(t["source"])]
     return "\n".join(out) + "\n"
@@ -88,7 +91,7 @@ def task_txt(t: dict) -> str:
 def public_task(t: dict) -> dict:
     keys = ("uid", "olymp", "year", "round", "day", "grade", "num", "text", "answer", "solution",
             "status", "source", "fig_statement", "fig_solution", "garbled")
-    return {k: t.get(k) for k in keys}
+    return {**{k: t.get(k) for k in keys}, "solution_status": solution_status(t)}
 
 
 def download(content: str, filename: str, mime: str) -> Response:
