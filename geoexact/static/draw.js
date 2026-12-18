@@ -328,7 +328,11 @@
     submitJob(null);
   });
   async function submitJob(retryOf) {
-    if (activeJob) return;
+    if (activeJob || recognizing) return;
+    if (proposal) {
+      el("compare-hint").focus();
+      return;
+    }
     el("submit").disabled = true; el("another").disabled = true;
     persistForm(); saveState({job: null});
     el("result").hidden = true; clearUrls(); status("Отправляем запрос…");
@@ -460,14 +464,55 @@
     });
   }
 
-  let recognizing = false;
+  // Снимок существует только в текущем документе. Сохраняем в черновике
+  // только текст из поля условия. Фотографию и её временный адрес не сохраняем.
+  let recognizing = false, proposal = null, previewUrl = null;
+  const compareHint = "Сверьте буквы точек, числа и формулы с фото. Текст ниже можно исправить.";
+  function zoomScan(zoomed) {
+    el("scan").classList.toggle("gx-zoomed", zoomed);
+    el("zoom").setAttribute("aria-pressed", String(zoomed));
+    el("zoom").textContent = zoomed ? "Уменьшить" : "Увеличить";
+  }
+  function clearComparison() {
+    proposal = null;
+    el("proposal").hidden = el("compare").hidden = true;
+    el("proposal-text").textContent = "";
+    el("preview").removeAttribute("src");
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    zoomScan(false);
+  }
+  function usePhoto(value) {
+    recognized = value;
+    el("problem").value = value.plain;
+    proposal = null;
+    el("proposal").hidden = true;
+    el("proposal-text").textContent = "";
+    el("dismiss").textContent = "Убрать фото";
+    el("compare-hint").textContent = compareHint;
+    persistForm();
+    status("Проверьте условие и нажмите «Построить чертёж».");
+  }
+  el("use-photo").addEventListener("click", () => {
+    if (proposal) usePhoto(proposal);
+    el("problem").focus();
+  });
+  el("dismiss").addEventListener("click", () => {
+    clearComparison();
+    if (!activeJob) status("");
+    el("problem").focus();
+  });
+  el("zoom").addEventListener("click", () => zoomScan(!el("scan").classList.contains("gx-zoomed")));
+  window.addEventListener("pagehide", event => { if (!event.persisted) clearComparison(); });
   async function recognizePhoto(file) {
     // На части мобильных браузеров file.type пуст даже для корректного JPEG
     // с камеры — нельзя молча выходить: фото обязано попасть в конвейер.
+    if (!file) return;
     const looksImage = !file.type || file.type.startsWith("image/") ||
       /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(file.name || "");
-    if (!file || !looksImage) return;
+    if (!looksImage) return;
     if (recognizing || activeJob) return;
+    clearComparison();
     recognizing = true; el("submit").disabled = true;
     status("Распознаём фото…");
     try {
@@ -481,17 +526,27 @@
       const d = await jsonResponse(r);
       const raw = String(d.text || "").trim();
       if (raw.length < 10) throw new Error("На фото не найден текст условия.");
-      recognized = {plain: latexToPlain(raw), raw};
-      el("problem").value = recognized.plain;
-      persistForm();
-      status(d.engine === "tesseract"
-        ? "Проверьте буквы, числа и формулы. При распознавании могли возникнуть ошибки."
-        : "Фото распознано. Проверьте текст и нажмите «Построить чертёж».");
-      el("problem").focus();
+      const value = {plain: latexToPlain(raw), raw};
+      previewUrl = URL.createObjectURL(compressed);
+      el("preview").src = previewUrl;
+      el("compare").hidden = false;
+      // Проверяем текущее содержимое, включая правки за время запроса.
+      if (el("problem").value.trim() && el("problem").value !== value.plain) {
+        proposal = value;
+        el("proposal-text").textContent = value.plain;
+        el("proposal").hidden = false;
+        el("dismiss").textContent = "Оставить мой текст";
+        const message = "В поле уже есть условие. Выберите, какой текст использовать.";
+        el("compare-hint").textContent = message;
+        status(message);
+      } else {
+        usePhoto(value);
+      }
+      el("compare-hint").focus();
     } catch (error) {
       status(error.message);
     } finally {
-      recognizing = false; el("submit").disabled = false;
+      recognizing = false; el("submit").disabled = Boolean(activeJob);
     }
   }
 
@@ -561,6 +616,6 @@
           {credentials: "same-origin", cache: "no-store"}))).job_id; } catch (e) { job = null; }
       }
       if (job) await restoreResult(job);
-      el("submit").disabled = false;
-    }).catch(error => { status(error.message); el("submit").disabled = false; });
+      el("submit").disabled = recognizing;
+    }).catch(error => { status(error.message); el("submit").disabled = recognizing; });
 })();

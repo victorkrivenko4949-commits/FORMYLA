@@ -17,6 +17,21 @@
     <p class="gx-lead">Введите задачу. Выберите исходную конфигурацию или чертёж с дополнительными построениями.</p>
   </header>
   <form id="gx-form">
+    <section id="gx-compare" hidden aria-label="Сверка с фото">
+      <p class="gx-hint" id="gx-compare-hint" tabindex="-1"></p>
+      <div id="gx-scan" tabindex="0" role="region" aria-label="Фотография условия">
+        <img id="gx-preview" alt="Исходное условие для сверки с распознанным текстом">
+      </div>
+      <div id="gx-proposal" hidden>
+        <p>Текст с фото</p>
+        <p id="gx-proposal-text"></p>
+        <button type="button" id="gx-use-photo">Заменить мой текст</button>
+      </div>
+      <div class="gx-compare-actions">
+        <button type="button" id="gx-zoom" aria-pressed="false" aria-controls="gx-scan">Увеличить</button>
+        <button type="button" id="gx-dismiss">Убрать фото</button>
+      </div>
+    </section>
     <label for="gx-problem">Условие задачи</label>
     <textarea id="gx-problem" minlength="10" maxlength="12000" rows="7" required
       placeholder="В треугольнике ABC стороны AB = 13, BC = 14, AC = 15. Проведена высота AH…"></textarea>

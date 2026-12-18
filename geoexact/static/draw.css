@@ -171,3 +171,14 @@
   border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
 #gx-circ-wrap button:hover:not(:disabled){opacity:.8}
 #gx-circ-wrap button:disabled{opacity:.5;cursor:default}
+
+/* Проверка букв и чисел по фотографии до построения чертежа. */
+#gx-compare{margin-bottom:20px}
+#gx-compare-hint{margin:0 0 10px}
+#gx-scan{overflow:auto;max-height:min(38vh,320px);border-radius:12px}
+#gx-preview{box-sizing:border-box;max-height:none}
+#gx-scan.gx-zoomed img{width:auto;min-width:100%;max-width:none}
+#gx-proposal-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;max-height:12em;overflow:auto}
+.gx-compare-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.gx-compare-actions button{background:transparent;color:inherit;border:1px solid rgba(155,167,184,.5);
+  font-size:14px;padding:8px 14px;min-height:44px;box-shadow:none}
