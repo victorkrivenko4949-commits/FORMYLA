@@ -2,3 +2,5 @@
 numpy>=1.24,<3
 scipy>=1.10,<2
 requests>=2.31,<3
+# Tesseract and Leptonica are bundled in the wheel. Language data lives in tessdata/.
+tesserocr==2.13.0

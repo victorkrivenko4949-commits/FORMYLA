@@ -32,9 +32,26 @@
       <input type="file" id="gx-photo-input" accept="image/*" hidden>
       <button id="gx-submit" type="submit">✏️ Построить чертёж</button>
     </div>
-    <p class="gx-photo-hint">Фото можно также вставить прямо в поле условия через Ctrl+V</p>
+    <p class="gx-photo-hint">На фото должен быть текст условия. Снимок можно вставить через Ctrl+V.</p>
   </form>
   <p id="gx-status" role="status" aria-live="polite"></p>
+  {% if photo_errors is defined %}
+  <details class="gx-hint">
+    <summary>Диагностика распознавания фото</summary>
+    {% if photo_errors is none %}
+      <p>Журнал недоступен. Можно продолжать работу с чертежами.</p>
+    {% elif photo_errors %}
+      <p>Последние сбои по времени сервера. После ошибки другой сервис мог распознать фото.</p>
+      <ul>
+        {% for when, service, reason in photo_errors %}
+        <li><time>{{ when }}</time> · <strong>{{ service }}</strong> · {{ reason }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>В конце журнала нет записей о сбоях распознавания.</p>
+    {% endif %}
+  </details>
+  {% endif %}
   <button id="gx-resume" type="button" hidden>Проверить готовность</button>
   <section id="gx-result" hidden aria-label="Результат">
     <p id="gx-expert-note" class="gx-hint" hidden></p>

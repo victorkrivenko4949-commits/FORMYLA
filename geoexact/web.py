@@ -116,7 +116,12 @@ bp.register_error_handler(Exception, _json_error)
 @login_required
 def page():
     from services.security import get_csrf_token
-    return render_template("geoexact_draw.html", geoexact_csrf=get_csrf_token())
+    context = {"geoexact_csrf": get_csrf_token()}
+    # Даже если откроют генератор ученикам, сводка останется только у администратора.
+    if getattr(current_user, "is_admin", False) is True:
+        from .photo_status import recent_errors
+        context["photo_errors"] = recent_errors()
+    return render_template("geoexact_draw.html", **context)
 
 
 @bp.post("/jobs")
@@ -254,6 +259,39 @@ def active():
                    with_aux=int(row.with_aux or 0), problem_head=head)
 
 
+def _photo_providers():
+    """Один набор моделей на ключ. Сохраняем пару ключа и адреса его сервиса."""
+    ds_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+    if ds_key:
+        model = os.getenv("DEEPSEEK_VISION_MODEL", "").strip() or "deepseek-v4-flash-vision-exp"
+        yield "deepseek_vision", "https://api.deepseek.com/v1/chat/completions", ds_key, [model]
+
+    or_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if or_key:
+        models = [m.strip() for m in os.getenv("OCR_OPENROUTER_MODEL", "").split(",") if m.strip()]
+        yield "openrouter_gemini", "https://openrouter.ai/api/v1/chat/completions", or_key, (
+            models or ["google/gemini-3-flash-preview", "google/gemini-3.7-flash",
+                       "google/gemini-2.5-flash"])
+
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key:
+        base = os.getenv("GEMINI_API_BASE", "").strip() or os.getenv("GEMINI_BASE_URL", "").strip()
+    else:
+        key = os.getenv("ODIROUTER_API_KEY", "").strip()
+        base = os.getenv("ODIROUTER_BASE_URL", "").strip()
+    if key:
+        base = (base or "https://api.odirouter.ai/v1").rstrip("/")
+        url = base if base.endswith("/chat/completions") else base + "/chat/completions"
+        model = os.getenv("GEMINI_VISION_MODEL", "").strip()
+        yield "gemini_vision", url, key, (
+            [model] if model else ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"])
+
+
+def _vision_timeout(seconds):
+    connect = min(5.0, seconds / 4)
+    return connect, seconds - connect
+
+
 def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
                     max_tokens=2048, timeout=(15, 60)):
     """Один OpenAI-совместимый vision-запрос с _VISION_PROMPT.
@@ -263,7 +301,7 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
     было немым (раньше все исключения глушились except: pass).
     """
     import requests as _rq
-    payload = {"model": model, "max_tokens": max_tokens, "temperature": 0.1,
+    payload = {"model": model, "max_tokens": max_tokens,
                "messages": [
                    {"role": "user", "content": [
                        {"type": "text", "text": _VISION_PROMPT},
@@ -272,6 +310,8 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
                    ]},
                ]}
     headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    if not thinking_off:
+        payload["temperature"] = 0.1
     if "openrouter.ai" in url:
         headers["HTTP-Referer"] = os.environ.get("DOMAIN_URL", "https://formyla.net")
         headers["X-Title"] = "FORMYLA.net GeoExact OCR"
@@ -280,26 +320,33 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
     # в таймаут. При HTTP 400 с упоминанием thinking — повтор без параметра.
     if thinking_off and model not in _VISION_THINKING_UNSUPPORTED:
         payload["thinking"] = {"type": "disabled"}
+    deadline = time.monotonic() + sum(timeout)
     try:
         r = _rq.post(url, headers=headers, json=payload, timeout=timeout)
         if r.status_code == 400 and "thinking" in payload \
                 and "thinking" in (r.text or "").lower():
             _VISION_THINKING_UNSUPPORTED.add(model)
             payload.pop("thinking", None)
-            r = _rq.post(url, headers=headers, json=payload, timeout=timeout)
+            remaining = deadline - time.monotonic()
+            if remaining < 1:
+                return None, "timeout"
+            r = _rq.post(url, headers=headers, json=payload, timeout=_vision_timeout(remaining))
         if r.status_code != 200:
-            return None, f"HTTP {r.status_code}: {(r.text or '')[:200]}"
+            # Не записывать тело ответа провайдера: оно может повторять ключ или фото.
+            return None, f"HTTP {r.status_code}"
         body = r.json()
         if not body.get("choices"):
             return None, "empty choices"
         text = ((body["choices"][0].get("message", {}) or {}).get("content") or "").strip()
         if not text:
             return None, "empty content"
-        if text.upper().startswith("UNREADABLE"):
+        if len(text) < 10 or text.upper().startswith("UNREADABLE"):
             return None, "UNREADABLE"
         return text, None
+    except _rq.Timeout:
+        return None, "timeout"
     except Exception as e:
-        return None, f"{type(e).__name__}: {str(e)[:200]}"
+        return None, type(e).__name__
 
 
 @bp.post("/recognize-photo")
@@ -307,22 +354,14 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
 def recognize_photo():
     """Распознать текст условия с фото.
 
-    Цепочка движков — как в services/solution_ocr.py (фото-решения):
-    DeepSeek vision (DEEPSEEK_VISION_MODEL) → Gemini через OpenRouter
-    (OCR_OPENROUTER_MODEL) → Gemini через OdiRouter (GEMINI_VISION_MODEL)
-    → локальный Tesseract OCR. Каждый отказ пишется в лог с причиной.
+    DeepSeek vision → Gemini на OpenRouter и OdiRouter → локальный OCR.
+    Ошибки одной попытки связаны кодом в журнале, без фото и тел ответов.
     Формулы возвращаются в LaTeX: конвейер получает полную версию,
     клиент показывает пользователю её же без LaTeX.
     """
     from services.security import validate_csrf
     if not validate_csrf(request.headers.get("X-CSRF-Token", "")):
         return jsonify(error="Обновите страницу и повторите запрос."), 403
-
-    ds_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-    or_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    gm_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not (ds_key or or_key or gm_key):
-        return jsonify(error="Распознавание ещё не настроено."), 503
 
     # Rate-limit: ≤ 20 фото/час на пользователя (in-memory).
     rl_key = f"gx-photo:{current_user.get_id()}"
@@ -343,97 +382,69 @@ def recognize_photo():
 
     if request.content_length is not None and request.content_length > 12 * 1024 * 1024:
         return _fail(413, "Фото слишком большое.")
-    data = request.get_json(silent=True) or {}
-    img_b64 = (data.get("image") or "").strip()
-    if img_b64.startswith("data:"):
-        img_b64 = img_b64.split(",", 1)[-1]
-    mime = data.get("mime") or "image/jpeg"
-    if not img_b64:
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("image"), str):
         return _fail(400, "Нет фото.")
+    img_b64 = data["image"].strip()
+    if img_b64.startswith("data:"):
+        img_b64 = img_b64.partition(",")[2]
+    mime = data.get("mime") or "image/jpeg"
+    if not img_b64 or mime not in ("image/jpeg", "image/png", "image/webp"):
+        return _fail(400, "Выберите фото в формате JPEG, PNG или WebP.")
     import base64
     try:
-        raw_bytes = base64.b64decode(img_b64)
-    except Exception:
+        raw_bytes = base64.b64decode(img_b64, validate=True)
+    except ValueError:
         return _fail(400, "Некорректное фото.")
     if len(raw_bytes) > 10 * 1024 * 1024:
         return _fail(413, "Фото слишком большое.")
 
+    from uuid import uuid4
+
+    from . import printed_ocr
+
     log = current_app.logger
-    errors = []
+    error_id = uuid4().hex[:8]
     try:
         budget = float(os.environ.get("GEOEXACT_PHOTO_BUDGET_SEC") or _PHOTO_BUDGET_SEC)
     except ValueError:
         budget = _PHOTO_BUDGET_SEC
+    if not 0 < budget <= 300:
+        budget = _PHOTO_BUDGET_SEC
     deadline = time.monotonic() + budget
 
-    def _left(read):
-        """Таймаут очередного движка в пределах общего бюджета; None — бюджет исчерпан."""
-        rest = deadline - time.monotonic()
-        if rest < 8:
-            return None
-        return (min(15, rest / 2), min(read, rest))
-
-    # ── Шаг 1: DeepSeek vision (основной распознаватель) ────────────────
-    if ds_key:
-        model = os.getenv("DEEPSEEK_VISION_MODEL",
-                          "deepseek-v4-flash-vision-exp").strip()
-        text, err = _vision_request("https://api.deepseek.com/v1/chat/completions",
-                                    ds_key, model, mime, img_b64, thinking_off=True,
-                                    timeout=_left(60) or (5, 8))
-        if text:
-            return jsonify(text=text, engine="deepseek_vision")
-        errors.append(f"deepseek {model}: {err}")
-        log.warning("[geoexact photo] deepseek vision %s failed: %s", model, err)
-
-    # ── Шаг 2: Gemini flash через OpenRouter (резерв) ───────────────────
-    if or_key:
-        env_models = [m.strip() for m in
-                      (os.environ.get("OCR_OPENROUTER_MODEL", "") or "").split(",") if m.strip()]
-        for model in env_models or ["google/gemini-3-flash-preview",
-                                    "google/gemini-3.7-flash",
-                                    "google/gemini-2.5-flash"]:
-            timeout = _left(50)
-            if timeout is None:
-                errors.append("время распознавания истекло")
+    providers = list(_photo_providers())
+    local_reserve = min(8.0, budget / 5)
+    unreadable = False
+    for index, (engine, url, key, models) in enumerate(providers):
+        # Оставить время каждому следующему провайдеру и локальному OCR.
+        remaining = len(providers) - index - 1
+        reserve = local_reserve + remaining * min(10.0, budget / 5)
+        for model in models:
+            seconds = deadline - time.monotonic() - reserve
+            if seconds < 1:
                 break
-            text, err = _vision_request("https://openrouter.ai/api/v1/chat/completions",
-                                        or_key, model, mime, img_b64, timeout=timeout)
+            text, reason = _vision_request(
+                url, key, model, mime, img_b64, thinking_off=engine == "deepseek_vision",
+                timeout=_vision_timeout(seconds),
+            )
             if text:
-                return jsonify(text=text, engine="openrouter_gemini")
-            errors.append(f"openrouter {model}: {err}")
-            log.warning("[geoexact photo] openrouter %s failed: %s", model, err)
-            if err == "UNREADABLE":
+                return jsonify(text=text, engine=engine)
+            log.warning("[geoexact photo] id=%s %s %s: %s", error_id, engine, model, reason)
+            if reason == "UNREADABLE":
+                unreadable = True
+                break
+            if reason in ("HTTP 401", "HTTP 402", "HTTP 403", "HTTP 429", "timeout"):
+                # Тот же ключ не нужно пробовать со всеми моделями.
                 break
 
-    # ── Шаг 3: Gemini через OdiRouter (резерв) ──────────────────────────
-    if gm_key:
-        base = (os.environ.get("GEMINI_API_BASE") or "https://api.odirouter.ai/v1").strip().rstrip("/")
-        env_model = (os.environ.get("GEMINI_VISION_MODEL") or "").strip()
-        for model in ([env_model] if env_model else ["gemini-3.8-flash", "gemini-3.7-flash"]):
-            timeout = _left(60)
-            if timeout is None:
-                errors.append("время распознавания истекло")
-                break
-            text, err = _vision_request(f"{base}/chat/completions",
-                                        gm_key, model, mime, img_b64, timeout=timeout)
-            if text:
-                return jsonify(text=text, engine="gemini_vision")
-            errors.append(f"odirouter {model}: {err}")
-            log.warning("[geoexact photo] odirouter %s failed: %s", model, err)
-            if err == "UNREADABLE":
-                break
+    text, reason = printed_ocr.recognize(raw_bytes, timeout=deadline - time.monotonic())
+    if text:
+        return jsonify(text=text, engine="tesseract")
 
-    # ── Шаг 4: локальный Tesseract OCR (резерв) ─────────────────────────
-    try:
-        from services.tesseract_ocr import recognize_bytes as _tesseract_ocr
-        text, _err = _tesseract_ocr(raw_bytes, mime)
-        if text and text.strip():
-            return jsonify(text=text.strip(), engine="tesseract")
-        errors.append(f"tesseract: {_err}")
-    except Exception as e:
-        errors.append(f"tesseract: {type(e).__name__}: {str(e)[:200]}")
-
-    log.error("[geoexact photo] all engines failed for user %s: %s",
-              current_user.get_id(), " | ".join(errors))
-    return _fail(422, "Не удалось распознать фото.",
-                 detail=(errors[-1][:200] if errors else None))
+    log.warning("[geoexact photo] id=%s tesseract: %s", error_id, reason)
+    if unreadable or reason == "UNREADABLE":
+        return _fail(422, "Не удалось прочитать условие. Обрежьте фото вокруг текста и формул "
+                     "или введите условие вручную.", error_id=error_id)
+    return _fail(503, "Распознавание фото временно недоступно. Попробуйте позже "
+                 "или введите условие вручную.", error_id=error_id)

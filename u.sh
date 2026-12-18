@@ -86,6 +86,11 @@ for conf in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do
 done
 nginx -t && systemctl reload nginx || true
 
+# Проверяем только резервное распознавание. Его сбой не должен останавливать сайт.
+if ! python3 -I -B scripts/ensure_geoexact_ocr.py; then
+  echo "[geoexact photo] local OCR not verified. Continuing with cloud providers." >&2
+fi
+
 # 4. Zero-downtime restart: precompile .pyc, add ExecReload to the unit, reload instead of restart, warm up
 python3 -m compileall -q . >/dev/null 2>&1 || true
 UNIT=$(systemctl show -p FragmentPath --value formyla 2>/dev/null || true)

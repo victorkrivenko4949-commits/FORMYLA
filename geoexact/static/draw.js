@@ -185,10 +185,7 @@
         : code === 502 || code === 503 || code === 504
           ? "Сервер не ответил вовремя (код " + code + "). Попробуйте ещё раз через минуту."
           : "Ошибка сервера (код " + code + "). Попробуйте позже.");
-      // Сервер может прислать detail с причиной (например, отказ vision-модели
-      // при распознавании фото) — показываем её, чтобы не ходить в логи.
-      const error = new Error(data.detail ? msg + " Причина: " + data.detail
-        : data.error_id ? msg + " Код ошибки: " + data.error_id : msg);
+      const error = new Error(data.error_id ? msg + " Код ошибки: " + data.error_id : msg);
       // 5xx при опросе готовности — обычно перезапуск сервера: опрос повторит.
       error.transient = code >= 500;
       throw error;
@@ -435,6 +432,10 @@
       }
       const cv = document.createElement("canvas");
       cv.width = w; cv.height = h;
+      // При сохранении в JPEG прозрачный фон PNG иначе становится чёрным.
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, w, h);
       bitmap.draw(cv, w, h);
       if (bitmap.close) bitmap.close();
       return new Promise((resolve, reject) => {
@@ -483,7 +484,9 @@
       recognized = {plain: latexToPlain(raw), raw};
       el("problem").value = recognized.plain;
       persistForm();
-      status("Фото распознано. Проверьте текст и нажмите «Построить чертёж».");
+      status(d.engine === "tesseract"
+        ? "Проверьте буквы, числа и формулы. При распознавании могли возникнуть ошибки."
+        : "Фото распознано. Проверьте текст и нажмите «Построить чертёж».");
       el("problem").focus();
     } catch (error) {
       status(error.message);
