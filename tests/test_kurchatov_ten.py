@@ -105,7 +105,8 @@ def test_k10_bank_sample_and_archive_path():
         task = BY_ID[s["archive_uid"]]
         assert OVERRIDES[task["uid"]]["theme_id"] == s["topic"]
         assert task["status"] in ("official", "official_found")
-        picked = archive_example(context, [{"topic": title}])
+        picked = archive_example(context, [{"topic": title, "task_text": s["task_text"]}])
+        assert picked["skill"]
         assert picked and picked["text"] == task["text"]
         assert picked["number"] == task["num"]
         assert task["uid"] in {t["uid"] for t in groups[picked["code"]]["tasks"]}

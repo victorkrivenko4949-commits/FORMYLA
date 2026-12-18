@@ -1,0 +1,295 @@
+[
+  {
+    "slug": "kurchatov",
+    "uid": "da7bd56b8ff63655dcaaf420a470f5c3ca10defa4bce691cf7106d64ff3a2c65",
+    "year": 2021,
+    "grade": "9",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=2",
+    "checks": "Общее условие с 10 классом. В обеих публикациях № 2, коэффициенты a, b, c и корни d, e образуют подряд идущие целые числа. В 9 классе это страница 2, в 10 классе страница 1.",
+    "before_sha256": "353065099e4bca9687a59afded6df8811ea9078570024147dafc74849dc2ff0f",
+    "additional_source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-10-final-20-21.pdf#page=1",
+    "file": "v6/2ceb59e204c9f5abc35a070f.png",
+    "png_sha256": "88c3eae70edb76b93fe94cc86e3c6eb088f4f14e4bc76aa675f22abe883f48f1",
+    "size": [
+      1313,
+      108
+    ],
+    "shared_existing": true,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "a9f84d6750c876cdfb38f5b93316ceaa5ec20840f7c66108c13d4cea1f08f0e0",
+    "solution_sha256": "c28c1a490d9e0bfee1d5bb816b1f55b8242fe3234a3772db756dd23a8c50b2d7",
+    "after_sha256": "6dc556468351c225a474c49038655347c08dda9059f7a22351d8bfb235ffd8ac",
+    "shared_with": [
+      "adc9fe98b9ab4c53b5ea4e3a587379d59301f0a351f99be917838e24bfda93a9"
+    ]
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "72c4d539644ea709a40e34209eab24f18fa391d3118e529ebff2e29877f45276",
+    "year": 2022,
+    "grade": "10",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-10-final-21-22.pdf#page=3",
+    "checks": "Общий текст с 9 классом. В обоих вариантах № 3, числа от 1 до 150, два последовательных исключения и остальные 148.",
+    "before_sha256": "05e33658dab3645b92a147202e2d3e8b38de3cb67bb06b933f91d5a7f2658a7b",
+    "additional_source": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-9-final-21-22.pdf#page=3",
+    "file": "v6/0d2fbe5c08abfaba1fd10a5c.png",
+    "png_sha256": "f3dec349710120016088fa2ff871c787a80be98148fe626d4446eaf216b85a9d",
+    "size": [
+      1315,
+      135
+    ],
+    "shared_existing": true,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "5d68e80f293be7b11579c1603ab9376aca950ad7fdbd50e3b9a474e645a42068",
+    "solution_sha256": "f2b30ce2dfe03fe882f24d9bd51728930d1119f4c18e44058e294deac2579dc4",
+    "after_sha256": "1d83ab2ae505d0b5de785a3421829c9326e4f8aa5cd18c559cfc143f7f2e6b88",
+    "shared_with": [
+      "0755fdd69226eeca8079885a9ce934f60b8c301c436bd55795b5f71777c1e3f0"
+    ]
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "51827b3b340b4add0248b99d3edb450063d966dba55bc4cf76381b0541efb400",
+    "year": 2023,
+    "grade": "10",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=22",
+    "checks": "Общий текст с 8 классом, № 2 в обоих вариантах. Умножение на 3 и уменьшение суммы цифр ровно втрое. В 7 классе такой же вопрос имеет другой номер.",
+    "before_sha256": "854ac07806337b9af4ebc6d40b673c2c2c6dc66b06b571787ce925aa3a1a215f",
+    "additional_source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=12",
+    "file": "v6/15b005d9dd92b751ff8bf45b.png",
+    "png_sha256": "8be3ebe5b221864b5cf23d2e3bd1baf0699ce7b57452b75a967a89d609f9a6d1",
+    "size": [
+      1314,
+      69
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "a20005d6c95864fc5ac107d212e799c67ebae9fc139af807dd2b48f868ad9702",
+    "solution_sha256": "65e5a559b11e1a75febdd51413465bed4d9ebf55158dfc8325b73f10786a4a5c",
+    "after_sha256": "8f40783eaba4a6ef7a6b8dc0bb71533241c13ef3842ae90121e2f7c4fa9e0192"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "b254cedda887b51e4393a7e48739e8452bd79e6da3f049a9da036455ebdd77ae",
+    "year": 2015,
+    "grade": "10",
+    "number": "2",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/2015/math2015-final-sols.pdf#page=9",
+    "checks": "Коэффициенты −4 и −4, параметр перед первым многочленом, строго положительный. В 11 классе другие коэффициенты и параметр.",
+    "before_sha256": "01d920e38ae159d62f243e237f9584414df998b0376e1528df99a7ac85dd16ef",
+    "additional_source": "https://mathus.ru/olymp/kurchatov2015m10.pdf#page=1",
+    "file": "v6/0d706a639dc799a18589fa48.png",
+    "png_sha256": "f9e027051224a9a8621b69349f55240fd1fa6f1bb908f9e6dedddacdcdcc7d52",
+    "size": [
+      1315,
+      107
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "e760c8d7769b911a993b584ec4929ea80be4ee831d68c85c6162ca8273d92bce",
+    "solution_sha256": "f44f6f1065f6c342fb3e67a5622253f558e5f63d2d2956ad8cc683835a9ffcc4",
+    "after_sha256": "dc5361293f67305c5b374caa22508a456b4f42b934b37fb1271a41c60d944da8"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "dda1653ef6e65993244000ca1897b2efd3191321d1a43d492b9e9d9380cd8a7d",
+    "year": 2015,
+    "grade": "10",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/2015/math2015-final-sols.pdf#page=9",
+    "checks": "Общий текст № 3 с 11 классом. Чётное N, делители 1 и N учтены, требуется квадрат произведения сумм. В карточке 10 класса дан редакционный пересказ.",
+    "before_sha256": "096597f2004da9f947dd3d19ae150ce15ae65dcb74859a8fbf9cc7a2ef86157c",
+    "additional_source": "https://mathus.ru/olymp/kurchatov2015m10.pdf#page=1",
+    "file": "v6/0b5ae8a8dc6df0ee58071ef4.png",
+    "png_sha256": "46966486304f7fef4e0d3778a4a49dffb9a20180650e4247bcf6b4aa80313962",
+    "size": [
+      1315,
+      172
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "25c714ff8dfd9cf43de119260cb7868ecea117e22e3b1f7ae86270c4c6c99277",
+    "solution_sha256": "7052bbc73af5fcdb93f05983024d2373090db0c8435481786a773cecb9707a94",
+    "after_sha256": "ab34de4501afbe0ef40aaf8bd22b50f95c86af66fe72c1b0383c316c4945c0e2"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "09170b4f1538a1e955919c520c034c4952050a9d6e83c51229ddf34160702260",
+    "year": 2015,
+    "grade": "10",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://old.olimpiadakurchatov.ru/2015/math2015-final-sols.pdf#page=9",
+    "checks": "Общий текст № 5 с 11 классом. Доска 100 × 100, прыгает целый столбик, требуется ровно 9999 ходов. В карточке 10 класса дан редакционный пересказ.",
+    "before_sha256": "a7502e95445150c403e9dce134cb493ba91917a9332c08eafaa3e123222b07d8",
+    "additional_source": "https://mathus.ru/olymp/kurchatov2015m10.pdf#page=1",
+    "file": "v6/325a963b34323eb1e6daa4d2.png",
+    "png_sha256": "899989769f18a347506e243cbf3b77e76df234d5e1a4b12e357a226b59e45e7d",
+    "size": [
+      1316,
+      284
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "a13e3e6dd296c31cf9f03aee4e9cf43791a0c5aca99d1696e7753e72e3ac3481",
+    "solution_sha256": "e7e33543b508d4a55c52ad57a2af561881fe7cca0e59fac286d80aaaa0b20721",
+    "after_sha256": "1eece9efe6db18c94bc49c8ae03df861380831f6c4a510274e7fd42807c1f61f"
+  },
+  {
+    "slug": "rosatom",
+    "uid": "5ffd233b4059685eae923ecc955050c3bd5f2814fcb7a4956383785fa783c209",
+    "year": 2024,
+    "grade": "10",
+    "number": "2 (вар. 1)",
+    "stage": "Заключительный этап",
+    "source": "https://tasks.olimpiada.ru/upload/files/tasks/411/2024/411-sol-math-10-final-24-25.pdf#page=2",
+    "checks": "Вариант 1. В V6 стоит bx, как в решении и карточке. В исходном листе у этого члена напечатана лишняя степень. Проверены попарные суммы и коэффициенты Q в порядке 1, 2, −3, −1.",
+    "before_sha256": "40991446fc2e2e9c3ef2401de48121e2cf350ddf404b9b767a598ed40ce5d7ab",
+    "additional_source": "https://tasks.olimpiada.ru/upload/files/tasks/411/2024/411-tasks-math-10-final-24-25.pdf#page=1",
+    "file": "v6/07ce0f6b7ffe59d8bb118444.png",
+    "png_sha256": "3d64fe7d813d8acbb3ee70c47baf6a654b4bf04d7e1c2b2031f5981d2ac29da5",
+    "size": [
+      1315,
+      109
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "71d214d8a5a91dbbd1b2f3db175c656e42386632fa228043b9f6da0abf1554af",
+    "solution_sha256": "69dfa57e9a4115ac0ab13a841a34fa85d4b13530608dcebb2b3e2b039ac9421e",
+    "after_sha256": "81a018359650563363dce9dc5a08ecbecf66ea9bd57a3df913cf7341233d266b"
+  },
+  {
+    "slug": "rosatom",
+    "uid": "288b8d2bb8942147c969da281a24e09a6cca8b7ebd4c3903bbac94c7079b03df",
+    "year": 2020,
+    "grade": "10",
+    "number": "3 (вар. Москва-1)",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/411/2020/18474177-tasks-math-10-final-20-21.pdf#page=2",
+    "checks": "Москва-1, № 3. Обе строки рекурсии, множители 2, знаки − и +, начальные значения 1, период и индекс 2021. Разбор редакционный.",
+    "before_sha256": "59a703ed6f844265f05caeaba568eb409ae97b617d7c0e16b5877369f556ce66",
+    "file": "v6/22386391208106834ce3e52a.png",
+    "png_sha256": "3c1eebdb0ba454846a6ad21e2164ebc38fe3ac4d7236cf909bd330e94ca96224",
+    "size": [
+      1314,
+      285
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "9dc6752bd3c05fc3c43021c912f22f4d86866f2a330d9871cb0a13d4c6d7f4ae",
+    "solution_sha256": "a7c5549e5786f07a7d9f393dddc09fecf71f1af28f2f3131c7a4ee36be4923c4",
+    "after_sha256": "f80a7132274025f0e30ed5a086e6fbb59e267cdcca6ee0acefa936174573757e"
+  },
+  {
+    "slug": "rosatom",
+    "uid": "a4a60ffd79e71768eb1f3720f291bd9cb2ae21d643dfea6553496a22613e0a04",
+    "year": 2020,
+    "grade": "10",
+    "number": "5 (вар. Москва-1)",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/411/2020/18474177-tasks-math-10-final-20-21.pdf#page=2",
+    "checks": "Москва-1, № 5. O и Q — центры соответственно описанной и вписанной окружностей. Пересечение на отрезке OQ, отношение OM к MQ равно двум. Разбор редакционный.",
+    "before_sha256": "5a6dbf3b6d87bdcd1ba681544b8b9da4a2b9657156f8fdff1aefc6d268e3089a",
+    "file": "v6/05d8bd933ee164e108e88a6a.png",
+    "png_sha256": "3c8dba8bfe808db48cc1a90fe9c183b75554f3d0d8ae12fc33bb20a5c7fb70c0",
+    "size": [
+      1315,
+      142
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "cd4decdaf5a71e5065bb5b5a1477e656c0f9e43e8b67b55cb5f3e3aaf2752164",
+    "solution_sha256": "43cabb904f6548dfb6fb1e99a1e56716d7ae54e8c59f0f2be867be25ed3d6731",
+    "after_sha256": "29d49aa6de13d847fcf7b3be2da21a17fde16a7907df6e2fa1275274a969e9dc"
+  },
+  {
+    "slug": "rosatom",
+    "uid": "363c645cc8df412bbd72b844d37b7c26c5c9d0d95e823d97716b895190215d1d",
+    "year": 2015,
+    "grade": "10",
+    "number": "4",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/411/2015/5551269-tasks-math-10-final-15-16.pdf#page=1",
+    "checks": "Финал 2015/16. Коэффициенты 15 и −2(n+15), произведение (n−6)(20−n), нестрогое неравенство, ровно три целых числа. Разбор редакционный.",
+    "before_sha256": "808bd75df599da211ba015e09e02db219b9e3393e5a6c2a754b5581c7d798312",
+    "file": "v6/2e0ec7c7abd585b5fcc613db.png",
+    "png_sha256": "4a0546ff98c2cd01a41e3e46b4efd1c2acad39bd4d867da898f872ac240ba3f6",
+    "size": [
+      937,
+      199
+    ],
+    "shared_existing": false,
+    "changed": [
+      "statement_image"
+    ],
+    "text_sha256": "053c6b3dda0d72c7d72c9b1f43944b15d3dd3d9250daeb22f11fb9edc0cc2a76",
+    "solution_sha256": "e24f9ce20253e4bb31459bd2a52ba9dee0acd9c3ae2adecd604b625b8725b543",
+    "after_sha256": "b19848f392b2f6ac7510af89610747507444896f48a0cb7cc7c6e3aa1e9e90dc"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "8246d6dbf9acf3bd459bbf38c87198bbd93d99950a8030e66e7d4349aa759e63",
+    "year": 2016,
+    "grade": "9",
+    "number": "3",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=3",
+    "checks": "№ 3. Прежний координатный разбор корректен для внутренних M и N. Добавлено более короткое объяснение через расстояния до сторон двух углов с оговоркой об отличных от вершин точках.",
+    "before_sha256": "2ab81117ef7f1ca51002bc4f109e00034b42996dfaddce8c7e9ec290b2e8f58b",
+    "changed": [
+      "status",
+      "answer",
+      "source",
+      "solution",
+      "check_note"
+    ],
+    "text_sha256": "f53a062b58680713a87894e88fba5151d65ab5b147e58ba848955fdd5434808e",
+    "solution_sha256": "720d3d773b817cc043d936771ad254202e6e1f0f273bf97b125128e0d9198309",
+    "after_sha256": "fe7aaf38bb46f91c1589e41dda28be715f0393ca1716b5500417833ddbf204e0"
+  },
+  {
+    "slug": "kurchatov",
+    "uid": "55a958f6416df4fc332ad9a45f9f6c4d9de5ad53186a2d5d817e34e9db2351ca",
+    "year": 2016,
+    "grade": "9",
+    "number": "5",
+    "stage": "Заключительный этап",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=5",
+    "checks": "№ 5. Официальное решение подтверждает все соседства по стороне. Редакционная конструкция с пустым разделяющим рядом проверена для всех допустимых троек численностей и сохранена.",
+    "before_sha256": "71a1cf8ec6f7bfb32733d745f48530125defb9142d7bcf88d878fd426578e87a",
+    "changed": [
+      "status",
+      "source",
+      "check_note"
+    ],
+    "text_sha256": "ab78e1abd035acc10a32ae68711b6e64ea45c93bdd1ca279b4635a8a3073235f",
+    "solution_sha256": "7f994f9b808a1f4edfd4fec1779f020e2757275d127962e1cbca56602c7e093b",
+    "after_sha256": "4c4093a978ff3b4d45e18a8cca624457b2bfed77d110fb2a1c58d8f797599dc2"
+  }
+]

@@ -1,5 +1,7 @@
 """Optional past-paper exercise after daily training. No solution is embedded."""
 from pathlib import Path
+
+from services.olymp_solution_origin import solution_status
 import json
 
 import pytest
@@ -25,7 +27,7 @@ def test_archive_examples_are_traceable_and_do_not_leak_the_solution():
         assert task['text'] == example['text']
         assert mapping['kurchatov']['9'][task['uid']]['theme_id'] == theme
         assert str(task['grade']) == '9'
-        assert task['source'] and task['status'] in {'official_found', 'official'}
+        assert task['source'] and solution_status(task) in {'official_found', 'official', 'editorial'}
         if example['image']:
             assert (ROOT / example['image'].lstrip('/')).is_file()
         else:

@@ -1,0 +1,77 @@
+"""The selected year's paper is complete and the link points to the exact exercise."""
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from services import daily_olympiad as daily
+from services.daily_archive import _review
+from services.daily_bank_keys import statement_key
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return json.loads((ROOT / path).read_bytes())
+
+
+@pytest.mark.parametrize("slug,grade,count", [
+    ("kurchatov", 9, 12), ("kurchatov", 10, 13), ("rosatom", 10, 62),
+])
+def test_reviewed_papers_with_and_without_images(slug, grade, count):
+    options = daily.practice_options(slug, grade)
+    assert len({o["code"] for o in options}) == len({o["label"] for o in options}) == count
+    assert all(o["count"] >= 5 and str(o["year"]) in o["label"] for o in options)
+    assert any(o["images"] for o in options)
+    assert any(not o["images"] for o in options)
+    for paper in daily.practice_variants(slug, grade):
+        for task in paper["variant"]["tasks"]:
+            assert task["answer"] and task["source"] and task["solution"]
+            assert str(task["grade"]) == str(grade) and task["status"] != "needs_review"
+
+
+def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper():
+    from utils.math_text_fixer import wrap_bare_math
+
+    links = read("data/daily_archive_links.json")
+    methods = read("data/G10_METHOD_LINKS.json")
+    expected = set(methods) | set().union(*(group.keys() for group in links.values()))
+    by_key = {}
+    for raw in (ROOT / "FORMYLA_BANK.jsonl").read_bytes().splitlines():
+        task = json.loads(raw)
+        key = hashlib.sha256(statement_key(task["task_text"]).encode()).hexdigest()
+        if key in expected:
+            assert key not in by_key
+            by_key[key] = task
+    assert by_key.keys() == expected
+    for slug, group in links.items():
+        for key, entry in methods.items():
+            refs = [ref for ref in entry["archive"] if ref["slug"] == slug]
+            if refs:
+                group[key] = dict(theme_id=entry["theme_id"], options=refs)
+        for key, rule in group.items():
+            task = by_key[key]
+            grade = task["grade"]
+            context = dict(status="applied", slug=slug, grade=grade, reviewed_tasks=1)
+            item = dict(topic=task["topic"], id=454, text=wrap_bare_math(task["task_text"]))
+            result = daily.archive_example(context, [dict(topic=task["topic"], id=3), item])
+            assert result and result["practice_id"] == 454 and result["skill"], rule
+            assert not {"solution", "answer", "source"} & result.keys()
+            index = daily._reviewed_by_uid(slug, grade)
+            for ref in rule["options"]:
+                assert ref["uid"] in index, (grade, slug, rule)
+            actual = index[rule["options"][0]["uid"]][1]
+            assert all(result[field] == actual[field] for field in ("number", "text", "code", "image"))
+            other_topic = "G%d_T03" % grade
+            assert not (daily.archive_example(context, [dict(item, topic=other_topic)]) or {}).get("skill")
+
+
+def test_reviewable_sources_are_direct_and_proofs_complete():
+    for slug, grade in (("kurchatov", 9), ("kurchatov", 10), ("rosatom", 10)):
+        approved = daily._reviewed_by_uid(slug, grade)
+        for option in daily.practice_variants(slug, grade):
+            for task in option["variant"]["tasks"]:
+                if task["uid"] in approved:
+                    solution = _review(task)
+                    assert solution and solution["source"] and solution["solution"], task["uid"]

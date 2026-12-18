@@ -741,22 +741,27 @@ def context_key(user_id: int) -> Optional[Dict]:
 def practice_variants(slug, grade):
     """Самостоятельный пробник по выбранной цели, отдельно от занятия куратора.
 
-    На первом этапе показываем комплекты «Курчатова» за 2025 год, которые
-    сверены с источниками, и варианты с проверенными условиями-картинками.
+    Полностью сверенные группы открываем и с текстовыми условиями.
+    Для остальных сохраняем прежний отбор по изображениям и году.
     """
     from services.real_probnik import variant_codes, statement_image_url
+    from services.olymp_solution_origin import solution_status
     key = catalog_slug(slug)
     if not grade or key not in ('kurchatov', 'rosatom'):
         return []
     choices = []
     for code, variant in variant_codes(key, grade):
         n = sum(bool(statement_image_url(t)) for t in variant['tasks'])
-        if not n and not (key == 'kurchatov' and variant['year'] == 2025):
+        audited = ((key, grade) in {("kurchatov", 9), ("kurchatov", 10), ("rosatom", 10)}
+                   and all(t.get("text") and t.get("answer") and t.get("solution")
+                           and t.get("source") and solution_status(t) in {"official", "official_found", "editorial"}
+                           and str(t.get("grade")) == str(grade) for t in variant["tasks"]))
+        if not audited and not n and not (key == 'kurchatov' and variant['year'] == 2025):
             continue
         label = f"{variant['year']} · {variant['round']}"
         if variant.get('label'):
             label += ' ' + variant['label']
-        choices.append({'code': code, 'label': label, 'images': n,
+        choices.append({'code': code, 'label': label, 'images': n, 'year': variant['year'],
                         'count': len(variant['tasks']), 'variant': variant})
     return choices
 
@@ -764,14 +769,15 @@ def practice_variants(slug, grade):
 @lru_cache(maxsize=32)
 def practice_options(slug, grade):
     """Только подписи для формы. При POST состав снова проверяется по каталогу."""
-    return tuple({k: v[k] for k in ('code', 'label', 'images', 'count')}
+    return tuple({k: v[k] for k in ('code', 'label', 'images', 'count', 'year')}
                  for v in practice_variants(slug, grade))
 
 
 @lru_cache(maxsize=32)
-def _reviewed_examples(slug, grade):
+def _reviewed_by_uid(slug, grade):
     """Match only curated UIDs in variants available in the daily practice picker."""
     from services.real_probnik import statement_image_url
+    from services.daily_archive import _review
     from services.theme_registry import theme_title
 
     key = catalog_slug(slug)
@@ -788,19 +794,60 @@ def _reviewed_examples(slug, grade):
             theme = reviewed.get('theme_id')
             if not theme or str(task.get('grade')) != str(grade):
                 continue
-            if (task.get('status') not in ('official', 'official_found')
-                    or not task.get('source') or not task.get('num')):
+            if not task.get('source') or not task.get('num'):
                 continue
             image = statement_image_url(task)
             if task.get('fig_statement') and not image:
                 continue  # Never show a statement without its required diagram.
-            if theme in examples and (not image or examples[theme]['image']):
+            review = _review(task)
+            if not review or not review["source"]:
                 continue
-            examples[theme] = dict(
+            examples[task["uid"]] = (theme, dict(
                 title=theme_title(theme), code=option['code'], label=option['label'],
                 number=task['num'], text=task['text'], image=image,
-            )
+            ))
     return examples
+
+
+@lru_cache(maxsize=32)
+def _reviewed_examples(slug, grade):
+    examples = {}
+    for theme, example in _reviewed_by_uid(slug, grade).values():
+        if theme not in examples or (example["image"] and not examples[theme]["image"]):
+            examples[theme] = example
+    return examples
+
+
+@lru_cache(maxsize=1)
+def _method_links():
+    path = os.path.join(os.path.dirname(_FREQ_PATH), "daily_archive_links.json")
+    with open(path, encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def _related_exercise(slug, grade, theme, text):
+    import hashlib
+    from services.daily_bank_keys import statement_key
+    from services.daily_bank_skills import grade_ten_method
+
+    key = hashlib.sha256(statement_key(text).encode()).hexdigest()
+    rule = _method_links().get(slug, {}).get(key)
+    if rule and rule["theme_id"] == theme:
+        options = rule["options"]
+    else:
+        note = grade_ten_method(slug, theme, text) if grade == 10 else None
+        if not note:
+            return None
+        options = [{"uid": ref["uid"], "skill": note["skill"]}
+                   for ref in note["archive"] if ref["slug"] == slug]
+    pool = _reviewed_by_uid(slug, grade)
+    # A technique can connect different topics. Keep both the class and goal
+    # fixed and accept only explicit, reviewed links to tasks in full papers.
+    for ref in options:
+        if ref["uid"] in pool:
+            _, exercise = pool[ref["uid"]]
+            return dict(exercise, skill=ref["skill"])
+    return None
 
 
 def archive_example(context, items):
@@ -810,10 +857,19 @@ def archive_example(context, items):
     from services.daily_bank_source import theme_id_for
 
     grade = context['grade']
-    examples = _reviewed_examples(context['slug'], grade)
+    slug = catalog_slug(context["slug"])
+    examples = _reviewed_examples(slug, grade)
+    fallback = None
     for task in items:
         theme = (theme_id_for(grade, task.get('subtopic'))
                  or theme_id_for(grade, task.get('topic')))
-        if theme and theme in examples:
-            return dict(examples[theme])
-    return None
+        text = task.get("task_text") or task.get("text")
+        if theme and text:
+            related = _related_exercise(slug, grade, theme, text)
+            if related:
+                return dict(related, practice_id=task.get("id"))
+        if not fallback and theme and theme in examples:
+            fallback = dict(examples[theme])
+            if task.get("id"):
+                fallback["practice_id"] = task["id"]
+    return fallback

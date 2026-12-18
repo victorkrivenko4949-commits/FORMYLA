@@ -1,0 +1,370 @@
+{
+  "kurchatov": {
+    "71fd5b0af3b85c8040128dfb23bded67e35121529b1f69d3f6a05a5fe9c88b40": {
+      "theme_id": "G10_T07",
+      "options": [
+        {
+          "uid": "0a2d6eaf345c2f3a169c35155d004f64ef294de859e17a71218316bd62170260",
+          "skill": "Получить точную оценку через квадрат разности и проверить случай равенства."
+        }
+      ]
+    },
+    "77ee7f3bb9f1db679fc92a6d38694f6dc8b9e4aededde626cbbf96c3083baf79": {
+      "theme_id": "G10_T07",
+      "options": [
+        {
+          "uid": "0a2d6eaf345c2f3a169c35155d004f64ef294de859e17a71218316bd62170260",
+          "skill": "Получить точную оценку через квадрат разности и проверить случай равенства."
+        }
+      ]
+    },
+    "4a39ddf9ab0d91e587cb5893be455f541c0aa8883dc922ee8e83d3f2af392362": {
+      "theme_id": "G10_T07",
+      "options": [
+        {
+          "uid": "0a2d6eaf345c2f3a169c35155d004f64ef294de859e17a71218316bd62170260",
+          "skill": "Получить точную оценку через квадрат разности и проверить случай равенства."
+        }
+      ]
+    },
+    "20628950d6bbf4fef2dc7d83796f6ea0e6a6c0cbb86440143b29aa729402c82a": {
+      "theme_id": "G10_T09",
+      "options": [
+        {
+          "uid": "a1c96aa370f318aa6f9f5a243efc373114e36edfbcb2e8537ab6d0046db95e2b",
+          "skill": "Переход от одного члена последовательности к следующему"
+        }
+      ]
+    },
+    "4c9ae163346cbee4ff513c46897ecc1047df789502f338fee4988056ca5254f7": {
+      "theme_id": "G10_T16",
+      "options": [
+        {
+          "uid": "f21c40ab11e2191412d23c3eff25d323d915476c878f184f3363544cd54a3ddd",
+          "skill": "Вписанный угол и хорда"
+        }
+      ]
+    },
+    "b3dac05540df783ab1456916df709777cdbae66bcebd9fc5dfb9aea7cb1eab7e": {
+      "theme_id": "G10_T01",
+      "options": [
+        {
+          "uid": "521148544882e14c5520fd5b7916fe1cdccb79117fc1d7a65bd18e672bf41ead",
+          "skill": "Степень двойки в разложении числа"
+        }
+      ]
+    },
+    "9843eba483a2ca1b4acf3814d60e25f6eafd087e97bcd1c68fb44b61382f9e58": {
+      "theme_id": "G10_T02",
+      "options": [
+        {
+          "uid": "92815fc4e1fa17d7574b6c9d634a652ce50631929ddbb2d3e39ad6622aa838d1",
+          "skill": "Делимость и простые числа"
+        }
+      ]
+    },
+    "73b75dc24539f2d79fa2138e909a089630c904b037df21ea123e40fe9dcaf059": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "fbc1b826f3e82571dc7313a607949caa184cb9fc86aeaad26e8d870ecb46849c",
+          "skill": "Дискриминант и коэффициенты трёхчлена"
+        }
+      ]
+    },
+    "036ea7d3e8b59c54a9849a124b4259342ac0c11d8b512b579c435e9917300073": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "fbc1b826f3e82571dc7313a607949caa184cb9fc86aeaad26e8d870ecb46849c",
+          "skill": "Дискриминант и коэффициенты трёхчлена"
+        }
+      ]
+    },
+    "4bf40a1aae27c7ce175e4f29e0ba36abb2f501b984706695045ddcb861cdead2": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "fbc1b826f3e82571dc7313a607949caa184cb9fc86aeaad26e8d870ecb46849c",
+          "skill": "Дискриминант и коэффициенты трёхчлена"
+        }
+      ]
+    },
+    "da9a290558e338718412391c6bd458e6b0c63fd9e2c1f0f908e8682f2e4d84ce": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "df8d346612684a43d34c1c851e77554c1724e7a9954ff6e89b059589d2774671",
+          "skill": "Середины отрезков и хорды"
+        }
+      ]
+    },
+    "6271e8904deb04fb3058d983a6600823af9de3b2a709301d6525a73771faeeb3": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "df8d346612684a43d34c1c851e77554c1724e7a9954ff6e89b059589d2774671",
+          "skill": "Середины отрезков и хорды"
+        }
+      ]
+    },
+    "16a2d75d0818fe3e651840dd620dc8dd305078c0e00c308ca54100e67ca99016": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "df8d346612684a43d34c1c851e77554c1724e7a9954ff6e89b059589d2774671",
+          "skill": "Середины отрезков и хорды"
+        },
+        {
+          "uid": "4a38055eaf900cc4b618a89845efcf491121ca4ef3d9c0c14fb3da1697c8a8f9",
+          "skill": "Касательные и средняя линия"
+        }
+      ]
+    },
+    "47d20538d8a664d5a4718f1e9444909040330e3da6133189e36b06ecce5571c3": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "da7bd56b8ff63655dcaaf420a470f5c3ca10defa4bce691cf7106d64ff3a2c65",
+          "skill": "Корни и коэффициенты квадратного трёхчлена"
+        }
+      ]
+    },
+    "963e2cd42d0bffce3f282ec7e7ccc480662a3db7b2fe49f1ac401b32c0a2a5c9": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "da7bd56b8ff63655dcaaf420a470f5c3ca10defa4bce691cf7106d64ff3a2c65",
+          "skill": "Корни и коэффициенты квадратного трёхчлена"
+        }
+      ]
+    },
+    "ecafbd304398b1b6593900c279799fc05fac42b88c58b1a3af92c5665bb16676": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "da7bd56b8ff63655dcaaf420a470f5c3ca10defa4bce691cf7106d64ff3a2c65",
+          "skill": "Корни и коэффициенты квадратного трёхчлена"
+        }
+      ]
+    },
+    "9f98646cd961511612430b713a440d6a9809f7ef671083bca67dab740b4481ea": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "da7bd56b8ff63655dcaaf420a470f5c3ca10defa4bce691cf7106d64ff3a2c65",
+          "skill": "Корни и коэффициенты квадратного трёхчлена"
+        }
+      ]
+    },
+    "472aa4c0486dc5e70b0df196673b35b193f5149ad1f184f697197d832015a128": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea",
+          "skill": "Отражение и равные расстояния"
+        }
+      ]
+    },
+    "c61fcd178a387d7f2891263509f96742e2d564040f0d55d742c7c8e936b86aa4": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea",
+          "skill": "Отражение и равные расстояния"
+        }
+      ]
+    },
+    "a4fc4bc73913bf73e02a8f6388d2cf8f15ef9f28d25694eaba70736f4286b4b2": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "956a0a71168b637209c02354ef9392ce341f2ddf2dc0a270434bebf53fc2a9ad",
+          "skill": "Разложение на множители"
+        }
+      ]
+    },
+    "5f319466751f3d977a3cd806b8e0eccece4cc069f6229b0d63f4d616ad908747": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "956a0a71168b637209c02354ef9392ce341f2ddf2dc0a270434bebf53fc2a9ad",
+          "skill": "Разложение на множители"
+        }
+      ]
+    },
+    "322476b3c7318c34d18b2b83b0b24398871134c871c179c1002617098be7ff4a": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "4a38055eaf900cc4b618a89845efcf491121ca4ef3d9c0c14fb3da1697c8a8f9",
+          "skill": "Касательные и средняя линия"
+        }
+      ]
+    },
+    "92d188e718deb4eca5cf087c46f60c11221227fcf29c368f5aa03a6a17763239": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "4a38055eaf900cc4b618a89845efcf491121ca4ef3d9c0c14fb3da1697c8a8f9",
+          "skill": "Касательные и средняя линия"
+        }
+      ]
+    },
+    "d0b86befb5e142d90da64c23419fa96909ac6d50a2194858af89e67e098491e8": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "98b73a8c549b1f84433b1b3af4a08c1e0e4634f36a0ec9a37450389eaad9728c",
+          "skill": "Поворот вокруг вершины"
+        }
+      ]
+    },
+    "914d6f29af4c7f904683c7ed2879be404d0d29d632d8d9fb494b2253378ed371": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "98b73a8c549b1f84433b1b3af4a08c1e0e4634f36a0ec9a37450389eaad9728c",
+          "skill": "Поворот вокруг вершины"
+        }
+      ]
+    },
+    "35a810814e8c2a64ea7cbfc34a73d8e03d4f7753b5e432d2dc9f517a04bd6352": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "98b73a8c549b1f84433b1b3af4a08c1e0e4634f36a0ec9a37450389eaad9728c",
+          "skill": "Поворот вокруг вершины"
+        }
+      ]
+    },
+    "ad63c9a1c2579dedb0a781160b58d687b2601f0968995ddac80ff821f1e07c69": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "6a0a5137d52da3c424f2bbbb31889d00f681c53e87ef6bfa2ba30247a844d18f",
+          "skill": "Отражение относительно прямой"
+        }
+      ]
+    },
+    "c10a76d5c8eecba8b7f6a3d3b7426a351906f16eac86fc99d3206efdbaae73d0": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "6a0a5137d52da3c424f2bbbb31889d00f681c53e87ef6bfa2ba30247a844d18f",
+          "skill": "Отражение относительно прямой"
+        }
+      ]
+    },
+    "18812adf601f603bc0fbfa82b5b3fd024e815b70704af58f1fd775faa5ba249d": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "6a0a5137d52da3c424f2bbbb31889d00f681c53e87ef6bfa2ba30247a844d18f",
+          "skill": "Отражение относительно прямой"
+        }
+      ]
+    },
+    "241f9cab548daec394274a6cfe60583e78ddc33203d1448e43fb57ff9b99d2fa": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "13e0f1c104c45e76ac30389fcba972b13563dbd8c040cf78cd979b530a4d18e2",
+          "skill": "Симметрические выражения"
+        }
+      ]
+    },
+    "eaf9e72975258247d1d2b95f2a6af1ccc231177c7562feb113a055fbf8fd4508": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "13e0f1c104c45e76ac30389fcba972b13563dbd8c040cf78cd979b530a4d18e2",
+          "skill": "Симметрические выражения"
+        }
+      ]
+    },
+    "172cd8efbedd0f52cefff2352e692e52e253eb3066f0debeec6b5a996ec015c9": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "13e0f1c104c45e76ac30389fcba972b13563dbd8c040cf78cd979b530a4d18e2",
+          "skill": "Симметрические выражения"
+        }
+      ]
+    },
+    "17ccadc908fbca22e370a0168a52a395791d16c4f4069b199908bb90e830c2e1": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "cf257d639a380420d4b01ab585f816fdebe0c995e23f1ce7a6bfdbecb82878ab",
+          "skill": "Разность квадратов"
+        }
+      ]
+    },
+    "a3199842932a66ec37dc6ab3322e73cf16396509164594e7effdf61512d11bb5": {
+      "theme_id": "G9_T05",
+      "options": [
+        {
+          "uid": "cf257d639a380420d4b01ab585f816fdebe0c995e23f1ce7a6bfdbecb82878ab",
+          "skill": "Разность квадратов"
+        }
+      ]
+    },
+    "bd08d1c4da1855d57f04bbe53db03da9a3c9ba2db2ce37af8ce8a1257b7b2cc3": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "5bcff76eb952cada487621b56671748fca122dc939a550e2ccb84918646a48a8",
+          "skill": "Середина отрезка и перпендикулярность"
+        }
+      ]
+    },
+    "994d51978cdbd478a2bd32546fbdd940280954837e944d22abdff4b2b6f7a91b": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "5bcff76eb952cada487621b56671748fca122dc939a550e2ccb84918646a48a8",
+          "skill": "Середина отрезка и перпендикулярность"
+        }
+      ]
+    },
+    "e6176ee94a934ec593a4c09f63268f15e4610fd47ea3e4bef5d40a76bc6d6dd5": {
+      "theme_id": "G9_T18",
+      "options": [
+        {
+          "uid": "5bcff76eb952cada487621b56671748fca122dc939a550e2ccb84918646a48a8",
+          "skill": "Середина отрезка и перпендикулярность"
+        }
+      ]
+    }
+  },
+  "rosatom": {
+    "77eee0afc694c8fb66ada7684333f7360e28631842dd0a67081a7bf6ca1fe463": {
+      "theme_id": "G10_T07",
+      "options": [
+        {
+          "uid": "1504a9a762ddd20fa4ed88ee86d952a7cc0ae1f24223a777f92b1bf501306a17",
+          "skill": "Ограничить произведение неотрицательных величин при ограниченной сумме и восстановить точку равенства."
+        }
+      ]
+    },
+    "14c148e33b7d2adaa1626d7b5c8090edc147d03bbbe3e46b0d34a071ad15ecf9": {
+      "theme_id": "G10_T07",
+      "options": [
+        {
+          "uid": "1504a9a762ddd20fa4ed88ee86d952a7cc0ae1f24223a777f92b1bf501306a17",
+          "skill": "Ограничить произведение неотрицательных величин при ограниченной сумме и восстановить точку равенства."
+        }
+      ]
+    },
+    "ee9db203162eb91342d1092cf573664b364b9e315c6c449034c9893cb2344855": {
+      "theme_id": "G10_T07",
+      "options": [
+        {
+          "uid": "1504a9a762ddd20fa4ed88ee86d952a7cc0ae1f24223a777f92b1bf501306a17",
+          "skill": "Ограничить произведение неотрицательных величин при ограниченной сумме и восстановить точку равенства."
+        }
+      ]
+    }
+  }
+}
