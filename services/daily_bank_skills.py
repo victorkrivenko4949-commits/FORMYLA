@@ -20,11 +20,24 @@ def _load():
         return {}
 
 
+def applies_to(olympiad_slug, grade, topic, level):
+    if olympiad_slug != 'kurchatov' or grade != 9 or level not in (1, 2, 3):
+        return False
+    from services.daily_bank_source import theme_id_for
+    return theme_id_for(grade, topic) == PILOT
+
+
 def _entry(row):
-    text = statement_key(row.get("task_text") or row.get("statement"))
+    # JSONL tasks use task_text. SQL candidates have not been serialized yet.
+    if isinstance(row, dict):
+        text = statement_key(row.get("task_text") or row.get("statement"))
+        level = row.get("level")
+    else:
+        text = statement_key(row.statement)
+        level = row.level
     key = hashlib.sha256(text.encode("utf-8")).hexdigest()
     info = _load().get(key)
-    return info if info and info["level"] == row.get("level") else {}
+    return info if info and info["level"] == level else {}
 
 
 def order_practice(fresh, assigned):

@@ -188,14 +188,16 @@ def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[s
 
 def _from_main_bank(grade: int, topic: str, level: int, count: int,
                     user_id: Optional[int], exclude_texts: Optional[Set[str]],
-                    history_texts: Set[str]) -> List[Dict[str, Any]]:
+                    history_texts: Set[str], *,
+                    olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
     """Шаг 8.2: задачи точного уровня из daily_task_bank. Любая ошибка -> []."""
     if user_id is None or count <= 0:
         return []
     try:
         from services.daily_bank_source import pick_from_table
         return list(pick_from_table(grade, topic, level, count, user_id, exclude_texts,
-                                    for_daily_set=True, history_texts=history_texts) or [])
+                                    for_daily_set=True, history_texts=history_texts,
+                                    olympiad_slug=olympiad_slug) or [])
     except Exception as _tbl_err:
         logger.warning("formyla_bank: daily_task_bank недоступен, выдача из JSONL: %s", _tbl_err)
         return []
@@ -229,7 +231,7 @@ def get_tasks(grade: int, topic: str, level: int,
     # ── 1. Основной банк: точный уровень ────────────────────────────────
     history_texts: Set[str] = set()
     from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts,
-                                 history_texts)
+                                 history_texts, olympiad_slug=olympiad_slug)
     if len(from_table) >= count:
         return from_table[:count]
     need_jsonl = count - len(from_table)
@@ -262,11 +264,9 @@ def get_tasks(grade: int, topic: str, level: int,
             _shuffle(r, lv, user_id, day_part), _task_text, assigned=current_texts,
         )
 
-    if olympiad_slug == 'kurchatov' and grade == 9 and level in (1, 2, 3):
-        from services.daily_bank_source import theme_id_for
-        from services.daily_bank_skills import PILOT, order_practice
-        if theme_id_for(grade, topic) == PILOT:
-            fresh[level] = order_practice(fresh[level], from_table)
+    from services.daily_bank_skills import applies_to, order_practice
+    if applies_to(olympiad_slug, grade, topic, level):
+        fresh[level] = order_practice(fresh[level], from_table)
 
     picked: List[Tuple[int, Dict[str, Any]]] = []
 
