@@ -1600,6 +1600,17 @@ async def _run_pipeline_async(
         _fail_job(job_id, str(exc))
 
 
+def _has_saved_attempt(items) -> bool:
+    # Не фильтруем по признаку верного ответа. Фото и попытка с ошибкой
+    # так же важны, как текстовое решение с начисленными баллами.
+    rows = (items.with_entities(DailyTaskItem.user_answer, DailyTaskItem.is_correct,
+                                DailyTaskItem.answered_at, DailyTaskItem.xp_awarded,
+                                DailyTaskItem.solution_photos_json)
+            .order_by(DailyTaskItem.id).with_for_update().all())
+    return any(answer is not None or correct is not None or at is not None or xp or photos
+               for answer, correct, at, xp, photos in rows)
+
+
 def _persist_pipeline_result(
     daily_set_id: int,
     job_id: int,
@@ -1617,13 +1628,19 @@ def _persist_pipeline_result(
       чтобы UI мог показать понятное сообщение об ошибке, а не пустые
       карточки. ``error_message`` джоба содержит технические детали.
     """
-    daily_set = DailyTaskSet.query.get(daily_set_id)
+    # Сериализуем повторные результаты одного сета. Повторно читаем
+    # состояние из БД, включая ответы, сохранённые в другой сессии.
+    daily_set = (DailyTaskSet.query.filter_by(id=daily_set_id)
+                 .populate_existing().with_for_update().first())
     if not daily_set:
         logger.error("DailyTaskSet #%s не найден", daily_set_id)
         return
 
-    # ── удаляем старые items (если были) ─────────────────────────────
-    DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).delete()
+    old_items = DailyTaskItem.query.filter_by(daily_set_id=daily_set_id)
+    if _has_saved_attempt(old_items):
+        logger.info("Уже есть ответы, пропускаю повторную генерацию сета #%s", daily_set_id)
+        return
+    old_items.delete(synchronize_session="fetch")
 
     status = result.status  # 'ready' | 'partial' | 'failed'
     is_failed = (status == "failed") or (not result.tasks)
@@ -1631,7 +1648,7 @@ def _persist_pipeline_result(
     # ── ВАЖНО: при failed НЕ создаём пустые items ──────────────────
     # Раньше создавали 10 «zombie»-items с task_text='' — фронт рендерил
     # пустые карточки, пользователь видел «пустой блок без ошибки».
-    items_created = 0
+    issued_indices = []
     # Множество калибровочных тем — нужно для is_calibration на items.
     cal_topic_set = {
         (t or "").strip().lower()
@@ -1714,7 +1731,7 @@ def _persist_pipeline_result(
                 status="approved" if not is_flagged else "flagged",
             )
             db.session.add(item)
-            items_created += 1
+            issued_indices.append(i)
 
             if is_flagged:
                 logger.warning(
@@ -1724,6 +1741,8 @@ def _persist_pipeline_result(
                 )
 
     # ── обновляем DailyTaskSet ───────────────────────────────────────
+    if not issued_indices:
+        is_failed = True
     daily_set.status = "failed" if is_failed else status
     daily_set.generated_at = datetime.utcnow()
     daily_set.class_level = profile.get("class_level")
@@ -1747,7 +1766,7 @@ def _persist_pipeline_result(
     logger.info(
         "Персист: сет #%s, статус=%s, cost=$%.4f, items_created=%d, error=%r",
         daily_set_id, daily_set.status, result.total_cost,
-        items_created, result.error,
+        len(issued_indices), result.error,
     )
 
     # ── PER-TOPIC DIFFICULTY MATCHING: лог-сводка соответствия ────────
@@ -1761,18 +1780,19 @@ def _persist_pipeline_result(
     # ── сохраняем результат в task_pool (только если успех) ─────────
     if not is_failed:
         try:
-            _save_to_task_pool(result, profile, daily_set_id)
+            _cache_generated_daily_set(result, profile, daily_set_id, issued_indices)
         except Exception:
-            # ИСПРАВЛЕНО: было warning без exception, теперь полный stacktrace
+            db.session.rollback()  # сам набор уже сохранён отдельной транзакцией
             logger.exception(
                 "Не удалось сохранить в task_pool для сета #%s", daily_set_id,
             )
 
 
-def _save_to_task_pool(
+def _cache_generated_daily_set(
     result: PipelineResult,
     profile: Dict[str, Any],
     daily_set_id: int,
+    issued_indices: List[int],
 ) -> None:
     """Сохранить (или обновить) запись в ``task_pool`` после успешной генерации.
 
@@ -1780,8 +1800,9 @@ def _save_to_task_pool(
     * Проверяет дубликат по ``cache_key`` (race condition guard).
     * Записывает ``UserTaskAssignment`` для первого пользователя.
     """
-    if not result.tasks:
-        logger.warning("_save_to_task_pool: нет задач, пропускаем")
+    # Не раздаём пустые карточки из общего кэша. Пропускаем запись
+    # целиком, сохраняя исходные индексы задач, спецификаций и аудита.
+    if not issued_indices or any(not (t.get("task_text") or "").strip() for t in result.tasks):
         return
 
     cache_key = compute_cache_key(profile)
@@ -1837,7 +1858,7 @@ def _save_to_task_pool(
                 assignment = UserTaskAssignment(
                     user_id=daily_set.user_id,
                     pool_id=existing.id,
-                    task_positions=json.dumps(list(range(len(result.tasks)))),
+                    task_positions=json.dumps(issued_indices),
                 )
                 db.session.add(assignment)
 
@@ -1875,7 +1896,7 @@ def _save_to_task_pool(
         assignment = UserTaskAssignment(
             user_id=daily_set.user_id,
             pool_id=pool_entry.id,
-            task_positions=json.dumps(list(range(len(result.tasks)))),
+            task_positions=json.dumps(issued_indices),
         )
         db.session.add(assignment)
 
@@ -1937,8 +1958,9 @@ def _mark_set_failed(daily_set_id: int, reason: str) -> None:
     показал юзеру конкретное сообщение, а не «общая ошибка».
     """
     try:
-        s = DailyTaskSet.query.get(daily_set_id)
-        if not s:
+        s = (DailyTaskSet.query.filter_by(id=daily_set_id)
+             .populate_existing().with_for_update().first())
+        if not s or _has_saved_attempt(DailyTaskItem.query.filter_by(daily_set_id=daily_set_id)):
             return
         s.status = "failed"
         s.reason_summary = f"[ERROR] {reason[:400]}"
