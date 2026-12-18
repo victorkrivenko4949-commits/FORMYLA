@@ -70,19 +70,43 @@ def issued_bank_tasks(user_id):
     return issued, texts
 
 
-def claim_linked_answer(item, answer):
-    """Второй ответ на уже решённую задачу не может начислить ещё +5 XP.
+def _claim_first_answer(rows, model, answer):
+    """Фиксируем первую проверенную попытку в транзакции с результатом и XP.
 
-    Проверка актуальности и запись выполняются одним UPDATE внутри транзакции
-    сохранения ответа. Старые попытки и повтор после неверного ответа доступны.
+    Проверка решения может занять время. К её завершению другая вкладка
+    уже могла записать ответ. Условный UPDATE не перезаписывает попытку.
     """
-    if linked_task_id(item.gemini_spec_json) is None:
-        return True
+    return (rows.filter(model.user_answer.is_(None), model.answered_at.is_(None),
+                        model.is_correct.is_(None), model.xp_awarded.isnot(True))
+            .update({model.user_answer: answer}, synchronize_session=False)) == 1
+
+
+def claim_set_answer(item, answer):
     from daily_tasks.models import DailyTaskItem
 
-    return (DailyTaskItem.query
-            .filter(DailyTaskItem.id == item.id,
-                    DailyTaskItem.user_answer == item.user_answer,
-                    DailyTaskItem.is_correct.isnot(True),
-                    DailyTaskItem.xp_awarded.isnot(True))
-            .update({DailyTaskItem.user_answer: answer}, synchronize_session=False)) == 1
+    rows = DailyTaskItem.query.filter_by(id=item.id, daily_set_id=item.daily_set_id,
+                                        task_text=item.task_text)
+    return _claim_first_answer(rows, DailyTaskItem, answer)
+
+
+def claim_bank_answer(issue, answer):
+    from models import BankIssue
+
+    rows = BankIssue.query.filter_by(id=issue.id, user_id=issue.user_id, task_id=issue.task_id)
+    return _claim_first_answer(rows, BankIssue, answer)
+
+
+def credit_answer(row, user_id):
+    """Вызывается только после успешного захвата первой верной попытки."""
+    from sqlalchemy import func
+    from models import User
+
+    # Блокируемая операция увеличения хранит предыдущие начисления, даже
+    # если одновременно проверили другую задачу этого же ученика.
+    credited = User.query.filter_by(id=user_id).update({
+        User.experience_points: func.coalesce(User.experience_points, 0) + 5,
+        User.total_problems_solved: func.coalesce(User.total_problems_solved, 0) + 1,
+    }, synchronize_session="fetch")
+    if credited != 1:
+        raise LookupError("Ученик не найден при начислении баллов")
+    row.xp_awarded = True

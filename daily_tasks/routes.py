@@ -198,6 +198,7 @@ def _submit_bank_answer(task_id: int, issue):
             "already_answered": True,
             "is_correct": bool(issue.is_correct),
             "user_answer": issue.user_answer or "",
+            "feedback": issue.ai_feedback or "",
             "correct_answer": task.answer or "",
             # LATEX_FIX_V2: сырой текст решения (без md_render) — фронт
             # экранирует HTML и рендерит LaTeX через KaTeX. Раньше отдавали
@@ -263,6 +264,11 @@ def _submit_bank_answer(task_id: int, issue):
     # а XP терялся молча (баг 15.09: верный ответ без +5 в лидерборде).
     from datetime import datetime as _dt
     try:
+        from services.daily_bank_link import claim_bank_answer, credit_answer
+        if not claim_bank_answer(issue, user_answer[:4000]):
+            db.session.rollback()
+            return jsonify({"status": "conflict",
+                            "message": "Ответ уже изменился. Обновите страницу."}), 409
         issue.user_answer = user_answer[:4000]
         issue.is_correct = is_correct
         issue.answered_at = _dt.utcnow()
@@ -278,18 +284,8 @@ def _submit_bank_answer(task_id: int, issue):
         except (TypeError, ValueError):
             issue.time_spent_seconds = 0
 
-        if is_correct and not issue.xp_awarded:
-            from models import User as _User
-            _u = db.session.get(_User, current_user.id)
-            if _u is not None:
-                _u.experience_points = (_u.experience_points or 0) + 5
-                _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
-                issue.xp_awarded = True
-            else:
-                logger.error(
-                    "_submit_bank_answer: user %s not found — XP не начислен",
-                    current_user.id,
-                )
+        if is_correct:
+            credit_answer(issue, current_user.id)
         db.session.commit()
         _saved_ok = True
     except Exception as e:  # pragma: no cover
@@ -1414,16 +1410,6 @@ def submit_answer(item_id: int):
     if not answer:
         return jsonify({"success": False, "message": "Поле 'answer' обязательно"}), 400
 
-    # ── сохраняем ответ через сервис ────────────────────────────────
-    result = services.submit_answer(
-        item_id=item_id,
-        answer=answer,
-        time_spent=time_spent,
-    )
-
-    if not result.get("success"):
-        return jsonify(result), 400
-
     # ── D1: сохраняем SolutionAttempt если решение прислано ─────────
     file_path_rel = None
     file_size = None
@@ -1448,6 +1434,18 @@ def submit_answer(item_id: int):
                 return jsonify(error=str(se)), 500
             file_size = len(photo_bytes)
 
+    # ── сохраняем ответ через сервис ────────────────────────────────
+    result = services.submit_answer(
+        item_id=item_id,
+        answer=answer,
+        time_spent=time_spent,
+    )
+
+    if not result.get("success"):
+        if result.get("retryable"):
+            return jsonify(result), 503
+        return jsonify(result), (409 if result.get("conflict") else 400)
+
     # D1: запись в solution_attempts только если решение присутствует
     if solution_method in ('text', 'photo'):
         has_solution = (solution_method == 'text' and len(solution_text) > 0) or \
@@ -1468,7 +1466,8 @@ def submit_answer(item_id: int):
                 db.session.add(attempt)
                 db.session.commit()
             except Exception:
-                pass  # SolutionAttempt save failure must not block answer
+                db.session.rollback()
+                logger.exception('Не удалось сохранить приложение к ответу #%s', item_id)
 
     # ── считаем прогресс сета ────────────────────────────────────────
     all_items = DailyTaskItem.query.filter_by(daily_set_id=item.daily_set_id).all()
@@ -1480,7 +1479,7 @@ def submit_answer(item_id: int):
     explanation = (
         "Молодец, верно!"
         if is_correct
-        else "Неверно. Попробуй ещё раз или посмотри решение."
+        else "Проверь ход решения и сравни с разбором."
     )
 
     # ── weakness_update (заглушка — в MVP обновляем через адаптивный тест) ─
@@ -2013,12 +2012,13 @@ def submit_answer_ai(item_id: int):
             "message": "Задача не принадлежит текущему пользователю",
         }), 403
 
-    if item.user_answer is not None and item.is_correct:
+    if item.user_answer is not None:
         return jsonify({
             "status": "error",
             "message": "На эту задачу уже отвечено.",
             "already_answered": True,
             "user_answer": item.user_answer,
+            "feedback": item.ai_feedback or "",
             "is_correct": item.is_correct,
             "correct_answer": item.correct_answer,
             "solution": item.solution,
@@ -2100,8 +2100,8 @@ def submit_answer_ai(item_id: int):
     # Сохраняем ответ ученика в БД
     from datetime import datetime as _dt
     try:
-        from services.daily_bank_link import claim_linked_answer
-        if not claim_linked_answer(item, user_answer[:4000]):
+        from services.daily_bank_link import claim_set_answer, credit_answer
+        if not claim_set_answer(item, user_answer[:4000]):
             db.session.rollback()
             return jsonify({"status": "conflict",
                             "message": "Ответ уже изменился. Обновите страницу."}), 409
@@ -2124,18 +2124,8 @@ def submit_answer_ai(item_id: int):
         except (TypeError, ValueError):
             item.time_spent_seconds = 0
         # ОДНА транзакция: ответ и +5 XP коммитятся вместе (см. _submit_bank_answer).
-        if is_correct and not item.xp_awarded:
-            from models import User as _User
-            _u = db.session.get(_User, current_user.id)
-            if _u is not None:
-                _u.experience_points = (_u.experience_points or 0) + 5
-                _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
-                item.xp_awarded = True
-            else:
-                logger.error(
-                    "submit_answer_ai: user %s not found — XP не начислен",
-                    current_user.id,
-                )
+        if is_correct:
+            credit_answer(item, current_user.id)
         db.session.commit()
         _saved_ok = True
 

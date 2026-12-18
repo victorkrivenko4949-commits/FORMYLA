@@ -95,7 +95,8 @@ def test_set_owner_topup_no_reissue_and_no_double_progress(student):
     assert len(debts) == 1 and debts[0]['task_source'] == 'set' and debts[0]['id'] != item.id
 
 
-def test_ai_answer_does_not_create_bank_debt_or_allow_second_credit(student, client):
+@pytest.mark.parametrize("first, expected", [("3", 0), ("4", 5)])
+def test_ai_answer_does_not_create_bank_debt_or_allow_second_credit(student, client, first, expected):
     from models import BankIssue, db
     from daily_tasks.models import DailyTaskItem, DailyTaskSet
     from services import daily_task_rotation as rotation, daily_debt
@@ -113,14 +114,13 @@ def test_ai_answer_does_not_create_bank_debt_or_allow_second_credit(student, cli
         return client.post(f'/daily_tasks/{key}/submit_ai?source={source}',
                            json={'user_answer': answer, 'user_solution': 'Складываю два и два.'})
 
-    assert send(item.id, 'set', '3').status_code == 200
-    assert not student.experience_points
-    assert send(item.id, 'set', '4').status_code == 200
+    assert send(item.id, 'set', first).status_code == 200
     assert send(item.id, 'set', '4').status_code == 409
     assert send(task.id, 'bank', '4').status_code == 404
     assert not BankIssue.query.filter_by(user_id=uid).count()
     assert _live_daily_progress(uid) == (1, 1)
-    assert (student.experience_points, student.total_problems_solved) == (5, 1)
+    assert (student.experience_points or 0, student.total_problems_solved or 0) == (expected, int(expected > 0))
+    assert item.user_answer == first
     DailyTaskSet.query.one().target_date = date.today() - timedelta(days=1)
     db.session.commit()
     assert daily_debt.migrate_to_debt(uid, date.today()) == 0
@@ -201,17 +201,17 @@ def test_rollback_unlocks_attempt_and_stale_second_writer_cannot_replace_success
     from daily_tasks.models import DailyTaskItem
     from daily_tasks import services
     from services import daily_task_rotation as rotation
-    from services.daily_bank_link import claim_linked_answer
+    from services.daily_bank_link import claim_set_answer
 
     bank_task()
     assert rotation.pick_daily_set(student.id, max_tasks=1)['count'] == 1
     item = DailyTaskItem.query.one()
-    stale = SimpleNamespace(id=item.id, gemini_spec_json=item.gemini_spec_json, user_answer=None)
-    assert claim_linked_answer(item, '3')
+    stale = SimpleNamespace(id=item.id, daily_set_id=item.daily_set_id, task_text=item.task_text)
+    assert claim_set_answer(item, '3')
     db.session.rollback()
     assert item.user_answer is None and not item.xp_awarded
     assert services.submit_answer(item.id, '4')['is_correct']
-    assert not claim_linked_answer(stale, '3')
+    assert not claim_set_answer(stale, '3')
     db.session.rollback()
     assert item.user_answer == '4' and item.xp_awarded
     assert student.experience_points == 5

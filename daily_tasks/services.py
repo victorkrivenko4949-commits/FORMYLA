@@ -882,6 +882,9 @@ def submit_answer(
     if not item:
         return {"success": False, "message": "Задача не найдена"}
 
+    if item.user_answer is not None:
+        return {"success": False, "conflict": True, "message": "Ответ уже сохранён"}
+
     # ── AI-верификация ответа через DeepSeek ─────────────────────────
     is_correct = False
     if item.correct_answer and _HAVE_OPENROUTER and OpenRouterClient is not None:
@@ -898,10 +901,10 @@ def submit_answer(
     elif item.correct_answer:
         is_correct = _fallback_exact_match(answer, item.correct_answer)
 
-    from services.daily_bank_link import claim_linked_answer, linked_task_id
-    if not claim_linked_answer(item, answer):
+    from services.daily_bank_link import claim_set_answer, credit_answer
+    if not claim_set_answer(item, answer):
         db.session.rollback()
-        return {"success": False, "message": "Ответ уже изменился. Обновите страницу."}
+        return {"success": False, "conflict": True, "message": "Ответ уже изменился. Обновите страницу."}
     item.user_answer = answer
     item.is_correct = is_correct
     item.answered_at = datetime.utcnow()
@@ -914,23 +917,15 @@ def submit_answer(
         item.debt_status = None
         item.debt_until = None
 
-    # +5 рейтинга за каждую правильную задачу дня (переотправка невозможна —
-    # роут отвечает 409, если item.user_answer уже заполнен).
-    if is_correct:
-        try:
-            from models import User as _User
-            _ds = DailyTaskSet.query.get(item.daily_set_id)
-            if _ds is not None:
-                _u = db.session.get(_User, _ds.user_id)
-                if _u is not None:
-                    _u.experience_points = (_u.experience_points or 0) + 5
-                    _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
-                    if linked_task_id(item.gemini_spec_json) is not None:
-                        item.xp_awarded = True
-        except Exception as _xp_err:
-            logger.warning("submit_answer: +XP не начислен item=%d: %s", item_id, _xp_err)
-
-    db.session.commit()
+    try:
+        if is_correct:
+            daily_set = db.session.get(DailyTaskSet, item.daily_set_id)
+            credit_answer(item, daily_set.user_id)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Не удалось записать ответ на задачу #%s", item_id)
+        return {"success": False, "retryable": True, "message": "Не удалось сохранить ответ. Попробуй ещё раз."}
 
     # ── Записать результат в level_engine ──────────────────────────
     try:

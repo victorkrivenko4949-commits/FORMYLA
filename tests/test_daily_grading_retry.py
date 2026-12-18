@@ -135,3 +135,89 @@ def test_failed_commit_is_retryable(attempt, monkeypatch):
     assert read() == before
     assert send().status_code == 200
     assert read()[3:] == (True, 5)
+
+
+def test_first_verdict_stays_after_solution_is_returned(attempt, monkeypatch):
+    send, read = attempt
+    calls = []
+
+    def checker(**kw):
+        calls.append(True)
+        return {'is_correct': len(calls) > 1, 'score': 0, 'feedback': 'Проверь второй шаг.'}
+
+    monkeypatch.setattr('services.solution_check_pipeline.check_solution', checker)
+    first = send()
+    assert first.status_code == 200 and first.get_json()['solution']
+    saved = read()
+    assert saved[:2] == ('4', False)
+    second = send()
+    assert second.status_code == 409
+    assert second.get_json()['already_answered'] and not second.get_json()['is_correct']
+    assert read() == saved and len(calls) == 1
+
+
+def test_late_checker_cannot_overwrite_answer_from_another_tab(attempt, monkeypatch):
+    from datetime import datetime
+    from daily_tasks.models import DailyTaskItem
+    from models import BankIssue, db
+    from daily_tasks import routes
+
+    send, read = attempt
+    row = DailyTaskItem.query.first() or BankIssue.query.one()
+    table, pk = type(row), row.id
+
+    def stale(**kwargs):
+        # Imitate a different request that committed while the grader was busy.
+        table.query.filter_by(id=pk).update(
+            {table.user_answer: '3', table.is_correct: False, table.answered_at: datetime.utcnow()},
+            synchronize_session=False,
+        )
+        db.session.commit()
+        return dict(is_correct=True, score=1, feedback='Запоздалый результат')
+
+    monkeypatch.setattr(routes, '_daily_check', stale)
+    response = send()
+    assert response.status_code == 409
+    saved = read()
+    assert saved[:2] == ('3', False)
+    assert saved[3:] == (False, 0)
+
+
+def test_other_task_credit_is_preserved_in_same_session(attempt, monkeypatch):
+    from models import User, db
+    from daily_tasks import routes
+
+    send, read = attempt
+    def checker(**kw):
+        # A concurrent success on another task must not be overwritten by a stale total.
+        user = User.query.filter_by(nickname='daily-retry').one()
+        User.query.filter_by(id=user.id).update(
+            {User.experience_points: (user.experience_points or 0) + 5,
+             User.total_problems_solved: (user.total_problems_solved or 0) + 1},
+            synchronize_session=False,
+        )
+        return {'is_correct': True, 'score': 1, 'feedback': 'OK'}
+
+    monkeypatch.setattr(routes, '_daily_check', checker)
+    assert send().status_code == 200
+    assert read()[3:] == (True, 10)
+    assert User.query.filter_by(nickname='daily-retry').one().total_problems_solved == 2
+
+
+def test_legacy_invalid_photo_does_not_spend_the_attempt(app, auth_client, daily_set_with_items, monkeypatch):
+    from daily_tasks.models import DailyTaskItem
+    from daily_tasks import services
+    from models import db
+    import io
+
+    monkeypatch.setattr(services, '_HAVE_OPENROUTER', False)
+    item = DailyTaskItem.query.filter_by(daily_set_id=daily_set_with_items.id).first()
+    url = f'/daily_tasks/{item.id}/submit'
+    response = auth_client.post(url, data={
+        'answer': item.correct_answer or '1', 'solution_method': 'photo',
+        'solution_photo': (io.BytesIO(b'not a photo'), 'damaged.jpg'),
+    })
+    assert response.status_code in (400, 413, 415, 422)
+    db.session.refresh(item)
+    assert item.user_answer is None and item.answered_at is None and not item.xp_awarded
+    assert auth_client.post(url, json={'answer': item.correct_answer or '1'}).status_code == 200
