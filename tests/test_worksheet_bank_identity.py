@@ -51,6 +51,10 @@ def _row(text, **extra):
 def test_real_bank_and_saved_worksheets(index, tmp_path, monkeypatch):
     before = hashlib.sha256(BANK.read_bytes()).digest()
     index.load()
+    # Сохранённая ссылка открывает ту же задачу о среднем после уточнения.
+    clarified = index.get(782718577)
+    assert clarified["task_text"] == 'Среднее арифметическое десяти чисел равно $7$, причём первые девять чисел не меньше $5$. Каким наибольшим может быть десятое число?'
+    assert clarified["correct_answer"] == "$25$"
     # Frozen before the switch. Any reassignment of a historical task changes this checksum.
     old_texts = [index.get(i)["task_text"] for i in range(1, 16)]
     assert hashlib.sha256("\n".join(old_texts).encode()).hexdigest() == (

@@ -48,6 +48,8 @@ _PINNED_IDS = {
     "c75ce1a284969358b1e1ddbb5464bbcd7e3ba67b51b11ba42dc1182555d16f02": 13,
     "ba3666e6ee1407a53182285478b6caaa13aae9a08bb88662bfed9d0fe121b0c5": 14,
     "84ad9914268d315d993a89a30499417fbc648ecc02eb508f21f054698a87041d": 15,
+    # Уточнение про первые девять чисел в задаче о среднем.
+    "6effd42306fbbe00356ba45e51ea18ff6737c32b0a8eab4213e51050901f03d6": 782718577,
 }
 _MIN_GENERATED_ID = 1_000_000
 _ID_LIMIT = 2 ** 31  # WorksheetTask.task_id и WorksheetMark.task_id — INTEGER.
