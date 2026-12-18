@@ -44,6 +44,7 @@ services/real_probnik.py — REAL_PROBNIK_V1 (28.10.2026): реальные пр
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 import json
 import logging
 import os
@@ -714,6 +715,14 @@ _CODE_RE = re.compile(r'^(.*)[0-9a-z]{3}(-g\d+)$')
 _TICKET_CODE_RE = re.compile(r'^(real-phystech-\d{4}-[a-z0-9]+)-v(\d+)-[0-9a-f]{10}(-g\d+)$')
 
 
+@lru_cache(maxsize=1)
+def _prior_variants():
+    """Only explicit predecessors. Old assignments keep their original task numbers."""
+    with open(os.path.join(_ROOT, 'data', 'olympiad_variant_history.json'),
+              encoding='utf-8') as stream:
+        return json.load(stream)
+
+
 def _code_key(code: str) -> str:
     """Код без хеша состава (_set_tag): real-<slug>-<год>-<этап+тег>-g<класс>.
 
@@ -723,6 +732,7 @@ def _code_key(code: str) -> str:
     У билетов «Физтеха» номер входит в ключ. Для старого кода без
     номера билета выданным по-прежнему считается весь этап."""
     code = re.sub(r'^real-fiztekh-', 'real-phystech-', code or '')
+    code = _prior_variants().get(code, {}).get('current', code)
     ticket = _TICKET_CODE_RE.match(code)
     if ticket:
         return ticket[1] + '-v' + ticket[2] + ticket[3]
@@ -843,15 +853,22 @@ def figures_for_variant(probnik_code: str) -> Dict[str, Dict[str, list]]:
     info = parse_code(probnik_code)
     if not info or not info['grade']:
         return {}
+    prior = _prior_variants().get(probnik_code)
+    current_code = prior['current'] if prior else probnik_code
     for code, variant in variant_codes(info['slug'], info['grade']):
-        if code == probnik_code:
+        if code == current_code:
+            if prior:
+                indexed = {task['uid']: task for task in variant['tasks']}
+                numbered = [(n, indexed[uid]) for n, uid in prior['tasks'].items() if uid in indexed]
+            else:
+                numbered = _variant_task_numbers(variant['tasks'])
             return {
                 number: {
                     'statement_image': statement_image_url(task),
                     'condition': [_fig(f) for f in (task.get('fig_statement') or [])],
                     'solution': [_fig(f) for f in (task.get('fig_solution') or [])],
                 }
-                for number, task in _variant_task_numbers(variant['tasks'])
+                for number, task in numbered
             }
     return {}
 

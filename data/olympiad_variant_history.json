@@ -1,0 +1,30 @@
+{
+  "real-kurchatov-2015-qual9x7jhr-g10": {
+    "current": "real-kurchatov-2015-finalpg9jhr-g10",
+    "tasks": {
+      "1": "c5c65f6b04a1c4e3f5cb8b3f7a619361bcbacd3c970b4223bd26c15d67397fcc",
+      "2": "b254cedda887b51e4393a7e48739e8452bd79e6da3f049a9da036455ebdd77ae",
+      "3": "dda1653ef6e65993244000ca1897b2efd3191321d1a43d492b9e9d9380cd8a7d",
+      "4": "13f26c24f8f09f37d897c63e53b8d88142af25781de0613b03059d29e32c52af",
+      "5": "09170b4f1538a1e955919c520c034c4952050a9d6e83c51229ddf34160702260"
+    }
+  },
+  "real-kurchatov-2022-qual9x7rny-g10": {
+    "current": "real-kurchatov-2022-qual9x7hgf-g10",
+    "tasks": {
+      "1": "afa89fe94a5032a4b93a1d8af8df1d5670343f697ffbbcb076945b786cb6e3e5",
+      "2": "344951208bb991c85140f27fbf2103972348c473d8821636682f720d086824b5",
+      "3": "5679a905c06d4b52d7f025aef962229ea8b2cc2b17ef2ad7ee1e837060e22615",
+      "4": "0db45e3e618105ee4645a3259192b44bab9208532243da0d8c7f8fac350505b5"
+    }
+  },
+  "real-kurchatov-2024-qual9x7i2h-g10": {
+    "current": "real-kurchatov-2024-qual9x7fiu-g10",
+    "tasks": {
+      "1": "97fe3efa7c2dc4c1714276f42cf400501db77d7db82e950117ca30a827e62832",
+      "2": "7f5cc38b17938e8bc1abfde1cd13fa716f634f18eae55c68d02f2e788b6429c9",
+      "3": "09338fdd035d1d456f0b5cd5f189ebea33476037eaf5c1b0b3949b4e1f26ff2d",
+      "4": "03379bb366c7718c0096dd48b2bf18b5c09c37e55804cdd039b38f3a0394c8c1"
+    }
+  }
+}
