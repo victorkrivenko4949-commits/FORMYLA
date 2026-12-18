@@ -98,12 +98,18 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
 {% endblock %}
 
 {% block content %}
+{% set short_solution = task and task.difficulty_level is defined and task.difficulty_level|int == 1 %}
 <div class="probe-wrap">
 {% if error %}
   <div class="probe-card">
     <div class="error-msg">{{ error }}</div>
     <div style="margin-top:16px; text-align:center;">
-      <a href="/daily_tasks" class="next-btn">Перейти к задачам дня</a>
+      {% if retryable %}
+        <a href="{{ url_for('prep.morning_probe') }}" class="next-btn">Повторить</a>
+        <a href="/about#contact">Поддержка</a>
+      {% else %}
+        <a href="/daily_tasks" class="next-btn">Перейти к задачам дня</a>
+      {% endif %}
     </div>
   </div>
 
@@ -193,7 +199,7 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
       <!-- D9: Как решал — обязательный блок -->
       <div class="answer-section">
         <label class="answer-label" style="display:flex; align-items:center; gap:8px;">
-          <span>Решение · от 30 символов или фото</span>
+          <span>{% if short_solution %}Решение · можно коротко или фото{% else %}Решение · от 30 символов или фото{% endif %}</span>
           <button type="button" class="kb-field-btn" data-kb-target="solutionText" onclick="openKbFor('solutionText')" title="Открыть клавиатуру" style="font-size:13px;min-width:32px;height:30px;">⌨️</button>
         </label>
         <div class="solution-method-tabs">
@@ -206,9 +212,9 @@ html[data-theme="light"] .error-msg { color: #b91c1c; }
         </div>
         <div class="solution-method-body" id="methodBodyText">
           <textarea id="solutionText" class="solution-textarea" data-kb data-kb-label="Решение"
-                    placeholder="Опишите ход решения по шагам (минимум 30 символов)..."
+                    placeholder="{% if short_solution %}Как ты получил ответ?{% else %}Опиши ход решения по шагам (минимум 30 символов){% endif %}"
                     rows="5"></textarea>
-          <div id="solutionTextCounter" style="text-align:right;font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">0 / 30 символов</div>
+          <div id="solutionTextCounter"{% if short_solution %} hidden{% endif %} style="text-align:right;font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">0 / 30 символов</div>
         </div>
         <div class="solution-method-body" id="methodBodyPhoto" style="display:none;">
           <label class="photo-upload-area" id="photoDropArea" for="photoInput" style="cursor:pointer;">
@@ -236,11 +242,12 @@ let taskIndex = {{ current_index if current_index is defined else 0 }};
 let totalTasks = {{ total if total is defined else 5 }};
 let taskText = {{ (task.task_text if task else '')|tojson }};
 let currentMethod = 'text';
+const shortSolution = {{ 'true' if short_solution else 'false' }};
 const explanation = document.getElementById('solutionText');
 if (explanation) {
   const count = document.getElementById('solutionTextCounter');
   function reportLength() {
-    count.textContent = explanation.value.trim().length + ' / 30 символов';
+    count.textContent = Array.from(explanation.value.trim()).length + ' / 30 символов';
   }
   explanation.addEventListener('input', reportLength);
   reportLength();
@@ -399,7 +406,11 @@ async function submitAnswer() {
   // Validate solution
   if (currentMethod === 'text') {
     const solutionText = document.getElementById('solutionText').value.trim();
-    if (solutionText.length < 30) {
+    if (shortSolution && !solutionText) {
+      alert('Опиши ход решения.');
+      return;
+    }
+    if (!shortSolution && Array.from(solutionText).length < 30) {
       alert('Текстовое решение должно содержать минимум 30 символов. Опишите ход решения подробнее.');
       return;
     }
@@ -459,6 +470,10 @@ async function submitAnswer() {
     // Сервер ответил ошибкой — показываем её, а не молчаливое «Неверно»
     if (!resp.ok || data.error) {
       alert(data.error || 'Ошибка проверки. Попробуй ещё раз.');
+      if (resp.status === 409 && data.reload_probe) {
+        window.location.reload();
+        return;
+      }
       submitBtn.disabled = false;
       submitBtn.textContent = 'Отправить решение';
       if (waitHintEl) waitHintEl.style.display = 'none';
@@ -549,6 +564,9 @@ async function submitAnswer() {
       if (lb) lb.textContent = 'уровень ' + data.current_level;
     }
 
+    if (data.next_unavailable) {
+      document.getElementById('nextBtn').textContent = 'Ответ принят. Загрузить следующую задачу';
+    }
     if (data.done) {
       document.getElementById('nextBtn').textContent = 'Смотреть итог →';
     }
