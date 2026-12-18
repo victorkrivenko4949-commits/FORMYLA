@@ -203,6 +203,31 @@ def test_printed_geometry_labels_leave_russian_words_alone():
     )
 
 
+def test_geometry_lists_normalize_every_segment_without_changing_prose():
+    from geoexact.printed_ocr import _point_labels
+    text = "Отрезки ОА, ОВ, ОС, OD и стороны АВ и АС. В условии А и С остаются."
+    expected = "Отрезки OA, OB, OC, OD и стороны AB и AC. В условии А и С остаются."
+    assert _point_labels(text) == expected
+
+
+def test_photo_point_letters_require_context_and_matching_pixels():
+    from geoexact.printed_ocr import _confirmed_points
+
+    text = "Точки P и © лежат на прямой. Отметьте точку №, где BN = MN."
+    primary = [(w, (i, 0, i + 1, 1), 88) for i, w in enumerate(text.split())]
+    proposals = [(w.replace("©", "Q").replace("№", "N"), box, 80)
+                 for w, box, _ in primary if w[0] in "©№"]
+    assert _confirmed_points(text, primary, proposals) == text.replace("©", "Q").replace("№", "N")
+    assert _confirmed_points(text, primary[:-1], proposals) == text
+    assert _confirmed_points(text, primary, [(w, b, 40) for w, b, _ in proposals]) == text
+    assert _confirmed_points(text, primary, [(w, (0, 0, 1, 1), v) for w, _, v in proposals]) == text
+    assert _confirmed_points(text, primary, [("B", b, v) for _, b, v in proposals]) == text
+    for literal in ("Задача № 3", "© Автор", "Для точки № 5", "Точки P и © 2025"):
+        marks = [(w, (i, 0, i + 1, 1), 88) for i, w in enumerate(literal.split())]
+        english = [(w.replace("©", "Q").replace("№", "N"), b, 96) for w, b, _ in marks]
+        assert _confirmed_points(literal, marks, english) == literal
+
+
 def test_local_ocr_respects_deadline_and_stops_on_timeout(monkeypatch):
     from geoexact import printed_ocr
     monkeypatch.setattr(printed_ocr.importlib.util, "find_spec", lambda name: object())

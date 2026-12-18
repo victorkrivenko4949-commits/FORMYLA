@@ -18,7 +18,7 @@ _GEOMETRY_LABEL = re.compile(
     r"(?P<prefix>\b(?i:треугольник|четыр[её]хугольник|квадрат|ромб|трапеци|прямоугольник|"
     r"параллелограмм|сторон|отрез(?:ок|к)|высот|медиан|биссектрис|радиус|диаметр|хорд|"
     r"точк|вершин|угол|угл|основани|прям[аоу])[а-яёА-ЯЁ]*\s+|[∠△Δ=⊥∥]\s*)"
-    rf"(?P<label>{_LABEL})\b"
+    rf"(?P<label>{_LABEL}\b(?:(?:,\s*|\s+и\s+)[A-ZАВЕКМНОРСТХ]{{2,4}}\b)*)"
 )
 _BEFORE_RELATION = re.compile(rf"\b{_LABEL}(?=\s*[=⊥∥])")
 
@@ -58,6 +58,62 @@ def recognize(image: bytes, timeout: float):
     return _point_labels(text), None
 
 
+# В русской модели отдельные латинские Q и N могут выглядеть как © и №.
+# Исправляем только обозначения точек, подтверждённые в той же рамке на фото.
+_SUSPECT_POINT = re.compile(
+    r"(?:\b(?i:точк[ауеи]|вершин[ауые])\s+|\b[A-ZАВЕКМНОРСТХ]\s*(?:,|и)\s+)"
+    r"(?P<mark>[©№])(?=[,.;:!?)]?(?:\s|$))(?!\s*\d)"
+)
+_POINT_SYMBOLS = {"©": "Q", "№": "N"}
+
+
+def _word_boxes(api):
+    from tesserocr import RIL
+
+    it = api.GetIterator()
+    while it:
+        word = it.GetUTF8Text(RIL.WORD)
+        if word:
+            yield word, it.BoundingBox(RIL.WORD), it.Confidence(RIL.WORD)
+        if not it.Next(RIL.WORD):
+            break
+
+
+def _confirmed_points(text, original, english):
+    marks = {m.start("mark") for m in _SUSPECT_POINT.finditer(text)}
+    if not marks:
+        return text
+    # Сопоставляем позиции только при точном соответствии строк и токенов.
+    tokens = list(re.finditer(r"\S+", text))
+    if len(tokens) != len(original) or any(t[0] != row[0] for t, row in zip(tokens, original)):
+        return text
+    confirmed = {box: word for word, box, confidence in english if box and confidence >= 70}
+    result = list(text)
+    for token, (word, box, _) in zip(tokens, original):
+        if token.start() in marks:
+            point = _POINT_SYMBOLS[word[0]]
+            if confirmed.get(box) == point + word[1:]:
+                result[token.start()] = point
+    return "".join(result)
+
+
+def _check_points(api, image, text):
+    if not _SUSPECT_POINT.search(text) or image.width * image.height > 3_000_000:
+        return text
+    from tesserocr import OEM, PSM, PyTessBaseAPI
+
+    try:
+        original = list(_word_boxes(api))
+        with PyTessBaseAPI(path=str(_DATA), lang="eng", oem=OEM.LSTM_ONLY,
+                           psm=PSM.AUTO) as english:
+            english.SetImage(image)
+            english.Recognize()
+            return _confirmed_points(text, original, _word_boxes(english))
+    except RuntimeError:
+        # Сбой дополнительной сверки не отменяет основной результат.
+        return text
+
+
 def _read_stdin():
     import io
 
@@ -70,10 +126,11 @@ def _read_stdin():
             raise ValueError("Image too large")
         with PyTessBaseAPI(path=str(_DATA), lang="eng+rus", oem=OEM.LSTM_ONLY,
                            psm=PSM.AUTO) as api:
-            api.SetImage(image.convert("RGB"))
+            rgb = image.convert("RGB")
+            api.SetImage(rgb)
             text = api.GetUTF8Text()
             if api.MeanTextConf() >= 45:
-                sys.stdout.write(text or "")
+                sys.stdout.write(_check_points(api, rgb, text or ""))
 
 
 if __name__ == "__main__":
