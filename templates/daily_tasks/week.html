@@ -14,6 +14,16 @@
     </li>
   {% endfor %}
   </ul>
+  {% if daily_activity.comparison %}
+  {% set pair = daily_activity.comparison %}
+  <section aria-label="Результаты по одной теме" style="border-top:1px solid var(--border);padding:12px 0;">
+    <strong style="color:var(--text);">{{ pair.title }} · {{ pair.grade }} класс · сложность {{ pair.level }}</strong>
+    {% for day in (pair.earlier, pair.later) %}
+    <div><time datetime="{{ day.date.isoformat() }}">{{ day.date.strftime('%d.%m') }}</time> · верно {{ day.correct }} из {{ day.answered }}</div>
+    {% endfor %}
+    <div>Сравниваем два последних дня с разными задачами этой темы и сложности. Повторы с заменой чисел пропускаем. Использование подсказок не учитывается.</div>
+  </section>
+  {% endif %}
   <div>Показаны только задачи дня. Прочерк означает, что за этот день нет сохранённых результатов.</div>
 </details>
 {% endif %}
