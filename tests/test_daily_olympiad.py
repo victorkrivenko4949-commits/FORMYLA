@@ -914,6 +914,7 @@ def test_intake_last_step_offers_focus_before_assignment(app, client, monkeypatc
     (9, "kurchatov", "G9_T07"),
     (10, "rosatom", "G10_T07"),
     (10, "kurchatov", "G10_T07"),
+    (11, "kurchatov", "G11_T07"),
     (9, "unlisted-olympiad", None),
 ])
 def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, slug, expected):
@@ -1004,10 +1005,34 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     assert post("start")["result"]["daily_focus_picker"]["selected"] == slug
     assert get_cycle_info(uid)["current_theme"] == expected
     assert daily_context(uid)["status"] == "applied"
-    # The independent diagnostic has its own tests. Resume at the boundary it writes.
-    db.session.rollback()
-    _set_probe_done_today(app, uid)
+    # Enter the same thematic test the child sees. Read the actual SREZ archive
+    # and persist all five responses. Only the external verdict is synthetic.
+    monkeypatch.setattr("services.kimi_review.review_solution", lambda **kw: None)
+    monkeypatch.setattr("services.solution_check_pipeline.check_solution", lambda **kw: {
+        "is_correct": True, "score": 1, "feedback": "Верно",
+    })
+    landing = client.get("/daily_tasks/")
+    assert landing.status_code == 200 and b'href="/prep/probe"' in landing.data
+    unissued()
+    seen = set()
+    for i in range(5):
+        probe = client.get("/prep/probe?format=json")
+        assert probe.status_code == 200 and probe.json.get("theme_id") == expected, probe.json
+        page = probe.json
+        assert page["current_index"] == i and page["total"] == 5
+        task = page["task"]
+        assert not {"correct_answer", "solution", "figure_svg"}.intersection(task)
+        assert task["id"] < 0 and task["task_text"] and task["task_text"] not in seen
+        seen.add(task["task_text"])
+        answer = client.post("/prep/answer", json={
+            "task_id": task["id"], "answer": "2", "solution_method": "text",
+            "solution_text": "Проверяем все возможные значения и оставляем второй случай.",
+        })
+        assert answer.status_code == 200 and not answer.json.get("error"), answer.json
+        assert bool(answer.json.get("done")) == (i == 4)
     db.session.expire_all()
+    assert expected in get_cycle_info(uid)["done_themes"]
+    assert db.session.get(User, uid).experience_points == initial_xp + 40
     response = client.get("/daily_tasks/")
     assert response.status_code == 200
     import re

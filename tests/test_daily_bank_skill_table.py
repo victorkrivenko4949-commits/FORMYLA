@@ -1,5 +1,6 @@
 """An imported SQL bank must preserve the same preparation priorities as JSONL."""
 import json
+import pytest
 from pathlib import Path
 
 
@@ -74,7 +75,8 @@ def test_tenth_grade_olympiads_use_different_first_exercises(app, monkeypatch):
     assert not BankIssue.query.count()
 
 
-def test_imported_followups_keep_competition_and_level(app, monkeypatch):
+@pytest.mark.parametrize("grade", (10, 11))
+def test_imported_followups_keep_competition_and_level(app, monkeypatch, grade):
     from models import BankIssue, DailyTaskBank, User, db
     from daily_tasks import formyla_bank as bank
     from services.daily_bank_keys import statement_key
@@ -82,13 +84,13 @@ def test_imported_followups_keep_competition_and_level(app, monkeypatch):
 
     monkeypatch.setenv("DAILY_BANK_PRIORITY", "1")
     monkeypatch.setattr(bank, "_fallback_disabled", lambda: True)
-    user = User(email="g10-method@example.invalid", nickname="methods-ten", role="student")
+    user = User(email=f"g{grade}-method@example.invalid", nickname=f"methods-{grade}", role="student")
     db.session.add(user)
     root = Path(__file__).resolve().parents[1]
-    links = json.loads((root / "data/G10_METHOD_LINKS.json").read_bytes())
+    links = json.loads((root / f"data/G{grade}_METHOD_LINKS.json").read_bytes())
     for i, raw in enumerate((root / "FORMYLA_BANK.jsonl").read_bytes().splitlines(), 1):
         task = json.loads(raw)
-        if task["grade"] != 10:
+        if task["grade"] != grade:
             continue
         key = sha256(statement_key(task["task_text"]).encode()).hexdigest()
         if key in links:
@@ -96,18 +98,20 @@ def test_imported_followups_keep_competition_and_level(app, monkeypatch):
                            level=task["level"], statement=task["task_text"], answer=task["correct_answer"],
                            solution=task["solution"], position=i, source_model="test"))
     db.session.commit()
-    first = json.loads((root / "data/G10_T07_FIRST.json").read_bytes())
-    for slug, group in first.items():
-        for theme in ("G10_T07", "G10_T09", "G10_T16", "G10_T17"):
+    first = json.loads((root / "data/G10_T07_FIRST.json").read_bytes()) if grade == 10 else {}
+    assert links and {v["theme_id"].split("_")[0] for v in links.values()} == {f"G{grade}"}
+    for slug in sorted({ref["slug"] for entry in links.values() for ref in entry["archive"]}):
+        steps = first.get(slug, {}).get("steps", [])
+        for theme in sorted({v["theme_id"] for v in links.values()}):
             for level in (1, 2, 3):
                 pool = {key for key, entry in links.items()
                         if entry["theme_id"] == theme and entry["level"] == level
                         and any(ref["slug"] == slug for ref in entry["archive"])}
                 if not pool:
                     continue
-                seen = {step["text"] for step in group["steps"] if step["level"] == level}
+                seen = {step["text"] for step in steps if step["level"] == level}
                 for _ in range(len(pool)):
-                    task, = bank.get_tasks(10, theme, level, count=1, user_id=user.id,
+                    task, = bank.get_tasks(grade, theme, level, count=1, user_id=user.id,
                                            day_seed=7, use_plan_grade=True,
                                            olympiad_slug=slug, exclude_texts=seen)
                     text = task["task_text"]
