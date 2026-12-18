@@ -734,6 +734,7 @@ def top_up_undersized_set_for_paid(user) -> int:
             return 0
 
         pos = max((it.position or 0) for it in items) if items else 0
+        from services.daily_bank_link import item_spec
         for t in new_tasks[:missing]:
             pos += 1
             db.session.add(DailyTaskItem(
@@ -745,10 +746,8 @@ def top_up_undersized_set_for_paid(user) -> int:
                 correct_answer=t.get('correct_answer', ''),
                 solution=t.get('solution', '') or '',
                 hints=json.dumps([], ensure_ascii=False),
-                gemini_spec_json=json.dumps({
-                    'source': 'formyla_bank', 'grade': grade,
-                    'topic': topic_slug, 'level': bank_level,
-                    'topup': True}, ensure_ascii=False),
+                gemini_spec_json=item_spec(
+                    t, grade=grade, topic=topic_slug, level=bank_level, topup=True),
                 status='approved',
                 figure_svg_path=(t.get('figure_svg_path') or '').strip() or None,
             ))
@@ -899,6 +898,10 @@ def submit_answer(
     elif item.correct_answer:
         is_correct = _fallback_exact_match(answer, item.correct_answer)
 
+    from services.daily_bank_link import claim_linked_answer, linked_task_id
+    if not claim_linked_answer(item, answer):
+        db.session.rollback()
+        return {"success": False, "message": "Ответ уже изменился. Обновите страницу."}
     item.user_answer = answer
     item.is_correct = is_correct
     item.answered_at = datetime.utcnow()
@@ -922,6 +925,8 @@ def submit_answer(
                 if _u is not None:
                     _u.experience_points = (_u.experience_points or 0) + 5
                     _u.total_problems_solved = (_u.total_problems_solved or 0) + 1
+                    if linked_task_id(item.gemini_spec_json) is not None:
+                        item.xp_awarded = True
         except Exception as _xp_err:
             logger.warning("submit_answer: +XP не начислен item=%d: %s", item_id, _xp_err)
 

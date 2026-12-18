@@ -773,13 +773,19 @@ def test_student_selects_kurchatov_and_keeps_today(app, client, monkeypatch):
     assert session_plan._user_olympiad(uid) == 'kurchatov'
     assert daily_context(uid)['status'] == 'applied'
     top = topic_stats('kurchatov', 9)['themes'][0]['id']
-    assert get_cycle_info(uid)['current_theme'] == top == 'G9_T16'
+    assert get_cycle_info(uid)['current_theme'] == top
+    stats = topic_stats('kurchatov', 9)
+    if stats.get('n_reviewed'):
+        assert daily_context(uid)['reviewed_tasks'] == stats['n_reviewed']
+        assert daily_context(uid)['sample_size'] == stats['n_classified']
+        assert top == 'G9_T07'  # 2026-12-18, проверено по решениям
     db.session.rollback()
     _set_probe_done_today(app, uid)
     # Наличие недельного плана и таблицы не должно перебить тему олимпиады.
     called = []
     monkeypatch.setattr(bank_daily, 'build_daily_set', lambda *a, **k: called.append(1))
-    db.session.add(DailyTaskBank(subtopic=top, section='geometry', level=3,
+    from services.theme_registry import section_of_theme
+    db.session.add(DailyTaskBank(subtopic=top, section=section_of_theme(top), level=3,
         statement='Контрольная задача из таблицы', answer='1', solution='Один',
         position=1, source_model='test'))
     db.session.commit()
@@ -799,7 +805,12 @@ def test_student_selects_kurchatov_and_keeps_today(app, client, monkeypatch):
     items = DailyTaskItem.query.filter_by(daily_set_id=daily.id).all()
     assert items and {i.topic for i in items} == {theme_title(top)}
     assert any('из таблицы' in i.task_text for i in items)
-    assert BankIssue.query.filter_by(user_id=uid).count() == 1
+    # Выданная в составе набора задача имеет только одну попытку.
+    from services.daily_bank_link import linked_task_id
+    original_task = DailyTaskBank.query.filter_by(statement='Контрольная задача из таблицы').one()
+    linked = [i for i in items if linked_task_id(i.gemini_spec_json) == original_task.id]
+    assert len(linked) == 1 and 'из таблицы' in linked[0].task_text
+    assert BankIssue.query.filter_by(user_id=uid).count() == 0
     original = {i.id for i in items}
     items[0].user_answer = '42'
     first_id = items[0].id
@@ -854,3 +865,46 @@ def test_rows_without_position_rotate():
     assert first == _shuffle(tasks, 4, 8, 1)
     assert first != _shuffle(tasks, 4, 8, 8)
     assert first != _shuffle(tasks, 4, 9, 1)
+
+def test_intake_last_step_offers_focus_before_assignment(app, client, monkeypatch):
+    from models import BankIssue
+    from daily_tasks.models import DailyTaskSet
+    from routes.intake import intake_bp
+    from services import intake_service
+    from services.daily_olympiad import user_olympiad
+    if intake_bp.name not in app.blueprints:
+        app.register_blueprint(intake_bp)
+    uid = _mk_user(app, 'before-first-set@test.local')
+    _mk_olympiad(app, 'kurchatov', 'Курчатов')
+    _mk_olympiad(app, 'euler', 'Эйлер')
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(uid)
+        sess['_csrf_token'] = 'intake-focus-check'
+
+    def finished(*args):
+        return {'done': True, 'result': {'class_level': 9}}
+    for method, url, data in [
+        ('start', 'start', {}),
+        ('answer', 'answer', {'qid': 'commitment', 'key': 'yes'}),
+        ('submit_anchor', 'anchor', {'task_id': 1, 'answer': '3'}),
+    ]:
+        monkeypatch.setattr(intake_service, method, finished)
+        response = client.post('/intake/' + url, json=data)
+        assert response.status_code == 200
+        picker = response.get_json()['result']['daily_focus_picker']
+        assert picker['grade'] == 9
+        assert picker['selected'] is None
+        names = {choice['slug'] for choice in picker['choices']}
+        assert 'kurchatov' in names and 'euler' not in names
+
+    assert not DailyTaskSet.query.filter_by(user_id=uid).count()
+    assert not BankIssue.query.filter_by(user_id=uid).count()
+    response = client.post('/daily_tasks/focus', data={
+        'slug': 'kurchatov', 'csrf_token': picker['csrf_token']})
+    assert response.status_code == 303
+    assert user_olympiad(uid)['slug'] == 'kurchatov'
+    assert not DailyTaskSet.query.filter_by(user_id=uid).count()
+    again = client.post('/intake/start', json={})
+    assert again.get_json()['result']['daily_focus_picker']['selected'] == 'kurchatov'
+    monkeypatch.setattr(intake_service, 'start', lambda uid: {'done': False, 'step': 'q1'})
+    assert client.post('/intake/start', json={}).get_json() == {'done': False, 'step': 'q1'}

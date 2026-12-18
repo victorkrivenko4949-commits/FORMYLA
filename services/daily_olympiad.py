@@ -38,6 +38,8 @@ logger = logging.getLogger(__name__)
 PROFILE_VERSION = 1
 # Частоты пересчитаны по каталогу после восстановления комплектов.
 FREQ_PROFILE_VERSION = 3
+# Отдельная версия меняет план только для классов с проверкой тем.
+REVIEWED_PROFILE_VERSION = 4
 
 # ── Редакционные профили ────────────────────────────────────────────────
 # Каждый профиль: класс → УПОРЯДОЧЕННЫЙ список theme_id (приоритет убывает).
@@ -387,7 +389,8 @@ def profile_for(slug: str, grade: Optional[int], user_id: Optional[int] = None,
         return {
             'slug': slug,
             'name': prof.get('name') or _FREQ_NAMES.get(catalog_slug(slug), slug),
-            'version': FREQ_PROFILE_VERSION,
+            'version': (REVIEWED_PROFILE_VERSION if stats.get('n_reviewed')
+                        else FREQ_PROFILE_VERSION),
             'themes': themes,
             'pinned': pinned,
             'source': 'catalog_frequency',
@@ -691,6 +694,8 @@ def daily_context(user_id: int) -> Dict:
                 'slug': prof['slug'],
                 'name': prof['name'],
                 'grade': uo['grade'],
+                'former_slug': set_ctx.get('olympiad_slug'),
+                'former_grade': set_ctx.get('grade'),
                 'former_name': former.get('name') or _FREQ_NAMES.get(catalog_slug(set_ctx.get('olympiad_slug'))),
                 'profile_version': prof['version'],
             }
@@ -707,6 +712,8 @@ def daily_context(user_id: int) -> Dict:
     if prof['source'] == 'catalog_frequency':
         stats = topic_stats(uo['slug'], uo['grade'])
         base['sample_size'] = stats['n_classified']
+        base['reviewed_tasks'] = stats.get('n_reviewed', 0)
+        base['catalog_total'] = stats.get('n_tasks', 0)
         base['top_themes'] = [t['title'] for t in stats['themes'][:2]]
     return {'status': 'applied', **base}
 
@@ -759,3 +766,54 @@ def practice_options(slug, grade):
     """Только подписи для формы. При POST состав снова проверяется по каталогу."""
     return tuple({k: v[k] for k in ('code', 'label', 'images', 'count')}
                  for v in practice_variants(slug, grade))
+
+
+@lru_cache(maxsize=32)
+def _reviewed_examples(slug, grade):
+    """Match only curated UIDs in variants available in the daily practice picker."""
+    from services.real_probnik import statement_image_url
+    from services.theme_registry import theme_title
+
+    key = catalog_slug(slug)
+    path = os.path.join(os.path.dirname(_FREQ_PATH), 'olympiad_topic_overrides.json')
+    with open(path, encoding='utf-8') as stream:
+        mapping = json.load(stream).get(key, {}).get(str(grade), {})
+    if not mapping:
+        return {}
+
+    examples = {}
+    for option in practice_variants(slug, grade):
+        for task in option['variant']['tasks']:
+            reviewed = mapping.get(task.get('uid')) or {}
+            theme = reviewed.get('theme_id')
+            if not theme or str(task.get('grade')) != str(grade):
+                continue
+            if (task.get('status') not in ('official', 'official_found')
+                    or not task.get('source') or not task.get('num')):
+                continue
+            image = statement_image_url(task)
+            if task.get('fig_statement') and not image:
+                continue  # Never show a statement without its required diagram.
+            if theme in examples and (not image or examples[theme]['image']):
+                continue
+            examples[theme] = dict(
+                title=theme_title(theme), code=option['code'], label=option['label'],
+                number=task['num'], text=task['text'], image=image,
+            )
+    return examples
+
+
+def archive_example(context, items):
+    """Choose one optional follow-up using the topic actually taught today."""
+    if not context or context.get('status') != 'applied' or not context.get('reviewed_tasks'):
+        return None
+    from services.daily_bank_source import theme_id_for
+
+    grade = context['grade']
+    examples = _reviewed_examples(context['slug'], grade)
+    for task in items:
+        theme = (theme_id_for(grade, task.get('subtopic'))
+                 or theme_id_for(grade, task.get('topic')))
+        if theme and theme in examples:
+            return dict(examples[theme])
+    return None

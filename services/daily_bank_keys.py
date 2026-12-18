@@ -116,14 +116,40 @@ def statement_key(text: str) -> str:
     return ' '.join((text or '').replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
 
 
+def _number_pattern(text: str) -> str:
+    return re.sub(r"\d+", "#", statement_key(text))
+
+
+def prefer_different_patterns(tasks, text_of, previous=(), assigned=()):
+    """Prefer a mix of statements without dropping valid numerical variations.
+
+    A change of numbers alone can produce a new problem. Keep such tasks as
+    reserves at the same grade and difficulty, preserving the seeded order.
+    """
+    past = {_number_pattern(text) for text in previous}
+    seen = {_number_pattern(text) for text in assigned}
+    new, familiar, reserves = [], [], []
+    for task in tasks:
+        pattern = _number_pattern(text_of(task))
+        if pattern in seen:
+            reserves.append(task)
+        elif pattern in past:
+            familiar.append(task)
+        else:
+            new.append(task)
+        seen.add(pattern)
+    return new + familiar + reserves
+
+
 def unique_fresh_tasks(tasks, issued, exclude_texts=()):
     """Исключить дубли до записи BankIssue, сохраняя порядок отбора."""
     seen = {statement_key(text) for text in exclude_texts}
     seen.update(statement_key(t.statement) for t in tasks if t.id in issued)
+    history = seen.copy()
     result = []
     for task in tasks:
         key = statement_key(task.statement)
         if key and key not in seen:
             seen.add(key)
             result.append(task)
-    return result
+    return prefer_different_patterns(result, lambda t: t.statement, previous=history)

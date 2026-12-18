@@ -666,23 +666,27 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                             exclude_texts.add(_t)
                 except Exception as _hist_err:
                     logger.warning("daily_rotation: formyla_bank history failed: %s", _hist_err)
+                practice_context = _current_context(user_id)
+                goal = (practice_context or {}).get('olympiad_slug')
                 tasks = fb_get(grade, _bank_topic, _bank_level, count=count,
                                user_id=user_id, exclude_texts=exclude_texts,
-                               day_seed=day_idx, use_plan_grade=bool(_eff_grade))
+                               day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal)
                 if not tasks:
                     # fallback: попробовать по slug, если в банке вдруг slug-ключи
                     tasks = fb_get(grade, current_theme, _bank_level, count=count,
                                    user_id=user_id, exclude_texts=exclude_texts,
-                                   day_seed=day_idx, use_plan_grade=bool(_eff_grade))
+                                   day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal)
                 if tasks and len(tasks) >= 1:
                     daily_set = DailyTaskSet(
                         user_id=user_id, target_date=today, status='ready',
                         triggered_by='formyla_bank', generated_at=datetime.utcnow(),
                         class_level=grade,
-                        olympiad_context=_context_json(user_id),
+                        olympiad_context=(json.dumps(practice_context, ensure_ascii=False)
+                                          if practice_context else None),
                         reason_summary=f'Подобрано {len(tasks)} задач по теме «{_bank_topic}» (уровень {_bank_level})',
                     )
                     db.session.add(daily_set); db.session.flush()
+                    from services.daily_bank_link import item_spec
                     for pos, t in enumerate(tasks[:count], start=1):
                         _t_svg = (t.get('figure_svg_path') or '').strip()
                         item = DailyTaskItem(
@@ -694,7 +698,10 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                             correct_answer=t.get('correct_answer', ''),
                             solution=t.get('solution', '') or '',
                             hints=json.dumps([], ensure_ascii=False),
-                            gemini_spec_json=json.dumps({'source':'formyla_bank','grade':grade,'topic':current_theme,'level':_bank_level,'position':t.get('position'),'day_index':day_idx}, ensure_ascii=False),
+                            gemini_spec_json=item_spec(
+                                t, grade=grade, topic=current_theme, level=_bank_level,
+                                position=t.get('position'), day_index=day_idx,
+                            ),
                             status='approved',
                             figure_svg_path=(_t_svg or None),
                         )
@@ -703,6 +710,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                     logger.info("daily_rotation FORMYLA_BANK: user=%d G%d topic=%s L%d count=%d", user_id, grade, current_theme, _bank_level, len(tasks[:count]))
                     return {'tasks': [{'task_id': t.get('position', i), 'task_text': t.get('task_text', ''), 'correct_answer': t.get('correct_answer', ''), 'solution': t.get('solution', ''), 'subject': 'math', 'topic': t.get('topic', current_theme), 'difficulty_level': int(t.get('level', _bank_level))} for i, t in enumerate(tasks[:count])], 'subject': 'math', 'shown_date': today.isoformat(), 'count': len(tasks[:count])}
     except Exception as _fb_err:
+        db.session.rollback()
         logger.warning("daily_rotation: formyla_bank failed: %s", _fb_err)
 
     # ═══════════════════════════════════════════════════════════════

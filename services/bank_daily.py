@@ -138,16 +138,6 @@ def user_level(user_id: int, subtopic: str) -> int:
     return max(1, min(4, int(round(mu))))
 
 
-def _issued_task_ids(user_id: int) -> set:
-    """Все task_id из daily_task_bank, уже выданные этому ученику."""
-    rows = (
-        db.session.query(BankIssue.task_id)
-        .filter(BankIssue.user_id == user_id)
-        .all()
-    )
-    return {int(r[0]) for r in rows if r[0] is not None}
-
-
 def _bank_has_rows() -> bool:
     return db.session.query(func.count(DailyTaskBank.id)).scalar() > 0
 
@@ -157,11 +147,12 @@ def pick_tasks(user_id: int, subtopic: str, level: int, count: int):
 
     Порядок детерминированно перемешан по ученику: сортировка по
     md5(str(user_id) + ':' + str(task_id)), взять первые count.
-    Уже выданные (bank_issues) исключаются.
+    Уже выданные через банк или DailyTaskSet исключаются.
     Возвращает (список DailyTaskBank, bank_exhausted: bool).
     """
     level = max(1, min(4, int(level)))
-    issued = _issued_task_ids(user_id)
+    from services.daily_bank_link import issued_bank_tasks
+    issued, prior_texts = issued_bank_tasks(user_id)
 
     candidates = (
         DailyTaskBank.query
@@ -172,7 +163,7 @@ def pick_tasks(user_id: int, subtopic: str, level: int, count: int):
     from services.daily_bank_keys import unique_fresh_tasks
     candidates.sort(key=lambda task: hashlib.md5(
         f"{user_id}:{task.id}".encode("utf-8")).hexdigest())
-    fresh = unique_fresh_tasks(candidates, issued)
+    fresh = unique_fresh_tasks(candidates, issued, prior_texts)
 
     if candidates and not fresh:
         # Задачи есть, но ученик видел все -> нужен более глубокий запас.
@@ -224,7 +215,7 @@ def _existing_issues_for_date(user_id: int, target_date: date) -> Dict[int, List
 
 def dashboard_practice(user_id: int, target_date: date, context: dict,
                        max_items: Optional[int] = None) -> Dict[str, Any]:
-    """Выбрать один источник. DailyTaskSet может сам оставлять BankIssue."""
+    """Выбрать один источник. У старых DailyTaskSet могли остаться BankIssue."""
     from daily_tasks.models import DailyTaskSet
     has_set = DailyTaskSet.query.filter_by(
         user_id=user_id, target_date=target_date,

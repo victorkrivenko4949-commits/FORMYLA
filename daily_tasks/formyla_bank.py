@@ -30,7 +30,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from services.daily_bank_keys import statement_key as _statement_key
+from services.daily_bank_keys import prefer_different_patterns, statement_key as _statement_key
 
 logger = logging.getLogger(__name__)
 _BANK_PATH: Path = Path(__file__).resolve().parents[1] / "FORMYLA_BANK.jsonl"
@@ -187,13 +187,15 @@ def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[s
 
 
 def _from_main_bank(grade: int, topic: str, level: int, count: int,
-                    user_id: Optional[int], exclude_texts: Optional[Set[str]]) -> List[Dict[str, Any]]:
+                    user_id: Optional[int], exclude_texts: Optional[Set[str]],
+                    history_texts: Set[str]) -> List[Dict[str, Any]]:
     """Шаг 8.2: задачи точного уровня из daily_task_bank. Любая ошибка -> []."""
     if user_id is None or count <= 0:
         return []
     try:
         from services.daily_bank_source import pick_from_table
-        return list(pick_from_table(grade, topic, level, count, user_id, exclude_texts) or [])
+        return list(pick_from_table(grade, topic, level, count, user_id, exclude_texts,
+                                    for_daily_set=True, history_texts=history_texts) or [])
     except Exception as _tbl_err:
         logger.warning("formyla_bank: daily_task_bank недоступен, выдача из JSONL: %s", _tbl_err)
         return []
@@ -204,7 +206,8 @@ def get_tasks(grade: int, topic: str, level: int,
               exclude_positions: Optional[Set[int]] = None,
               exclude_texts: Optional[Set[str]] = None,
               day_seed: Optional[int] = None, *,
-              use_plan_grade: bool = False) -> List[Dict[str, Any]]:
+              use_plan_grade: bool = False,
+              olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
     """Pick same-grade, same-topic tasks of the requested level.
 
     Сначала daily_task_bank (точный уровень), затем добор из JSONL.
@@ -224,7 +227,9 @@ def get_tasks(grade: int, topic: str, level: int,
             pass
 
     # ── 1. Основной банк: точный уровень ────────────────────────────────
-    from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts)
+    history_texts: Set[str] = set()
+    from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts,
+                                 history_texts)
     if len(from_table) >= count:
         return from_table[:count]
     need_jsonl = count - len(from_table)
@@ -239,6 +244,8 @@ def get_tasks(grade: int, topic: str, level: int,
     day_part = int(day_seed) if day_seed else 0
     excluded = {_statement_key(text) for text in (exclude_texts or set())}
     current_texts = {_statement_key(_task_text(t)) for t in from_table}
+    # Запасные повторы из JSONL не дублируют задачи, уже выданные из таблицы.
+    current_texts.update(_statement_key(text) for text in history_texts)
     by_level = _collect(grade, topic, levels, exclude_positions)
     fresh: Dict[int, List[Dict[str, Any]]] = {}
     repeats: Dict[int, List[Dict[str, Any]]] = {}
@@ -248,8 +255,18 @@ def get_tasks(grade: int, topic: str, level: int,
             key = _statement_key(_task_text(task))
             if key not in current_texts:
                 (r if key in excluded else f).append(task)
-        fresh[lv] = _shuffle(f, lv, user_id, day_part)
-        repeats[lv] = _shuffle(r, lv, user_id, day_part)
+        fresh[lv] = prefer_different_patterns(
+            _shuffle(f, lv, user_id, day_part), _task_text, previous=excluded, assigned=current_texts,
+        )
+        repeats[lv] = prefer_different_patterns(
+            _shuffle(r, lv, user_id, day_part), _task_text, assigned=current_texts,
+        )
+
+    if olympiad_slug == 'kurchatov' and grade == 9 and level in (1, 2, 3):
+        from services.daily_bank_source import theme_id_for
+        from services.daily_bank_skills import PILOT, order_practice
+        if theme_id_for(grade, topic) == PILOT:
+            fresh[level] = order_practice(fresh[level], from_table)
 
     picked: List[Tuple[int, Dict[str, Any]]] = []
 

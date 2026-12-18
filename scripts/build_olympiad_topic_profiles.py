@@ -5,11 +5,11 @@
 смотришь самое популярное и даёшь в первую очередь, а потом уже
 оставшееся — для каждого класса и каждой из 11 олимпиад».
 
-Скрипт раскладывает реальные задачи каталога (data/olymp_catalog/*.json)
-по темам банка задач дня (G{класс}_T{n}) по ключевым словам условия,
-считает частоту тем для каждой пары «олимпиада + класс» и пишет
-data/olympiad_topic_profiles.json. Темы без задач в банке для класса
-отбрасываются (выдать по ним задачи дня нечем).
+Для каждой подходящей задачи сначала проверяем редакционную разметку по
+олимпиаде, классу и UID в data/olympiad_topic_overrides.json. Явный null
+оставляет задачу без темы. Только для остальных задач тему определяют
+ключевые слова условия. В частотах учитываются темы с заданиями в банке.
+Результат записывается в data/olympiad_topic_profiles.json.
 
 Запуск:  python scripts/build_olympiad_topic_profiles.py
 """
@@ -23,6 +23,7 @@ import re
 from typing import Dict, List, Optional
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+OVERRIDES = os.path.join(ROOT, 'data', 'olympiad_topic_overrides.json')
 CATALOG = os.path.join(ROOT, 'data', 'olymp_catalog')
 OUT = os.path.join(ROOT, 'data', 'olympiad_topic_profiles.json')
 
@@ -122,6 +123,31 @@ def _load_titles() -> Dict[str, str]:
         return json.load(f)
 
 
+def _load_overrides(titles: Dict[str, str]) -> Dict:
+    """Проверить структуру и класс каждой записи. Пустая тема допускается явно."""
+    with open(OVERRIDES, encoding='utf-8') as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError('Ожидался словарь олимпиад в файле разметки')
+    for slug, grades in data.items():
+        if not slug or not isinstance(grades, dict):
+            raise ValueError(f'Некорректная разметка олимпиады {slug}')
+        for grade, records in grades.items():
+            if not isinstance(records, dict) or not re.fullmatch(r'[5-9]|1[01]', grade):
+                raise ValueError(f'Некорректный класс {slug}/{grade}')
+            for uid, record in records.items():
+                key = f'{slug}/{grade}/{uid}'
+                if (not re.fullmatch(r'[0-9a-f]{64}', uid)
+                        or not isinstance(record, dict) or 'theme_id' not in record
+                        or not isinstance(record.get('method'), str) or not record['method'].strip()):
+                    raise ValueError(f'Некорректная редакционная запись {key}')
+                tid = record['theme_id']
+                if tid is not None and (not isinstance(tid, str) or tid not in titles
+                                        or not tid.startswith(f'G{grade}_')):
+                    raise ValueError(f'Тема {tid!r} не подходит для {key}')
+    return data
+
+
 def _bank_coverage() -> collections.Counter:
     c = collections.Counter()
     with open(os.path.join(ROOT, 'FORMYLA_BANK.jsonl'), encoding='utf-8') as f:
@@ -165,8 +191,10 @@ def _grades_of(raw) -> List[int]:
 
 
 def build() -> Dict:
+    """n_reviewed включает явные null. Доли считаются только по темам с задачами банка."""
     titles = _load_titles()
     bank = _bank_coverage()
+    overrides = _load_overrides(titles)
     result: Dict[str, Dict] = {}
     for path in sorted(glob.glob(os.path.join(CATALOG, '*.json'))):
         name = os.path.basename(path)
@@ -177,6 +205,8 @@ def build() -> Dict:
             tasks = json.load(f)
         per_grade: Dict[int, collections.Counter] = collections.defaultdict(collections.Counter)
         totals: Dict[int, int] = collections.Counter()
+        reviewed = collections.Counter()
+        by_grade = overrides.get(slug, {})
         for t in tasks:
             if (t.get('garbled') or t.get('status') == 'needs_review'
                     or not (t.get('text') or '').strip()
@@ -185,14 +215,19 @@ def build() -> Dict:
             text = t.get('text') or ''
             for g in _grades_of(t.get('grade')):
                 totals[g] += 1
-                tid = classify(text, g, titles)
+                record = by_grade.get(str(g), {}).get(t.get('uid'))
+                if record is None:
+                    tid = classify(text, g, titles)
+                else:
+                    reviewed[g] += 1
+                    tid = record['theme_id']
                 if tid and bank.get((g, titles[tid]), 0) > 0:
                     per_grade[g][tid] += 1
         grades_out = {}
         for g in sorted(totals):
             cnt = per_grade[g]
             classified = sum(cnt.values())
-            if not classified:
+            if not classified and not reviewed[g]:
                 continue
             grades_out[str(g)] = {
                 'n_tasks': totals[g],
@@ -204,6 +239,8 @@ def build() -> Dict:
                                          key=lambda kv: (-kv[1], int(kv[0].split('_T')[1])))
                 ],
             }
+            if reviewed[g]:
+                grades_out[str(g)]['n_reviewed'] = reviewed[g]
         if grades_out:
             result[slug] = grades_out
     return result
@@ -219,6 +256,10 @@ def main() -> None:
     }
     payload = {
         '_about': ('Частоты тем реальных задач каталога олимпиад по классам. '
+                   'Разметка по UID из data/olympiad_topic_overrides.json имеет приоритет. '
+                   'Остальные задачи классифицируются по словам условия. '
+                   'n_reviewed учитывает проверенные записи, включая явный отказ назначать тему. '
+                   'Доли рассчитаны среди задач с темой, представленной в банке. '
                    'Генерируется scripts/build_olympiad_topic_profiles.py — руками не править.'),
         'olympiads': data,
         'bank_themes': bank_themes,
@@ -226,8 +267,11 @@ def main() -> None:
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)
     for slug, grades in data.items():
-        line = ', '.join(f"{g}кл: {v['n_classified']}/{v['n_tasks']} → {v['themes'][0]['title']}"
-                         for g, v in grades.items())
+        line = ', '.join(
+            f"{g}кл: {v['n_classified']}/{v['n_tasks']} → "
+            f"{v['themes'][0]['title'] if v['themes'] else 'нет подходящих тем'}"
+            for g, v in grades.items()
+        )
         print(f'{slug}: {line}')
 
 

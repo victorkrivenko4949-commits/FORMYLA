@@ -190,6 +190,7 @@ def _issue_fallback_debt_set(user_id: int, day: date, lesson: Dict[str, Any]) ->
                 db.session.add(ds)
                 db.session.flush()
                 debt_until = day + timedelta(days=DEBT_TTL_DAYS)
+                from services.daily_bank_link import item_spec
                 for pos, t in enumerate(tasks, 1):
                     text_body = (t.get('task_text') or t.get('statement') or '').strip()
                     if not text_body:
@@ -208,7 +209,9 @@ def _issue_fallback_debt_set(user_id: int, day: date, lesson: Dict[str, Any]) ->
                         subtopic=topic_name,
                         difficulty_level=diff,
                         task_text=wrap_bare_math(text_body),
-                        correct_answer=str(t.get('answer') or ''),
+                        correct_answer=str(t.get('correct_answer') or t.get('answer') or ''),
+                        gemini_spec_json=item_spec(t, grade=grade, topic=topic_name, level=diff),
+                        figure_svg_path=(t.get('figure_svg_path') or '').strip() or None,
                         solution=wrap_bare_math(str(t.get('solution') or '')),
                         status='approved',
                         debt_status='active',
@@ -224,14 +227,28 @@ def _issue_fallback_debt_set(user_id: int, day: date, lesson: Dict[str, Any]) ->
     # 2) Прямой fallback на DailyTaskBank (если FORMYLA_BANK.jsonl отключён)
     try:
         from models import BankIssue, DailyTaskBank
+        from services.daily_bank_keys import statement_key
+        from services.daily_bank_link import issued_bank_tasks
+        issued_ids, prior_texts = issued_bank_tasks(user_id)
+
+        def fresh(query):
+            seen = {statement_key(t) for t in prior_texts}
+            out = []
+            for t in query.order_by(DailyTaskBank.id).yield_per(50):
+                key = statement_key(t.statement)
+                if key and key not in seen and t.id not in issued_ids:
+                    seen.add(key)
+                    out.append(t)
+                    if len(out) == 5:
+                        break
+            return out
+
         q = DailyTaskBank.query
-        rows = []
-        if raw_theme:
-            rows = q.filter(DailyTaskBank.subtopic == raw_theme).limit(5).all()
+        rows = fresh(q.filter(DailyTaskBank.subtopic == raw_theme)) if raw_theme else []
         if not rows:
-            rows = q.filter(DailyTaskBank.level == level).limit(5).all()
+            rows = fresh(q.filter(DailyTaskBank.level == level))
         if not rows:
-            rows = q.limit(5).all()
+            rows = fresh(q)
         if rows:
             for t in rows:
                 db.session.add(BankIssue(
@@ -349,6 +366,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
         # грида задач дня, где текст обёрнут в \(...\)/\[...\] ещё на выдаче.
         result.append({
             'id': item.id,
+            'task_source': 'set',
             'position': item.position,
             'subject': item.subject,
             'topic': item.topic,
@@ -384,16 +402,19 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
             .order_by(BankIssue.issued_date.desc(), BankIssue.id)
             .all()
         )
-        existing_ids = {r['id'] for r in result}
+        # A BankIssue id is unrelated to a DailyTaskItem id.
+        seen_bank_tasks = set()
         for bi in bank_rows:
-            if bi.id in existing_ids:
+            if bi.task_id in seen_bank_tasks:
                 continue
+            seen_bank_tasks.add(bi.task_id)
             task = db.session.get(DailyTaskBank, bi.task_id)
             if task is None:
                 continue
             days_left = (bi.issued_date + timedelta(days=DEBT_TTL_DAYS) - today).days
             result.append({
                 'id': task.id,
+                'task_source': 'bank',
                 'position': getattr(task, 'position', None),
                 'subject': 'math',
                 'topic': task.subtopic or task.section,
