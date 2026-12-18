@@ -123,6 +123,19 @@ def _streak_stats_from_events(exp_id: str, cohorts: dict,
             for c in ('limits', 'control')}
 
 
+# Один сохранённый ответ на задачу. Окно UTC [lo, hi), оба источника
+# хранят время проверки. Долг относится к дню ответа, а не к дню выдачи.
+DAILY_ANSWERS_SQL = """
+    SELECT s.user_id, i.answered_at
+    FROM daily_task_items i JOIN daily_task_sets s ON s.id = i.daily_set_id
+    WHERE i.user_answer IS NOT NULL AND i.answered_at >= :lo AND i.answered_at < :hi
+    UNION ALL
+    SELECT b.user_id, b.answered_at
+    FROM bank_issues b
+    WHERE b.user_answer IS NOT NULL AND b.answered_at >= :lo AND b.answered_at < :hi
+"""
+
+
 def build_report(exp_id: str, as_of: datetime) -> dict:
     """Собирает отчёт. Все метрики — с абсолютными знаменателями."""
     cohorts = {'limits': [], 'control': []}
@@ -135,22 +148,21 @@ def build_report(exp_id: str, as_of: datetime) -> dict:
     now_msk = as_of.astimezone(MSK)
     today_msk = now_msk.date()
 
-    # Активность — реальные ответы на задачи дня (daily_task_items.user_answer),
-    # НЕ usage_daily: там счётчик выдач/резервов лимитера, а не решения.
-    # День активности = МСК-дата answered_at (не target_date: долг можно
-    # закрыть позже). Ответы после момента отчёта не учитываются.
-    # Выборка ограничена окном эксперимента [min(assigned); as_of).
     usage = {}
     min_assigned = min((r[1] for rows in cohorts.values() for r in rows),
                        default=None)
     if min_assigned is not None:
-        for uid, answered_at, cnt in _rows(
-                "SELECT s.user_id, i.answered_at, COUNT(i.id) FROM daily_task_items i "
-                "JOIN daily_task_sets s ON i.daily_set_id = s.id "
-                "WHERE i.user_answer IS NOT NULL AND i.answered_at IS NOT NULL "
-                "AND i.answered_at >= :lo AND i.answered_at < :hi "
-                "GROUP BY 1, 2", {'lo': _naive(min_assigned), 'hi': _naive(as_of)}):
-            usage.setdefault(uid, {})[_msk_date(answered_at)] = int(cnt or 0)
+        # Ответы до личного назначения в эксперимент исключаем и внутри D0.
+        for uid, answered_at, assigned_at in _rows(
+                f"SELECT a.user_id, a.answered_at, c.assigned_at FROM ({DAILY_ANSWERS_SQL}) AS a "
+                "JOIN ab_cohort c ON c.user_id = a.user_id AND c.experiment_id = :exp",
+                {'lo': _naive(min_assigned), 'hi': _naive(as_of), 'exp': exp_id}):
+            answer, start = _naive(answered_at), _naive(assigned_at)
+            if answer is None or start is None or answer < start:
+                continue
+            counts = usage.setdefault(uid, {})
+            day = _msk_date(answer)
+            counts[day] = counts.get(day, 0) + 1
     # первый показ лимита в ЭТОМ эксперименте (для правила запуска)
     fs_row = _rows(
         "SELECT MIN(first_limit_shown_at) FROM ab_cohort "
