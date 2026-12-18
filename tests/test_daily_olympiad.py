@@ -913,6 +913,7 @@ def test_intake_last_step_offers_focus_before_assignment(app, client, monkeypatc
 @pytest.mark.parametrize("grade,slug,expected", [
     (9, "kurchatov", "G9_T07"),
     (10, "rosatom", "G10_T07"),
+    (10, "kurchatov", "G10_T07"),
     (9, "unlisted-olympiad", None),
 ])
 def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, slug, expected):
@@ -992,7 +993,13 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     db.session.expire_all()
     response = client.get("/daily_tasks/")
     assert response.status_code == 200
-    assert theme_title(expected) in response.get_data(as_text=True)
+    import re
+    page = response.get_data(as_text=True)
+    assert theme_title(expected) in page
+    ticket, = re.findall(r'data-ticket="([^"]+)"', page)
+    proof = {"ticket": ticket, "csrf_token": picker["csrf_token"]}
+    review_url = "/daily_tasks/focus/review"
+    assert client.post(review_url, data=proof).status_code == 409
     daily = DailyTaskSet.query.filter_by(user_id=uid).one()
     assert daily.target_date == today_in_user_tz()
     rows = DailyTaskItem.query.filter_by(daily_set_id=daily.id).order_by(DailyTaskItem.position).all()
@@ -1015,3 +1022,12 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     saved = db.session.get(DailyTaskItem, saved_id)
     assert saved.task_text == text and saved.user_answer == payload["user_answer"]
     assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
+    from datetime import datetime
+    for other in rows[1:]:
+        other.user_answer = "1"
+        other.answered_at = datetime.utcnow()
+    db.session.commit()
+    result = client.post(review_url, data=proof)
+    assert result.status_code == 200
+    assert result.json["solution"] and result.json["solution"] not in page
+    assert result.json["source"].startswith("https://")

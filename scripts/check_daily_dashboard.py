@@ -50,11 +50,14 @@ def dashboard(source, role="student", status="ready", complete=False):
                 title='Углы', label='2024 · Финал', number='5', code='test-code',
                 text='Текст из архива', image='/static/olymp_figures/v6/' + 'a' * 24 + '.png',
             ),
-            focus_csrf='local', focus_grade=9,
+            focus_csrf='local', focus_grade=9, archive_ticket='example',
         )
     return env.get_template("daily_tasks/daily_tasks_dashboard.html").render(
         data=data, current_user=dict(id=14, role=role),
-        url_for=lambda endpoint, filename=None: "/static/" + filename if filename else "/daily_tasks/focus/variant",
+        url_for=lambda endpoint, filename=None: "/static/" + filename if filename else (
+            "/daily_tasks/focus/review" if endpoint.endswith("review_focus_exercise")
+            else "/daily_tasks/focus/variant"
+        ),
         **extra,
     )
 
@@ -62,7 +65,7 @@ def dashboard(source, role="student", status="ready", complete=False):
 def exercise(page, width, source):
     page.set_default_timeout(30000)
     expect.set_options(timeout=30000)
-    errors, requests, pending = [], [], []
+    errors, requests, pending, reviews = [], [], [], []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     html = dashboard(source)
     origin = "http://formyla.test"
@@ -80,6 +83,12 @@ def exercise(page, width, source):
             asset = (ROOT / path[1:]).resolve()
             if asset.is_relative_to(ROOT / "static") and asset.is_file():
                 return route.fulfill(path=asset)
+        if path == "/daily_tasks/focus/review":
+            reviews.append(req.post_data)
+            if len(reviews) == 1:
+                return route.fulfill(status=503, json={"error": "offline"})
+            return route.fulfill(json=dict(origin="Редакционный разбор", answer="7", figures=[],
+                                           solution="Разбор прошлой задачи", source="https://tasks.olimpiada.ru/"))
         if path.endswith("/submit_ai"):
             requests.append((path, url.query, req.post_data_json["user_answer"]))
             if len(requests) == 1:
@@ -169,10 +178,21 @@ def exercise(page, width, source):
     close.click()
     expect(archive).to_be_visible()
     archive.locator("summary").first.click()
-    expect(archive.locator("a")).to_have_attribute("target", "_blank")
+    expect(archive.locator("a").first).to_have_attribute("target", "_blank")
     expect(archive.locator('input[name="code"]')).to_have_value('test-code')
     archive.locator("summary").last.click()
     expect(archive).to_contain_text("Текст из архива")
+    assert reviews == []
+    el("#dt-archive-notes").fill("Личный черновик")
+    el("#dt-archive-compare").click()
+    expect(el("#dt-archive-notice")).to_contain_text("не загрузился")
+    expect(el("#dt-archive-notes")).to_have_value("Личный черновик")
+    el("#dt-archive-compare").click()
+    expect(el("#dt-archive-review")).to_contain_text("Разбор прошлой задачи")
+    expect(el("#dt-archive-notes")).to_have_value("Личный черновик")
+    assert reviews == ["csrf_token=local&ticket=example"] * 2
+    el("#dt-archive-back").click()
+    expect(el(".dt-card").first).to_be_focused()
     assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('dt_draft_'))")
     expect(nxt).to_have_text("Разобрать ошибку в задаче №1")
     nxt.click()

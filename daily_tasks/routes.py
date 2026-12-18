@@ -462,6 +462,26 @@ def open_focus_variant():
     return redirect(url_for('olympiad.probnik', code=code), code=303)
 
 
+@daily_tasks_bp.route("/focus/review", methods=["POST"])
+@login_required
+def review_focus_exercise():
+    """Самопроверка одной архивной задачи после ежедневной тренировки."""
+    from flask import abort
+    from services.daily_archive import exercise_review
+    from services.free_access import free_access_for
+    from services.security import validate_csrf
+
+    if (current_user.role != "student" or not free_access_for(current_user)
+            or not validate_csrf(request.form.get("csrf_token"))):
+        abort(403)
+    result = exercise_review(current_user.id, request.form.get("ticket"))
+    if not result:
+        return jsonify(error="unavailable"), 409
+    response = jsonify(result)
+    response.cache_control.no_store = True
+    return response
+
+
 @daily_tasks_bp.route("/focus", methods=["POST"])
 @login_required
 def choose_focus():
@@ -541,7 +561,9 @@ def get_daily_tasks():
                 if _d.get('status') in ('ready', 'partial') and _d.get('items') and not _d.get('assignment') and not _d.get('parent_children'):
                     try:
                         from services.daily_olympiad import archive_example
+                        from services.daily_archive import sign_exercise
                         kw['archive_example'] = archive_example(_d['daily_context'], _d['items'])
+                        kw['archive_ticket'] = sign_exercise(user_id, _d, kw['archive_example'])
                     except (OSError, ValueError, KeyError, TypeError):
                         logger.exception('Could not match an optional archive example')
         if tpl == "daily_tasks/daily_tasks_dashboard.html" and isinstance(_d, dict):

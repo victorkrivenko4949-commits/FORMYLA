@@ -303,6 +303,17 @@
   .dt-week li { padding: 4px 0; font-size: clamp(11px,3vw,13px); font-variant-numeric: tabular-nums; }
   .dt-week li span { display: block; color: var(--text); font-weight: 650; margin-top: 4px; }
   .dt-week li .dt-week-empty { color: var(--muted); }
+  #dt-archive-example .dt-compare { margin: 14px 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+  #dt-archive-example textarea {
+    box-sizing: border-box; display: block; width: 100%; margin: 6px 0; font: inherit;
+    font-size: 16px; background: var(--bg); color: var(--text); padding: 10px;
+    border: 1px solid var(--border); border-radius: 8px; resize: vertical;
+  }
+  #dt-archive-example .dt-compare button { min-height: 44px; margin-top: 10px; white-space: normal; }
+  #dt-archive-review { overflow-wrap: anywhere; max-width: 100%; line-height: 1.65; }
+  #dt-archive-review img { display: block; max-width: 100%; height: auto; margin: 12px 0; background: white; }
+  #dt-archive-review .katex-display { overflow-x: auto; overflow-y: hidden; }
+  #dt-archive-example .dt-compare :focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 3px; }
   .dt-archive-text { margin: 12px 0; white-space: pre-line; overflow-wrap: anywhere; }
   .dt-ready-actions { display: flex; gap: 10px; max-width: 100%; }
 #dt-next { min-height: 46px; white-space: normal; }
@@ -874,8 +885,29 @@
         </summary>
         <p>{{ data.daily_context.name }} · {{ focus_grade }} класс · {{ archive_example.label }} · №{{ archive_example.number }}</p>
         {{ statement(archive_example.image, archive_example.text, 'dt-archive-text') }}
-        <p>Попробуй решить на бумаге. Это дополнительная задача по сегодняшней теме.
-          Весь вариант можно пройти отдельно с самопроверкой. Результат за день сохранится.</p>
+        <p>Это задание прошлого тура по сегодняшней теме. Реши его на бумаге или набросай идею здесь. За самопроверку баллы не начисляются.</p>
+        {% if archive_ticket %}
+          <div class="dt-compare">
+            <label for="dt-archive-notes">Моя идея</label>
+            <textarea id="dt-archive-notes" rows="2" autocomplete="off" placeholder="С чего начать решение?"></textarea>
+            <small>Черновик останется на этой странице до её обновления. Он никуда не отправляется.</small>
+            <div>
+              <button type="button" class="dt-btn-primary" id="dt-archive-compare"
+                data-endpoint="{{ url_for('daily_tasks.review_focus_exercise') }}"
+                data-ticket="{{ archive_ticket }}" aria-controls="dt-archive-review">Я попробовал. Сверить решение</button>
+            </div>
+            <div id="dt-archive-notice" role="status"></div>
+            <section id="dt-archive-review" aria-label="Самопроверка" hidden>
+              <h3 id="dt-archive-origin" tabindex="-1"></h3>
+              <div id="dt-archive-answer"></div>
+              <div id="dt-archive-proof"></div>
+              <div id="dt-archive-figures"></div>
+              <a id="dt-archive-source" target="_blank" rel="noopener noreferrer" hidden>Открыть источник олимпиады</a>
+              <p>Сравни первый шаг и обоснование ответа. Если какой-то переход непонятен, вернись к разбору тренировочной задачи по той же теме.</p>
+              <button type="button" id="dt-archive-back">Вернуться к тренировке</button>
+            </section>
+          </div>
+        {% endif %}
         <form method="post" action="{{ url_for('daily_tasks.open_focus_variant') }}">
           <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">
           <input type="hidden" name="code" value="{{ archive_example.code }}">
@@ -1763,6 +1795,68 @@
     });
   }
   window.dtAnalyzeTechniques = dtAnalyzeTechniques;
+
+  function bindArchiveReview() {
+    var button = $('dt-archive-compare');
+    if (!button) return;
+    var notice = $('dt-archive-notice');
+    var panel = $('dt-archive-review');
+    var section = $('dt-archive-example');
+    $('dt-archive-back').addEventListener('click', function() {
+      var card = document.querySelector('#dt-task-grid .dt-card');
+      if (card) card.focus();
+    });
+    button.addEventListener('click', async function() {
+      if (button.disabled) return;
+      button.disabled = true;
+      notice.textContent = 'Загружаем разбор…';
+      var controller = new AbortController();
+      var timeout = setTimeout(function() { controller.abort(); }, 15000);
+      try {
+        var response = await fetch(button.dataset.endpoint, {
+          method: 'POST', credentials: 'same-origin', signal: controller.signal,
+          body: new URLSearchParams({
+            csrf_token: section.querySelector('input[name="csrf_token"]').value,
+            ticket: button.dataset.ticket
+          })
+        });
+        if (response.status === 403 || response.status === 409) {
+          notice.textContent = 'Проверь, что тренировка завершена и цель не менялась. Скопируй черновик перед обновлением страницы.';
+          return;
+        }
+        if (!response.ok) throw new Error('Review unavailable');
+        var result = await response.json();
+        if (!result.solution) throw new Error('No review');
+        $('dt-archive-origin').textContent = result.origin;
+        $('dt-archive-answer').textContent = result.answer ? 'Ответ — ' + result.answer : '';
+        $('dt-archive-proof').innerHTML = renderRich(result.solution);
+        var images = $('dt-archive-figures');
+        images.replaceChildren();
+        (result.figures || []).forEach(function(url, index) {
+          var img = document.createElement('img');
+          img.src = url;
+          img.alt = 'Рисунок к разбору ' + (index + 1);
+          images.appendChild(img);
+        });
+        if (result.source) {
+          $('dt-archive-source').href = result.source;
+          $('dt-archive-source').hidden = false;
+        }
+        notice.textContent = '';
+        panel.hidden = false;
+        if (typeof reRenderMath === 'function') reRenderMath(panel);
+        else if (typeof renderMath === 'function') renderMath(panel);
+        button.hidden = true;
+        $('dt-archive-origin').focus();
+      } catch (error) {
+        notice.textContent = 'Разбор не загрузился. Повтори попытку, черновик на месте.';
+      } finally {
+        clearTimeout(timeout);
+        button.disabled = false;
+      }
+    });
+  }
+  bindArchiveReview();
 
   function renderNextStep(data, items) {
     var next = $('dt-next');
