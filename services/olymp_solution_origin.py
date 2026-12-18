@@ -1,4 +1,28 @@
 """Происхождение решения отдельно от статуса исходной записи каталога."""
+from urllib.parse import urlsplit
+
+
+# Адреса организаторов и издателей, используемые в пилоте.
+_PUBLISHERS = {
+    "olimpiadakurchatov.ru", "old.olimpiadakurchatov.ru",
+    "tasks.olimpiada.ru", "rsr-olymp.ru", "olymp.mephi.ru", "mephi.ru",
+}
+
+
+def source_link(task: dict):
+    """Точная ссылка на страницу имеет приоритет над исходной ссылкой из PDF."""
+    for field in ("source_url", "source"):
+        value = task.get(field)
+        if not isinstance(value, str) or not value.startswith("https://"):
+            continue
+        if "\\" in value or any(c.isspace() or ord(c) < 32 for c in value):
+            continue
+        try:
+            if urlsplit(value).netloc.lower() in _PUBLISHERS:
+                return value
+        except ValueError:
+            continue
+    return None
 
 
 def solution_status(task: dict) -> str:

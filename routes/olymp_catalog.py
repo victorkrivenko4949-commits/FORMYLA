@@ -49,8 +49,9 @@ from flask import (Blueprint, Response, abort, jsonify, render_template, request
 from flask_login import current_user
 
 from routes.olymp_catalog_clean import STATUS_LABEL, clean_task, new_qa
-from services.olymp_solution_origin import solution_status
-from routes.olymp_catalog_export import download, public_task, task_md, task_tex, task_txt
+from services.olymp_solution_origin import solution_status, source_link
+from services.real_probnik import statement_image_url
+from routes.olymp_catalog_export import download, public_task, task_md, task_tex, task_txt, worksheet_md
 from routes.olymp_catalog_gaps import multi_day_keys, norm_day, report_md, summarize
 from routes.olymp_catalog_tutor import (PREP_CACHE, PREP_TTL, SYSTEM_PROMPT, TUTOR_HISTORY, TUTOR_MODEL,
                                         TUTOR_THINKING, call_model, get_or_prepare, normalize_tutor_latex,
@@ -66,6 +67,14 @@ URL_PREFIX = "/olymp-catalog"
 
 olymp_catalog_bp = Blueprint("olymp_catalog", __name__, template_folder="../templates", url_prefix=URL_PREFIX)
 olymp_catalog_bp.add_app_template_filter(solution_status, "olymp_solution_status")
+olymp_catalog_bp.add_app_template_filter(source_link, "olymp_source_link")
+
+
+@olymp_catalog_bp.app_template_filter("olymp_scan_url")
+def _scan_url(task):
+    if statement_image_url(task, fig_dir=_FIG_DIR):
+        return url_for("olymp_catalog.figure", subpath=task["statement_image"])
+    return None
 
 _cache: dict = {}
 _QA: dict = {}
@@ -172,7 +181,11 @@ def _visible_index():
 
 
 def _slug_ok(slug: str) -> bool:
-    return bool(re.fullmatch(r"[a-z0-9\-]+", slug or "")) and slug not in _HIDDEN_SLUGS
+    # Служебные выгрузки рядом с каталогом (включая quarantine.json)
+    # не должны открываться как соревнования по прямой ссылке.
+    return bool(re.fullmatch(r"[a-z0-9\-]+", slug or "")) and any(
+        item.get("slug") == slug for item in _visible_index()
+    )
 
 
 def _grade_key(g):
@@ -210,8 +223,16 @@ def _group(tasks, all_tasks=None):
 def _find_task(slug: str, uid: str):
     if not _slug_ok(slug):
         return None
-    tasks = _load(slug) or []
-    return next((x for x in tasks if x["uid"] == uid or x["uid"].startswith(uid)), None)
+    if not uid:
+        return None
+    match = None
+    for task in _load(slug) or []:
+        if task["uid"].startswith(uid):
+            if match is not None:
+                # Неоднозначная короткая ссылка не должна открывать чужую карточку.
+                return None
+            match = task
+    return match
 
 
 def _filter_tasks(tasks, q: str = "", year: str = "", grade: str = "", rnd: str = ""):
@@ -324,6 +345,8 @@ def export_task(slug, uid, fmt):
     if not t:
         abort(404)
     base = "%s_%s_%s_g%s_n%s" % (slug, t["year"], re.sub(r"\W", "", str(t["round"]))[:12], t["grade"], t["num"])
+    if fmt == "worksheet":
+        return download(worksheet_md(t), base + "_student.md", "text/markdown")
     if fmt == "md":
         return download(task_md(t, slug, with_solution=request.args.get("sol", "1") != "0"), base + ".md", "text/markdown")
     if fmt == "tex":
@@ -354,10 +377,12 @@ def export_olympiad(slug, fmt):
     if fmt == "json":
         return download(json.dumps([public_task(t) for t in tasks], ensure_ascii=False, indent=2),
                         "%s%s.json" % (slug, suffix), "application/json")
-    if fmt == "md":
+    if fmt in ("md", "worksheet"):
         name = meta["name"] if meta else slug
         out = ["# %s" % name, "", "Задач: %d. Экспорт из FORMYLA.net · %s" % (len(tasks), time.strftime("%Y-%m-%d")), ""]
         with_sol = request.args.get("sol", "1") != "0"
+        if fmt == "worksheet":
+            suffix += "_student"
         for y in _group(tasks, all_tasks):
             out += ["", "# %s год" % y["year"], ""]
             for s in y["sections"]:
@@ -365,7 +390,8 @@ def export_olympiad(slug, fmt):
                 for g, ts in s["grades"]:
                     out += ["", "### %s класс" % g, ""]
                     for t in ts:
-                        out.append(task_md(t, slug, with_solution=with_sol).replace("## ", "#### ", 1))
+                        block = worksheet_md(t) if fmt == "worksheet" else task_md(t, slug, with_solution=with_sol)
+                        out.append(block.replace("## ", "#### ", 1))
                         out.append("---")
         return download("\n".join(out), "%s%s.md" % (slug, suffix), "text/markdown")
     abort(404)

@@ -18,7 +18,7 @@
   </div>
   <span class="oc-lbl">Условие</span>
   {% from '_olympiad_statement.html' import statement, diagram_caption %}
-    {{ statement(url_for('olymp_catalog.figure', subpath=t.statement_image) if t.statement_image else none, t.text, 'oc-text') }}
+  {{ statement(t|olymp_scan_url, t.text, 'oc-text') }}
   {% for f in t.fig_statement or [] %}<img class="oc-fig" src="{{ url_for('olymp_catalog.figure', subpath=f) }}" alt="рисунок к условию" loading="lazy">{{ diagram_caption(f) }}{% endfor %}
   <div class="oc-toggles">
     {% if t.answer %}<details class="oc-ans-wrap"><summary>🎯 Ответ</summary><div class="oc-ans">{{ t.answer }}</div></details>{% endif %}
@@ -28,8 +28,9 @@
       {% for f in t.fig_solution or [] %}<img class="oc-fig" src="{{ url_for('olymp_catalog.figure', subpath=f) }}" alt="рисунок к решению" loading="lazy">{% endfor %}
     </details>
   </div>
-  {% if t.source_url and t.source_url.startswith('https://') %}
-    <div class="oc-src"><a href="{{ t.source_url }}" target="_blank" rel="noopener noreferrer">Открыть источник условия</a></div>
+  {% set source = t|olymp_source_link %}
+  {% if source %}
+    <div class="oc-src"><a href="{{ source }}" target="_blank" rel="noopener noreferrer">Открыть источник условия</a></div>
   {% elif t.source %}
     <div class="oc-src">Источник{% if status == 'editorial' %} условия{% endif %} · {{ t.source }}</div>
   {% endif %}
@@ -41,7 +42,8 @@
     <span class="oc-dd"><a class="oc-btn sm" href="#" data-dd>⤓ Скачать ▾</a>
       <div class="oc-dd-menu">
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='md') }}">Markdown (.md)<small>условие, ответ, решение, формулы в $…$</small></a>
-        <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='md', sol=0) }}">Markdown без решения<small>для раздачи ученикам</small></a>
+        <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='worksheet') }}">Markdown для ученика<small>условие без ответа и решения</small></a>
+        <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='md', sol=0) }}">Markdown с ответом<small>без решения</small></a>
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='tex') }}">LaTeX (.tex)<small>готовый документ article</small></a>
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='txt') }}">Текст (.txt)</a>
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='json') }}">JSON</a>

@@ -9,18 +9,33 @@ from flask import Response, request, url_for
 
 from routes.olymp_catalog_clean import solution_label
 from services.olymp_solution_origin import solution_status
+from services.real_probnik import statement_image_url
 
 
 def _fig_url(f: str) -> str:
     return request.host_url.rstrip("/") + url_for("olymp_catalog.figure", subpath=f)
 
 
-def task_md(t: dict, slug: str, with_solution: bool = True) -> str:
+def _md_statement(t: dict, *, student: bool = False) -> list[str]:
     title = "%s %s — %s%s — %s класс — задача %s" % (
         t["olymp"], t["year"], t["round"], (" — день %s" % t["day"]) if t.get("day") else "", t["grade"], t["num"])
     out = ["## " + title, "", "**Условие.** " + t["text"].strip(), ""]
     for f in t.get("fig_statement") or []:
-        out.append("![рисунок к условию](%s)" % _fig_url(f))
+        url = url_for("static", filename="olymp_figures/" + f, _external=True) if student else _fig_url(f)
+        out.append("![рисунок к условию](%s)" % url)
+    if student and statement_image_url(t):
+        scan = url_for("static", filename="olymp_figures/" + t["statement_image"], _external=True)
+        out += ["", "[Скан условия](%s)" % scan]
+    return out
+
+
+def worksheet_md(t: dict) -> str:
+    """Раздаточный лист. Не включаем ответы, ссылку на разбор и PDF с решением."""
+    return "\n".join(_md_statement(t, student=True)) + "\n"
+
+
+def task_md(t: dict, slug: str, with_solution: bool = True) -> str:
+    out = _md_statement(t)
     if t.get("answer"):
         out += ["", "**Ответ.** " + str(t["answer"]).strip()]
     if with_solution and t.get("solution"):

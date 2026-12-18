@@ -26,6 +26,7 @@
     <span class="oc-dd"><a class="oc-btn" href="#" data-dd>⤓ Скачать ▾</a>
       <div class="oc-dd-menu">
         <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='md', q=q or None, year=year or None, grade=grade or None, round=round or None) }}">Markdown (.md) — {{ count }} задач<small>с ответами и решениями, текущий фильтр</small></a>
+        <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='worksheet', q=q or None, year=year or None, grade=grade or None, round=round or None) }}">Markdown для ученика<small>только условия по текущему фильтру</small></a>
         <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='md', sol=0, q=q or None, year=year or None, grade=grade or None, round=round or None) }}">Markdown без решений<small>только условия и ответы</small></a>
         <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='json', q=q or None, year=year or None, grade=grade or None, round=round or None) }}">JSON<small>структурированные данные</small></a>
       </div></span>

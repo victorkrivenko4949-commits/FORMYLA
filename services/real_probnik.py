@@ -277,12 +277,13 @@ def _source_doc(task: Dict[str, Any]) -> str:
     return tail.rsplit('/', 1)[-1]
 
 
-def statement_image_url(task: Dict[str, Any]) -> Optional[str]:
+def statement_image_url(task: Dict[str, Any], *, fig_dir=None) -> Optional[str]:
     """Только явная привязка. По номеру и похожему тексту файлы не подбираем."""
     path = task.get('statement_image')
     if not isinstance(path, str) or not re.fullmatch(r'v6/[a-f0-9]{24}\.png', path):
         return None
-    if not os.path.isfile(os.path.join(_ROOT, 'static', 'olymp_figures', path)):
+    directory = fig_dir if fig_dir is not None else os.path.join(_ROOT, 'static', 'olymp_figures')
+    if not os.path.isfile(os.path.join(directory, path)):
         return None
     return '/static/olymp_figures/' + path
 
@@ -350,6 +351,10 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     # (1а, 1б, 2.1) имеют собственные правила.
     if all(n.isdecimal() for n in nums):
         ordered = sorted(int(n) for n in nums)
+        # Вариант «Росатома» с № 4–6 подряд не покрывает начало работы.
+        # Для других олимпиад возможна сквозная нумерация по дням.
+        if _file_slug(slug) == 'rosatom' and ordered[0] != 1:
+            return False
         return ordered == list(range(ordered[0], ordered[0] + len(nums)))
     return True
 
@@ -848,11 +853,39 @@ def peek_next_probnik(slug: str, grade: Optional[int],
 
 # ─── Чертежи к задачам реального пробника ─────────────────────────────────
 
+# В отборе «Росатома» 2012 года у варианта 1 сохранились только № 4–6.
+# По уже выданному коду рисунки ищем по UID, без назначения этого набора заново.
+_RETIRED_MEDIA = {
+    'real-rosatom-2012-qual9x7fcd-g11': {
+        '4': '9ecf27f2351cae566abbf1b6ff5352125569af567e58e1c5e4904713f9b1338d',
+        '5': 'e97a7079b6fcf3c7f97871457ec3cd357411d70e8df0e06053444740cf128fc9',
+        '6': '4da81588d05e4589824d202d434b440a253143790def8e708bf49637d821ba67',
+    },
+}
+
+
+def _figures_by_number(numbered):
+    return {
+        number: {
+            'statement_image': statement_image_url(task),
+            'condition': [_fig(f) for f in (task.get('fig_statement') or [])],
+            'solution': [_fig(f) for f in (task.get('fig_solution') or [])],
+        }
+        for number, task in numbered
+    }
+
+
 def figures_for_variant(probnik_code: str) -> Dict[str, Dict[str, list]]:
     """Один поиск на вариант. Используем ту же нумерацию, что в OlympiadTask."""
     info = parse_code(probnik_code)
     if not info or not info['grade']:
         return {}
+    retired = _RETIRED_MEDIA.get(probnik_code)
+    if retired:
+        indexed = {t['uid']: t for t in _load_catalog(info['slug']) or [] if t.get('uid')}
+        return _figures_by_number(
+            (number, indexed[uid]) for number, uid in retired.items() if uid in indexed
+        )
     prior = _prior_variants().get(probnik_code)
     current_code = prior['current'] if prior else probnik_code
     for code, variant in variant_codes(info['slug'], info['grade']):
@@ -862,14 +895,7 @@ def figures_for_variant(probnik_code: str) -> Dict[str, Dict[str, list]]:
                 numbered = [(n, indexed[uid]) for n, uid in prior['tasks'].items() if uid in indexed]
             else:
                 numbered = _variant_task_numbers(variant['tasks'])
-            return {
-                number: {
-                    'statement_image': statement_image_url(task),
-                    'condition': [_fig(f) for f in (task.get('fig_statement') or [])],
-                    'solution': [_fig(f) for f in (task.get('fig_solution') or [])],
-                }
-                for number, task in numbered
-            }
+            return _figures_by_number(numbered)
     return {}
 
 

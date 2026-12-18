@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 from services.olymp_solution_origin import solution_status
+from services.real_probnik import statement_image_url
 
 
 STATUS_LABEL = {
@@ -50,6 +51,8 @@ def inspect_task(t, fig_dir):
     text = norm_tex(t.get("text"))
     if re.search(r"(?:^|[\s.])(?:Решение|Ответ)\s*[.:]|\\begin\{solution\}", text):
         issues.append({"field": "text", "code": "solution_in_text"})
+    if t.get("statement_image") and not statement_image_url(t, fig_dir=fig_dir):
+        issues.append({"field": "statement_image", "code": "fig_missing", "path": t["statement_image"]})
     root = Path(fig_dir).resolve()
     for field in ("fig_statement", "fig_solution"):
         values = t.get(field) or []
@@ -70,13 +73,13 @@ def inspect_task(t, fig_dir):
 def clean_task(t, qa, fig_dir):
     issues = inspect_task(t, fig_dir)
     t["quality_issues"] = issues
-    t["needs_review"] = bool(issues)
+    t["needs_review"] = t.get("status") == "needs_review" or bool(issues)
     t["fig_missing"] = sum(x["code"] == "fig_missing" for x in issues)
     # Disable unverified reconstruction and automatic solution spoilers.
     t["garbled"] = False
     qa["fig_missing"] += t["fig_missing"]
     qa["no_solution"] += not bool(norm_tex(t.get("solution")).strip())
-    qa["needs_review"] += bool(issues)
+    qa["needs_review"] += t["needs_review"]
     for code in ("solution_in_text", "ocr_suspected", "pdf_boundary_suspected"):
         qa[code] += any(x["code"] == code for x in issues)
     return t
