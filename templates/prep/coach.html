@@ -136,14 +136,35 @@
   .coach-wrap { padding: 14px 12px 56px; }
   .section-radars-grid { grid-template-columns: 1fr; }
 }
+.stats-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.stats-heading h1 { margin:0; font-size:clamp(23px, 4vw, 30px); }
+.stats-practice, #stCalRetry {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  padding:10px 16px; border-radius:12px; font-size:15px; font-weight:700; font-family:inherit;
+  text-decoration:none; background:#2948b7; color:#fff; cursor:pointer; border:0;
+}
+.stats-practice:focus-visible, #stCalRetry:focus-visible { outline:3px solid #78b6ff; outline-offset:3px; }
+#stCalRetry[hidden] { display:none !important; }
+.stats-kpi { min-width:0; overflow-wrap:anywhere; }
+.st-cal-note { font-size:13px; line-height:1.55; color:var(--text-soft,#c4d2ec); }
+#stCalGrid:empty { display:none !important; }
+@media (max-width:600px) {
+  #statsCalendar .st-cal-nav-btn { min-width:44px !important; min-height:44px !important; }
+  .coach-wrap canvas { max-width:100%; }
+}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="coach-wrap">
-<h1>📊 Статистика</h1>
+  <div class="stats-heading">
+    <h1>Мой прогресс</h1>
+    {% if current_user.role == 'student' %}
+    <a class="stats-practice" href="/daily_tasks/">К задачам дня</a>
+    {% endif %}
+  </div>
 <p style="color:rgba(255,255,255,0.6);">
-  Сколько задач решено, календарь твоих занятий и радары сильных и слабых тем по шкале 1–4.
+  Здесь видно, сколько задач ты решил верно и какую сложность предлагают по каждой теме.
   {% if user and user.preferred_grade %}
   <br><span style="color:#3ECF8E;">Класс: {{ user.preferred_grade }}</span>
   {% if level_label %}&nbsp;&nbsp;<span style="color:#E5AC3A;">⭐ {{ level_label }}</span>{% endif %}
@@ -159,12 +180,12 @@
         <div class="stats-kpi-sub">всего, верных ответов</div>
       </div>
       <div class="stats-kpi">
-        <div class="stats-kpi-label">За этот месяц</div>
+        <div class="stats-kpi-label">Верно за месяц</div>
         <div class="stats-kpi-value" id="statMonthSolved">—</div>
         <div class="stats-kpi-sub" id="statMonthSub">из задач дня</div>
       </div>
       <div class="stats-kpi">
-        <div class="stats-kpi-label">Дней с решениями</div>
+        <div class="stats-kpi-label">Дней с верными ответами</div>
         <div class="stats-kpi-value" id="statMonthDays">—</div>
         <div class="stats-kpi-sub">в выбранном месяце</div>
       </div>
@@ -174,7 +195,7 @@
     <div class="coach-card" id="generalRadarCard">
       <h2>Радар по разделам (общий) · уровни 1–4</h2>
       <div style="font-size:12.5px; color:rgba(255,255,255,0.45); margin:-6px 0 12px; line-height:1.5;">
-        Радары складываются по итогам прохождения тестов: каждый пройденный тест по теме даёт итог, который сразу учитывается в радаре.
+        После теста по теме появится первая оценка. Чем дальше точка от центра, тем выше уровень сложности.
       </div>
       <div class="radar-chart" style="max-width:560px; margin:0 auto;">
         <canvas id="masteryRadar" data-mastery='{{ mastery_list_json | safe }}' width="400" height="400"></canvas>
@@ -204,8 +225,10 @@
       <div class="st-cal-title" id="stCalTitle">…</div>
       <button type="button" class="st-cal-nav-btn" id="stCalNext" aria-label="Следующий месяц">›</button>
     </div>
+    <p class="st-cal-note">Календарь показывает верные решения по дате выдачи. Если ты сегодня решил задачу за понедельник, календарь засчитает её за понедельник.</p>
     <div class="st-cal-grid" id="stCalGrid"></div>
-    <div class="st-cal-month-total" id="stCalMonthTotal"></div>
+    <div class="st-cal-month-total" id="stCalMonthTotal" role="status" aria-live="polite"></div>
+    <button type="button" id="stCalRetry" hidden>Повторить загрузку</button>
     <div class="st-cal-legend">
       <div class="st-cal-legend-row"><span class="st-cal-legend-sw st-tier-gray"></span>0 решено</div>
       <div class="st-cal-legend-row"><span class="st-cal-legend-sw st-tier-pale"></span>1–3</div>
@@ -253,12 +276,12 @@
   <h2>Итоги по темам</h2>
   <div class="te-scroll">
     <table class="te-table">
-      <thead><tr><th>Тема</th><th>Раздел</th><th>Решено</th><th>Последние 10</th><th>Уровень задач</th><th>Итог</th><th>До следующего итога</th></tr></thead>
+      <thead><tr><th>Тема</th><th>Раздел</th><th>Отвечено</th><th>Последние 10</th><th>Уровень задач</th><th>Итог</th><th>До следующего итога</th></tr></thead>
       <tbody id="themeEvalBody"><tr><td colspan="7" class="te-wait">Загружаю…</td></tr></tbody>
     </table>
   </div>
   <div class="te-rule">
-    Как считается итог: после каждых 10 решённых задач по теме берётся уровень этих задач (L) и число верных из 10:
+    После каждых 10 ответов по теме учитываем сложность задач (L) и число верных ответов.
     8–10 верных → L+1 · 6–7 → L · 4–5 → L−1 · 2–3 → L−2 · 0–1 → 1. Итог всегда в пределах 1–4 и сразу попадает в радары.
   </div>
 </div>
@@ -346,14 +369,18 @@
   var teBody = document.getElementById('themeEvalBody');
   if (teBody) {
     fetch('/api/stats/theme-eval', { credentials: 'same-origin' })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
       .then(function (d) {
-        if (!d || !d.themes || !d.themes.length) {
+        if (!d || !Array.isArray(d.themes)) throw new Error('Invalid theme data');
+        if (!d.themes.length) {
           // Пустое состояние — обычным абзацем, без таблицы: иначе 7 колонок
           // с nowrap распирают страницу на телефоне.
           var teWrap = teBody.closest('.te-scroll');
-          if (teWrap) teWrap.outerHTML = '<p class="te-empty">Пока нет решённых задач дня. Итог по теме появится после 10 задач.</p>';
-          else teBody.innerHTML = '<tr><td colspan="7" class="te-wait">Пока нет решённых задач дня. Итог по теме появится после 10 задач.</td></tr>';
+          if (teWrap) teWrap.outerHTML = '<p class="te-empty">Итог появится после 10 ответов по одной теме.</p>';
+          else teBody.innerHTML = '<tr><td colspan="7" class="te-wait">Итог появится после 10 ответов по одной теме.</td></tr>';
           return;
         }
         var block = d.block || 10;
@@ -383,8 +410,10 @@
   var kDays = document.getElementById('statMonthDays');
   var kSub = document.getElementById('statMonthSub');
   if (!grid) return;
-  var now = new Date();
-  var year = now.getFullYear(), month = now.getMonth() + 1;
+  var retry = document.getElementById('stCalRetry');
+  // Start with the same date as the task schedule, even near midnight abroad.
+  var now = new Date(Date.now() + 3 * 3600000);
+  var year = now.getUTCFullYear(), month = now.getUTCMonth() + 1;
   var cache = {};
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
   function tierOf(d) {
@@ -404,7 +433,7 @@
       var n = d.day || (d.date ? parseInt(String(d.date).slice(8, 10), 10) : null);
       if (n) byDay[n] = d;
     });
-    var todayIso = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    var todayIso = payload.today;
     var last = new Date(year, month, 0).getDate();
     var firstDow = (new Date(year, month - 1, 1).getDay() + 6) % 7;
     var html = DOW.map(function (d) { return '<div class="st-cal-dow">' + d + '</div>'; }).join('');
@@ -415,7 +444,7 @@
       var info = byDay[d] || {};
       var solved = Number(info.solved != null ? info.solved : (info.correct || 0)) || 0;
       var isToday = iso === todayIso;
-      var isFuture = new Date(year, month - 1, d) > now && !isToday;
+      var isFuture = iso > todayIso;
       var tier = isFuture ? 'empty' : tierOf(info);
       monthSolved += solved;
       if (solved > 0) daysWith++;
@@ -428,20 +457,47 @@
     }
     grid.innerHTML = html;
     if (titleEl) titleEl.textContent = MONTHS[month - 1] + ' ' + year;
-    if (totalEl) totalEl.innerHTML = 'Решено за месяц: <b>' + monthSolved + '</b>';
+    if (totalEl) totalEl.textContent = 'Верно за месяц — ' + monthSolved;
+    grid.setAttribute('aria-busy', 'false');
+    retry.hidden = true;
     if (kMonth) kMonth.textContent = String(monthSolved);
     if (kDays) kDays.textContent = String(daysWith);
     if (kSub) kSub.textContent = MONTHS[month - 1].toLowerCase() + ' ' + year;
   }
+  var requestId = 0;
   function load() {
+    var id = ++requestId;
     var key = year + '-' + month;
-    render(cache[key] || null);
-    if (cache[key]) return;
+    var label = MONTHS[month - 1] + ' ' + year;
+    titleEl.textContent = label;
+    if (cache[key]) { render(cache[key]); return; }
+    grid.textContent = '';
+    grid.setAttribute('aria-busy', 'true');
+    kMonth.textContent = kDays.textContent = '—';
+    kSub.textContent = label;
+    totalEl.textContent = 'Загружаем результаты…';
+    retry.hidden = true;
     fetch('/daily_tasks/calendar?year=' + year + '&month=' + month, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (data) { cache[key] = data; if (key === year + '-' + month) render(data); })
-      .catch(function () {});
+      .then(function (data) {
+        if (id !== requestId) return;
+        var lastDay = new Date(year, month, 0).getDate();
+        if (!data || !data.success || data.year !== year || data.month !== month ||
+            !data.today || !Array.isArray(data.days) || data.days.length !== lastDay ||
+            !data.days.every(function (d, i) {
+              return d && d.day === i + 1 && Number.isInteger(d.solved) && d.solved >= 0;
+            })) throw new Error('Incomplete calendar');
+        cache[key] = data;
+        render(data);
+      })
+      .catch(function () {
+        if (id !== requestId) return;
+        grid.setAttribute('aria-busy', 'false');
+        totalEl.textContent = 'Не удалось загрузить календарь.';
+        retry.hidden = false;
+      });
   }
+  retry.addEventListener('click', load);
   document.getElementById('stCalPrev').addEventListener('click', function () {
     month--; if (month < 1) { month = 12; year--; } load();
   });
