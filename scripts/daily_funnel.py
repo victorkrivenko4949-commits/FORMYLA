@@ -15,6 +15,11 @@ CTR считается по ученикам с показом кнопки, з�
 Новые клиенты отмечают совершённое после показа действие в самом клике.
 Для старых клиентов учитывается только подтверждённый порядок на сервере.
 answered_after_open учитывает любой последующий ответ ученика в этом окне.
+optional_steps_24h_v1 — добровольный выбор конкретной олимпиады и завершение
+теста по теме. Сохраняем первый момент каждого события и первый ответ за сутки.
+Доли first_answer_after считаются среди совершивших соответствующее действие.
+Группы first_answers_by_steps делят ответивших по событиям до первого ответа.
+neither_recorded включает прямой путь и возможные пропуски наблюдений.
 D1/D7 — среди активных в день создания доля тех, у кого снова было активное
 время на сайте ровно на 1-й/7-й календарный день. Учитываем только полные дни.
 Отдельный ряд answer_returns_among_d0_answerers_msk учитывает только
@@ -79,6 +84,29 @@ def _after_view(props):
     return isinstance(props, dict) and props.get("after_view") is True
 
 
+def _optional_steps(first_answer, saved, completed, eligible):
+    if not saved and not completed:
+        return None
+
+    def before(events):
+        return {uid for uid, ts in events.items() if uid in first_answer and ts < first_answer[uid]}
+
+    focus, probe = before(saved), before(completed)
+    n = len(first_answer)
+    return {
+        'olympiad_saved': {'observed': _rate(len(saved), eligible),
+                           'first_answer_after': _rate(len(focus), len(saved))},
+        'probe_completed': {'observed': _rate(len(completed), eligible),
+                            'first_answer_after': _rate(len(probe), len(completed))},
+        'first_answers_by_steps': {
+            'both': _rate(len(focus & probe), n),
+            'olympiad_only': _rate(len(focus - probe), n),
+            'probe_only': _rate(len(probe - focus), n),
+            'neither_recorded': _rate(n - len(focus | probe), n),
+        },
+    }
+
+
 def report(conn, start, end, *, as_of=None, exclude_ids=()):
     now = _utc(as_of or datetime.now(timezone.utc))
     today = (now + MSK).date()
@@ -117,7 +145,8 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     # неудачную генерацию без задач или повторный ответ отдельным учеником.
     bank, sets, answered, correct = set(), set(), set(), set()
     answer_days = set()
-    last_answer = {}
+    first_answer, last_answer = {}, {}
+    saved, completed = {}, {}
     for uid, source, issued, answer, ok in rows("""
         SELECT s.id, 'bank', b.created_at, b.answered_at, b.is_correct
         FROM students s JOIN bank_issues b ON b.user_id = s.id
@@ -136,6 +165,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                 answer_days.add((uid, (timestamp + MSK).date()))
         if in_window(uid, answer):
             answered.add(uid)
+            first_answer[uid] = min(first_answer.get(uid, timestamp), timestamp)
             last_answer[uid] = max(last_answer.get(uid, timestamp), timestamp)
             if ok:
                 correct.add(uid)
@@ -177,7 +207,8 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         for uid, event, ts, props in rows(f"""
             SELECT s.id, f.event, f.created_at, {payload}
             FROM students s JOIN funnel_events f ON f.user_id = s.id
-            WHERE f.event IN ('intake_done', 'daily_tasks_start_shown',
+            WHERE f.event IN ('daily_olympiad_saved_v1', 'daily_probe_completed_v1',
+                              'intake_done', 'daily_tasks_start_shown',
                               'daily_tasks_start_yes', 'daily_tasks_start_later',
                               'daily_next_v1_shown', 'daily_next_v1_open',
                               'daily_review_v1_shown', 'daily_review_v1_open',
@@ -187,6 +218,12 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
               AND f.created_at < :stop ORDER BY f.created_at, f.id
         """):
             if not in_window(uid, ts):
+                continue
+            if event == 'daily_olympiad_saved_v1':
+                saved.setdefault(uid, _utc(ts))
+                continue
+            if event == 'daily_probe_completed_v1':
+                completed.setdefault(uid, _utc(ts))
                 continue
             if '_v1_' in event:
                 name, stage = event.removeprefix('daily_').split('_v1_')
@@ -249,6 +286,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     return {'start_msk': str(start), 'end_msk': str(end), 'as_of_utc': now.isoformat() + 'Z',
             'created_student_accounts': len(accounts), 'with_recorded_login': len(signup),
             'activation_24h': metrics, 'returns_among_d0_active_msk': retention,
+            'optional_steps_24h_v1': _optional_steps(first_answer, saved, completed, len(mature)),
             'answer_returns_among_d0_answerers_msk': return_rates(answer_days)}
 
 
