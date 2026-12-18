@@ -103,7 +103,7 @@ def _review(task):
             figures.append("/static/olymp_figures/" + file)
     return {
         "origin": "Редакционный разбор" if status == "editorial" else "Разбор из каталога",
-        "source": _source(task.get("source") or ""),
+        "source": _source(task.get("source_url") or task.get("source") or ""),
         "solution": wrap_bare_math(solution),
         "answer": wrap_bare_math(answer),
         "figures": figures,

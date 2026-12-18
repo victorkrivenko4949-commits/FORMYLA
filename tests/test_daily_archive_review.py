@@ -18,8 +18,9 @@ def test_archive_reviews_are_traceable(slug, grade):
         assert row["text"] == example["text"] and "solution" not in example
         proof = archive._review(row)
         assert proof and len(proof["solution"]) > 80 and proof["answer"]
-        if theme == f"G{grade}_T07":
-            assert proof["source"] and proof["source"].startswith("https://")
+        assert proof["source"] and proof["source"].startswith("https://"), row["uid"]
+        if row.get("source_url"):
+            assert "#page=" in proof["source"]
         for path in proof["figures"]:
             assert (Path(__file__).resolve().parents[1] / path.lstrip("/")).is_file()
 
