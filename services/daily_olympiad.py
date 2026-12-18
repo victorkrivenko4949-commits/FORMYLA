@@ -752,7 +752,8 @@ def practice_variants(slug, grade):
     choices = []
     for code, variant in variant_codes(key, grade):
         n = sum(bool(statement_image_url(t)) for t in variant['tasks'])
-        audited = ((key, grade) in {("kurchatov", 9), ("kurchatov", 10), ("rosatom", 10)}
+        audited = ((key, grade) in {("kurchatov", 9), ("kurchatov", 10),
+                                     ("kurchatov", 11), ("rosatom", 10)}
                    and all(t.get("text") and t.get("answer") and t.get("solution")
                            and t.get("source") and solution_status(t) in {"official", "official_found", "editorial"}
                            and str(t.get("grade")) == str(grade) for t in variant["tasks"]))

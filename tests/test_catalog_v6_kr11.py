@@ -191,7 +191,7 @@ def test_previously_issued_grade_11_papers_keep_numbers_and_uids():
     live = dict(real.variant_codes("kurchatov", 11))
     history = {old: h for old, h in real._prior_variants().items()
                if old.startswith("real-kurchatov-") and old.endswith("-g11")}
-    assert len(history) == 5
+    assert len(history) == 7
     for old, data in history.items():
         new = data["current"]
         assert old not in live and new in live
