@@ -1,0 +1,14 @@
+<meta name="theme-color" content="#070c18" id="metaThemeColor">
+<style>
+  html[data-theme="dark"] { color-scheme: dark; background-color: #070c18; }
+  html[data-theme="light"] { color-scheme: light; background-color: #f4f7fc; }
+</style>
+<script>
+  // До загрузки стилей переопределяем тёмную тему только при явном выборе светлой.
+  try {
+    if (localStorage.getItem('formyla_theme') === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+      document.getElementById('metaThemeColor').setAttribute('content', '#f4f7fc');
+    }
+  } catch (e) { /* Хранилище может быть отключено. */ }
+</script>

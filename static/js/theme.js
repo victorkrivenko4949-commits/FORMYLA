@@ -1,9 +1,7 @@
 /* ==========================================================================
    theme.js — темы оформления FORMYLA.
 
-   • Светлая тема — основная.
-   • Тёмная включается вручную: в профиле (карточка «Оформление») или в
-     настройках. Никаких всплывающих предложений — только осознанный выбор.
+   • По умолчанию включена тёмная тема. Изменить её можно в профиле.
    • Выбор запоминается в localStorage, поэтому сайт и приложение (PWA)
      открываются сразу в нужной теме, без «мигания».
 
@@ -18,17 +16,14 @@
   var root = document.documentElement;
   var metaThemeColor = document.querySelector('meta[name="theme-color"]');
 
-  var COLORS = { light: '#f4f7fc', dark: '#0f172a' };
+  var COLORS = { light: '#f4f7fc', dark: '#070c18' };
 
-  function read(key) {
-    try { return window.localStorage.getItem(key); } catch (e) { return null; }
-  }
   function write(key, value) {
     try { window.localStorage.setItem(key, value); } catch (e) {}
   }
 
   function normalize(theme) {
-    return theme === 'dark' ? 'dark' : 'light';
+    return theme === 'light' ? 'light' : 'dark';
   }
 
   function current() {
@@ -248,7 +243,7 @@
 
   /* Синхронизация между вкладками. */
   window.addEventListener('storage', function (ev) {
-    if (ev.key === THEME_KEY && ev.newValue) apply(ev.newValue, { persist: false });
+    if (ev.key === THEME_KEY || ev.key === null) apply(ev.newValue, { persist: false });
   });
 
   /* ── Старт ─────────────────────────────────────────────────────────── */

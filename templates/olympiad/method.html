@@ -1,23 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FORMYLA.net — 102 метода олимпиадной математики</title>
-<script>
-/* Тема оформления: синхронизируемся с сайтом (ключ formyla_theme в localStorage).
-   Скрипт стоит до CSS, чтобы страница не мигала. Страница автономная (без base.html),
-   поэтому читаем тему сами. */
-(function () {
-  try {
-    var saved = localStorage.getItem('formyla_theme');
-    var theme = saved === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.style.colorScheme = theme;
-    document.documentElement.style.backgroundColor = theme === 'dark' ? '#070c18' : '#f4f7fc';
-  } catch (e) {}
-})();
-</script>
+{% include 'partials/theme_bootstrap.html' %}
 <script>
 MathJax = {
   tex: { inlineMath: [['$','$']], displayMath: [['$$','$$']] },

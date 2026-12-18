@@ -82,14 +82,7 @@
     window.addEventListener('hashchange', passHashToIframe);
 })();
 
-// Баг Лаврика #7: «Удали светлую тему полностью и плашку с переключением режима,
-// оставив только тёмную». Атлас (static/methods/atlas.html, ~5,5 МБ) живёт в
-// same-origin iframe и переключает data-theme на <html>. Из обёртки:
-//  1) при загрузке iframe и далее по MutationObserver держим data-theme="dark";
-//  2) чистим сохранённый выбор темы в localStorage атласа (ключи с "theme");
-//  3) вставляем в документ атласа <style>, прячущий переключатель темы
-//     (элементы с id/class/aria-label/title, содержащими theme/«тем»).
-// Сам atlas.html не трогаем. Откат — удалить этот блок.
+// У атласа своя тёмная палитра. Выбор темы для остальных страниц сохраняем.
 (function () {
     var iframe = document.querySelector('.atlas-shell iframe');
     if (!iframe) return;
@@ -101,13 +94,6 @@
         } catch (e) { return; }
         if (!doc || !doc.documentElement) return;
         var root = doc.documentElement;
-        try {
-            var ls = win.localStorage;
-            for (var i = ls.length - 1; i >= 0; i--) {
-                var k = ls.key(i);
-                if (k && /theme/i.test(k)) ls.removeItem(k);
-            }
-        } catch (e) {}
         if (root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
         if (doc.body) doc.body.classList.remove('light', 'light-theme', 'theme-light');
         if (!doc.getElementById('lavrik7-dark-only')) {
