@@ -525,8 +525,8 @@ def _hide_unanswered_solutions(data):
 def get_daily_tasks():
     """Получить сегодняшний набор задач или статус генерации.
 
-    * Нет сета -> 404 ``{"status": "no_set", "message": "..."}`` (JSON)
-                 или рендер шаблона с теми же данными (HTML)
+    * Если занятие не удалось подготовить, ученику показываем
+      штатную ошибку с безопасным обновлением страницы.
     * Генерация -> 202 ``{"status": "generating", "progress_pct": ..., ...}``
     * Готов / частично -> 200 с полным набором задач
     """
@@ -722,12 +722,13 @@ def get_daily_tasks():
             # Бесплатник не должен видеть окно лимита ВМЕСТО своей задачи
             # дня: возвращаем одну задачу и выдаём её (списание повторится).
             try:
-                _limits_svc.refund(user_id, "free_tasks", 1)
+                _limits_svc.refund(user_id, "free_tasks", 1, day=_lctx.get("usage_date"))
                 _lctx["tasks_remaining"] = 1
             except Exception:
                 return -1
         cap = _lctx["tasks_remaining"]
-        if not _limits_svc.try_consume(user_id, "free_tasks", _lctx["tasks_limit"], n=cap):
+        if not _limits_svc.try_consume(user_id, "free_tasks", _lctx["tasks_limit"],
+                                       n=cap, day=_lctx.get("usage_date")):
             # конкурентный запрос списал одновременно: возможно, набор уже создан
             if (_DTS.query.filter_by(user_id=user_id, target_date=today).first() is not None
                     or BankIssue.query.filter_by(user_id=user_id, issued_date=today).first() is not None):
@@ -739,7 +740,7 @@ def get_daily_tasks():
         """Выдали меньше резерва — вернуть разницу (день не теряем)."""
         if cap and issued is not None and issued < cap:
             try:
-                _limits_svc.refund(user_id, "free_tasks", cap - issued)
+                _limits_svc.refund(user_id, "free_tasks", cap - issued, day=_lctx.get("usage_date"))
             except Exception:
                 pass
 
@@ -974,15 +975,44 @@ def get_daily_tasks():
     # UserSubtopicAssignment (plan_missing), НЕ показываем empty-state:
     # проваливаемся ниже к pick_daily_set — ротации по monthly_cycle +
     # FORMYLA_BANK.jsonl, которая умеет выдать задачи дня.
+    def _unavailable(reason, *, probe=False):
+        # Только служебный код причины из приложения, без текста задачи,
+        # ошибок внешних систем и идентификатора ученика.
+        logger.warning("daily_tasks: no_set reason=%s", reason)
+        student = current_user.role == "student"
+        probe = bool(student and probe and _test_required)
+        data = {
+            "status": "blocked" if probe else ("failed" if student else "no_set"),
+            "daily_set_id": None, "target_date": today.isoformat(),
+            "message": ("Пройди тест по теме дня. 5 задач, примерно 15 минут."
+                        if probe else "Не удалось подготовить занятие."),
+            "class_level": None, "summary": None, "generated_at": None,
+            "total_cost_usd": None, "progress": {"completed": 0, "total": 0},
+            "items": [], "session": _session_ctx, "theme_today": real_theme_title,
+            "daily_context": _daily_ctx, "parent_children": _parent_children,
+        }
+        if probe:
+            data.update(blocked=True, probe_url="/prep/probe")
+        return render_template("daily_tasks/daily_tasks_dashboard.html", data=data)
+
+    # Один резерв на оба источника. До окончательного выбора не возвращаем
+    # его в лимит, иначе второй запрос может занять те же места.
+    _cap = _limit_cap_for_new_set()
+    if _cap == -1:
+        return _render_limit_reached()
+    _reserved = _cap
+
+    def _settle(issued):
+        nonlocal _reserved
+        if _reserved is not None:
+            _refund_unused(_reserved, issued)
+            _reserved = None
+
     try:
         from services.bank_daily import dashboard_practice
-        # LIMITS_V1: для нового набора — атомарный резерв, затем кап
-        _cap = _limit_cap_for_new_set()
-        if _cap == -1:
-            return _render_limit_reached()
         _bank = dashboard_practice(user_id, today, _daily_ctx, max_items=_cap)
-        if _cap is not None:
-            _refund_unused(_cap, len(_bank.get("items") or []))
+        if _bank.get("items"):
+            _settle(len(_bank["items"]))
         if _bank.get("bank_empty"):
             logger.info(
                 "daily_tasks: bank_empty для user=%d — fallback на pick_daily_set",
@@ -1026,6 +1056,7 @@ def get_daily_tasks():
                     data={**_bank_data, "session": _session_ctx, "theme_today": real_theme_title, "daily_context": _daily_ctx, "parent_children": _parent_children},
                 )
     except Exception as _bank_err:
+        db.session.rollback()
         logger.exception("daily_tasks: build_daily_set failed for user=%d: %s", user_id, _bank_err)
 
     # ── всегда отдаём HTML (страница, а не API) ──────────────────────
@@ -1037,6 +1068,9 @@ def get_daily_tasks():
         user_id=user_id,
         target_date=today,
     ).first()
+
+    if daily_set is not None:
+        _settle(0)  # набор уже существовал или появился в другом запросе
 
     # ── P4 DEBT: при первом заходе ученика обновляем долг ────────────────
     try:
@@ -1104,6 +1138,7 @@ def get_daily_tasks():
         pass
 
     if blocked and not _method_day and _test_required:
+        _settle(0)
         data = {
             "status": "blocked",
             "daily_set_id": None,
@@ -1131,60 +1166,38 @@ def get_daily_tasks():
             "probe_url": "/prep/probe",
         }), 200
 
-    # ── нет сета (или только что протух) ─────────────────────────────
     if not daily_set:
-        # Попытка создать набор через pick_daily_set
-        # (анкета + level_engine). Если нет данных — классический empty-state.
-        # LIMITS_V1: атомарный резерв для нового набора + кап числа задач
-        _cap = _limit_cap_for_new_set()
-        if _cap == -1:
-            return _render_limit_reached()
+        from models import BankIssue
+        # Пустой ответ банка ещё не означает, что ничего не выдано.
+        # Например, сохранение прошло, а сериализация сорвалась.
+        issued = BankIssue.query.filter_by(user_id=user_id, issued_date=today).count()
+        if issued:
+            _settle(issued)
+            return _unavailable("bank_already_issued")
+        if today_in_user_tz() != today:
+            _settle(0)
+            return _unavailable("date_changed")
+        if _lctx.get("active") and not _cap:
+            return _unavailable("existing_source_changed")
+
         try:
             from services.daily_task_rotation import pick_daily_set
-            pick_daily_set(user_id, force_regenerate=False, max_tasks=_cap)
-            # Перезапрашиваем только что созданный сет
-            daily_set = DailyTaskSet.query.filter_by(
-                user_id=user_id, target_date=today,
-            ).first()
-            if daily_set and daily_set.status in ("ready", "partial"):
-                logger.info(
-                    "DailyTaskSet auto-created via pick_daily_set for user=%d", user_id,
-                )
-                if _cap is not None:
-                    _n_items = (DailyTaskItem.query
-                                .filter_by(daily_set_id=daily_set.id).count())
-                    _refund_unused(_cap, _n_items)
-        except Exception as _pds_err:
-            logger.warning(
-                "pick_daily_set fallback failed for user=%d: %s", user_id, _pds_err,
-            )
+            selection = pick_daily_set(user_id, force_regenerate=False, max_tasks=_cap) or {}
+        except Exception:
+            db.session.rollback()
+            logger.exception("daily_tasks: pick_daily_set failed")
+            selection = {"empty_reason": "rotation_exception"}
 
-    if not daily_set:
-        data = {
-            "status": "no_set",
-            "daily_set_id": None,
-            "target_date": today.isoformat(),
-            "message": (
-                # день метода (пилоты): не дёргаем адаптивным тестом — занятие
-                # дня на /method_week (владелец, 26.10)
-                ("Сегодня — день метода: разбор и 3 задачи по методу на странице метода.")
-                if _method_day else
-                ("Пройди адаптивный тест, чтобы получить персональные задачи на день. "
-                 "Или нажми «Сгенерировать» вручную.")
-            ),
-            "class_level": None,
-            "summary": None,
-            "generated_at": None,
-            "total_cost_usd": None,
-            "progress": {"completed": 0, "total": 0},
-            "items": [],
-        }
-        if wants_html:
-            return render_template("daily_tasks/daily_tasks_dashboard.html", data={**data, "session": data.get("session") or _session_ctx, "theme_today": _theme_for_day(today, data.get("class_level")), "daily_context": _daily_ctx, "parent_children": _parent_children})
-        return jsonify({
-            "status": "no_set",
-            "message": data["message"],
-        }), 404
+        # Даже после сбоя записи другой запрос мог уже сохранить набор.
+        daily_set = DailyTaskSet.query.filter_by(user_id=user_id, target_date=today).first()
+        if not daily_set:
+            _settle(0)
+            if selection.get("probe_required"):
+                return _unavailable("probe_required", probe=True)
+            reason = selection.get("empty_reason") or "missing_after_selection"
+            return _unavailable(reason)
+        if _reserved is not None:
+            _settle(DailyTaskItem.query.filter_by(daily_set_id=daily_set.id).count())
 
     # ── генерация в процессе ─────────────────────────────────────────
     if daily_set.status == "generating":
@@ -1262,6 +1275,8 @@ def get_daily_tasks():
     # ── failed / ready / partial ─────────────────────────────────────
     # пользуемся сервисной функцией, которая уже умеет сериализовать
     svc_data = services.get_daily_tasks(user_id)
+    if svc_data.get("status") == "no_set":
+        return _unavailable("missing_on_read")
 
     # добавляем вычисляемое поле progress
     items = svc_data.get("items", [])

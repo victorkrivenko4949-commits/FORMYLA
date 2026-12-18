@@ -111,7 +111,7 @@ TARGET_LEVEL_NAMES: Dict[int, str] = {
 
 def _get_onboarding(user_id: int) -> Optional[Dict[str, Any]]:
     """Извлечь onboarding из CuratorState.prep_state.
-    
+
     P9: сначала ищет новый ключ 'intake', затем старый 'onboarding'.
     """
     cs = CuratorState.query.filter_by(user_id=user_id).first()
@@ -602,6 +602,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
     # ШАГ 0 — FORMYLA_BANK.jsonl: ПРИОРИТЕТНЫЙ источник «Задач дня».
     # Ключ (grade, topic, level). Заполняется вручную в FORMYLA_BANK.jsonl.
     # ═══════════════════════════════════════════════════════════════
+    empty_reason = 'unsupported_grade' if grade < 5 else 'missing_theme'
     try:
         from daily_tasks.formyla_bank import get_tasks as fb_get, has_rows as fb_rows
         fb_rows()
@@ -664,6 +665,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                             exclude_texts.add(_t)
                 except Exception as _hist_err:
                     logger.warning("daily_rotation: formyla_bank history failed: %s", _hist_err)
+                empty_reason = 'empty_topic' if count > 0 else 'zero_count'
                 practice_context = _current_context(user_id)
                 goal = (practice_context or {}).get('olympiad_slug')
                 tasks = fb_get(grade, _bank_topic, _bank_level, count=count,
@@ -709,6 +711,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                     return {'tasks': [{'task_id': t.get('position', i), 'task_text': t.get('task_text', ''), 'correct_answer': t.get('correct_answer', ''), 'solution': t.get('solution', ''), 'subject': 'math', 'topic': t.get('topic', current_theme), 'difficulty_level': int(t.get('level', _bank_level))} for i, t in enumerate(tasks[:count])], 'subject': 'math', 'shown_date': today.isoformat(), 'count': len(tasks[:count])}
     except Exception as _fb_err:
         db.session.rollback()
+        empty_reason = 'rotation_error'
         logger.warning("daily_rotation: formyla_bank failed: %s", _fb_err)
 
     # ═══════════════════════════════════════════════════════════════
@@ -728,6 +731,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
         'subject': 'math',
         'shown_date': today.isoformat(),
         'count': 0,
+        'empty_reason': empty_reason,
     }
 
 

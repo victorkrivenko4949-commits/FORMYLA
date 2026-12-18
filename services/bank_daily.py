@@ -213,6 +213,12 @@ def _existing_issues_for_date(user_id: int, target_date: date) -> Dict[int, List
     return issues
 
 
+def _issued_dashboard_tasks(user_id: int, target_date: date):
+    return (DailyTaskBank.query.join(BankIssue, BankIssue.task_id == DailyTaskBank.id)
+            .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
+            .order_by(BankIssue.id).all())
+
+
 def dashboard_practice(user_id: int, target_date: date, context: dict,
                        max_items: Optional[int] = None) -> Dict[str, Any]:
     """Выбрать один источник. У старых DailyTaskSet могли остаться BankIssue."""
@@ -226,11 +232,21 @@ def dashboard_practice(user_id: int, target_date: date, context: dict,
         # Старые задания возвращаем как есть, даже если недельный план
         # уже сменился. В отсутствие набора маршрут вызовет pick_daily_set
         # по теме цикла (точный класс, таблица с добором из JSONL).
-        prior = (DailyTaskBank.query.join(BankIssue, BankIssue.task_id == DailyTaskBank.id)
-                 .filter(BankIssue.user_id == user_id, BankIssue.issued_date == target_date)
-                 .order_by(BankIssue.id).all())
+        prior = _issued_dashboard_tasks(user_id, target_date)
         return {'items': prior, 'plan_missing': not prior}
-    return build_daily_set(user_id, target_date, max_items=max_items)
+    result = build_daily_set(user_id, target_date, max_items=max_items)
+    if result.get("plan_missing") and not result.get("items"):
+        # План мог исчезнуть после выдачи. В build_daily_set проверка плана
+        # предшествует поиску старых задач. Повторно ничего не назначаем.
+        prior = _issued_dashboard_tasks(user_id, target_date)
+        if prior:
+            from services.probnik_daily import PROBNIK_BANK_PREFIX
+            count = BankIssue.query.filter_by(user_id=user_id, issued_date=target_date).count()
+            if len(prior) == count and not any(
+                (task.subtopic or "").startswith(PROBNIK_BANK_PREFIX) for task in prior
+            ):
+                return dict(result, items=prior, plan_missing=False, bank_empty=False)
+    return result
 
 
 def build_daily_set(user_id: int, target_date: date, max_items: Optional[int] = None) -> Dict[str, Any]:
