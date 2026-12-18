@@ -950,21 +950,38 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
         sess["_fresh"] = True
         sess["_csrf_token"] = "student-start"
 
-    def post(step, **values):
-        res = client.post("/intake/" + step, json=values)
+    def post(endpoint, **values):
+        res = client.post("/intake/" + endpoint, json=values)
         assert res.status_code == 200 and not res.json.get("error"), res.get_data(as_text=True)[:350]
         return res.json
 
     result = post("start")
+    for bad in [True, [], "a", -1, 0, 3.4, "1"*50]:
+        assert client.post("/intake/anchor", json={"task_id": bad, "answer": "4"}).status_code == 400
+    assert client.post("/intake/answer", json={"qid": "class", "key": "4"}).status_code == 400
     for question, key in [("class", str(grade)), ("goal", "region"),
                           ("experience", "participated"), ("weak_sections", "geometry"),
                           ("commitment", "yes")]:
         assert result["question"]["id"] == question
         result = post("answer", qid=question, key=key)
+        if question == "goal":
+            assert post("answer", qid="goal", key="just_grow") == result
+            assert post("back", step="q3")["saved_answer"] == "region"
+            assert post("answer", qid="goal", key="region") == result
+            assert post("skip")["done"]
+            assert post("start") == result
+    initial_xp = db.session.get(User, uid).experience_points or 0
+    assert post("anchor", task_id=601, answer="2") == result
     for i in range(5):
+        assert not {"solution", "answer"}.intersection(result["anchor"])
         assert result["anchor"]["task_id"] == 600+i
         result = post("anchor", task_id=600+i, answer=str(i+1))
     assert result["done"] and result["result"]["anchors_correct"] == 5
+    assert result["result"]["anchor_solutions"][0]["answer"] == "1"
+    assert post("anchor", task_id=604, answer="5")["result"]["anchors_correct"] == 5
+    assert post("skip")["done"]
+    assert post("start")["result"]["anchors_correct"] == 5
+    assert db.session.get(User, uid).experience_points == initial_xp + 20
     picker = result["result"]["daily_focus_picker"]
     assert picker["grade"] == grade and picker["selected"] is None
     assert {row["slug"] for row in picker["choices"]} == {"kurchatov", "rosatom"}
