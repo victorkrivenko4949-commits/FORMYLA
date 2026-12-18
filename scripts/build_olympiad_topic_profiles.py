@@ -190,11 +190,29 @@ def _grades_of(raw) -> List[int]:
     return out
 
 
+def _skill_coverage():
+    """Only break ties between equally frequent methods in reviewed catalogs."""
+    path = os.path.join(ROOT, "data", "daily_bank_skills.json")
+    with open(path, encoding="utf-8") as stream:
+        skills = json.load(stream)
+    return {
+        theme for theme, tasks in skills.items()
+        if {1, 2, 3} <= {item["level"] for item in tasks.values() if item.get("skills")}
+    }
+
+
+def _theme_order(counts, practice):
+    return sorted(counts.items(), key=lambda pair: (
+        -pair[1], pair[0] not in practice, int(pair[0].split("_T")[1])
+    ))
+
+
 def build() -> Dict:
     """n_reviewed включает явные null. Доли считаются только по темам с задачами банка."""
     titles = _load_titles()
     bank = _bank_coverage()
     overrides = _load_overrides(titles)
+    practice = _skill_coverage()
     result: Dict[str, Dict] = {}
     for path in sorted(glob.glob(os.path.join(CATALOG, '*.json'))):
         name = os.path.basename(path)
@@ -235,8 +253,7 @@ def build() -> Dict:
                 'themes': [
                     {'id': tid, 'title': titles[tid], 'count': n,
                      'share': round(n / classified, 3)}
-                    for tid, n in sorted(cnt.items(),
-                                         key=lambda kv: (-kv[1], int(kv[0].split('_T')[1])))
+                    for tid, n in _theme_order(cnt, practice if reviewed[g] else set())
                 ],
             }
             if reviewed[g]:

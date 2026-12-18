@@ -1,0 +1,1060 @@
+[
+  {
+    "uid": "11f86a0b3b6ad583cfe404d7ea76f864a5d248585fc697def81e7118af6169b5",
+    "year": 2025,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf#page=1",
+    "answer": "17",
+    "math_check": "По Виету c делит 51, значение 51 невозможно, 17 достигается.",
+    "text_sha256": "25602a220487e2c47d43ae5e49b8c0609befc8208d57e3ccbeb20b38db7490a0",
+    "solution_sha256": "a21b7efe6419756ef183b705d31035cf8e9cf4ef005d74e8a3df27c348822441",
+    "changes": []
+  },
+  {
+    "uid": "fc7dd0f4518948b2ef6bdf56b3a43dde88f85ef58754b626058c9eabf4d88be8",
+    "year": 2025,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf#page=2",
+    "answer": "6,24",
+    "math_check": "Площади дают x/12 + x/13 = 1, откуда x = 6,24.",
+    "text_sha256": "33dc9c05773028d2061b766ba19f41e794f346205a77452e5f50c481e789089c",
+    "solution_sha256": "ffc251268797b17acca4ee33fa78997279d0befe3d699ccedae1b842d201d1b4",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "32e3acc7077a6d28ebf39902a6d7c96bf297a5483ae0e0e590cfea54c2e9e8f5",
+    "year": 2025,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf#page=4",
+    "answer": "961",
+    "math_check": "Для отрезка от часа до девяти посчитано 961 различное совпадение, отдельно проверены верхние границы по трём парам.",
+    "text_sha256": "80610ef432d38f57d4cc7730384f84be7e828f8a0ccf0801ce1e02e291c534de",
+    "solution_sha256": "c8ac7e66023f776d7c6e6c52af3ba4b9f00c2f32b41851ee00d0f13b9d6b57b0",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "406ba938899a5e94b1b7f640678c4b7c70f0dc08ecbb80a17053bb00648d256b",
+    "year": 2025,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf#page=6",
+    "answer": "12788",
+    "math_check": "Перебор пятизначных чисел даёт только 12788.",
+    "text_sha256": "bfe19adce7223a69600a4e6980a9e187bc5d86712333f3b8f44cf7276da4e621",
+    "solution_sha256": "0f3be80f09a0bf29fda9e35f566e8574876ebd134f19ca2a70d71d1b9a52bc4d",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "15529b868e1c87c0c406f599e9c283f1576ef9c477fb3ca371f3a0f887aca752",
+    "year": 2025,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf#page=7",
+    "answer": "12",
+    "math_check": "Проверена стратегия удержания прямоугольника 3 × 4. Для верхней оценки независимый перебор с отсечением по числу живых точек проверил 224363 состояния для десяти начальных ходов с учётом симметрии.",
+    "text_sha256": "ccad3d59be27988ddcfdf8c1375a021f8406d4971266b138f33d694a784e775c",
+    "solution_sha256": "461ea626e98168b4b626d79b6f3df819e1cb98163cf44651347fc06b495c29b9",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "4599903ee2969f2752215362a58da3cc75ace0c74c950b2f44860d314db47c35",
+    "year": 2025,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "6",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf#page=8",
+    "answer": "8097",
+    "math_check": "Крест из четырёх ветвей длины 2024 и центра. Верхняя оценка через разрез остовного дерева. Порог 2025 включительно согласован с формулой 4N − 3 и ключом.",
+    "text_sha256": "887b0ecc3bc5d1e90de8cd499ed7a412bbe3505eede1871e6578fc77f8f19f30",
+    "solution_sha256": "3dd5bf40249c3a7d5ce43d64218e02fca62f9a0b9cfe58579dd74e5b1ea40806",
+    "changes": [
+      "check_note",
+      "source"
+    ]
+  },
+  {
+    "uid": "c7d69c9404d5f2ce4984a0622a61b1ed54e8f2a85372517004bcae7cfb81f331",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official",
+    "source": "https://olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=18",
+    "answer": "Нет.",
+    "math_check": "При последнем прыжке разность расстояний до стороны не меньше √3/12.",
+    "text_sha256": "7803593c511f813218c5c87575a776aca60c994db0f9d7e0cf5837564b7f8613",
+    "solution_sha256": "1b9a689351ebdb0d0397aae5dbe54fa01d3781a21950e78af3fbf9fe068d618a",
+    "changes": []
+  },
+  {
+    "uid": "69e7f83cb361ac93cf664ca483cfb859b9db4acdf50bbd309e93e1e6034c6a73",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official_found",
+    "source": "https://olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=19",
+    "answer": "\\((p,0)\\) при любом целом \\(p\\) или \\((1,-2)\\).",
+    "math_check": "По Виету убывает сумма квадратов коэффициентов вне q = 0, −1 и −2. Проверены особые случаи и возможность продолжения.",
+    "text_sha256": "4e242c9f72aaad0a9bdfae806dead1fc049defe86ab961d157ce68016c475fb2",
+    "solution_sha256": "2afcd180b6392525e64b4078906cd512f9e11ff5955902c7a6b4e2c05d2a6485",
+    "changes": []
+  },
+  {
+    "uid": "2c8cbc6863bf6b5f7b63029b9b9e0a57452fcde5a46b70ccdcfc5cc1f611f472",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official",
+    "source": "https://olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=20",
+    "answer": "\\(60^\\circ\\) или \\(120^\\circ\\).",
+    "math_check": "Косинус угла равен ±1/2. Двойной рисунок с точками из решения перенесён в разбор.",
+    "text_sha256": "1c8200c8500984e16ccd7aa2c5fb480ea1fb463285edd9691714416e886c6973",
+    "solution_sha256": "8dbe6eafbfa6e05bdc22aa8b40a9fdec837c9d729d737e4150708d132c700cb2",
+    "changes": [
+      "check_note",
+      "fig_solution",
+      "fig_statement"
+    ],
+    "fig_solution": [
+      "FINAL_FIGURES/2c8cbc6863bf6b5f7b63029b9b9e0a57452fcde5a46b70ccdcfc5cc1f611f472_statement.png"
+    ]
+  },
+  {
+    "uid": "28808f4bd61a7ca4719f28865bf8671d2e18f1ed700911514d11a18fa11bdea5",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official",
+    "source": "https://olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=21",
+    "answer": "Все \\(a_i\\) рациональны и \\(a_1+\\cdots+a_k=1\\).",
+    "math_check": "Предел суммы целых частей, делённой на n, равен сумме коэффициентов. Для равенства все дробные части нулевые.",
+    "text_sha256": "fbe35a8b873209f74c572c209c27062523310367899e28ef57b7c90a9edf5334",
+    "solution_sha256": "d8b4340787f11fd0982088630c11da88b99bb677a210b61361746a58a8e70c63",
+    "changes": []
+  },
+  {
+    "uid": "574b8a13d48fc1d242edf42505d5a6decd9e05be16153e4544e439c88d4089b6",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official_found",
+    "source": "https://olimpiadakurchatov.ru/upload/files/2025/final_tasks/Kurchatov_Math_2025.pdf#page=22",
+    "answer": "Такая таблица существует для каждого \\(n>2\\).",
+    "math_check": "Конструкция проверена раздельно для нечётного n и двух чётных случаев. Контроль сумм и числа вхождений всех остатков.",
+    "text_sha256": "6695fe757f4ca45955371955f1cab7c4ad1f5a8aded0aaeccf942560463e6e9f",
+    "solution_sha256": "6edb8c697e79ef0dfac925ada44117d29e71815fb1603d2ac46a6a94d1a87d07",
+    "changes": []
+  },
+  {
+    "uid": "6c76ee46343af59f110f770be94e2d0b61ae13561d2f8a444e4c1e06f8b376e6",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official_found",
+    "source": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-9-final-23-24.pdf#page=1",
+    "answer": "2, 3, 8, 24 и все точные квадраты.",
+    "math_check": "Рассмотрены n = k², k² + k и k² + 2k. Получаются квадраты и 2, 3, 8, 24.",
+    "text_sha256": "6f485ea10355e8307fe722626e99cb17618cbfbc4dcf2c8e2988d133efffbc0f",
+    "solution_sha256": "cc979d156a25d22c893eb71fa199e9f6dba4478789841e606e716b335645ec2e",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "d4fd301c41d86c8c24a3eae790562e22bd488bb4d2e2d5d875ce36083d7e7bc8",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-9-final-23-24.pdf#page=1",
+    "answer": "\\((a,b,c,d)=\\left(\\frac94,-1,\\frac14,3\\right)\\).",
+    "math_check": "Замена a−1 и аналогичные дают единственную четвёрку, проверена подстановка.",
+    "text_sha256": "5db075c3a277d31dd3dfbd1be4072774365a097ef7894a0592942e09cb415eb2",
+    "solution_sha256": "36e1282b9d60bf5a34f36bd05c62927aa6b27c6bf7cd13d8d5bdde6f2f08ca0f",
+    "changes": []
+  },
+  {
+    "uid": "0087580a3876e889a4f49060b9ba03e08cdf62a61feb7063a2ffa822ecb0128c",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official",
+    "source": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-9-final-23-24.pdf#page=2",
+    "answer": "336.",
+    "math_check": "Произведения соседних членов уменьшаются на 3. Первое отрицательное произведение имеет индекс 335, член — 336.",
+    "text_sha256": "848aa27edbc549031c979185b237c6fe923ef8c2c9754edc3738d40e0defef41",
+    "solution_sha256": "2151ecb7ab812c129d0ab9e237a27777141f7cb0a08f870eea2c7f9f07f67c8b",
+    "changes": []
+  },
+  {
+    "uid": "4f12a28f00e2d75d75e527ec75fe02ca2d32bd924f445ca24968676a06096ecc",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official_found",
+    "source": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-9-final-23-24.pdf#page=3",
+    "answer": "Да, всегда.",
+    "math_check": "Один камень компенсирует перенос всех остальных в фиксированный узел.",
+    "text_sha256": "6933bb79c28c1ebf5d891120d585b042e36218521c78250e1178357da4864918",
+    "solution_sha256": "67fd3eae6c0ab9808afb3e2b0d33ea458dd3f6ee90c4ba8cf3e9fbb080499788",
+    "changes": []
+  },
+  {
+    "uid": "cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official_found",
+    "source": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-9-final-23-24.pdf#page=5",
+    "answer": "5.",
+    "math_check": "Оценка через расстояние между центрами и достижение для радиусов 2 и 3.",
+    "text_sha256": "447f71ecc6f8d192a250a87dc10eeb49f3f7f1d454c27f74e124802c046e5df4",
+    "solution_sha256": "02ae412b62102d3017eb6d3e8916412271c0123712f11c350aa2e63f5bdec338",
+    "changes": [
+      "source"
+    ],
+    "image": "v6/1b1ab8a6bbb65797510a39d9.png",
+    "image_sha256": "65a874c7b5c519eccdc4d138e435a3c82b10707932f98d8c7ebe193021bdc62a",
+    "fig_solution": [
+      "figures_all/cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a.svg",
+      "figures_all/cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a_aux.svg"
+    ]
+  },
+  {
+    "uid": "bfa791df02538aca22f8505689395c8f33d9a02935b2b3b36c1fe8829721f27f",
+    "year": 2023,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=17",
+    "answer": "4 моста.",
+    "math_check": "Десять островов без Дальнего дают 45 мостов, остаётся 4.",
+    "text_sha256": "8c002f6a190897eed22845ffdc720f8bdcad3b636002627e61b0dcb5378a526a",
+    "solution_sha256": "05941da6d986ae8b01052332e85d196f26a9c2d98f2bbd441bc9948e7fddb1b1",
+    "changes": []
+  },
+  {
+    "uid": "73cd266a4c1c87d8bf1961d4b7f60f09058c4c8c117218d13a69d9460dc3658e",
+    "year": 2023,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=18",
+    "answer": "\\((0,0,0)\\) и \\((1/2,1/2,1/2)\\).",
+    "math_check": "Для x = a+b получается x = x⁸. Оба значения удовлетворяют исходным уравнениям.",
+    "text_sha256": "3c40675aa9edd9a66b4dbbfbb55c5fac3aa09b8eb4a55c277359531931d3756c",
+    "solution_sha256": "bd9efe555e5d0553bc5c343164a1b782a47c2090eed86b71eacd76536cc91f08",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "e2c94cdb2a587b814d6ac72d9da621ceca13cecb107307e82bec02c07bbaf6df",
+    "year": 2023,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=18",
+    "answer": "230.",
+    "math_check": "Первые делители 1, 2, p и 2p. Простое p делит 105 и не превосходит 5, проверка оставляет 230.",
+    "text_sha256": "de7cfc81e93cc0b3785ff277ddaa61ee23a227b1231754bd25ab251cdcb2ffa2",
+    "solution_sha256": "4d13aed3a97fa2268a6a5d41cd8b0d7e91bcb8c974941e641e78c8c25570da6b",
+    "changes": [],
+    "image": "v6/2fd5bced5e5b696590ae9ecb.png",
+    "image_sha256": "ce5965353f942cee45cc3d2a0cb0bfb6c78ef05b2aa6accfeb69be2e0735b420"
+  },
+  {
+    "uid": "98a50f31dbcbe3d0cf2a2031d5dab6935010c19c913935f886c5015300b794db",
+    "year": 2023,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=19",
+    "answer": "\\(90^\\circ\\).",
+    "math_check": "Из параллельности средней линии и свойства биссектрисы получено 90°.",
+    "text_sha256": "82f9202636aaf24c19286e6934866c521acc2b303ac4e34e4151e93611357637",
+    "solution_sha256": "aef91da9da421652fd9066f6989ffa3f5537b0fa248b74420c794693f8ab7d36",
+    "changes": []
+  },
+  {
+    "uid": "c4839d1097f1821db142a6ce77dbb409858b5958c3527ffac0e687709e7aeac5",
+    "year": 2023,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_Math_2023.pdf#page=20",
+    "answer": "1025.",
+    "math_check": "У каждого не менее 41 друга. Круговая конструкция достигает 1025 пар.",
+    "text_sha256": "bcc5ee100aee4ee4575fa0d7b74a51f58e5c89bfc175acef126427eeb1ee6407",
+    "solution_sha256": "095f01188acddf17d3d3870fa34f8ca03252856e11da1f269d9fdf453e3c1445",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "eb7e5a931822c0e8e2c03b79a411701897f4599c7376d846a78d588bd7740340",
+    "year": 2022,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf#page=11",
+    "answer": "42315.",
+    "math_check": "Перебор 120 перестановок дал 42315.",
+    "text_sha256": "2ef37da62ced18cbfe57873f2b9c13c30298b1ed4e7ea060ddcefc7563403ef2",
+    "solution_sha256": "bafd2918c9d42a279b7a9341cce8307f73ad05ee77fe479b74d574df31ab68e1",
+    "changes": [
+      "check_note",
+      "source",
+      "status"
+    ]
+  },
+  {
+    "uid": "19a222f86ade04735a76278af455c5150a4bce5446949181a709574888e19a1a",
+    "year": 2022,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf#page=11",
+    "answer": "20,5.",
+    "math_check": "Из равнобедренных треугольников следует (17+24)/2 = 20,5.",
+    "text_sha256": "7e46efcb6d147c6b15569100be116741a5375c46c42102c40473edfe7fd733fb",
+    "solution_sha256": "4898005c484a10495a51f05fa61be3f01efbe4a8ca22ff58157ecfd7be4606bc",
+    "changes": [
+      "answer",
+      "check_note",
+      "source",
+      "status"
+    ],
+    "fig_solution": [
+      "figures_all/19a222f86ade04735a76278af455c5150a4bce5446949181a709574888e19a1a.svg"
+    ]
+  },
+  {
+    "uid": "1ef6f501383391096e743e95140c46e9fbd843ed91ee0d2a929fc13cca768639",
+    "year": 2022,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf#page=13",
+    "answer": "5 яблок, 11 апельсинов.",
+    "math_check": "Строгие неравенства оставляют 5 яблок и 11 апельсинов.",
+    "text_sha256": "be3146d5fed3f02de4dac59087ef8970e434f04da76ffe90e6434d741741a79f",
+    "solution_sha256": "99eeb00e4adea0058a8567013066a0fdda3bdf998f5f34c1db82b41a635a1840",
+    "changes": [
+      "check_note",
+      "solution",
+      "source",
+      "status"
+    ]
+  },
+  {
+    "uid": "fbc1b826f3e82571dc7313a607949caa184cb9fc86aeaad26e8d870ecb46849c",
+    "year": 2022,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf#page=14",
+    "answer": "\\(-\\frac{17}{8}\\).",
+    "math_check": "Проверены все три дискриминанта, P(8) = −17/8.",
+    "text_sha256": "48e289988dc460a0bcb10bc8f6fdc5c70059877a1b2ebcade64571c078f0fe1e",
+    "solution_sha256": "694bca29fb2d10044d654a596e529ce9b7125b7cf29875bef54f562f313c2c52",
+    "changes": [
+      "check_note",
+      "source",
+      "status"
+    ]
+  },
+  {
+    "uid": "911cefdaef7f1e0a66e7510eaa78410c1810e415abd985fc8615970e92800146",
+    "year": 2022,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf#page=15",
+    "answer": "27720.",
+    "math_check": "Разные НОД вынуждают делимость на 1–12. НОК равен 27720.",
+    "text_sha256": "339a59f35a2f14165ff4d8e2043606d45a3da2b327878a62c4b00ac5d1bd7878",
+    "solution_sha256": "10aa4b273faad1bd00fc8282c12ef95578f780f5162b9e420ac6d76c378ef264",
+    "changes": [
+      "check_note",
+      "source",
+      "status"
+    ]
+  },
+  {
+    "uid": "e3d94e79405d3c3a0ea9a9b4ab24f403549bfc72c730d4a51103cae19347b03e",
+    "year": 2022,
+    "round": "Отборочный этап",
+    "grade": "9",
+    "num": "6",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf#page=16",
+    "answer": "43.",
+    "math_check": "Разбиение на тройки ограничивает результат сверху. Стратегия через позиции вне кратных 3 обеспечивает 43.",
+    "text_sha256": "2f678ca73b915922d30d3d5b94c4fd4b812afaa0010ea1de73a3c7f8340e33ab",
+    "solution_sha256": "57b17116aed6bc1dab7744a08fe6e1f101c5320d3bd3b96f04ad21b6b3167d9c",
+    "changes": [
+      "check_note",
+      "source"
+    ]
+  },
+  {
+    "uid": "27e48d12fa3afe5b953f0fbabf866329b442dcf4692237a4c979d766939d0325",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Final_Kurchatov_2022_Math_11_6.pdf",
+    "answer": "\\(b-a>100\\).",
+    "math_check": "Из равенства b+100=(a+200)t при t>1 следует требуемая оценка.",
+    "text_sha256": "09b6f999bccc678ef370ec2cfef8695c6cf776baf03da8f3c9498d93f1eb313e",
+    "solution_sha256": "9d65693465d30905003fa7519813c9af13f29334b50ef583bb86adf91935a709",
+    "changes": []
+  },
+  {
+    "uid": "b41711ca9c4e6a43d045200becf77c1976619fb79574c09d6f686fd3aa53ba60",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Final_Kurchatov_2022_Math_11_6.pdf",
+    "answer": "30.",
+    "math_check": "В каждом блоке четырёх по два рыцаря. Чередование подтверждает достижимость 30.",
+    "text_sha256": "8ee72a2d7fca67486b1e116f0132fad0bddec57939ef6c61311155474dc4eaf9",
+    "solution_sha256": "f99ab52d5d501b2b7955d5d1eb61290d319413598816c3d461c05c5747bcfe31",
+    "changes": [
+      "check_note",
+      "solution"
+    ]
+  },
+  {
+    "uid": "0755fdd69226eeca8079885a9ce934f60b8c301c436bd55795b5f71777c1e3f0",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-9-final-21-22.pdf#page=3",
+    "answer": "да, существует.",
+    "math_check": "НОК всех чисел от 1 до 150, кроме 127 и 128, не делится на эти два числа. На PNG № 3 совпадают условие и номер из сборника для 9 класса, с. 3. Тот же текст в двух других классах.",
+    "text_sha256": "5d68e80f293be7b11579c1603ab9376aca950ad7fdbd50e3b9a474e645a42068",
+    "solution_sha256": "f2b30ce2dfe03fe882f24d9bd51728930d1119f4c18e44058e294deac2579dc4",
+    "changes": [
+      "check_note",
+      "source",
+      "statement_image"
+    ],
+    "image": "v6/0d2fbe5c08abfaba1fd10a5c.png",
+    "image_sha256": "f3dec349710120016088fa2ff871c787a80be98148fe626d4446eaf216b85a9d"
+  },
+  {
+    "uid": "ecb416a2e089413fc96a5fdcc64794316a75a879f85cfd4d50dfa4de494de7a3",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/Final_Kurchatov_2022_Math_11_6.pdf",
+    "answer": "В одном из квадратов модуль суммы не превосходит \\(6\\).",
+    "math_check": "Сдвиг меняет сумму не более чем на 12. При одинаковом знаке четыре угла дают противоречие 28 > 26.",
+    "text_sha256": "b42b9e33f02bb18329d89d209c1b922c1a45961c2fe22795f1af503297d3243a",
+    "solution_sha256": "3b6115866f304c60eb349daf1488e05f8c3f3564d5d28aefafe71fcd6f9bbaa6",
+    "changes": [],
+    "image": "v6/2e95a880b8a28357283b017b.png",
+    "image_sha256": "9efa6e27b7d93b1d5613cee7cc5c690f819c592322a03c6db8bdca27c51d9caf"
+  },
+  {
+    "uid": "df8d346612684a43d34c1c851e77554c1724e7a9954ff6e89b059589d2774671",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2021/389-sol-math-9-final-21-22.pdf#p5",
+    "answer": "Точки \\(K,M,P,Q\\) лежат на окружности, проходящей также через \\(O\\).",
+    "math_check": "Середина между центрами окружностей равноудалена от нужных точек. Сдвиг концов диагоналей не меняет проекции.",
+    "text_sha256": "b6809d82f242131adc38d620ddd0cf8c8b2b692d7e481914882aad8660270643",
+    "solution_sha256": "762fed3d99fad34154b9afd4c88509367d0372af60ccea8ca8e4031b4ccee609",
+    "changes": [],
+    "image": "v6/3c457ecdc10c65469856b5ac.png",
+    "image_sha256": "c0b7ed50a1b0c145247c908cc222b7df3e9152eda5974d5d9713bc0b2dd6a9d4"
+  },
+  {
+    "uid": "197c8f65c681a162591f55cf447eff36dc0c494b180235065ba3bce56baf04da",
+    "year": 2021,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=1",
+    "answer": "25 строка, 26 столбец",
+    "math_check": "Пройдено 15000 клеток. Последняя имеет строку 25 и столбец 26.",
+    "text_sha256": "0309c33bb2b0069f70a419781ec3a34de6ae06222815871ecaa7b0e2213b1e84",
+    "solution_sha256": "ec8f8e2c272be0dcdd8fcdfd7349628f428e10d9b77da6fcfbb79fb941c8da43",
+    "changes": [
+      "source"
+    ],
+    "fig_statement": [
+      "FINAL_FIGURES/197c8f65c681a162591f55cf447eff36dc0c494b180235065ba3bce56baf04da_statement.png"
+    ]
+  },
+  {
+    "uid": "da7bd56b8ff63655dcaaf420a470f5c3ca10defa4bce691cf7106d64ff3a2c65",
+    "year": 2021,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=2",
+    "answer": "Да, например, для \\(2x^2-2\\).",
+    "math_check": "У 2x²−2 корни ±1, коэффициенты и корни дают пять последовательных целых.",
+    "text_sha256": "a9f84d6750c876cdfb38f5b93316ceaa5ec20840f7c66108c13d4cea1f08f0e0",
+    "solution_sha256": "c28c1a490d9e0bfee1d5bb816b1f55b8242fe3234a3772db756dd23a8c50b2d7",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "9754375edbc4e398e3618d2c53715126ec88ba9913e162a5b1a9452741470b5d",
+    "year": 2021,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=2",
+    "answer": "14074",
+    "math_check": "Перебор исходных пятизначных чисел даёт только 14074.",
+    "text_sha256": "07e4874a4fdeeb3f55ccd2b836d01896fabff939cdf8f6d154e708458d8418fe",
+    "solution_sha256": "98658e3021a8e116c10557cd62f433407aebb9e2ccb1d3cef8856c514d866ece",
+    "changes": [
+      "check_note",
+      "solution",
+      "source"
+    ]
+  },
+  {
+    "uid": "3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea",
+    "year": 2021,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=3",
+    "answer": "ч.т.д.",
+    "math_check": "Выбор X на AM с XM = MC даёт AX = AB. Центр окружности BCX является серединой дуги BC.",
+    "text_sha256": "49c047181e290666c2421ef27c1990919dcf6f78f71544404e71446e044d733f",
+    "solution_sha256": "911e7d7b77f0a70a73a0bc9e680927e42e8b04db5558f2895c9ff5fa1a50d409",
+    "changes": [
+      "source"
+    ],
+    "fig_solution": [
+      "figures_all/3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea.svg",
+      "figures_all/3040efa49f61baffdcaa7d94dc651082dc06a9b50ae326287233123debab83ea_aux.svg"
+    ]
+  },
+  {
+    "uid": "098f35678a4778aace221f918ab7dbf2f9283c1818788f0fd171e701d07427aa",
+    "year": 2021,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-9-final-20-21.pdf#page=3",
+    "answer": "511566.",
+    "math_check": "Запрещённые суммы образуют цепь. Получено C(1012,2)=511566 и проверено независимым динамическим подсчётом.",
+    "text_sha256": "6fc89bcf2bd24bcf43b8a477c715465c4dadc65da614cef8765af7b2bf913583",
+    "solution_sha256": "c82c466152129a4ba47b5b4bc9b9d404142827d1ed3723927187a10df2d8b1a2",
+    "changes": [
+      "answer",
+      "check_note",
+      "solution",
+      "source"
+    ]
+  },
+  {
+    "uid": "956a0a71168b637209c02354ef9392ce341f2ddf2dc0a270434bebf53fc2a9ad",
+    "year": 2020,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2019/389-ans-math-9-final-19-0.pdf#page=1",
+    "answer": "Нет.",
+    "math_check": "Контрпример с a=1 и b=−1. Исправлена ссылка на 9 класс.",
+    "text_sha256": "9e71b54bee7585fe8027f89ea8fcba0d90897144bb68aa9378a0365c423056fb",
+    "solution_sha256": "e6f8402ace1f9c25f36247bd4d4316fdc1e28e11ad5d037fc18a4f8b3461f5db",
+    "changes": [
+      "answer",
+      "check_note",
+      "solution",
+      "source"
+    ]
+  },
+  {
+    "uid": "a3da9a7440fd6e1d9306cb3faaceb597f49302c0aa84055aef83d45a20b6162a",
+    "year": 2020,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf",
+    "answer": "У 12-го столба, считая от города А.",
+    "math_check": "Минимум большего из времён 252−6k и 84+8k достигается при k=12.",
+    "text_sha256": "2d8f20089237bf67ae43d0ab365ce5935d0321a18e529afedc1d7b9ff124884b",
+    "solution_sha256": "e73ea6edefd4ab8288b20a4b827cd9cc4099a0c8d52f93e13eed62499480777d",
+    "changes": []
+  },
+  {
+    "uid": "bc1ef0d12f4113c329be9df228cc68d3ef3ddfcbc6c2c424a4216da80c2fd01b",
+    "year": 2020,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2019/389-ans-math-9-final-19-0.pdf#page=2",
+    "answer": "Получается трапеция \\(OACB\\) с основаниями \\(AC\\) и \\(OB\\).",
+    "math_check": "Острые углы при основании от центрального угла 110° равны 35°, что даёт AC ∥ OB.",
+    "text_sha256": "dec76d835262fde8421b535481302653508fb65a6a6f61bf89c7f957d55f8f5e",
+    "solution_sha256": "9d8cbad26e992fb3ca7a2dc0e961f960585dba4ddc21a5cf8b5e9a5059c56a59",
+    "changes": [
+      "check_note",
+      "source"
+    ]
+  },
+  {
+    "uid": "ad1fc14298b2e06ac25081c1b0c16396abc23984791588991bc843a9d1e8f909",
+    "year": 2020,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf#page=17",
+    "answer": "61.",
+    "math_check": "Период делит НОД(2019,9)=3. По условию 100−19−20=61.",
+    "text_sha256": "b8115077c71c3e24876ce37e9d99c9d8f35551a9ec4966149d44474fdb7b23ea",
+    "solution_sha256": "82c783d1a9d830e0c904851320244ba5969c7c47b9b552984c66158715a818a5",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "783567d04b6f87d82d3efdd9e34256f02c400d9f327229d065917b890fc85a6b",
+    "year": 2020,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/upload/files/kurchatov-math-2020-6-10.pdf",
+    "answer": "да, найдутся.",
+    "math_check": "В группе 25 несоперников не может быть всех внутренних пар за 24 дня из-за нечётности.",
+    "text_sha256": "72f06c6ce9731f684410ed422a797af3048b6ecb63b712f3807752101f1b0885",
+    "solution_sha256": "4519419718f4cfc1de7cd52277e7b5ab715a4a9ac4168c45e2d600bc11907286",
+    "changes": []
+  },
+  {
+    "uid": "238351cba421514d4d08dbbbde4d60c79376e33db81ee47e67552f260a3836d5",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-9-sol.pdf#page=1",
+    "answer": "10.",
+    "math_check": "Средняя масса оставшихся рыб даёт ровно четыре съеденные и десять пойманных.",
+    "text_sha256": "6b1d36c3bc95544d87d60d068b23de3b93b171989dd2e26c68ec0870a65f008e",
+    "solution_sha256": "5c684f5f717c1b201b081521b19b3ae1a405b4c11091d2fc835826600dbc2d32",
+    "changes": [
+      "check_note",
+      "solution",
+      "source"
+    ]
+  },
+  {
+    "uid": "79a8e6e98b32607e58d19c41625d5964b69264985fd63de94eb90c1f38c77cc9",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-9-sol.pdf#page=1",
+    "answer": "24.",
+    "math_check": "Двойной подсчёт требует 24 интроверта, шесть полных четвёрок подходят.",
+    "text_sha256": "fe609e495e2c96fda61f8ba95727efeaf93353ae5502417ca5677c8569e054b7",
+    "solution_sha256": "c1f8d84c9a58ab63919748be0cccc33cbd06c51cb2539f6ce2799fd9b15e7d6b",
+    "changes": [
+      "check_note",
+      "solution",
+      "source"
+    ]
+  },
+  {
+    "uid": "4a38055eaf900cc4b618a89845efcf491121ca4ef3d9c0c14fb3da1697c8a8f9",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-9-sol.pdf#page=2",
+    "answer": "1 : 1.",
+    "math_check": "Касание в L и средняя линия треугольника KLN дают отношение 1:1.",
+    "text_sha256": "fc195f56c47ed3f6bce923395b59bc106f7b6a105d20f76e58af6e9e60c7756f",
+    "solution_sha256": "f659b629c6839a0e587e5a3e3a16a66e0aa5f1b054beb92c104c391cd0530ff6",
+    "changes": [
+      "check_note",
+      "solution",
+      "source",
+      "text"
+    ]
+  },
+  {
+    "uid": "493a6deead2e07fa4260cad904bf6c548056c6ac0c25322b165395696d4f9a5b",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-9-sol.pdf#page=3",
+    "answer": "45864.",
+    "math_check": "400000001 = 19801 × 20201, сумма делителей 40001 равна 45864.",
+    "text_sha256": "8bbaea22527d5a74b2060bb472d341b72059b70d1aaac1f9ac8f9282c535d893",
+    "solution_sha256": "60cd911f62f033063f402aac8fca63c66cded0ef9742dda04b1f44d0a349c854",
+    "changes": [
+      "check_note",
+      "solution",
+      "source"
+    ]
+  },
+  {
+    "uid": "98b73a8c549b1f84433b1b3af4a08c1e0e4634f36a0ec9a37450389eaad9728c",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official",
+    "source": "https://old.olimpiadakurchatov.ru/2019/final/kurchatov-2019-final-math-9-sol.pdf#page=3",
+    "answer": "\\(\\sqrt{7}\\).",
+    "math_check": "После вычитания уравнений s²+7/s²=8. Проверена тройка (2,1,4)/√7.",
+    "text_sha256": "4e372cc909b2cd185fcde87ceed81a3560b4502a820c15734ad3e06b07980818",
+    "solution_sha256": "46cc8c3183972baf9ebdcd21e647f4a7a8c9cee7e63d507d5c4d5d03885bb3e7",
+    "changes": [
+      "check_note",
+      "solution",
+      "source",
+      "text"
+    ]
+  },
+  {
+    "uid": "89ba1c6a51b50344728c25c1aaab96d57f8a39e56671273126329bd9ef517e46",
+    "year": 2018,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/2018/final/kurchatov-2018-math-9-sol.pdf#page=1",
+    "answer": "Например, \\(5^{4036}\\).",
+    "math_check": "Подсчитаны разложения на две различные степени пятёрки. Пара равных множителей даёт b = 0 и не подходит.",
+    "text_sha256": "c8614df31d375056c00f1e1dc9b0aa67a039966935923e73cf25d1f5321c900e",
+    "solution_sha256": "8062615511b4956d278cd7c94664ca974d72b8bc677ad30ffbc45f1f63d6b460",
+    "changes": [
+      "new"
+    ],
+    "image": "v6/0120dcd039219c90fa8cf5a2.png",
+    "image_sha256": "4f7cb5ae10d89aaff9d7e99838c11b25ebda6f2394f950f092e822158ce6bbe8"
+  },
+  {
+    "uid": "13e0f1c104c45e76ac30389fcba972b13563dbd8c040cf78cd979b530a4d18e2",
+    "year": 2018,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/2018/final/kurchatov-2018-math-9-sol.pdf#page=1",
+    "answer": "Нет.",
+    "math_check": "Проверено тождество с квадратом действительного числа.",
+    "text_sha256": "c262d88437040b40cf895dfa2e6b935d62de01a1dc7bf3bef1763bb9ebffc6cf",
+    "solution_sha256": "a60483078aeb5671b0f6c853ed105700c10f410400bcd127df3e64e18a33eb5b",
+    "changes": [
+      "new"
+    ]
+  },
+  {
+    "uid": "cf257d639a380420d4b01ab585f816fdebe0c995e23f1ce7a6bfdbecb82878ab",
+    "year": 2018,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/2018/final/kurchatov-2018-math-9-sol.pdf#page=1",
+    "answer": "4080401.",
+    "math_check": "Начальные основания 3 и 1, конечные 2019 и 2017, шаг 4. Числитель и знаменатель проверены напрямую в целых числах.",
+    "text_sha256": "de61e29913109573098288bcddcabf91a9c5b33856b38fe466f6953ea3106c9d",
+    "solution_sha256": "240dbce09461d1bdc00debac1e56304a6ad358b67f7e43a873e61876eaab93f8",
+    "changes": [
+      "new"
+    ]
+  },
+  {
+    "uid": "5bcff76eb952cada487621b56671748fca122dc939a550e2ccb84918646a48a8",
+    "year": 2018,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/2018/final/kurchatov-2018-math-9-sol.pdf#page=2",
+    "answer": "Точка \\(A\\) — середина \\(MN\\), поэтому \\(AM=AN\\).",
+    "math_check": "Восстановлены высоты из B и C. В доказательстве применены центральная симметрия относительно A и пересечение высот.",
+    "text_sha256": "d5acc1f751549be269abf3b0539256d13ebdf94ac4917aed901d860c165d3688",
+    "solution_sha256": "b6fd85372e3ea85bfe0f75c198ac8d9cd36320d1df8fef3d769455845b1741d1",
+    "changes": [
+      "new"
+    ]
+  },
+  {
+    "uid": "5b530d27c7d8a03d1e83f416ee962d9a22c60a431b9968abbf9f640d59dec716",
+    "year": 2018,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official_found",
+    "source": "https://old.olimpiadakurchatov.ru/2018/final/kurchatov-2018-math-9-sol.pdf#page=2",
+    "answer": "432.",
+    "math_check": "Задание на с. 2, разбор на с. 3. Пример расстановки построен редакцией, проверены перестановка 1–64, все 63 перехода по стороне и сумма диагонали.",
+    "text_sha256": "38ded228a249ac98bdd3e3c212f18be6e4e51aff17bd93a8619fb5f4bb428066",
+    "solution_sha256": "21061b018b2921470e6c3a222ca31bb979eaea2f62d27f1d1885bec0c9a597b0",
+    "changes": [
+      "new"
+    ]
+  },
+  {
+    "uid": "d16c4667f6579f0e029f48c3383f2535b49f8258cf004fb0f099219f3864098e",
+    "year": 2017,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-9-final-16-7.pdf#page=1",
+    "answer": "\\((20,17)\\).",
+    "math_check": "Прямой обход по клеткам подтверждает P1557=(20,17), рисунок полный.",
+    "text_sha256": "ab0f99767d001a8f9d2a9a94ae2fef12becb4d435301e2aaf892ecd415a82ac5",
+    "solution_sha256": "16480c3b9835f8ffdb06c3e6a489b46539ff58baaa520cef8757347684622e04",
+    "changes": [
+      "check_note",
+      "source",
+      "statement_image"
+    ],
+    "image": "v6/31cc8fcbe511be07155d0038.png",
+    "image_sha256": "7d0ee1e303cafd7bf01024616c594db5d06a0accd578a6fd31f05e17b076505a",
+    "fig_statement": [
+      "FINAL_FIGURES/d16c4667f6579f0e029f48c3383f2535b49f8258cf004fb0f099219f3864098e_statement.png"
+    ]
+  },
+  {
+    "uid": "452063dd01721b38c34c083c47422b2ff06791513150dc7283734e0695e0e28a",
+    "year": 2017,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-9-final-16-7.pdf#page=1",
+    "answer": "ч.т.д.",
+    "math_check": "Сумма различных последних цифр оканчивается на 5. Удвоенная сумма чётна.",
+    "text_sha256": "952f361b820a37e09d9a68acda9919ca07344374876b17034898031b90aa669b",
+    "solution_sha256": "33d2e6634fe42444f0d89bcf3753bdc34a4d0c755b98c0ddf914d60d566f8970",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "90c87609d85cc25361e88f9b7191cef6dec7238a3f444a629422206e0deb66eb",
+    "year": 2017,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-9-final-16-7.pdf#page=1",
+    "answer": "\\(\\angle BQH=\\angle CPH\\).",
+    "math_check": "Вписанные четырёхугольники APHQ и BPQC дают равенство BQH и CPH. На PNG все обозначения сохранены.",
+    "text_sha256": "46c16003db1e943820986d0e5a67374eec63f2e8a234a2ef1462529e93f0ba14",
+    "solution_sha256": "a66a4e61944c7b77f09632788fabfcbe2a99f1a1a631cfbb5f841e9297f8e16f",
+    "changes": [
+      "answer",
+      "check_note",
+      "solution",
+      "source",
+      "statement_image",
+      "text"
+    ],
+    "image": "v6/221c3359292d1c03366f04cb.png",
+    "image_sha256": "2ece6e3a160269194fc299b0094d6bcd84bdaa71df65974eaca1a977da3b0f52",
+    "fig_solution": [
+      "figures_all/90c87609d85cc25361e88f9b7191cef6dec7238a3f444a629422206e0deb66eb.svg",
+      "figures_all/90c87609d85cc25361e88f9b7191cef6dec7238a3f444a629422206e0deb66eb_aux.svg"
+    ]
+  },
+  {
+    "uid": "e3049788ec87d8a090a12b976b60ef32dd30a75071f682c177094bce6d58871b",
+    "year": 2017,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-9-final-16-7.pdf#page=1",
+    "answer": "\\(x=14,\\ y=2\\).",
+    "math_check": "Если d=y³−p, то d делит p, а d=p невозможно. Подстановка единственной пары (14,2) даёт 7.",
+    "text_sha256": "76dba2f21f3011862529dbaf0f96a839dbe5397a65c3beec199df9b057a04c8f",
+    "solution_sha256": "e65ffc14408a273015ab2ace078e5b61ea49a23b254b4a971efb19564f96a68f",
+    "changes": [
+      "answer",
+      "check_note",
+      "solution",
+      "source",
+      "statement_image"
+    ],
+    "image": "v6/1a81380321ef1ea0618ba9d1.png",
+    "image_sha256": "39de0fdb5c18ba21547ef53faef92c555feddeeb78068be5585e89fb24a4d3c0"
+  },
+  {
+    "uid": "ebeefcddbcf03df0cdae4ddb93cb385952ee40b31a275a4d7805210c163fad46",
+    "year": 2017,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "official",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2016/7122068-tasks-math-9-final-16-7.pdf#page=1",
+    "answer": "ч.т.д.",
+    "math_check": "Всего 680 троек, плохих не более 12 × 56 = 672.",
+    "text_sha256": "2d5a2287dbedbad3b2ee354ce475b0bb3721aac6703cb500b686425587cbf102",
+    "solution_sha256": "0fa30f1f6e747327ac4494e480f1b3ce71834545569610bae109985dcbd02d5c",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "b2fc2c3515c34073e74c4a1bda1365ce82e4d2dc06f5d58589aa67ae5f25345b",
+    "year": 2016,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "1",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=1",
+    "answer": "Нет, например, числа 1/3 и -2/3 дают одинаковую сумму 4/27.",
+    "math_check": "Числа 1/3 и −2/3 дают одну сумму 4/27.",
+    "text_sha256": "cc4d093311967b4ac9858fc2eaaeb9ec220a497763ce27e495214e63bda6c3e3",
+    "solution_sha256": "a6f90a3eaa857781efe2f5865c2f58644edb009f1aafc82671bffbf7265678fe",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "85320b90f0042e31823ffee8138ca5aa07af0db182b5c05f3a5630d292c1863f",
+    "year": 2016,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "2",
+    "status": "official_found",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=2",
+    "answer": "Например, \\(8\\cdot(252\\cdot S)\\), где \\(S=1+10^4+\\ldots+10^{4(k-1)}\\) для \\(k\\) повторов.",
+    "math_check": "Множители 8 и число из блоков 252 через ноль. В условии 9 класса однозначный множитель разрешён.",
+    "text_sha256": "b5753be257478ec7077d08c54c4beaac0ad8babaaa673162f4fee09c9461c1ab",
+    "solution_sha256": "6fe289c057b725ba9986c015457da2a3584532d8b0fa0fbf7959621562b1c447",
+    "changes": [
+      "answer",
+      "check_note",
+      "solution",
+      "source",
+      "text"
+    ]
+  },
+  {
+    "uid": "8246d6dbf9acf3bd459bbf38c87198bbd93d99950a8030e66e7d4349aa759e63",
+    "year": 2016,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "3",
+    "status": "AI_verified",
+    "source": "https://old.olimpiadakurchatov.ru/2016/kurchatov_math_sol.pdf",
+    "answer": "ч.т.д.",
+    "math_check": "В координатном решении абсцисса точки пересечения биссектрисы с CM равна нулю.",
+    "text_sha256": "f53a062b58680713a87894e88fba5151d65ab5b147e58ba848955fdd5434808e",
+    "solution_sha256": "45bcef550ab268306096dcdd45955474d815df01c267b1d4234c5b25e41a7c3a",
+    "changes": [],
+    "image": "v6/09e698feb9caff7345ed41d3.png",
+    "image_sha256": "2491813cd4aa34913c80ed3dfc367a70d065db3da2189158b1243436353dc480",
+    "fig_solution": [
+      "figures_all/8246d6dbf9acf3bd459bbf38c87198bbd93d99950a8030e66e7d4349aa759e63.svg"
+    ]
+  },
+  {
+    "uid": "6a0a5137d52da3c424f2bbbb31889d00f681c53e87ef6bfa2ba30247a844d18f",
+    "year": 2016,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "4",
+    "status": "editorial",
+    "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=4",
+    "answer": "95.",
+    "math_check": "В условии y=10−x. Ровно одна из 20 прямых параллельна секущей. Сумма 19 × 5 = 95. Печатный ответ 190 относится к y=20−x.",
+    "text_sha256": "4b3684d39ae38d7341db4000315b715c6cf6828037257a58b187a21c8bc44f7f",
+    "solution_sha256": "d6180915b83de24f5d98a9ae5c4180895012cac05e235806351d52a75a5896a1",
+    "changes": [
+      "source"
+    ]
+  },
+  {
+    "uid": "55a958f6416df4fc332ad9a45f9f6c4d9de5ad53186a2d5d817e34e9db2351ca",
+    "year": 2016,
+    "round": "Заключительный этап",
+    "grade": "9",
+    "num": "5",
+    "status": "AI_verified",
+    "source": "https://old.olimpiadakurchatov.ru/2016/kurchatov_math_sol.pdf",
+    "answer": "Да, разные цвета можно обеспечить для каждой пары соседних по стороне клеток.",
+    "math_check": "При размерах групп a ≥ b ≥ c имеем a ≥ 22, b ≥ 16. Для третьего цвета остаётся достаточно разделённых клеток.",
+    "text_sha256": "ab78e1abd035acc10a32ae68711b6e64ea45c93bdd1ca279b4635a8a3073235f",
+    "solution_sha256": "7f994f9b808a1f4edfd4fec1779f020e2757275d127962e1cbca56602c7e093b",
+    "changes": []
+  }
+]

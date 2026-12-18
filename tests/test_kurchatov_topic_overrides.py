@@ -179,3 +179,12 @@ def test_kurchatov_2016_final_four_uses_line_from_statement():
     assert "y=10-x" in note and "y=20-x" in note and "190" in note
     assert "7122068-ans-math-9-final-15-6.pdf" in task["source"]
     assert _kurchatov()[task["uid"]]["theme_id"] == "G9_T18"
+
+
+def test_tied_methods_prefer_practice_without_changing_frequency():
+    counts = {"G9_T05": 6, "G9_T18": 6, "G9_T07": 6, "G9_T01": 7}
+    assert profiles._theme_order(counts, {"G9_T07"}) == [
+        ("G9_T01", 7), ("G9_T07", 6), ("G9_T05", 6), ("G9_T18", 6)
+    ]
+    assert profiles._theme_order(counts, set())[1] == ("G9_T05", 6)
+    assert "G9_T07" in profiles._skill_coverage()
