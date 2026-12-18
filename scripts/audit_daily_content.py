@@ -19,6 +19,8 @@ def load(path):
 
 
 def bank_report():
+    from services.daily_reviewed_topics import reviewed_theme_id
+    aliases = Counter()
     titles = load("data/theme_titles.json")
     theme_ids = {(int(key[1:].split('_')[0]), name): key for key, name in titles.items()}
     sizes, unmatched, templates, texts = Counter(), Counter(), Counter(), Counter()
@@ -33,6 +35,10 @@ def bank_report():
             name = t['topic']
             grade = t['grade']
             topic = theme_ids.get((grade, name))
+            if not topic:
+                topic = reviewed_theme_id(t)
+                if topic:
+                    aliases[topic] += 1
             level = int(t['level'])
             if not all(str(t.get(field) or '').strip()
                        for field in ('task_text', 'correct_answer', 'solution')):
@@ -54,6 +60,7 @@ def bank_report():
         'rows_with_svg': figures, 'missing_svg': missing_figures,
         'extra_same_text_in_grade': sum(n - 1 for n in texts.values()),
         'extra_same_numeric_pattern_in_cell': sum(n - 1 for n in templates.values()),
+        'reviewed_aliases': dict(aliases),
         'unmatched': dict(unmatched), 'cells': len(cells),
         'below_five': {k: v for k, v in cells.items() if v < 5},
         'needed_for_five': sum(max(0, 5 - n) for n in cells.values()),

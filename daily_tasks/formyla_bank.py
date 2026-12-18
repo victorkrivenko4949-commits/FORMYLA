@@ -77,6 +77,11 @@ def load() -> None:
         logger.warning("formyla_bank: %s not found", _BANK_PATH)
         return
     index: Dict[Tuple[int, str, int], List[Dict[str, Any]]] = {}
+    from services.daily_bank_keys import title_of_theme
+    from services.daily_bank_source import theme_id_for
+    from services.daily_reviewed_topics import reviewed_theme_id
+
+    aliases = 0
     with open(_BANK_PATH, "r", encoding="utf-8") as f:
         for line in f:
             try:
@@ -90,10 +95,16 @@ def load() -> None:
             except (ValueError, TypeError, KeyError, json.JSONDecodeError):
                 continue
             index.setdefault(key, []).append(d)
+            if theme_id_for(key[0], topic) is None:
+                title = title_of_theme(reviewed_theme_id(d))
+                if title and title != topic:
+                    # Keep historical topic lookups and worksheet identities intact.
+                    index.setdefault((key[0], title, key[2]), []).append(dict(d, topic=title))
+                    aliases += 1
     _index = index
     _loaded = True
     logger.info("formyla_bank: loaded %d tasks for %d keys",
-                sum(map(len, _index.values())), len(_index))
+                sum(map(len, _index.values())) - aliases, len(_index))
 
 
 def has_rows() -> bool:

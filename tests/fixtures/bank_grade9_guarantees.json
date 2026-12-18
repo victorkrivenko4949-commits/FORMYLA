@@ -1,0 +1,2889 @@
+{
+ "schema": 1,
+ "source": {
+  "path": "FORMYLA_BANK.jsonl",
+  "rows": 18772,
+  "sha256": "9a20b4dba511c0736f2f7df126d4b5c382e18ce64913b50f344a43f476ec811f"
+ },
+ "worksheet_pins": {
+  "9f884d9509cf194aad70cc52363cbab63a6df3cfbb4c014334334865f9fe507c": 492250656,
+  "cc9175588507fbaad3480c30feadf914adce5c74ecc25310956d04c6ad95bfa3": 937579959,
+  "70fa93c343d26b78b00592dfc30ac0eb7c84ffd16619bb38ebdc312f4011f683": 1602192522,
+  "2da065cefa2298d8cb5a42b2b5d001316e5ec3684b35051e6e9b0cdf998b2ceb": 52538444,
+  "445b63354a048905a886700cb0ffd77491b7ec54b315bee7daefc1d7936cc2a5": 1236065889,
+  "92c5805f6ed9f9a2362bb0ecf9dc8c095065cc2b0b34bcf9f2b2378d81fc1bae": 115237583,
+  "f6d71e520e7ff34b91cdfa250826da330384f23077f163a46202dd7f3a443bd9": 1059294901,
+  "e7b04b0200390b383949bfd05154803197b91826b8bc54d185ae5a072a4ea591": 867390761,
+  "7e9dd181d9543984ae2cd4c51cdff07f13dc9697da5aa454f4b5667866530e35": 1571175631,
+  "2abbc331b01db29405448d4e32bce03469192956a0cb779d7327deb51fe5c833": 261402507,
+  "3d8333b06eead58656461cc23ec3adf72c8a15388a6e9491ea082df7a02922e4": 319616774,
+  "2063f0ee7d9c74c8c9f38ad37210648b99b22c1142e9517976e291fd27e50651": 1727600857,
+  "d19e26205f2aadf88cba8e8fdedba9599c4aca69195260364c8f49762e4b1dc1": 1000985159,
+  "b9d87afc5bf1e0c86513e37ff6b50f84e1c831b491531f3ee24e72ca72ec4383": 877225535,
+  "9fdbf5c675638624f75ad57c89a9aab27d9b6973cbf488ac78ecae38d541631c": 345402728,
+  "300021d35a4dabbc69f8581fea3371b8fe899e8ba40b3f21422a73f0e26aeadc": 1304391189,
+  "fd4e50bdc67b3b276468fe14c4c44e43d15f96499f71f56e540adc971436fed2": 682331547,
+  "3718521ab1492ff87504a02bb891664779aa7f17adc87281f2b03990e1e1965f": 175133632,
+  "5f23c045c8dbf703fe234e93f2a67b8b64a7e9e2b35f7c966602a17eade11750": 1451685029,
+  "97dfac13e20ca070fbd4fa6396788b69ea921be8f422483ba254ddbcb1797fd0": 314550588,
+  "84be086b36bcc990de99e74ca21a058e6b8f657332627711f7a765a95007d034": 1744637246,
+  "f5f2727b3c355c00802b7be0cef8dc322073e68dc80de1145ca07755e1608553": 2030902645,
+  "b90ea33848d8933eb70488c1d3c06e44427ec7c5ef01699da14ffc3195b03d00": 1032713165,
+  "3932ca8d07f8dbd49b25f5deab31e5327ae5d0a6af417c1b6a10e53bc62469c6": 447102853,
+  "64c53d444f7af7a554766f41cb93c6ccd74404d1209b5b68cea7299961486cb1": 1857648646,
+  "e04125ed3f87128e811b97599bd7a007738a61af04f75b474536cd7c9c6a079b": 1610501810,
+  "dad6c220272a295b825e883be2df903e668883b87bbe8ae44242062360b7eab6": 623465691,
+  "c805c0b7e2b93afd9c52d7d844217961f33287b4b3caef38a17849304e67c2a4": 1614564018,
+  "087a1b6fa2b789a554b5ba7bfae59d4b0c4fdea82a0e1841cea00c1981546ab6": 464131434,
+  "df7e5abd56fa3d66af209d084630a2338b14935332a240c1b8d95fad05cbbdf2": 1441123295,
+  "75f95997f039b91708304c855b330d57b38b4d814f85da2ddc84367ef35c1c06": 1054117304,
+  "4b2163c8e298217e2b2424d29eecaee6862f07b84d001683544163325577bbe6": 1499991276,
+  "18dbf8e56f1b585b23f716f93a86aa21dd3023d98a43de668b67a70f9a4e51be": 1205064038,
+  "e451279071193ef0d4253bd1e324a343b57ba5baa44b192f6c422edd8981b2f4": 717888563,
+  "7a1a10e996297d6174e89ce27e38843fdd4b040104c953bcc159e0b49a04f036": 287680110,
+  "02fd7794db1155cef3e151919df39fce06aad1d9646801eb1255c9e30068dc54": 1845022841,
+  "de68dcf87c3d51583534caa0b83a54956f85c2e6ea774d7f54d9aab483fef0a0": 1544130684,
+  "2deba4df3c416f37513cab48c33323d99303a3380109635163fa3f3d7e98a95f": 292926173,
+  "12137995b93ef596614ea2b99f5f049c31e05cb4a995e8a0f350e97c54e412c5": 494275711,
+  "fc6ed36e7ba7a3fb95dc04600545982ed0712c1ec0e8fa1cfdaeee8978a5f7e0": 1511170202,
+  "562db6f5d98daef1c140c0605af3712fb1c4c14803cb8f0aab68f6978850b4a9": 763367285,
+  "646084439c388eafbac4c5a535729dffefb45b600168584cb6afbb827a5fe2e2": 1381958251,
+  "3ec1e7a0ba5fa315ef4b75e4051b78c9ee2c372d10bb970e1a5d59055b2240d5": 635336577,
+  "de34b87e7a2001f2cf90285a43f289f8a7d19333b0e040645846e939f3837558": 95532114,
+  "01ced86c2c45df0613eb767507e2d4f5ca227e6dd326e4c92424d276566ead43": 1825110638,
+  "2984d65bcb80615f1463cdef9db9d7bfe4b3e82f8a062603d21e0f1ec10381db": 345743381,
+  "99653bba0d9b460c0733e8b418729b8ac3b259a4fda0f01e234fe69b4df12379": 1762320588,
+  "5add3ad9e582a3052fe1ac6e5ad57881795d1684e9668bbc0bf7a992c5e5097f": 1753912692,
+  "38681fadac199ab5b9f90718d56cd1512941e146cc723dbdd8589c30af5727b0": 622774972,
+  "aa9dad44a58d404f42de9d9314139dedd37d065d254db9be8521a6af3f74a7ac": 1565713504,
+  "31f9f810f46ee00dcd666f9ccc6fb53d950d2ec8f440f29b7ff0547c95d483f0": 1039208015,
+  "16400ea6b09656d0c903175c403543047f42593f509929f0f70153c196c7ef02": 1581371261,
+  "8010a41d869a88d34929753c39ad348b070af4d42f59b0807056846e6dcc3421": 2036327831,
+  "3328afa133fc69a7c97885b0b97380250f591ca709857610f434ca0e3ff44eed": 1080001556,
+  "0f07535f09a6c4c10f512adc5e95e6ec2c9c13f6050678b83e61c7b737e0af6f": 1803549360,
+  "c9bbe5e4e2050566cd49e3dbd4e487ee8eda83169a997aa742291b9e3b9d65a4": 1586869291,
+  "68ee4e8c4220d069b86e2ebe4f97964d503bb8056d62db04c76e554236eeee40": 1243995832,
+  "171db6f670f301b5aaf6d69df06f30ed5019f33b88529eb5e70498e44de65732": 1909695729,
+  "e5b39ecd46fdeb52fa8dfbaeb0dc57d1b798a22d2e657689c1f222e7dd73d5fc": 1996970855,
+  "2cabd214e39390754736a56f4427ed4a5b496f8b00c6b81af38e6110e4d2d654": 135706809,
+  "6b098ba1a9660009e7d6c0f3629ab6a249e485a0e6b8dda3b6bede12087baa6b": 1354881594,
+  "6aa47e71cee0c28733385d35b07fccb60880f43b920e1d79bbb4538c90bb89ae": 772816740,
+  "7847a7bef2c55a32a1d67681d59daf83569ca71dae07c92c5456ec0d0858bd2b": 1138260025,
+  "40c1ce61b505138d79c30dfc9204319c08ab68057a867e52ed47a75cec2832ed": 655106972,
+  "569b965c02930b830dec10f2e3cc76999e0f7cf98c1a74c998754cd80a50866f": 1175858118,
+  "af6730aa8ea8362866b5b3c4d2b781dc21a7ee944e362cea74714872f079fcbc": 6397418,
+  "6ab71d3b3767aa85e58627435de1d6e88d3d94cd6d135f6bf46aea5fa2e2d344": 514338122,
+  "a776c40097696b4c4761b9cbd787201fbaf7aff2b6b33de33a335ec7be06fe9a": 1622638455,
+  "2e4cbb81060ef5ad1041e216bc796226129ddd79e7c749fae7ab6ce8db406cb9": 175215245,
+  "101ee2528a0d5fcbf079dab2fe0e3b075828cbfa84a2084e04f898dbb86508ba": 815012405,
+  "2fcaeaf6c91f52d504ba96489baa408d4f2ce41413e1567525cfa875053b1d85": 1122660369
+ },
+ "patches": [
+  {
+   "row": 1920,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "866dfc48a78d57e6813210311ce8f7d7ebd42ab9fd7e33b6098515d3a1a6ce4d",
+    "correct_answer": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "solution": "52c8a7ad9512039ed58a60c9d6c45be05b0ce81ea103806c2ba6ea128a54cb7e"
+   },
+   "old_content_sha256": "6c7784f0a630f1fbef1262f5b4456efde5e5505dfefb7fa8b4912c5abbf5c063",
+   "new_content_sha256": "de8ea947e861229b733a553d08a4cff01d72b0d62655ed4644e106294b433c29",
+   "old_statement_sha256": "866dfc48a78d57e6813210311ce8f7d7ebd42ab9fd7e33b6098515d3a1a6ce4d",
+   "new_statement_sha256": "a30f08c9ceb6674349a1cb835916412ba1fed4ac24a65ee62fe3ec252546981d",
+   "worksheet": {
+    "old_id": 492250656,
+    "old_key": "1d47e3e0bf75ee816c87a75c812f68e022b4a96f0a99c639d8b52486e0a7ad92",
+    "new_key": "9f884d9509cf194aad70cc52363cbab63a6df3cfbb4c014334334865f9fe507c",
+    "unmapped_id": 531026453
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1921,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "58c7ea3640131793470ef12105a507e61f8437ba98b7d848161869452c2ae848",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "a3b64387ea3d58066f03fe14442ac3839d10be150a64b8e76c05219dc54f83d0"
+   },
+   "old_content_sha256": "1accaacf77159933a01fec33d15b161cfbf854e6d78dc4a901c3adef8de16fb9",
+   "new_content_sha256": "fda3c13a413d2e4b79fcc88778e323bfa920e4c56676ebd59b3d33f2d849ba81",
+   "old_statement_sha256": "58c7ea3640131793470ef12105a507e61f8437ba98b7d848161869452c2ae848",
+   "new_statement_sha256": "5b370c9cd84e49265a3bec6933092edce809c01271286cb8c0d41423379bacf8",
+   "worksheet": {
+    "old_id": 937579959,
+    "old_key": "b7c3d137edd6cff388e572882511edfa609f0109e4044723dc7ebe37ebc8123d",
+    "new_key": "cc9175588507fbaad3480c30feadf914adce5c74ecc25310956d04c6ad95bfa3",
+    "unmapped_id": 1286601176
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1922,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "a74ed5fc8dbb71096e5179e2e9885d70f32a1bca34b08dc4f0c435197d06a3a3",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "489ca6d2a5eac8e0d74fd5d728819a71453f59946fd5930f86da2f0a5b06e820"
+   },
+   "old_content_sha256": "e89d1b37af4ba23d1b960c38205ff9a4422e0b32c90892627ac9ac262664e55d",
+   "new_content_sha256": "4be2d1731ff4740c384dd3f422122faf28cef4d41e441b602ae9c89f6d97fa7d",
+   "old_statement_sha256": "a74ed5fc8dbb71096e5179e2e9885d70f32a1bca34b08dc4f0c435197d06a3a3",
+   "new_statement_sha256": "ce289c03b16a3f41cc0a2258ad69979b9d33f90bd04ff2636cc0fc52ca539bfc",
+   "worksheet": {
+    "old_id": 1602192522,
+    "old_key": "5f70424aa93ef2ff7ae349959794e13dde01d729dbb60009903c9653ac4c44a6",
+    "new_key": "70fa93c343d26b78b00592dfc30ac0eb7c84ffd16619bb38ebdc312f4011f683",
+    "unmapped_id": 1896470019
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1925,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "f59df9b5c057ba7b12a1619f4fa87934f87d5e0cfefe9a53c0256ec061781012",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "0d8503212fb938fafbd76ecc8da1e024bca6c5c122e04a257fe1fcd66753be3b"
+   },
+   "old_content_sha256": "9d0e9fa639eab94a91c077a7c9f773a8f409558528523b247f1fc1b5c7be99c6",
+   "new_content_sha256": "7c393a16c82bce208219eb11781d44c573eb88028eebc7a8de41978e567068f7",
+   "old_statement_sha256": "f59df9b5c057ba7b12a1619f4fa87934f87d5e0cfefe9a53c0256ec061781012",
+   "new_statement_sha256": "f93e7c55a60b7334f4876618d6f11e7be4708912d2cb76d47978ff6a8051a61c",
+   "worksheet": {
+    "old_id": 52538444,
+    "old_key": "03126a0c6c119414e7b857a13c54b66a1efa7702392c532d0282bb0a88936eb9",
+    "new_key": "2da065cefa2298d8cb5a42b2b5d001316e5ec3684b35051e6e9b0cdf998b2ceb",
+    "unmapped_id": 766486542
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1926,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "524a2b450fa9e114db1745414ca621cb82abbfb3c2437fd0e82463fd6ba79c86",
+    "correct_answer": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "solution": "4caf07f72f5af6412ab1856c985c932417c1c8da8c396cb9c26f864c18e36f52"
+   },
+   "old_content_sha256": "b92edc0330ec284f7b180ca54244481f72ba6c3ded212d2bbaff008f296f198f",
+   "new_content_sha256": "a8f50f0d22aa12ca78ecb912b448f3f4c9409d3a439c6ca7fc1a4e61954cb763",
+   "old_statement_sha256": "524a2b450fa9e114db1745414ca621cb82abbfb3c2437fd0e82463fd6ba79c86",
+   "new_statement_sha256": "1febf5d82ad53b0a326b5408cb4831cdcce041942740efe770672828bb5bc7f6",
+   "worksheet": {
+    "old_id": 1236065889,
+    "old_key": "499d9c211273973e799f6ca86bad08a12783fac3a5603c77d6659bb7c2f14089",
+    "new_key": "445b63354a048905a886700cb0ffd77491b7ec54b315bee7daefc1d7936cc2a5",
+    "unmapped_id": 1147839861
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1927,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "9d7d3b2960af21063807edc5368e17c8ff12bf7bd7cf91cecfb064cf72e7ebde",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "5464ccbf146b9a7ed94e43003a8115e12ceb5aa8b4fa188aca301401edbf646a"
+   },
+   "old_content_sha256": "2002f74c3eabab2f8dec8e793d01a2311c1d516fdb8e6fc843a2c1df835f6d12",
+   "new_content_sha256": "1dbe10a0df1712749ce656f71b047b94a0967146b324f6d99f3aee516d2f208d",
+   "old_statement_sha256": "9d7d3b2960af21063807edc5368e17c8ff12bf7bd7cf91cecfb064cf72e7ebde",
+   "new_statement_sha256": "e6298a59e90bd550f0fc5e1fcd405806a340a394e853504d9e62a951237d4a09",
+   "worksheet": {
+    "old_id": 115237583,
+    "old_key": "06cf208fa67aa32e805d714b53f748fdbda757e357e51f8fa4099754392db374",
+    "new_key": "92c5805f6ed9f9a2362bb0ecf9dc8c095065cc2b0b34bcf9f2b2378d81fc1bae",
+    "unmapped_id": 316933343
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1935,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "0b51c9f1390afada7edd310b40c595f40c99b16eeb1a9ee0dbc85f5410cd2fdc",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "85cabec57e6652b1141cf039202eba0f91705f11eef04cf9879151178c450620"
+   },
+   "old_content_sha256": "f3d4136383ed48a532b13b822b4e19342d56fa577bb52dc4386d4cead7bd1885",
+   "new_content_sha256": "3267d035723788e303f7d700b3b37329e54bb89188c501c958f7f33ab2f0eb68",
+   "old_statement_sha256": "0b51c9f1390afada7edd310b40c595f40c99b16eeb1a9ee0dbc85f5410cd2fdc",
+   "new_statement_sha256": "3565b4040fdd07c666386f43ccb9bbee33023eb2f0c87af7d2a2e59d2caa5906",
+   "worksheet": {
+    "old_id": 1059294901,
+    "old_key": "bf050a35450f000c8274ada8acbdeb78acc6f7211bbbcb5c83bfbd50b53b8bbc",
+    "new_key": "f6d71e520e7ff34b91cdfa250826da330384f23077f163a46202dd7f3a443bd9",
+    "unmapped_id": 1995809490
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1936,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "1549dc9d19090f15e078d96fdee3fae8a200ac7ab3136e036a90d32754602709",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "1ef1cc8cb5be13144a34ddebb45d52259009094a9e10c62eff43041855edb8d5"
+   },
+   "old_content_sha256": "e825c1ea1311dd4595b150457a0f3a37163cc780a3fe1e37f55ecaf78f882976",
+   "new_content_sha256": "20b3141df373111c61a2c12e00ca919d2dda2e207ccd1049fbfadf3e50aad38c",
+   "old_statement_sha256": "1549dc9d19090f15e078d96fdee3fae8a200ac7ab3136e036a90d32754602709",
+   "new_statement_sha256": "ed4a462463d34714857955832a910c9d981d8a609214fef5a17ee5d49e10b7a0",
+   "worksheet": {
+    "old_id": 867390761,
+    "old_key": "33a412e9861cdce295abbaa67ccb27c5747c452d9268cd4a64bb38a0d900a944",
+    "new_key": "e7b04b0200390b383949bfd05154803197b91826b8bc54d185ae5a072a4ea591",
+    "unmapped_id": 1741606786
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1937,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "6fd0f414c6e2fba2c74f7bf665458a9c4482f68e59e154e5212b2c08e521a427",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "5d898d0a4b2541b77b37deccadf0579de052ff85ff7c33232b418bc8fbeec37c"
+   },
+   "old_content_sha256": "3d4c5f138345d33c82a11b56db1b9876105023e4ba5450566eeb8d2d1685f241",
+   "new_content_sha256": "8c80c71ae7f549129a6a80c0f39c5f41ad9451fa765cba5b5b3b2341fc2cbf5e",
+   "old_statement_sha256": "6fd0f414c6e2fba2c74f7bf665458a9c4482f68e59e154e5212b2c08e521a427",
+   "new_statement_sha256": "b6e574b5cfc7b223d04ae3bdeee89e4a25eb33ae2afcc1a4cabe4b09249d7df9",
+   "worksheet": {
+    "old_id": 1571175631,
+    "old_key": "5d96fa8f5b04a6a304001f758b5f71a91e0ef8357017b536ea38840c4cefe187",
+    "new_key": "7e9dd181d9543984ae2cd4c51cdff07f13dc9697da5aa454f4b5667866530e35",
+    "unmapped_id": 2125272001
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1938,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "036745a157b04841e6138f8289668f422dfdcb558b611fa03d46a1cc2b1aa14a",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "6003cb7eaf8590ff160a9d93ee00356478671d93a65add602c8ac0fdefa354fe"
+   },
+   "old_content_sha256": "967f11ebda5b0dd00647ba6fa1c178e9c73fc3e294d7d77ee4fceae2788a2e45",
+   "new_content_sha256": "4f0aec2f171ea3ec17e05eb3eea2bbd01ee3b6ef363f28d142390ab511dd192b",
+   "old_statement_sha256": "036745a157b04841e6138f8289668f422dfdcb558b611fa03d46a1cc2b1aa14a",
+   "new_statement_sha256": "e180e1f0498cb4fb4f9cdb6f4ee48ef00a5120eb6540b87c99af319e4501f4a0",
+   "worksheet": {
+    "old_id": 261402507,
+    "old_key": "8f762b0b8c9f25c2ccc56f995e77cffef04666e5d99e82e14915bde947698bc6",
+    "new_key": "2abbc331b01db29405448d4e32bce03469192956a0cb779d7327deb51fe5c833",
+    "unmapped_id": 717948273
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1943,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "07ec65d8219f7f2efab720b6343c04cdb357e75ab15f3c4e0158e358a70651f1",
+    "correct_answer": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "solution": "9bf7e695c935eb68d535df24058feda62d7c28a7bcb1b94911cd5180f7d1d6f2"
+   },
+   "old_content_sha256": "003a06a45a7b3e5a632fc784eefd958bd45f97d4bc32b5df51f94ccea84dce68",
+   "new_content_sha256": "8f2e7d8c9c3c2ecaf5079999d9deb15e7fc6393c9d7ca6c05b7cb4abe7f07bfe",
+   "old_statement_sha256": "07ec65d8219f7f2efab720b6343c04cdb357e75ab15f3c4e0158e358a70651f1",
+   "new_statement_sha256": "4d712cb3f4c55be9e16582df27d2764cc79907aab17b924789afe6271f9cf3af",
+   "worksheet": {
+    "old_id": 319616774,
+    "old_key": "92ee728677aac1621d79a50757a8125e7b44c6ad0e074853c3776c81ca79798e",
+    "new_key": "3d8333b06eead58656461cc23ec3adf72c8a15388a6e9491ea082df7a02922e4",
+    "unmapped_id": 1033008624
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Указан минимум выборки. Приведены пример без совпадения нужной кратности и доказательство достаточности."
+  },
+  {
+   "row": 1945,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "c2e06d27e6adf15215dc161c2a4d5dcb8646fdca289fe6e09b0c3d8d306c2a28",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "c16afd7dba945019d7e900b63f8dd3c14e5f257aed6f3252ffcb4190848f3e76"
+   },
+   "old_content_sha256": "b1921efad409ef0f413ce7b3e05da6fc892a60f588aa8522140deba9ee9524b8",
+   "new_content_sha256": "b687fb851d0e6f21ebce73dd1d6850d1f536f7dbc8c0d48da3df1a22b114c4eb",
+   "old_statement_sha256": "c2e06d27e6adf15215dc161c2a4d5dcb8646fdca289fe6e09b0c3d8d306c2a28",
+   "new_statement_sha256": "7e630ec7197068af5fd2b9cab130319dec1e2d8aafaf40d652c43991a0afdc2b",
+   "worksheet": {
+    "old_id": 1727600857,
+    "old_key": "e6da9459b2614703cc5abd3218572592adf494fb8522db3166fdd24bb71769c7",
+    "new_key": "2063f0ee7d9c74c8c9f38ad37210648b99b22c1142e9517976e291fd27e50651",
+    "unmapped_id": 544420654
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1946,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "28c0aa07f41ceee90d96ecd8c96eea149daca346b6e2f313d5b4dbab7e3d7bac",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "256f2d9103d327d6573c2fcfc23b9085324181047b677242e701cf060ee93c6d"
+   },
+   "old_content_sha256": "2c1f33693f3196cedfeb961aee7c8958be6c19358f302b17254aec0b5ada34d5",
+   "new_content_sha256": "0e54b33331cd4bcb69b1871ff31e594a826de8cd1a8016e169ae55c08e229c1f",
+   "old_statement_sha256": "28c0aa07f41ceee90d96ecd8c96eea149daca346b6e2f313d5b4dbab7e3d7bac",
+   "new_statement_sha256": "4668beab0ffbdda9e5ce9135e54f17224edfa4700f33ae3387749e5647682013",
+   "worksheet": {
+    "old_id": 1000985159,
+    "old_key": "3b9a900797cbb10d115300de65dea5b653f310f2d6741e82c890a6e765f8f220",
+    "new_key": "d19e26205f2aadf88cba8e8fdedba9599c4aca69195260364c8f49762e4b1dc1",
+    "unmapped_id": 1371318944
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1947,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 1,
+   "sha256": {
+    "task_text": "b5bc9391ab80b14391c499a37584a39d4ee9dbfdb6e6fb71cde9d8e10802dc88",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "936529eca4cf92b47bc0dfbf4dc12b1e7e28724f96baa94512479cb1e207b913"
+   },
+   "old_content_sha256": "b1679632e4e43cd2c187bbd6dbd85dd7c21006b4817333002b73199f7c986674",
+   "new_content_sha256": "9a089d08ad55f6cff0c07fcebc31de53a8cc56fad537c76a6c7ff20fe599e423",
+   "old_statement_sha256": "b5bc9391ab80b14391c499a37584a39d4ee9dbfdb6e6fb71cde9d8e10802dc88",
+   "new_statement_sha256": "e4a1a06573b5b47f5a5d297da43e2571ead94321eb1f122e6e6ea0000d7c89b8",
+   "worksheet": {
+    "old_id": 877225535,
+    "old_key": "343a23ff0eec83e99584e173fcf0cc69b8b4704022f66464a876ab2d4456eacb",
+    "new_key": "b9d87afc5bf1e0c86513e37ff6b50f84e1c831b491531f3ee24e72ca72ec4383",
+    "unmapped_id": 972488572
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1957,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "6b17557b517d6e65ab9393b12286384fbc1e357016a773e9fe64a9345548c773",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "3be4eb5f6743b5f97d65089374a8d3a35af224c47314641e665d2a7efe895142"
+   },
+   "old_content_sha256": "00211ae4c394eb33b9a2f9275f2c16908ebdad6e1b9152812ebaa9d2213bca5d",
+   "new_content_sha256": "ba6e9748a8cf7e9b4fd10c1fb0bc7247f7827a0a2afe5c1d82902e5b71305ca8",
+   "old_statement_sha256": "6b17557b517d6e65ab9393b12286384fbc1e357016a773e9fe64a9345548c773",
+   "new_statement_sha256": "820d665be2b3c3517f8dd47e49494d8fb97a85f755c54242dd1cdb61cb2e1b3a",
+   "worksheet": {
+    "old_id": 345402728,
+    "old_key": "9477e8e8e07f5ac6b306e6faaff95d01a7877d287e837779cb2b57e4b4445d3c",
+    "new_key": "9fdbf5c675638624f75ad57c89a9aab27d9b6973cbf488ac78ecae38d541631c",
+    "unmapped_id": 536508998
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1958,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "9cc2f8ccfaf5491f165fded8e9449fcd3e94f1b8190a1ba41d5b107f70679576",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "965468311221a9c67a4028865ad71b26a51d6e4a7fd9317fdcbaa07cf64651a7"
+   },
+   "old_content_sha256": "5757b480518a18ea173d93364d9d5f481c54f7e9ea02192ece9c9b4c103bc02f",
+   "new_content_sha256": "15dc31d70d521ae436f82cc855a14e0a7c56d7de9dc5a510b62781e8bf63bffe",
+   "old_statement_sha256": "9cc2f8ccfaf5491f165fded8e9449fcd3e94f1b8190a1ba41d5b107f70679576",
+   "new_statement_sha256": "e0cb2705dc4c1fc6a56a2d78f026d22654c3391b818714ceaac02b162c403c87",
+   "worksheet": {
+    "old_id": 1304391189,
+    "old_key": "4db02bd5690182400c9bd281690d68ef6851ca7f6b9e127822b30a3b0c7e8a4e",
+    "new_key": "300021d35a4dabbc69f8581fea3371b8fe899e8ba40b3f21422a73f0e26aeadc",
+    "unmapped_id": 806315027
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1959,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "2d8834829201afac0f57bb5d23cce70ef164dc582dfd12f0ff6cca8fa749d4f9",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "5b251f02606854155b1892932fd83190a0a9e94274a1dfc2f08c21e409756cad"
+   },
+   "old_content_sha256": "344c68fa837f17367d05e42f3541d3935241485221e768bf1d3b944cb78d111f",
+   "new_content_sha256": "c0fcc06cca0ef0c9d95258608458746b5ebe65d0fcd02708bec9184160d5b472",
+   "old_statement_sha256": "2d8834829201afac0f57bb5d23cce70ef164dc582dfd12f0ff6cca8fa749d4f9",
+   "new_statement_sha256": "69351fe0dc9a14a3cda7b31c35a14cc5a23d3cb466612c62af8fdd539f5e8601",
+   "worksheet": {
+    "old_id": 682331547,
+    "old_key": "289c4b5b8e0f973c1fdce6e7e7acddb3108cfbce9fac3bb13973dd9d5b2ea984",
+    "new_key": "fd4e50bdc67b3b276468fe14c4c44e43d15f96499f71f56e540adc971436fed2",
+    "unmapped_id": 2104284477
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1962,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "cef20f2188008e6277166972eb7f79264fca81c971b8ae338f5b52657b5d7b75",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "cc245caf5329b867efe4e86111065660b34a1aa4cd25036778c0d2109c0fa9c6"
+   },
+   "old_content_sha256": "387b0d72ab68228b49cb138699cd7873d489f829ff613f96b435d870e1137936",
+   "new_content_sha256": "03be6518a28c362557f32b711421a2ea299d6590a06290dce0fe74be9711dab5",
+   "old_statement_sha256": "cef20f2188008e6277166972eb7f79264fca81c971b8ae338f5b52657b5d7b75",
+   "new_statement_sha256": "ab52347eba9c9c00540429f646b73d58a2bca5643a0673a35b29f5716eacd4b8",
+   "worksheet": {
+    "old_id": 175133632,
+    "old_key": "8a51cf40ab38774ca8aec29ab212b21a87eaa81166e1b2c8b468d55292206c2f",
+    "new_key": "3718521ab1492ff87504a02bb891664779aa7f17adc87281f2b03990e1e1965f",
+    "unmapped_id": 925340762
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1963,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "d1f96cbb5db5ab868124b805814f52cfd4032bb2024401b1f67b7124aba96df6",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "193240d8d9a9caf3072f8d979e826eeea305007d9d68e0b722a3c986c39f85be"
+   },
+   "old_content_sha256": "50a3cd67ac55065d463f09cc1802c1580b82bb92b1df1d67e6447416e67f6aab",
+   "new_content_sha256": "39cc4adfb7b9721eb82b862178ab7b6cdba128ec6db549e5b9b9c5c7d339c807",
+   "old_statement_sha256": "d1f96cbb5db5ab868124b805814f52cfd4032bb2024401b1f67b7124aba96df6",
+   "new_statement_sha256": "98254ffa575cebb253d2a035133021eedc9cc287519845b6cc5d06a293d95030",
+   "worksheet": {
+    "old_id": 1451685029,
+    "old_key": "d66870251bcf1612e0ede148d54c70681fc416de108e62e46648ec7d9be85036",
+    "new_key": "5f23c045c8dbf703fe234e93f2a67b8b64a7e9e2b35f7c966602a17eade11750",
+    "unmapped_id": 1597178501
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1964,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "b5e4d3540c43cf2d3597de2513c2f4307b37a35111a8e6bd0ce5efbada26307b",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "9f952b26f0a13bd430c0e7782b0285f8d50e68eb10ccc01704fb20298a8d54bd"
+   },
+   "old_content_sha256": "6ab12db9d3ccf7de61091012645276edaf9f90f752aea8c12d5a46a7096bb498",
+   "new_content_sha256": "c4f94775617ddd55c99fe03b447caadfdbd1e4d3544aad9ca5f3da3ac028c485",
+   "old_statement_sha256": "b5e4d3540c43cf2d3597de2513c2f4307b37a35111a8e6bd0ce5efbada26307b",
+   "new_statement_sha256": "d3de3d2cdd48239e08d03730297a118dfefae5f242dc6054dac0f7501694e549",
+   "worksheet": {
+    "old_id": 314550588,
+    "old_key": "92a124bc32ea29ba9ee98196966bd44d8d48c52eedde3ef83f6b19d239719ad8",
+    "new_key": "97dfac13e20ca070fbd4fa6396788b69ea921be8f422483ba254ddbcb1797fd0",
+    "unmapped_id": 402534547
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1965,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "8bb5122b203a88579f7cc1129d0693251a1936a3e9609f50b8b9eff0f1549f76",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "d2160608e415d57f6fd81e8faba4175baa2c3c8251ee27f940510dde56e4a01e"
+   },
+   "old_content_sha256": "f3b1b0aa8d174ed8ad6152ba5d136e42119ff66dc94b83e6d55ada117bb51913",
+   "new_content_sha256": "01e3391795f8138d823488a36dd75a5283bb2472ea2a1fc8ee3821b704da16c1",
+   "old_statement_sha256": "8bb5122b203a88579f7cc1129d0693251a1936a3e9609f50b8b9eff0f1549f76",
+   "new_statement_sha256": "b7ae5b741476d476a05a8e2292f6fa3fc14239e5b0e7503e832e16afdafcb414",
+   "worksheet": {
+    "old_id": 1744637246,
+    "old_key": "e7de88be50eee5c4760fe4fa6d177de719631745fe56f1ff919734213534b2ea",
+    "new_key": "84be086b36bcc990de99e74ca21a058e6b8f657332627711f7a765a95007d034",
+    "unmapped_id": 81562859
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1970,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "cc054ad3028afa87e774190b6f914431b362bdd502d97d2997e02e0e2492ed34",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "2e99386096f836ae2e64b21de13a1ab0544d44fc0f0ee21dcfe2116acb9b25d5"
+   },
+   "old_content_sha256": "3b991b1e0e51cd5f88079c3af33df49e18a954ac8c105914a66ea148995ff7be",
+   "new_content_sha256": "9e80fdbd38fe74f02478c070002879f11caeffc97ff5ecbab15c77e78554f489",
+   "old_statement_sha256": "cc054ad3028afa87e774190b6f914431b362bdd502d97d2997e02e0e2492ed34",
+   "new_statement_sha256": "c9208b0016469a0a389f51b309104233b4b4abd47949f250ac1d2cbe05117c3d",
+   "worksheet": {
+    "old_id": 2030902645,
+    "old_key": "78fddb35c06f604ece93b86616e972d2a84ba9263d092439507b8076af0a3fb3",
+    "new_key": "f5f2727b3c355c00802b7be0cef8dc322073e68dc80de1145ca07755e1608553",
+    "unmapped_id": 1980823291
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1971,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "9a16b066a004d07e4dd672063c56652dada498479bee6d06502b7bff0e2319b7",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "2b63923a30317505461a8878058d409e4f36c38d84d791392858b1ae26764e24"
+   },
+   "old_content_sha256": "bd89b76bb3375168fd63761d9f7e3fdbc79f745c4d900322243bcbb59eb24713",
+   "new_content_sha256": "4b82550ff03ba263551fd04511ecaa7b8f9e8a26bbc7c3b580334ec6cff1d773",
+   "old_statement_sha256": "9a16b066a004d07e4dd672063c56652dada498479bee6d06502b7bff0e2319b7",
+   "new_statement_sha256": "b7a8876be21b36f5383a5ee3b6f7f8cb32de64cb9867c6733f6ecf6f1bc813fa",
+   "worksheet": {
+    "old_id": 1032713165,
+    "old_key": "3d7eb18d70e78a228fea0921a9f44bcbd7f511bb5132a722640937bb376703d1",
+    "new_key": "b90ea33848d8933eb70488c1d3c06e44427ec7c5ef01699da14ffc3195b03d00",
+    "unmapped_id": 959260600
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1972,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "a96657aee8e508fcd8af089ad570cb7dc003542ed96781026f3f4bb5cf619566",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "d7b6769e07b2062c141b4e3603eaefcac2736b8c890fe77b187491ebb7fa8445"
+   },
+   "old_content_sha256": "9ac816082a70e5f53c1621ed1b81092f6bf4443919c0d2e1b31f3f643a876883",
+   "new_content_sha256": "b7136451c99daf0be1f21a7286dd153a68673bc04b9681e9d694506f2f176fa2",
+   "old_statement_sha256": "a96657aee8e508fcd8af089ad570cb7dc003542ed96781026f3f4bb5cf619566",
+   "new_statement_sha256": "f587dbef3f0a89d8afdac5ab27a03df5c78756987a6453da3698ab50981a333e",
+   "worksheet": {
+    "old_id": 447102853,
+    "old_key": "9a87bb05ecfc845230b05b2205637cef37084c8a258747142e44da8e3b4d60bf",
+    "new_key": "3932ca8d07f8dbd49b25f5deab31e5327ae5d0a6af417c1b6a10e53bc62469c6",
+    "unmapped_id": 960629965
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1973,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "110c92d2a7de98f67bb3c35a6a1021a8dc91ffb678b8f62b089f7243b9b875cd",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "c3ee9aaaf6350b6b42b78c9f0e4b488fe7c40f373e3b3649367ec2c29936ec21"
+   },
+   "old_content_sha256": "99e74148edeea64db0ef4641d78c6373da6b83d7b6f54a4cf9f13a325e99b549",
+   "new_content_sha256": "ef20c0860ba59b0a4c3fe76834a90e673635de653f551f7edc10b8569589925c",
+   "old_statement_sha256": "110c92d2a7de98f67bb3c35a6a1021a8dc91ffb678b8f62b089f7243b9b875cd",
+   "new_statement_sha256": "c749e906d034add53a829aa6e7d9218a6bef27a3d941a82bd69f0636c2270acc",
+   "worksheet": {
+    "old_id": 1857648646,
+    "old_key": "ee9af386e346eeaf5b60628705a3070a5d03f5f54f2227ebb3862a79b0772ada",
+    "new_key": "64c53d444f7af7a554766f41cb93c6ccd74404d1209b5b68cea7299961486cb1",
+    "unmapped_id": 1691647876
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1976,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "69af272031ffcf4cf6a8f02256047ed1e92283561dfd6b0d9b52a4e80184ddd7",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "66bcf9b68f21570e3c9ba0c673150158928b17fa85add497b1e6216739d78323"
+   },
+   "old_content_sha256": "97da6d5a9d54ef2164b2d7b497040ec2102171b77f37b71c73e4e73aa79812c9",
+   "new_content_sha256": "b70319bf193addd2ec3f43f02df1c9153eac0616b6ccd7872c6c14c671323ce8",
+   "old_statement_sha256": "69af272031ffcf4cf6a8f02256047ed1e92283561dfd6b0d9b52a4e80184ddd7",
+   "new_statement_sha256": "377377deb13e33f6b817f9ffc669ee661a31b117a6efaaf74271047ca4d572ed",
+   "worksheet": {
+    "old_id": 1610501810,
+    "old_key": "5fef0c7298242177e200a74c1c78fe59bbcfc41ddac8ed25815fa56ee71d0cd4",
+    "new_key": "e04125ed3f87128e811b97599bd7a007738a61af04f75b474536cd7c9c6a079b",
+    "unmapped_id": 1616882285
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1977,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "2af122224817d293f5ba4be1b2569294d0435909753363cb80e8147d695557ef",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "d63bb42e8bdf8a5a49e15deb4db3f8463dbc88d49b6ac7d2ed577b435611a3e1"
+   },
+   "old_content_sha256": "61fb8b336ba67f9f471507cef48ed9d6800fd53979216110bf384f393e2c7084",
+   "new_content_sha256": "30f69a5ce8cc04410cccf0e7d2d9464b44c0957555f6e2f2c66ef6788484a272",
+   "old_statement_sha256": "2af122224817d293f5ba4be1b2569294d0435909753363cb80e8147d695557ef",
+   "new_statement_sha256": "44be232582953a620b8512f5d70b61200d72b1c326fdae202c63b831f696abac",
+   "worksheet": {
+    "old_id": 623465691,
+    "old_key": "a50ad05bb0422c4c66033402b6c924b46b183ed90999fb662c23e8c953dc94ca",
+    "new_key": "dad6c220272a295b825e883be2df903e668883b87bbe8ae44242062360b7eab6",
+    "unmapped_id": 1526023840
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1978,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "ef05e6fa173638215d0145b65e9360b3437eb7c31b2c20ae60e226e5c9f2cb66",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "f71eff5931d3d747186c8f26fd406bb506f0d8b65d06b0fd2d1ca3b7b4012167"
+   },
+   "old_content_sha256": "81fe53e3e45ab091d8539694ce93bbae9b41eb2419b8590fc2ed3c84f92dc7eb",
+   "new_content_sha256": "f56bcc3595f3f4022f25cf3ac321167d0b6202519c0e7bf9beb1366fa4bf7d84",
+   "old_statement_sha256": "ef05e6fa173638215d0145b65e9360b3437eb7c31b2c20ae60e226e5c9f2cb66",
+   "new_statement_sha256": "c30691e2b38ba10ebc7001fd43540f0f89d66900c9246b2f018b70b79902979b",
+   "worksheet": {
+    "old_id": 1614564018,
+    "old_key": "602d08723de575679831376ce76a9e32b48fcdd8eec6175e84a67162a77b2675",
+    "new_key": "c805c0b7e2b93afd9c52d7d844217961f33287b4b3caef38a17849304e67c2a4",
+    "unmapped_id": 1210336567
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1980,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "c897852d33ea7b6c596cab5c29a9f5fb7bdd8ae3706f32aadc45d2f743e78b76",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "287c58c1833b6a6faf54fcef68d44dc818b9a3fb2f40e4043921ed27b0c6f257"
+   },
+   "old_content_sha256": "2ef6ade410904bc538bbd9b519482139e7a2564d5336c49b89645c6c1c409d4b",
+   "new_content_sha256": "e0e179a9110f442672c8a45e9a39dc9d230f52b28265d6f7bb9711d28758c7b8",
+   "old_statement_sha256": "c897852d33ea7b6c596cab5c29a9f5fb7bdd8ae3706f32aadc45d2f743e78b76",
+   "new_statement_sha256": "acbfc84fab15d9d8200c23a2fdd2f115fe79e5783299a5437ad09e34aa986f90",
+   "worksheet": {
+    "old_id": 464131434,
+    "old_key": "9b8b90ead1cf8cdfc45828cea2e78a7c5b9c059dac55c7d2c62d07e03f48a8ed",
+    "new_key": "087a1b6fa2b789a554b5ba7bfae59d4b0c4fdea82a0e1841cea00c1981546ab6",
+    "unmapped_id": 143220143
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 1981,
+   "grade": 5,
+   "topic": "Принцип Дирихле и двойной подсчёт",
+   "level": 2,
+   "sha256": {
+    "task_text": "936db0ed7aef9d1138951e1cc05479a6a05501574c7a414dd3d880d6eaefd229",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "4cac4236d3635fc11ce3231fb07de827bd2fa42c65884baff999f783d82616f3"
+   },
+   "old_content_sha256": "c69d9f404d62b88ddf1c3263588ff79a387a1654a0d732adaeafb801b63eb06b",
+   "new_content_sha256": "654085fa61da4864e8affaef16de4d291caa560faf6541f3582aafc97fee48ca",
+   "old_statement_sha256": "936db0ed7aef9d1138951e1cc05479a6a05501574c7a414dd3d880d6eaefd229",
+   "new_statement_sha256": "6fa8aed54b85a26b7c53b5f20d48d9ea485f404efc348571a1fc212dc9552972",
+   "worksheet": {
+    "old_id": 1441123295,
+    "old_key": "55d6899f7405bbbc258151e04bb4fc71b0342263516d4365bff57674e57800d8",
+    "new_key": "df7e5abd56fa3d66af209d084630a2338b14935332a240c1b8d95fad05cbbdf2",
+    "unmapped_id": 1604116285
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6231,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "4033dfda43175566718f75ba151e8bd47f4a09d3ca5d1b4d5b9273adb49fc609",
+    "correct_answer": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "solution": "5ba618898db0d2ceb98cc7362205e9dcfa21db8d981b39deff27061bd470a7e7"
+   },
+   "old_content_sha256": "b7207ec3f7698361c2b6bbc3e9896eea0f247b885bca095fe75ad49b99450da8",
+   "new_content_sha256": "185271be08429038e16cc23887878e0e097a7b438dd1ec61feb968d95fcda33a",
+   "old_statement_sha256": "4033dfda43175566718f75ba151e8bd47f4a09d3ca5d1b4d5b9273adb49fc609",
+   "new_statement_sha256": "30640db96aca5f9306f932c966dd517c5f8c22f07f976832b4a9415fb234bea8",
+   "worksheet": {
+    "old_id": 1054117304,
+    "old_key": "beb609382fb4e1a9d340ab4cbee3317432f9b761a56c91d444c9e7c1ff5836b1",
+    "new_key": "75f95997f039b91708304c855b330d57b38b4d814f85da2ddc84367ef35c1c06",
+    "unmapped_id": 1980275671
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6232,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "40be4340a6dd42ed6483b7b1f6704dbb5dea481ce68d10034c6ecc4fba5ea28f",
+    "correct_answer": "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb",
+    "solution": "ad01517972c3227238bbcba77973fbe76185d879c1994098dbc209c1e6785450"
+   },
+   "old_content_sha256": "cd2b0c67ed54a7f871d74350312892f7ef0772148ab3cbd1f3563c69738bad18",
+   "new_content_sha256": "21d4b50894b1d423ae8c9cb76325bd90185e1fd2f38d128054513523c1ef2345",
+   "old_statement_sha256": "40be4340a6dd42ed6483b7b1f6704dbb5dea481ce68d10034c6ecc4fba5ea28f",
+   "new_statement_sha256": "36796575b2ec19638d45d22c63b0dd5f935cd328ef9c38137e63274fab13eb51",
+   "worksheet": {
+    "old_id": 1499991276,
+    "old_key": "5958caac94cfd07eb58d3f6b79176691ab0c1162bd1feff4d1422aeabaf261c0",
+    "new_key": "4b2163c8e298217e2b2424d29eecaee6862f07b84d001683544163325577bbe6",
+    "unmapped_id": 1261479432
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6233,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "87f7f4b79ffedae4818e9a870659a9cb26f8069e8388eeed957263aba637da09",
+    "correct_answer": "9400f1b21cb527d7fa3d3eabba93557a18ebe7a2ca4e471cfe5e4c5b4ca7f767",
+    "solution": "77bde0f5e46aa14515de52508c9aa07f047d1b3241c953f77c1a7e699afb282b"
+   },
+   "old_content_sha256": "5403b82ec1da517b6f5d39d2c6d27b84ea6e451c3e740b2e9db5c21632b2aafd",
+   "new_content_sha256": "0b6e9c05cda6f0e2310e1badbbf0ac93a7a95ca0c567676f5b18ee76121968ef",
+   "old_statement_sha256": "87f7f4b79ffedae4818e9a870659a9cb26f8069e8388eeed957263aba637da09",
+   "new_statement_sha256": "1a5e5c425af5ccb0b38f63f5e3a11a081b413298cf8374af2d090c86cbd16d9c",
+   "worksheet": {
+    "old_id": 1205064038,
+    "old_key": "47c48f2611f73aec51bb165f8690474205d1e56c05d903f3cee6577750dbcf63",
+    "new_key": "18dbf8e56f1b585b23f716f93a86aa21dd3023d98a43de668b67a70f9a4e51be",
+    "unmapped_id": 418069285
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Указан минимум выборки. Приведены пример без совпадения нужной кратности и доказательство достаточности."
+  },
+  {
+   "row": 6235,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "97efa4fb43bc1fbf6135fe0343ee964ee389231c20530419de6e2bafbe6f770b",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "4a4d8b393437803432281080ce6af73aa8a7ef9bc378c5e4fc6f0a7c7c9fa953"
+   },
+   "old_content_sha256": "ee80415807a196c1e84412a9d7613e74e5dfcc22946f05781be243bca451781e",
+   "new_content_sha256": "a98811ca2dc47c55645d2cc2975d261aed5b030382d4efa97bbf4bf5a5bd5f65",
+   "old_statement_sha256": "97efa4fb43bc1fbf6135fe0343ee964ee389231c20530419de6e2bafbe6f770b",
+   "new_statement_sha256": "e06a739a0e5860edee0d20a576dfb985214ab9f272be759c99d8c1438b7b0db6",
+   "worksheet": {
+    "old_id": 717888563,
+    "old_key": "aaab97b377f4978e0bdb454030d682e360d598f3e523c4fd74a87e9a4304fc7d",
+    "new_key": "e451279071193ef0d4253bd1e324a343b57ba5baa44b192f6c422edd8981b2f4",
+    "unmapped_id": 1685040144
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6236,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "82a503a5c95fd1855da3393243b6b2734c1e8d2fbd2a53789cfc8b9eef48040f",
+    "correct_answer": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+    "solution": "bcb71c8bbfd4ab4a10060f7abbcf778320866919a02942d551d57339e79d501d"
+   },
+   "old_content_sha256": "dbe74a1b3e3b78f07e63901dafb0e7b3b58cdf56172ca9bfdb2d5c489754be7f",
+   "new_content_sha256": "674d38dfdc047654d92b39061b09b993846a5a7fd0ea91bc0dd55ac6a443a09a",
+   "old_statement_sha256": "82a503a5c95fd1855da3393243b6b2734c1e8d2fbd2a53789cfc8b9eef48040f",
+   "new_statement_sha256": "5421567175f20d290d4fbee16c84f368226c828ec1cfdc430f8c700c9d748cd4",
+   "worksheet": {
+    "old_id": 287680110,
+    "old_key": "910721ee5eb6522ca045e5cb4cd2df7c024bc1143cc24ad5a92ff361b9e1ae11",
+    "new_key": "7a1a10e996297d6174e89ce27e38843fdd4b040104c953bcc159e0b49a04f036",
+    "unmapped_id": 2049528617
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6237,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "e7bf68941e70d672b1fadecd2123ca34f3ef7c362c11441d8185b4db7572855a",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "d008f557bff46dbe58d499f426358015cee24eb0979cbe1e17a8aa195784f38a"
+   },
+   "old_content_sha256": "7865e22e6e320b6edeb24fd990bddbddafe56ac16a64dcbad2656bef6898a13b",
+   "new_content_sha256": "3f7cec786c2e76862d45a075c2d7af634c3fb44b95ee33ce14b10671039021e9",
+   "old_statement_sha256": "e7bf68941e70d672b1fadecd2123ca34f3ef7c362c11441d8185b4db7572855a",
+   "new_statement_sha256": "581c97b7dcfee5d5a0b0f2341cb9b53ad9abe81de64313c82dda73148f48a295",
+   "worksheet": {
+    "old_id": 1845022841,
+    "old_key": "edda4bf9be353cbf499e9877a410646a75828c8ffcf9507ff6349ed91fcefbd6",
+    "new_key": "02fd7794db1155cef3e151919df39fce06aad1d9646801eb1255c9e30068dc54",
+    "unmapped_id": 51165652
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6239,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "9497ff9a82e08636b3a9dc741a9d93ed3049c850d073f3c6a7aad542b1c81306",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "cce8565a66493b05bd55ab47373741b6906b74a71435317416829191354abd5b"
+   },
+   "old_content_sha256": "3c8830a948debe61bbafc24a2ce6b351a6f2e2e77e519c9351952344e40195f5",
+   "new_content_sha256": "eda9a8e445ce497d4472222fcc55b5e7822f7f28165f8220725e6a5ccfcf9d8c",
+   "old_statement_sha256": "9497ff9a82e08636b3a9dc741a9d93ed3049c850d073f3c6a7aad542b1c81306",
+   "new_statement_sha256": "2c4ae69cd2d73f7cda2ec304c831ef2c6baab04e2dce7da28e92b9cbf30ec119",
+   "worksheet": {
+    "old_id": 1544130684,
+    "old_key": "dbeb0bfcd90b5d0707cd6873ac80d7cb5b6890edce198809c9b744a0bfbfa384",
+    "new_key": "de68dcf87c3d51583534caa0b83a54956f85c2e6ea774d7f54d9aab483fef0a0",
+    "unmapped_id": 1585930616
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6240,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "19192e9572900c66fc7c43617ed70d1233a9b1705f87b4830592d74a36057929",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "396088ae921925e614c0f73b0915f5e29b74df083439b1377f9cfa8cf5c7a16f"
+   },
+   "old_content_sha256": "40e67fa6dc50d6a92c5b1e67ea3bd7d7d97540bdec1c3b067d84a078a4fa201b",
+   "new_content_sha256": "badc2b0166458c5d08b99afcb9931f474f14eb63eadc15726563ee16fa6d4bde",
+   "old_statement_sha256": "19192e9572900c66fc7c43617ed70d1233a9b1705f87b4830592d74a36057929",
+   "new_statement_sha256": "71338c0607a9bbb88eeca80a20e0da750a3d0172d521e99e0c2babb322850eda",
+   "worksheet": {
+    "old_id": 292926173,
+    "old_key": "91572e5d3f8402be1ccd03cb918cf4e3a5a09330772973b907217ff39230d675",
+    "new_key": "2deba4df3c416f37513cab48c33323d99303a3380109635163fa3f3d7e98a95f",
+    "unmapped_id": 771417887
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6244,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "7f90d036d30c253219614aec40b4ff3262e0cf3fccd1a0bc2cf1226398b7f4e5",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "4728c48c4dedd922d2d5160b796bede534c83d41daa7fd5cf835b943dec8806b"
+   },
+   "old_content_sha256": "9e75270d24e741385609b8a203f4b18b1f94fab149f1083803ecbd87c8c171d5",
+   "new_content_sha256": "721c1395b5d6154cc79a37dcd130c8a321053106bcac5ed0c084a5e9374d75b7",
+   "old_statement_sha256": "7f90d036d30c253219614aec40b4ff3262e0cf3fccd1a0bc2cf1226398b7f4e5",
+   "new_statement_sha256": "07a790d47ec1d4970605ae054922984d1747cfa734181a7bb5b9c94adbbeeeb0",
+   "worksheet": {
+    "old_id": 494275711,
+    "old_key": "1d66ca3f45b7c366538c89c4a3ea2bd1385da149241af627f74a39da70917e0d",
+    "new_key": "12137995b93ef596614ea2b99f5f049c31e05cb4a995e8a0f350e97c54e412c5",
+    "unmapped_id": 304266197
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6247,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "89c9aa365805526b623828ad4e3e368090a5035991d9b04aa39d960c566c5a6d",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "0f623584c94bcc4d30866565a61a477c0766781481c875a3c80acb3062b51386"
+   },
+   "old_content_sha256": "e1c9a458c0c2101df89ed0ba93a65b7fbb1a8ba90b19a38b2d1369a4822cb1e9",
+   "new_content_sha256": "a8ec11073d93b9642eea641fccd698a87c10b74376676a04725cd1134e6e30ca",
+   "old_statement_sha256": "89c9aa365805526b623828ad4e3e368090a5035991d9b04aa39d960c566c5a6d",
+   "new_statement_sha256": "7429cc1e822d3e735656efa04e18108fd9bd76c2d894a2a68064f4b78aece9e0",
+   "worksheet": {
+    "old_id": 1511170202,
+    "old_key": "5a035e5a98d9da327c4ca340d30c152678a9083ed98f66645ee52f234b18ac1d",
+    "new_key": "fc6ed36e7ba7a3fb95dc04600545982ed0712c1ec0e8fa1cfdaeee8978a5f7e0",
+    "unmapped_id": 2089637870
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6248,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "f771a297cab7ac3ccf39f5682d47accf028805deff2231bf0e677ea45c29a512",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "0189348f1e395e76d248162766747a01eb9d1746df29367bcb8fa42909e7360b"
+   },
+   "old_content_sha256": "e84cd6e861f390dd1ca410ba8f39c2f348299fba7156f7cb2404999711f840b5",
+   "new_content_sha256": "cc71c40a22d6e90bfe377a006b4224c09a708e9400934c8029f71fa2893a2efa",
+   "old_statement_sha256": "f771a297cab7ac3ccf39f5682d47accf028805deff2231bf0e677ea45c29a512",
+   "new_statement_sha256": "089fb13c71717357f284188a89d08b83b4ef34a5023ae311ce255a52331f7cdb",
+   "worksheet": {
+    "old_id": 763367285,
+    "old_key": "ad618af577c54603a2404fdd195637f2e6efda1c3bc9711a580c7e8ba6527ab8",
+    "new_key": "562db6f5d98daef1c140c0605af3712fb1c4c14803cb8f0aab68f6978850b4a9",
+    "unmapped_id": 1446836533
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6254,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "43a545e702ed3152635f9a9b209a33fae81e2076c8ceaf910c9a78e1746a66f7",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "a2f85ca04836bf3ad57de661c56b171b4a8a1c336fc23feb0a31c180db3b5282"
+   },
+   "old_content_sha256": "d50ed491ff6e08fc977368c9320233fefdc4f9353bc2ce6cd3292be91566da31",
+   "new_content_sha256": "00761f5ac6e12c819194f4f5d3bf7310d52b0b1d1eec9125d5879e2bba3032ab",
+   "old_statement_sha256": "43a545e702ed3152635f9a9b209a33fae81e2076c8ceaf910c9a78e1746a66f7",
+   "new_statement_sha256": "cd2f8f0ed969492d39fb144a3a96427499b03687b236f52171366e32ee58ec13",
+   "worksheet": {
+    "old_id": 1381958251,
+    "old_key": "d2407deb5bd50629b4e51c5728f86d15eed15a42fa640df52b176f232dae02b4",
+    "new_key": "646084439c388eafbac4c5a535729dffefb45b600168584cb6afbb827a5fe2e2",
+    "unmapped_id": 1685046915
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6256,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "fe013ab4ef8540e3beb997248cb4bb29f1740f3f8eb4b27599f0f86d22f855c8",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "6f968219d3d3660613a4d6dd6737a4a6ec088d7cc6e8ccfaac0c54f643b29faf"
+   },
+   "old_content_sha256": "341ed6650ae36377ad0f5c810c51b9f73104fc43cdd4f64abfdb80096431eeaa",
+   "new_content_sha256": "1c6fb2253ae005cf62e6576e0095ed07232c408414a805f6d52061b1ecf79a5d",
+   "old_statement_sha256": "fe013ab4ef8540e3beb997248cb4bb29f1740f3f8eb4b27599f0f86d22f855c8",
+   "new_statement_sha256": "63cc20d471c5cdbb68c7f0ae3a15b01fbf6173cf5175d381c06a53a9573a7158",
+   "worksheet": {
+    "old_id": 635336577,
+    "old_key": "25cf3541eb8031ceb18df90661df92e9424ba3884a3e2e538ddf8a21e9257406",
+    "new_key": "3ec1e7a0ba5fa315ef4b75e4051b78c9ee2c372d10bb970e1a5d59055b2240d5",
+    "unmapped_id": 1053895136
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6258,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "a840fe5cf2ec66625b87d44d9ebe9fccdf2395dbf5203d201cf43a2e418be61b",
+    "correct_answer": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "solution": "933a194ef4318ce6edbaed46169f4bbc7beb47fd9229fba8142867d41895f2c1"
+   },
+   "old_content_sha256": "e0277c55061c6f8fca2a0274f0fe806078ffd4cf2fe6dea3af853aaa8bb82227",
+   "new_content_sha256": "79d888f964c553a29fb481f56b6e2d6fc0c08de56da4cdc7e4b7f24bd2ed4f0c",
+   "old_statement_sha256": "a840fe5cf2ec66625b87d44d9ebe9fccdf2395dbf5203d201cf43a2e418be61b",
+   "new_statement_sha256": "7cbbdf376d216a6d1d624afec6cd9b949b9e0cbe704a15b38b72de8a9f9bc8f4",
+   "worksheet": {
+    "old_id": 95532114,
+    "old_key": "85932fd2d928176efe9d15bb0e835219d6d4d811ff465f3a50986248acc58592",
+    "new_key": "de34b87e7a2001f2cf90285a43f289f8a7d19333b0e040645846e939f3837558",
+    "unmapped_id": 1582513406
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6259,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "77cd6ad4f3d21242fafc6d16c6091be88d14db1dc212550014cba488870e9986",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "a218e43be401cbbe22a64458481c42b81e19095b8248ce4336d9fdc878558e11"
+   },
+   "old_content_sha256": "07e974c51ca977b38eb0f040708d1f623a59f9eea01596e4ceafbc97ba4763c1",
+   "new_content_sha256": "f746cbfa4b723a54028e561233e9d9231c073d4c79b7e88dbd629cfc08ce2400",
+   "old_statement_sha256": "77cd6ad4f3d21242fafc6d16c6091be88d14db1dc212550014cba488870e9986",
+   "new_statement_sha256": "b9ce0a4f04a41a2c198f1d61bc33edef59f8901956c85087c54834bce11d9c4b",
+   "worksheet": {
+    "old_id": 1825110638,
+    "old_key": "6cb9b82ee61b759644bed99390d077e8e629ebcb8e05896b00f3fe2529b03b80",
+    "new_key": "01ced86c2c45df0613eb767507e2d4f5ca227e6dd326e4c92424d276566ead43",
+    "unmapped_id": 31333036
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6264,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "1d5c51b5a0b869075326abbc63011df44da2919180106c3867759dd5e1c01390",
+    "correct_answer": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+    "solution": "bfd05ba582e9e7d5a86ea24ca615c5e72f21df0a2e1bd7985b8ef0bafd71a431"
+   },
+   "old_content_sha256": "4e85e6f1ba1140e6ed88dd6fb9372fd4ad603f28dfba01ff56950ccf3ab8f600",
+   "new_content_sha256": "9d6140b5f72cdab940cbe3876b73b25a1ad52557e93a5cfd6cd025e8d769a201",
+   "old_statement_sha256": "1d5c51b5a0b869075326abbc63011df44da2919180106c3867759dd5e1c01390",
+   "new_statement_sha256": "8478ee8abf5032a40d7137e234b45376eb858229e58aac999af352443dc6c905",
+   "worksheet": {
+    "old_id": 345743381,
+    "old_key": "947d1b951f54fd08dd7c50a0abf96ed48d767cd9348628cb171bb4b480ab2794",
+    "new_key": "2984d65bcb80615f1463cdef9db9d7bfe4b3e82f8a062603d21e0f1ec10381db",
+    "unmapped_id": 697571483
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Указан минимум выборки. Приведены пример без совпадения нужной кратности и доказательство достаточности."
+  },
+  {
+   "row": 6266,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "9f3d07bd1fab3f2aef2b04bbe24b5e9e7d032a3729cc4914e71d8afd93d670b9",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "34dcdc6832d89016bdac599d3ae907bae373053daf63a3587ec38fa386ecb40a"
+   },
+   "old_content_sha256": "3a120849fe7d3712e0ee175f0c063b6b49e3d2cfa1dd898cb3802789898197c6",
+   "new_content_sha256": "778e4e87aec472b0348c6c4c58469149bf2c36c9cd4f94544158d43ca80d4ac5",
+   "old_statement_sha256": "9f3d07bd1fab3f2aef2b04bbe24b5e9e7d032a3729cc4914e71d8afd93d670b9",
+   "new_statement_sha256": "9cc1bd1d818bfe3cf2e8a8621619eec1d06c6a870d2ed723a76f6aeb5f70e079",
+   "worksheet": {
+    "old_id": 1762320588,
+    "old_key": "e8ec5c4ce7e53ebbd476a0087515a5c94c535e892899ccbbf2009432e09d0313",
+    "new_key": "99653bba0d9b460c0733e8b418729b8ac3b259a4fda0f01e234fe69b4df12379",
+    "unmapped_id": 428064826
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6267,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "184bdb8b30116a608192edb7c0862e06e4f8e406391f75926fecbd47cd5a815b",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "9119ed14ebb741081ffd692fefef1ef9d6ee7a65f154fba2540d50784fa6a3a9"
+   },
+   "old_content_sha256": "1dfe8168b85c695f105ea9404d0d288df6d53bff6fcc1c5238dac36cf690d2a2",
+   "new_content_sha256": "810dc9f2b1abf3b1d81ac66bb3ecf5e99b27842633bb4959ab267b06307787b0",
+   "old_statement_sha256": "184bdb8b30116a608192edb7c0862e06e4f8e406391f75926fecbd47cd5a815b",
+   "new_statement_sha256": "e4ba95740eccf45c61e4e5513cec235660b0dd787308231c7ee3c77a8e4f6f04",
+   "worksheet": {
+    "old_id": 1753912692,
+    "old_key": "e86c10f444cf4cace8ac5da852ebc5a5c603353b7e04c1d7634bfde259ac247d",
+    "new_key": "5add3ad9e582a3052fe1ac6e5ad57881795d1684e9668bbc0bf7a992c5e5097f",
+    "unmapped_id": 1525447961
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6269,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "215e17cde0a4e485bdceabbcc92a37c1ad1b2fb81787ab8599e12d7a44fa2fcf",
+    "correct_answer": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "solution": "6ac44f05cd4ae2b4c9b348277cd033c209fc42879f31b99bb637700a3e77d636"
+   },
+   "old_content_sha256": "5b62e6357057546475578fd82f6ba01076dd699d6d2ba00557309e5103a4bc8e",
+   "new_content_sha256": "775a9515bff072f89720464b7c76d43015fdb4b65f38db70e44df57a01ba2103",
+   "old_statement_sha256": "215e17cde0a4e485bdceabbcc92a37c1ad1b2fb81787ab8599e12d7a44fa2fcf",
+   "new_statement_sha256": "413066683d0f41b6948d64c8a5df597d5fb89b6196e1ae32d10fba6e0ac6b895",
+   "worksheet": {
+    "old_id": 622774972,
+    "old_key": "a500463c56162a01e8790c203be8b099e9196a8d4054f0648aca91937843da24",
+    "new_key": "38681fadac199ab5b9f90718d56cd1512941e146cc723dbdd8589c30af5727b0",
+    "unmapped_id": 947347949
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Указан минимум выборки. Приведены пример без совпадения нужной кратности и доказательство достаточности."
+  },
+  {
+   "row": 6271,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "c5150d59414d214acdae34c8464129a0a8f5427bc6cc89f6c4aa8961208d99d4",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "a4ef425fa12e860cc33f38052c01ca89722083a467a87e7028c4b798e8be3b05"
+   },
+   "old_content_sha256": "e66dc4dd1ea85cc59a00f13356c996e9b2c2b35712436bed58ee954d9cf97775",
+   "new_content_sha256": "65a62cca41882ec7833528525849013c01b12fca4ba0b34e5364a0af95d3e763",
+   "old_statement_sha256": "c5150d59414d214acdae34c8464129a0a8f5427bc6cc89f6c4aa8961208d99d4",
+   "new_statement_sha256": "62fcd351bcd14cb5a544a2edcf5df8589768963cc0d93e2cb502ec762578fe1f",
+   "worksheet": {
+    "old_id": 1565713504,
+    "old_key": "dd345fe02408b79c10e24d60f363a3d21c26d7682510f01fe577e924fa1777dd",
+    "new_key": "aa9dad44a58d404f42de9d9314139dedd37d065d254db9be8521a6af3f74a7ac",
+    "unmapped_id": 716976580
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6273,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "88029680eb2732c807ca78a9e17a80fcaa06e99ecc393cf5e41bc2e6790299b8",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "05f003e15aca762d56a32a3649783b753552c70111a50b2794c490feff5d808c"
+   },
+   "old_content_sha256": "947019e7341ac47db8b9ba2e839d4256ef85f969535a3945b4764758cd54de90",
+   "new_content_sha256": "e1d96d74d6a214d93c2b3c85939ab4275e37a9b51b7f1cf643163aae356eb276",
+   "old_statement_sha256": "88029680eb2732c807ca78a9e17a80fcaa06e99ecc393cf5e41bc2e6790299b8",
+   "new_statement_sha256": "064325c930e410a07f0dafda24ec7b9eaa06d7b6843a6872fb7371f690226537",
+   "worksheet": {
+    "old_id": 1039208015,
+    "old_key": "bdd289cfe94e9a850ff097b8488e3c158dd5460d228f95c0c3c3ecdd2ebd5646",
+    "new_key": "31f9f810f46ee00dcd666f9ccc6fb53d950d2ec8f440f29b7ff0547c95d483f0",
+    "unmapped_id": 839465552
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6278,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "434a6c6fdcc949e4796b80ddabd84ffe9ff584cb71f942bd7a13e39df3840ea6",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "65d9d941444edfc8a8acdd7662c2f2df5c379add222ab0b07f4ab0c8ba4b5711"
+   },
+   "old_content_sha256": "748106870518046d0b2c890864fd691c4b6a0ba12ca2c04e363ac8b9b4cb4d79",
+   "new_content_sha256": "c6062387be1bcb21a75d9a1f402d6c22b4c8a78ff010994f553eec6727c0ca9e",
+   "old_statement_sha256": "434a6c6fdcc949e4796b80ddabd84ffe9ff584cb71f942bd7a13e39df3840ea6",
+   "new_statement_sha256": "568639d64e7e531d44d597427e4ee33b67e602c15971daddf2a64274f8a14452",
+   "worksheet": {
+    "old_id": 1581371261,
+    "old_key": "5e328d3dbc6857099a991564e5bcf0842a8dc7b78d89a4400d62acf0dcc0bf3e",
+    "new_key": "16400ea6b09656d0c903175c403543047f42593f509929f0f70153c196c7ef02",
+    "unmapped_id": 374296806
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6279,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "c6d15ffa7121dff27c44edc52ed676aabe7576407168a2d00efd87708146da2f",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "9d5fc8548eb3acc1c06314d0e945cdbf44f5081b67b86d1f61e97cc61aed2af2"
+   },
+   "old_content_sha256": "d14d11a591b7e383a5e721a7ecdf3fce4d249f40bd3257e1020e0a5db60b9ca5",
+   "new_content_sha256": "f28c5e5cbe00bcce0f99d994b16f155e0ff4da1c14d7c1b1d45249ce2cc436bf",
+   "old_statement_sha256": "c6d15ffa7121dff27c44edc52ed676aabe7576407168a2d00efd87708146da2f",
+   "new_statement_sha256": "902b08b8c0d8b130ae504aa010c375233a1344bfa64c61ef3805d7151b461923",
+   "worksheet": {
+    "old_id": 2036327831,
+    "old_key": "7950a357e4c7e7731f8f09dcfccd1c33e3ef5fb3a413b06af9260a7da80749db",
+    "new_key": "8010a41d869a88d34929753c39ad348b070af4d42f59b0807056846e6dcc3421",
+    "unmapped_id": 3090589
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6280,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "16a06c46d53903d107be229d58f6d07f77f012a9692237706149f299d20be52e",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "0d95e9c554899c2ee478f63fa755e5673ced80fa8fad19cd861620e31323343c"
+   },
+   "old_content_sha256": "fa0d80c43a5ebab203f761b7d8bb934301559e31104fed5de14b94fca2c44659",
+   "new_content_sha256": "858f1d208da482248da12f2fb70a760a301eedb998c7f47144fccdb9937eb35d",
+   "old_statement_sha256": "16a06c46d53903d107be229d58f6d07f77f012a9692237706149f299d20be52e",
+   "new_statement_sha256": "1ca939f631c63d2dcefd01e1789c685eba4050d209e47dd4bc7c564631f3ae4b",
+   "worksheet": {
+    "old_id": 1080001556,
+    "old_key": "405041d49c1c3ac8ba4241ce2a952ae4b557cb827137b7dd53277ef89fea828f",
+    "new_key": "3328afa133fc69a7c97885b0b97380250f591ca709857610f434ca0e3ff44eed",
+    "unmapped_id": 859304417
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 6282,
+   "grade": 7,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "70d57f71df6b828a083f0f1cc0e1fc649ad8e3ee9ad17a28a2b9c566b4c2e913",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "c7a224178636aebdb4673aafaddf51092ae1a8380c2938582632421b8803f8dd"
+   },
+   "old_content_sha256": "e541f2523db71ebdcd13fe940c18c77a973cace926b346ee24d3d485bfb3f213",
+   "new_content_sha256": "61f8ad947dbf250cc68a0e4e809948ec5043ce6f65015b2d53f3e305e1f388fc",
+   "old_statement_sha256": "70d57f71df6b828a083f0f1cc0e1fc649ad8e3ee9ad17a28a2b9c566b4c2e913",
+   "new_statement_sha256": "8f779011e0246599e00c38cf245ab583925e93f7c27108b116a85fc7e3be1d7c",
+   "worksheet": {
+    "old_id": 1803549360,
+    "old_key": "eb617630a7168521b22e3b3474329cd20b83cd582dfdb6aeb986f7f7fcc43d02",
+    "new_key": "0f07535f09a6c4c10f512adc5e95e6ec2c9c13f6050678b83e61c7b737e0af6f",
+    "unmapped_id": 253138335
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8875,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "2ca4ad5ef1f82dfeb2188b792acfa73a9c4856f9e00915d09e35b96a45954db0",
+    "correct_answer": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+    "solution": "444c81403a1dddcf580a1e12fde6830267225f66b590e009a7f114c9c5cae486"
+   },
+   "old_content_sha256": "b0e64525126eb385df551dde6df0885a837c1c5765d9d378e732b80bb5e80300",
+   "new_content_sha256": "c8392cac39cb1166b3831ab6e1772b3d9bb816aac36451053df7d0756ade017f",
+   "old_statement_sha256": "2ca4ad5ef1f82dfeb2188b792acfa73a9c4856f9e00915d09e35b96a45954db0",
+   "new_statement_sha256": "a9fd814c322141e8428fe482b9e0e44c3898eb1e5f8c52d2c073071c577e1191",
+   "worksheet": {
+    "old_id": 1586869291,
+    "old_key": "de772fabe66a2d9dc29279fdacb03ca07df0b44b00019187b23bab5f765f5da4",
+    "new_key": "c9bbe5e4e2050566cd49e3dbd4e487ee8eda83169a997aa742291b9e3b9d65a4",
+    "unmapped_id": 1239050852
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8876,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "66d8d59dfdac5e0a7204443a7ba9520c10e2110eed8e6581fbf1abe4dae5b216",
+    "correct_answer": "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+    "solution": "fd39d22eac800479370d7add27aa716c40e2b10bac3cf51c47d5c3cc407f67fb"
+   },
+   "old_content_sha256": "30f0378eae436781794bf81bb73ed85ab30c93fbe1f00f9a4fe5391108f3868c",
+   "new_content_sha256": "085471eea8716016f97c5f63e23c40aa30b3fdc9a45eb9bcca1976c9f53e081e",
+   "old_statement_sha256": "66d8d59dfdac5e0a7204443a7ba9520c10e2110eed8e6581fbf1abe4dae5b216",
+   "new_statement_sha256": "fe1e42794cb6ac3df09ea2e005273c2552459d69120d6797057e4461919406c4",
+   "worksheet": {
+    "old_id": 1243995832,
+    "old_key": "4a169c78b86918c24a9f28a6fba2afd8b0a7721b512ce34e5ed12c483f308bcd",
+    "new_key": "68ee4e8c4220d069b86e2ebe4f97964d503bb8056d62db04c76e554236eeee40",
+    "unmapped_id": 1761448140
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8877,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "fa71b1a757017c882f3921e0cb2ae00df0c8442365d1f52fb5804462dee41264",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "2fbd8151cf5e860f2589e3b557d59cbc86b98699687df47b1984aff261d4cf67"
+   },
+   "old_content_sha256": "442dd4cf885528b99421eb2b7e90373fa6d7bdd9849b1db891ac3c5dbde6a1e8",
+   "new_content_sha256": "c429afc54bb82360ef6bf9990075b9610f6a78171890845cea762aee69ba4fa9",
+   "old_statement_sha256": "fa71b1a757017c882f3921e0cb2ae00df0c8442365d1f52fb5804462dee41264",
+   "new_statement_sha256": "956bfa38165011af889d27626890b9afbae276c1ebed022362fdd46bf3736385",
+   "worksheet": {
+    "old_id": 1909695729,
+    "old_key": "71c462b107575999f13e59ec116b046638ee9a366f98bd949ae7cb5db52c9c47",
+    "new_key": "171db6f670f301b5aaf6d69df06f30ed5019f33b88529eb5e70498e44de65732",
+    "unmapped_id": 388823350
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8890,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 1,
+   "sha256": {
+    "task_text": "7236fbe50c8eecc6640a0649de5ad9bc6c7f64e2b89455c3e920d4a2399cd7c3",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "54bfa4d8673fa2b76198e2da85b81eb418f9f60fd21b52c679337b721d9695e2"
+   },
+   "old_content_sha256": "c204a0a2289e79150c6a828e0d2176aa9e919146ced77dbe454505082137dea0",
+   "new_content_sha256": "16f1eeceb75ace658c8647e86bc9421be3805951a4b259fafe1efa05bf9a9e5d",
+   "old_statement_sha256": "7236fbe50c8eecc6640a0649de5ad9bc6c7f64e2b89455c3e920d4a2399cd7c3",
+   "new_statement_sha256": "e3069ec8a460ef681d854a8ceabf8ce475afe22d7be710f81ef6673975ee1e3d",
+   "worksheet": {
+    "old_id": 1996970855,
+    "old_key": "f6e8d6e742f79d9d0571898f41e4e89eb1e27250e39a9926a3a24fb3700c3110",
+    "new_key": "e5b39ecd46fdeb52fa8dfbaeb0dc57d1b798a22d2e657689c1f222e7dd73d5fc",
+    "unmapped_id": 1708270413
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8900,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "935f9e7adffdf6ef3a444e757806dc4b70a42085962459e7ebe35b0827527028",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "0979197481c4bab52b08a8138fac10fb42c1b6da3bbb618e865046e99d4530f6"
+   },
+   "old_content_sha256": "d2d188e85831d94f64136cd0cd69ed59c33bbf10aed6679b831c63cc663c1d66",
+   "new_content_sha256": "b2c59bc4ddad3597469ee0ca2e5b16fa0fecc8e42c94b755d8eedee561879c2f",
+   "old_statement_sha256": "935f9e7adffdf6ef3a444e757806dc4b70a42085962459e7ebe35b0827527028",
+   "new_statement_sha256": "f83c7dbc899f89f5b8c6983d1ca50275fa94808b65cfa29c7ad71ced5d189040",
+   "worksheet": {
+    "old_id": 135706809,
+    "old_key": "080776790ad4fa5fb953535aae5e5c856938537898d2d90334962d09f91c22e6",
+    "new_key": "2cabd214e39390754736a56f4427ed4a5b496f8b00c6b81af38e6110e4d2d654",
+    "unmapped_id": 750457940
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8902,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "5cdf7d1c4ca19b0e749030d4cf318df633e2d5416131d1b4f5232b6c086cccff",
+    "correct_answer": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "solution": "8e9088f9cdb2d1af1ddfe01ffb48aa56f35da8a6b2bd1331bab4c115f0eca9a3"
+   },
+   "old_content_sha256": "c262e174af43bdb717541bfc588649924f7b5ce52fd78228b8e8080590c0f7f6",
+   "new_content_sha256": "a3976936ed0f139705fe1345c8b29692072b1a6d82e1ac954dec97ada43b64a8",
+   "old_statement_sha256": "5cdf7d1c4ca19b0e749030d4cf318df633e2d5416131d1b4f5232b6c086cccff",
+   "new_statement_sha256": "bbc1e0ed68b2785aa88eab7ebb07546d13b9a0640205e422697bda9cc951bcd1",
+   "worksheet": {
+    "old_id": 1354881594,
+    "old_key": "50b297fab40a0317caabb8da59d67581414fe26df070fe1fde911e45e881014d",
+    "new_key": "6b098ba1a9660009e7d6c0f3629ab6a249e485a0e6b8dda3b6bede12087baa6b",
+    "unmapped_id": 1796787681
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8903,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "a0d2d93ee5e0b7616678a79c58210f5ce9d076c2c8f85dc1e46e96b88dc66b43",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "a57bba7af3f0dcac76c731b58384a7a3366406f70805cc8074238d6c383e186a"
+   },
+   "old_content_sha256": "e04dccf94d3adb02bde7654958c0ba5dec0e179a58f2d07791ff891ea8df965e",
+   "new_content_sha256": "792efd4af16f27a1663c45a836aa7eccea6ee84e399ede73acb68dc25c7d0310",
+   "old_statement_sha256": "a0d2d93ee5e0b7616678a79c58210f5ce9d076c2c8f85dc1e46e96b88dc66b43",
+   "new_statement_sha256": "057aa38dd5e2a9588503d5e08d2f8ad4773a736a384c6ab6c538033cf6b4dbbd",
+   "worksheet": {
+    "old_id": 772816740,
+    "old_key": "2e00fd2460e3c48588d9141ea44cdd8def394a72f419d22abb9da8e37395825a",
+    "new_key": "6aa47e71cee0c28733385d35b07fccb60880f43b920e1d79bbb4538c90bb89ae",
+    "unmapped_id": 1790165169
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8909,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "936b462f093755f3139fefa34e130f0135a0529b760d47f4ffe0beae0a9e3ce9",
+    "correct_answer": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "solution": "a51f879072fc34c7f4b9ace829054c558107892eea44fa0d48f4b69b764e81ba"
+   },
+   "old_content_sha256": "28e38fedc0910beb9db5799db9641c0dd83eb73256eac4e7a72aadee2feca02a",
+   "new_content_sha256": "12b83bdcdc5bfe47a915f476238aa2f734e058b31d9197137c88be93a6f47ed6",
+   "old_statement_sha256": "936b462f093755f3139fefa34e130f0135a0529b760d47f4ffe0beae0a9e3ce9",
+   "new_statement_sha256": "4ca41d6d73388b4595a6394f911863971f6eca835b62c31d884c976e000b7efb",
+   "worksheet": {
+    "old_id": 1138260025,
+    "old_key": "c3b9f3b9463fa8cbdc232d5768d83bf7309d3ffdecbe5b2c9ef123ac03ffc353",
+    "new_key": "7847a7bef2c55a32a1d67681d59daf83569ca71dae07c92c5456ec0d0858bd2b",
+    "unmapped_id": 2018961918
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8910,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "a18d681c7628fb8e0c45e055bf567136b20f2cabd1a90882a57e7a2ae0cb8f34",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "a1cb3eb7a13677851a5a77f85bdcc7eae393931642d41fbf66508c9345fabc9f"
+   },
+   "old_content_sha256": "47b4eaf219129284204cdf1c27c515aafd63c91341cf49a564334a3bf65ca96c",
+   "new_content_sha256": "3d3f932c37a56308561d78919bb5708f365c0539b59c80185f0c6931fc022724",
+   "old_statement_sha256": "a18d681c7628fb8e0c45e055bf567136b20f2cabd1a90882a57e7a2ae0cb8f34",
+   "new_statement_sha256": "d941984d10d187561d3e6de20627cb2b61744200aa333484cb95dcd16b02ad48",
+   "worksheet": {
+    "old_id": 655106972,
+    "old_key": "a6ed9f1ce10b7ea5e2e95bcbf0e7db620f98feb816d974b6cb3eff116559d58f",
+    "new_key": "40c1ce61b505138d79c30dfc9204319c08ab68057a867e52ed47a75cec2832ed",
+    "unmapped_id": 1087443105
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8914,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "229e7cf52bfe4d8824037a4a405fc77b0416fb33746b96f26007d05d06f415a4",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "76dfb030f1a18e08721184eb3ffb86d6a651277ea59c586bfcf4c0885b498f06"
+   },
+   "old_content_sha256": "2cc6ede749396c0b03c09ce7ffe5b21ce7119ec672bb002328b3df86dee0b0ba",
+   "new_content_sha256": "c9e4d8098c8cb2b6130fe16e4700c34600b2d4c5c3a94056efe0daad04b0249a",
+   "old_statement_sha256": "229e7cf52bfe4d8824037a4a405fc77b0416fb33746b96f26007d05d06f415a4",
+   "new_statement_sha256": "daf6675de79e0ae66696aad6edbfc1e0a598943d3c3ab44d01b1ee3823dcadc3",
+   "worksheet": {
+    "old_id": 1175858118,
+    "old_key": "4606e986ecf91b3557cf9bb11bd130267159f135653fabc2ecc2836fa54d7b4c",
+    "new_key": "569b965c02930b830dec10f2e3cc76999e0f7cf98c1a74c998754cd80a50866f",
+    "unmapped_id": 1454037148
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8915,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "401f97549426639486e38517d477249e47373798867005b7533c621776285ef9",
+    "correct_answer": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "solution": "7bf94233dc71230642538f08c6e713afa724d5acd1febbd2c43551b923680a4c"
+   },
+   "old_content_sha256": "cfd335636e0b41fd0a93d82a486c4c3ebd05917e004dc1cf2be2085c6b06e854",
+   "new_content_sha256": "95bb99422100ac8f19c477b53eea38bfbdfc9441cf768e1efb008bcb5766300d",
+   "old_statement_sha256": "401f97549426639486e38517d477249e47373798867005b7533c621776285ef9",
+   "new_statement_sha256": "c3def19a6d5a3a21a4d61bf0a3f42a26d0b6ab818c17da3d2a48ef2e07595f43",
+   "worksheet": {
+    "old_id": 6397418,
+    "old_key": "8043196a57d347a001c69066197b3ac29d77bea12e949f333f6b81e6da1b6ba4",
+    "new_key": "af6730aa8ea8362866b5b3c4d2b781dc21a7ee944e362cea74714872f079fcbc",
+    "unmapped_id": 797291818
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8916,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "92dd5a6ab55ead186f450efc68001c592c715f588091fd9da499d10d6570ee51",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "e318f4eac48b98c5779abf37f50efaef1d5e4ff03d7e788eb2861d14081326e9"
+   },
+   "old_content_sha256": "8134d0c0578a475231025e266f3b05c916a7f85b274b533b15783ce2b4a8b16d",
+   "new_content_sha256": "9912fc9a77fad740b14bd528e5a1ef3582d29676a4020890c936243a01361bde",
+   "old_statement_sha256": "92dd5a6ab55ead186f450efc68001c592c715f588091fd9da499d10d6570ee51",
+   "new_statement_sha256": "15e457743288b10e459f351acc690a04df6b38065740ced47c8fd980ccf9f437",
+   "worksheet": {
+    "old_id": 514338122,
+    "old_key": "1e98eb0aa100425bab34e04276a53a4469425b0d0aed24e4b1bdd3b1152ba110",
+    "new_key": "6ab71d3b3767aa85e58627435de1d6e88d3d94cd6d135f6bf46aea5fa2e2d344",
+    "unmapped_id": 1791385467
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8917,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "4e03d2a23372f5f09990a20baa87588aac5d601a347eeb7b73fc279b221e5e8b",
+    "correct_answer": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "solution": "feed71dd6d6f894b77be32b17fcea422759e03771efdec10bed7faff34072d5c"
+   },
+   "old_content_sha256": "2e4ebad21bbd25a6dc456defb5cc3cd74dceccc39b081274b6be556729d3bf81",
+   "new_content_sha256": "dedcda5350effc36c3bfb74d75f0a46a38c43d5a9d0d46f0a9555c8626d7227f",
+   "old_statement_sha256": "4e03d2a23372f5f09990a20baa87588aac5d601a347eeb7b73fc279b221e5e8b",
+   "new_statement_sha256": "b196080c872236881f2f8f0ffd6a1ebae4c13ae79c7a66b777e9d0d9ee13c5b6",
+   "worksheet": {
+    "old_id": 1622638455,
+    "old_key": "e098faf70a6b916543e5604b606b2c59cf00886a588b1867b40f77a183bd41c4",
+    "new_key": "a776c40097696b4c4761b9cbd787201fbaf7aff2b6b33de33a335ec7be06fe9a",
+    "unmapped_id": 664094848
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 8918,
+   "grade": 8,
+   "topic": "Принцип Дирихле",
+   "level": 2,
+   "sha256": {
+    "task_text": "ed156315eaec2ce6fd5908314aa36883299a0fdb99612db3ccb2a54ff93ed73d",
+    "correct_answer": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "solution": "8322eaa60883e57840cf824a0c17a4a0d4dbc5fa376050de9eba1b4d58e49df5"
+   },
+   "old_content_sha256": "1a20bbc7aae0a7731416bb66aa9e0118215245fb01ed521454079ad5cf08f233",
+   "new_content_sha256": "c1a168af347f4d2dbc646af0f26699853b2a88d912aceeda67534a4e29b5f932",
+   "old_statement_sha256": "ed156315eaec2ce6fd5908314aa36883299a0fdb99612db3ccb2a54ff93ed73d",
+   "new_statement_sha256": "1565f8252e3e0c3f6ce89bdba9ae02ec9b2c164c70fa6b4ca538f8a6229bd654",
+   "worksheet": {
+    "old_id": 175215245,
+    "old_key": "8a530e0d14899bfd3b2ad4a360e2cf697def7e27aaa30bfecce5b5b9d0e66818",
+    "new_key": "2e4cbb81060ef5ad1041e216bc796226129ddd79e7c749fae7ab6ce8db406cb9",
+    "unmapped_id": 777780673
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Зафиксирована наибольшая гарантированная граница. Сохранены числа и ответ, приведена точная раскладка."
+  },
+  {
+   "row": 13031,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "769bc03d3b72fa3a41c28f6ac163da3ef13f3cdf9376a7161ff5ddde2a9bb9ac",
+    "correct_answer": "38f88857ca17746ca0b09d59ac1f9ef7d8769edbbcfc87b88a3cbd9ed383ded7",
+    "solution": "98c79d564bea31d3e569b54cfda1f47f0f89ff3972cf1087c12aec4ba7262a12"
+   },
+   "old_content_sha256": "8d71d6ba699da5da9690e3bb81142305e4f310a1303fc28217fe7cb0446ba4df",
+   "new_content_sha256": "f0ac896fa2c80f6902ba5b4da3f7411de508d74bdbee913f622b732e791ba4d7",
+   "old_statement_sha256": "769bc03d3b72fa3a41c28f6ac163da3ef13f3cdf9376a7161ff5ddde2a9bb9ac",
+   "new_statement_sha256": "769bc03d3b72fa3a41c28f6ac163da3ef13f3cdf9376a7161ff5ddde2a9bb9ac",
+   "worksheet": {
+    "old_id": 360775349,
+    "old_key": "1571bc75376b7f24058a135915faa3f73b5568542a428f10459fa63189b8b84f",
+    "new_key": "1571bc75376b7f24058a135915faa3f73b5568542a428f10459fa63189b8b84f",
+    "unmapped_id": 360775349
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Исправлена оценка при k≥4, приведён индукционный переход."
+  },
+  {
+   "row": 13034,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "18ba3cb77527b2e0a14e11835f83efc55edb88fa8c92aada2691f717e48d5bcb",
+    "correct_answer": "8c1f1046219ddd216a023f792356ddf127fce372a72ec9b4cdac989ee5b0b455",
+    "solution": "1158bf1be9e5da7e14a5f382851e9468a243ee705e42a26fb003909f9f50953d"
+   },
+   "old_content_sha256": "6a10d11586441d9d7e6000760a64cf3e085b6030318a1a8d5c499f780b4529fb",
+   "new_content_sha256": "6c79d543da2bb9a16d9d63ae688e1f36b8961ecd773917623442e026186aa44a",
+   "old_statement_sha256": "f8efebb0ea977f616c3c41d058d720739bedbbd63c4031276f5d6db73e570dc0",
+   "new_statement_sha256": "e1a1787da9a57dffbe2dc60e0343c34b1cce164bb5f0001848a3a88732681edd",
+   "worksheet": {
+    "old_id": 815012405,
+    "old_key": "b07595b56fe1f7c400e710d67765b2fab04d3a1d40a044cb1b62196a39cfb0fb",
+    "new_key": "101ee2528a0d5fcbf079dab2fe0e3b075828cbfa84a2084e04f898dbb86508ba",
+    "unmapped_id": 271459474
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Уточнён момент остановки на двух цифрах в соответствии с исходным решением."
+  },
+  {
+   "row": 13037,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "322ef5779850d90e907ddf0da1db44b0be7068d296dcf042608792b68658894c",
+    "correct_answer": "2a1945cd7bbcd3c1492baa6aff0b3f110ff0b457b4890505d656ab996db0819e",
+    "solution": "a83bdc75ae33c1bb3a16bb2d36bc19e18c0e8bcb227ec65394a516d74dc6da3f"
+   },
+   "old_content_sha256": "f53a1275cc3021712dc899449bc8e66dd060edc4c57f866d99321ebbd09185e9",
+   "new_content_sha256": "0fa4a5484709abc4e5a6c48c183eae2c565312a08cdcbebbb611e6c2f5146c1f",
+   "old_statement_sha256": "4ddec6d3d65e809757b1acb9bc08e0e9e8a4f47c4839cd2d614a5d9c4b6490ef",
+   "new_statement_sha256": "4ddec6d3d65e809757b1acb9bc08e0e9e8a4f47c4839cd2d614a5d9c4b6490ef",
+   "worksheet": {
+    "old_id": 400808224,
+    "old_key": "17d496e0d8222f19876f9991a9190e18cbe4e0952ca09e0bc950163cea88a931",
+    "new_key": "17d496e0d8222f19876f9991a9190e18cbe4e0952ca09e0bc950163cea88a931",
+    "unmapped_id": 400808224
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Проверка разности по модулю 11 без ошибочной ссылки на обычную сумму цифр."
+  },
+  {
+   "row": 13039,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "153f5266a95ea2361c83692c6c490f4d2328f5af4a4f997641cd63628a155829",
+    "correct_answer": "108c995b953c8a35561103e2014cf828eb654a99e310f87fab94c2f4b7d2a04f",
+    "solution": "d5f50f468f2bb35b00beb6ab5b2c7e34fb80af2a99e7cd3648a0f16e02f18f97"
+   },
+   "old_content_sha256": "bd57ce701db5e2ea38bd2947edd6e1df7c42425f17fb4855fdb068d74985fbd1",
+   "new_content_sha256": "669675f14533c7fe06721d7d590688ff22bd0065c8ec2ab6cf4fc1504486ccdd",
+   "old_statement_sha256": "153f5266a95ea2361c83692c6c490f4d2328f5af4a4f997641cd63628a155829",
+   "new_statement_sha256": "153f5266a95ea2361c83692c6c490f4d2328f5af4a4f997641cd63628a155829",
+   "worksheet": {
+    "old_id": 1972163532,
+    "old_key": "f56e4f4c471aa5a30dd0b3d6ed02bc243959b87ce091ae22fda5c73f2ab5d7aa",
+    "new_key": "f56e4f4c471aa5a30dd0b3d6ed02bc243959b87ce091ae22fda5c73f2ab5d7aa",
+    "unmapped_id": 1972163532
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Вместо неточного списка расстояний дана проверяемая цепочка с промежутками не больше пяти."
+  },
+  {
+   "row": 13041,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "1a6fe2b875323c8a531f726718b35f1d4b0707111b20c102b56e10a81c8c2208",
+    "correct_answer": "d398b29d3dbbb9bf201d4c7e1c19ff9d43c15fd45a0cec46fbe9885ec3f6e97f",
+    "solution": "9f86ece4d5ca25fc7aee17400da8d9b7051fa713103b1714ce009a0957b5c28e"
+   },
+   "old_content_sha256": "3dcc7b0e68cefa2040608e10121bee7491adc8f2a382980d3c6bc518b6217e35",
+   "new_content_sha256": "76d06075b67e1b5defc7bd307abdac6b5882df77e81886f47989cf95ced184f6",
+   "old_statement_sha256": "1a6fe2b875323c8a531f726718b35f1d4b0707111b20c102b56e10a81c8c2208",
+   "new_statement_sha256": "1a6fe2b875323c8a531f726718b35f1d4b0707111b20c102b56e10a81c8c2208",
+   "worksheet": {
+    "old_id": 421971258,
+    "old_key": "191782fa70a04de61e8eb468bcac1df905ee13afd47ec938f7928ad0f6f1021b",
+    "new_key": "191782fa70a04de61e8eb468bcac1df905ee13afd47ec938f7928ad0f6f1021b",
+    "unmapped_id": 421971258
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Показаны верхняя граница и явный пример без лишних уравнений."
+  },
+  {
+   "row": 13044,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "daecf6088a0738edeab603efc613e7261bb0c47340bc6d576eab133c6c0d09d1",
+    "correct_answer": "4f235f5b18e74893f410481619d099ac375fb7f1f1a10dd9d3c917acb700e12e",
+    "solution": "8d872fa5a282606ecc95d48f067458a75c8f6e64760aecfcd6a0bff067916b81"
+   },
+   "old_content_sha256": "eb7e2721fa6e5ceac6303ba40101e724324b368d18c908354fb61617d4722980",
+   "new_content_sha256": "fc79fcaee3082232362d0db4379864acec11be72a8e36775d5c3139babbceef9",
+   "old_statement_sha256": "ecb5c04dd9b7c7091220cec1b16161ac4614700a04a9b0ad6586877c8b53adfb",
+   "new_statement_sha256": "ecb5c04dd9b7c7091220cec1b16161ac4614700a04a9b0ad6586877c8b53adfb",
+   "worksheet": {
+    "old_id": 1761787685,
+    "old_key": "e8e43aa507f7e00a0bbae0804ff4ae2de58962ba74f1919c81b6bbd0bd51e7ef",
+    "new_key": "e8e43aa507f7e00a0bbae0804ff4ae2de58962ba74f1919c81b6bbd0bd51e7ef",
+    "unmapped_id": 1761787685
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Устранено неверное название монотонной величины инвариантом."
+  },
+  {
+   "row": 13045,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "49ffc1667aa55c9faf4462cf00ed15d7024195934c6cbf74c97f6343d3d71f41",
+    "correct_answer": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "solution": "3cf8a5407cf216a62df02f281c4f51c4e6bd7a7641701f8d4b7fb0452742f59f"
+   },
+   "old_content_sha256": "3806e7537b40e3c179d3b4ed84fb4945bd75f5016881f74ab1c7ada398699fcb",
+   "new_content_sha256": "3a345cc419cf17ad60f0272da6403caae1d9e35b3f82589889f32f7b207e20d7",
+   "old_statement_sha256": "91915b280c5479c40840e1b05b0535b374237e521e656f6f023a18102e1d2557",
+   "new_statement_sha256": "91915b280c5479c40840e1b05b0535b374237e521e656f6f023a18102e1d2557",
+   "worksheet": {
+    "old_id": 1708227023,
+    "old_key": "e5b2f54f1ca6f6cc1592191fa2eee3eca41b164a50c527d30d79f85bbb90f70c",
+    "new_key": "e5b2f54f1ca6f6cc1592191fa2eee3eca41b164a50c527d30d79f85bbb90f70c",
+    "unmapped_id": 1708227023
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Приведено короткое сложение равенств при трёх значениях индекса и пример совместности."
+  },
+  {
+   "row": 13046,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "87a8dbed3ab6a80b88a1945a988eff09354bbff35e59e0772bbcbd6752ca0758",
+    "correct_answer": "fabc08f789025454facd2cd2a9a9228dbe39297ddc1b27f2056900dbd4089cf0",
+    "solution": "6bea30200e21e382da7e0140d18077dd9eecebf60fe99c38f0e2ef384afefd32"
+   },
+   "old_content_sha256": "9c36b8762f7416f29d2125e8d752994dd92584bfb875261176f635524ca2b714",
+   "new_content_sha256": "7682eeb3ebc4455901a3c156f5282ace604ed057bc029ca6e6d964b7afb877db",
+   "old_statement_sha256": "1b637d57d489038c7d6f4af18da77767821c5f94d6164511ce27e4e7e1f29ad2",
+   "new_statement_sha256": "1b637d57d489038c7d6f4af18da77767821c5f94d6164511ce27e4e7e1f29ad2",
+   "worksheet": {
+    "old_id": 911037078,
+    "old_key": "b62ece16a343023d84a5f2e35dabc18e3b209726cf81959f875bf29cc1352aa4",
+    "new_key": "b62ece16a343023d84a5f2e35dabc18e3b209726cf81959f875bf29cc1352aa4",
+    "unmapped_id": 911037078
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Выделены две позиции, значения которых не меняются ни при одной операции."
+  },
+  {
+   "row": 13047,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "0226c34f0c94d4a3c4e65cffeaab479bb8762ef45e604291671960714307344e",
+    "correct_answer": "ffc3d7015f35faf70b2f1e03a994995d017e0a0c802335cd183d1ff1be96791d",
+    "solution": "750b7db484b2ea2284588f8540afdcdbe6c0c7aa43fd9757e509a78d30139c52"
+   },
+   "old_content_sha256": "08fc8a7b5c1e052135e87ef2b9ecc9c85239718ef19a6e335bb0e3afca1f8018",
+   "new_content_sha256": "fc02b540b759bbf47144bb84076c0d8e6f979951f6aaab1d91d02a423dceb5f3",
+   "old_statement_sha256": "18adb8f5891fab965e749f977887c0c7cc2395b95cf64fad90c4d4b46bdec970",
+   "new_statement_sha256": "18adb8f5891fab965e749f977887c0c7cc2395b95cf64fad90c4d4b46bdec970",
+   "worksheet": {
+    "old_id": 795036522,
+    "old_key": "2f54092a4bfc2b3e9479763999e6f21f0ac4af45335b586046c0e665963f500b",
+    "new_key": "2f54092a4bfc2b3e9479763999e6f21f0ac4af45335b586046c0e665963f500b",
+    "unmapped_id": 795036522
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Описано построение за заявленные 30 ходов вместо 31. Минимальность числа ходов не утверждается."
+  },
+  {
+   "row": 13048,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "0e2d0e02a3ff48b0ecc5d96abb3054a87056b25c67c9fe6febeb138d38ecae28",
+    "correct_answer": "4f235f5b18e74893f410481619d099ac375fb7f1f1a10dd9d3c917acb700e12e",
+    "solution": "e21d91d0afff436f408c897155f278b67a5b71cca2d42ff38825a574b3117643"
+   },
+   "old_content_sha256": "2c9540e49edaa0b0bf2f4019087b3e40efd5b144293948e68dd7ff885926f10c",
+   "new_content_sha256": "668b33d11f495a6df85466bdc38a00b051384eb8e54c55d3b982cdad0fc395ed",
+   "old_statement_sha256": "1e1a6ffcdf905e6a6de66dab243f9aac7d9878639aee98db116e89a923f62993",
+   "new_statement_sha256": "1e1a6ffcdf905e6a6de66dab243f9aac7d9878639aee98db116e89a923f62993",
+   "worksheet": {
+    "old_id": 1257822350,
+    "old_key": "cada540e513739bcebca2d2d2e075e06f7cfb897962307785106bfb55cb5f750",
+    "new_key": "cada540e513739bcebca2d2d2e075e06f7cfb897962307785106bfb55cb5f750",
+    "unmapped_id": 1257822350
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Заменено рассуждение о степенях доказательством по чётности."
+  },
+  {
+   "row": 13049,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 3,
+   "sha256": {
+    "task_text": "cbeb8cee035f0227f45da360ea4cad402545f07af9f3120a1a81b92a3155d036",
+    "correct_answer": "adf2f6e9c7ccc1d1243df776cce0aaa16eb55c1d38466bd6f92abc31f1a1242e",
+    "solution": "ffea3468c7b68ec9ed9c64615f3c7550e8e63d64da20b8a8a3594ced250fd14b"
+   },
+   "old_content_sha256": "143a611527507278780bc3c167056064a6bcda29de5f5cdda286e08a30f322e0",
+   "new_content_sha256": "0e1c705f95f23b88429ee924780162b82e1cfae6bc456fb2b0295811a91d4c2e",
+   "old_statement_sha256": "2938f275e6e17703b6da5e894d6ca847a63c7156f90bd17f6390135ea935a54f",
+   "new_statement_sha256": "2938f275e6e17703b6da5e894d6ca847a63c7156f90bd17f6390135ea935a54f",
+   "worksheet": {
+    "old_id": 46924788,
+    "old_key": "82ad7f74e16a3828f6917e13d1cb18ffaeb2411bc552378fb806da356e459071",
+    "new_key": "82ad7f74e16a3828f6917e13d1cb18ffaeb2411bc552378fb806da356e459071",
+    "unmapped_id": 46924788
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Устранена ненужная проверка простоты 4051. Достаточно верхней границы и делимости числа на себя."
+  },
+  {
+   "row": 13050,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "ee5b3d9ee276d24f3be4913286a35f6b6216e06dff97a767cee022f3204cd6a0",
+    "correct_answer": "cfbb002c86d161591eb433aba6a16741526b566029f73dbfdec6ffb716ccfcd5",
+    "solution": "29048be97f7db6f61e2685fad987852ac496d93c1857ae60a56c778859418ee7"
+   },
+   "old_content_sha256": "60d70c8d074061b85d109b0dff0cd6502120063ea2cf4a0042e20ab9df776145",
+   "new_content_sha256": "5004f5aea8448ad34c86564489d625725995aeb477e45d42b63ef67238a4ac2f",
+   "old_statement_sha256": "ee5b3d9ee276d24f3be4913286a35f6b6216e06dff97a767cee022f3204cd6a0",
+   "new_statement_sha256": "ee5b3d9ee276d24f3be4913286a35f6b6216e06dff97a767cee022f3204cd6a0",
+   "worksheet": {
+    "old_id": 1728798828,
+    "old_key": "e6ecdbecc02cdbbaba1e6b77ad6a8c42c719430af819f47ef9752f9f33bd99cf",
+    "new_key": "e6ecdbecc02cdbbaba1e6b77ad6a8c42c719430af819f47ef9752f9f33bd99cf",
+    "unmapped_id": 1728798828
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Устранены противоречивые рассуждения о расположении единиц."
+  },
+  {
+   "row": 13051,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "77b7a874885c3d75bccaf469bf6925a97d865624a4c4776801547b8374c1f239",
+    "correct_answer": "00cd8687c59545d022086c400b428d002be7f107da80a271efbb4115b52cffc9",
+    "solution": "949a70e24f4d29e6c7aedafb0e2d43818349470f2334b83d13373662a4e2c47c"
+   },
+   "old_content_sha256": "c27f59f9859cd7f1359b6c97beb1ed17bc48e29b7b80cdf6c389c247ac7540e2",
+   "new_content_sha256": "b2faa3a5a759173e03d2e535a3e04a910e6142869c510963e94f950c45a613e1",
+   "old_statement_sha256": "ef1e463f400a2e29d53a8f195247a4de6c78aa2c063b4d5024438a3185a788da",
+   "new_statement_sha256": "ef1e463f400a2e29d53a8f195247a4de6c78aa2c063b4d5024438a3185a788da",
+   "worksheet": {
+    "old_id": 1916461251,
+    "old_key": "f21c5c43890ca8e97742ec2a404074b62afedf8f4e4fbcfd7a7ca2bd29f6faa5",
+    "new_key": "f21c5c43890ca8e97742ec2a404074b62afedf8f4e4fbcfd7a7ca2bd29f6faa5",
+    "unmapped_id": 1916461251
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Доказана минимальность длины и записи без непроверяемой ссылки на перебор."
+  },
+  {
+   "row": 13052,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "cf99b201a1f51f6c2ceab4fc312db702e45fad756b5764486edaf497837ae552",
+    "correct_answer": "eb3be230bbd2844b1f5d8f2e4fab9ffba8ab22cfeeb69c4c1361993ba4f377b9",
+    "solution": "dd8879427eae44375269de6190f6f5fd26849705099b04295d5266f70d08ca34"
+   },
+   "old_content_sha256": "7f6a9ea5f403c57c02cb5878034419f3251159989c95cece5f78aa14edb08f1e",
+   "new_content_sha256": "e8550bb41ac2312d574ece4f383d0ffdd0ea58086bb04184f7899770d86c0643",
+   "old_statement_sha256": "cf99b201a1f51f6c2ceab4fc312db702e45fad756b5764486edaf497837ae552",
+   "new_statement_sha256": "cf99b201a1f51f6c2ceab4fc312db702e45fad756b5764486edaf497837ae552",
+   "worksheet": {
+    "old_id": 806333030,
+    "old_key": "aff125e6ccdc134f72ce11f784d5e3df3a00d154afaea218c3a3b4d17bbbbf62",
+    "new_key": "aff125e6ccdc134f72ce11f784d5e3df3a00d154afaea218c3a3b4d17bbbbf62",
+    "unmapped_id": 806333030
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Описаны все варианты по показателям простых множителей и делимости на 12."
+  },
+  {
+   "row": 13053,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "9e0fd41dba386bf50ebc2446b6ee243a1caf50f03d52531ccacc56c1c550f88a",
+    "correct_answer": "632abcdcb04a2c25d41f5203060be57b89916d0c695dd3968c643e6d5ef8c2f4",
+    "solution": "14684442d8d3c740855010dbd43242ede0b920677927182e314a2916ef5cede1"
+   },
+   "old_content_sha256": "fdfd7d8196998277ecd8fb42ef6d5b7707d0d9ecee50f155a61c39137354168f",
+   "new_content_sha256": "f6b3e5932dad0b2ba2f61dd4a6d45fcde1875fe88ebab38c5c44e095ae61e631",
+   "old_statement_sha256": "9e0fd41dba386bf50ebc2446b6ee243a1caf50f03d52531ccacc56c1c550f88a",
+   "new_statement_sha256": "9bf7ddfac7ec90b62a54963994b20328f9087fbbd815032babc78b403bbeea42",
+   "worksheet": {
+    "old_id": 1122660369,
+    "old_key": "c2cbeb91e297f60086c3e9c019437c494b66c5930eaae35b96c915973ff5908a",
+    "new_key": "2fcaeaf6c91f52d504ba96489baa408d4f2ce41413e1567525cfa875053b1d85",
+    "unmapped_id": 802827574
+   },
+   "changes": [
+    "solution",
+    "task_text"
+   ],
+   "reason": "Уточнено, что ищется положительная разность. Доказана необходимость делимости на 30."
+  },
+  {
+   "row": 13054,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "400f12fe0d55389252bf3b22acb2a53f528da30376efe6b9e72ab9d6b610ed13",
+    "correct_answer": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "solution": "6d48c6f823ac841b0bc2ea53eb2317f4b2818b9240a821e676dbd98efa7158c5"
+   },
+   "old_content_sha256": "57b2b7a647c631e8e67dcc65c70525cadf680a991223c5d01dbe13015b95b020",
+   "new_content_sha256": "2e634d09138cf1c71be8ff9323c7f9b25dc65a39eafd65ed8ac271fc53674e14",
+   "old_statement_sha256": "400f12fe0d55389252bf3b22acb2a53f528da30376efe6b9e72ab9d6b610ed13",
+   "new_statement_sha256": "400f12fe0d55389252bf3b22acb2a53f528da30376efe6b9e72ab9d6b610ed13",
+   "worksheet": {
+    "old_id": 1838305669,
+    "old_key": "ed73cd053c878e4fbeb0065c56a0b72cd363cafb6a479711ae23fc22cb492149",
+    "new_key": "ed73cd053c878e4fbeb0065c56a0b72cd363cafb6a479711ae23fc22cb492149",
+    "unmapped_id": 1838305669
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Выведены строгие границы для каждого знаменателя, проверены все кандидаты."
+  },
+  {
+   "row": 13055,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "3059ecbd2275fc12f5f4ff6800ffbb5ee93716642868642e0d7010df3e253b95",
+    "correct_answer": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+    "solution": "289ee4709a58f3f02f0d5658bd521557824c3356436d57f3b519b143db785959"
+   },
+   "old_content_sha256": "33e822bc2e3d5b36ffcf6f68239348c50f79b363bbf68e6c31d138a214cb0203",
+   "new_content_sha256": "a95ce1f2666ca653be4694a013ae446704054fd0301edd141b3ef3db59e148c8",
+   "old_statement_sha256": "3059ecbd2275fc12f5f4ff6800ffbb5ee93716642868642e0d7010df3e253b95",
+   "new_statement_sha256": "3059ecbd2275fc12f5f4ff6800ffbb5ee93716642868642e0d7010df3e253b95",
+   "worksheet": {
+    "old_id": 1952754813,
+    "old_key": "74556a3d245eea85eea0f6f45e9e6dda7719098cdc063d6826163238276a392a",
+    "new_key": "74556a3d245eea85eea0f6f45e9e6dda7719098cdc063d6826163238276a392a",
+    "unmapped_id": 1952754813
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Исключение случаев с одной единицей и без единиц доказано сравнением при увеличении цифр."
+  },
+  {
+   "row": 13056,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "64b65a4bbf64c4f455610439d925c8112fbdca5c8e0982b7b04b7c9cc534f6de",
+    "correct_answer": "b8be44e1e31ec919de1942bdb437dceefe58450395423c6d624cdb79d1f109be",
+    "solution": "330584bfce512ad12d5ea4570021d36be043ae9ed29bde4c427eed9bb4cc2b73"
+   },
+   "old_content_sha256": "062cad8bb55d8ea88b76b588177ed9b803d6a05207e0ba4b65a0d0f97be8a77e",
+   "new_content_sha256": "774a6eb5b8759e59468b5e7472aba73754e56acb59205b70dd52370c8d75659a",
+   "old_statement_sha256": "3627594d23130604e9f4bd10132742d0859b5d8f46d1c7862497d6e84e9d6cef",
+   "new_statement_sha256": "3627594d23130604e9f4bd10132742d0859b5d8f46d1c7862497d6e84e9d6cef",
+   "worksheet": {
+    "old_id": 486852473,
+    "old_key": "1cf58539cc3db74fff90345987bcf0933a9136e2252980e659aea90250e32163",
+    "new_key": "1cf58539cc3db74fff90345987bcf0933a9136e2252980e659aea90250e32163",
+    "unmapped_id": 486852473
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Устранён пробел в доказательстве единственности. Сначала определена пара для 8."
+  },
+  {
+   "row": 13057,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "c6b5068c8d8960d03976b8293a734ec7fa2b4cb79c997fb5384c97793037255b",
+    "correct_answer": "6a9e66007a04d88e58e9c015574f39adb00235a008758e0d01f09a43c1aaad64",
+    "solution": "88afa0f01c9720916b685a6eb07e9c2bd0b96569f12b31c7a7b1a6256715d15d"
+   },
+   "old_content_sha256": "77a5e1c15e1d28da77b15724264209b54128c650015aeee1fb7feadb00dc6025",
+   "new_content_sha256": "61c60198a2be34524a1186c6516830d6f247abed9f15859c9fe011f3aeb60ecc",
+   "old_statement_sha256": "c6b5068c8d8960d03976b8293a734ec7fa2b4cb79c997fb5384c97793037255b",
+   "new_statement_sha256": "c6b5068c8d8960d03976b8293a734ec7fa2b4cb79c997fb5384c97793037255b",
+   "worksheet": {
+    "old_id": 12032750,
+    "old_key": "00a858aee00e875591d75ebdcb366b089d535c96d2100bea4363bccef35aadab",
+    "new_key": "00a858aee00e875591d75ebdcb366b089d535c96d2100bea4363bccef35aadab",
+    "unmapped_id": 12032750
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Вместо указания редактору дано представление и доказана невозможность использовать меньше четырёх степеней."
+  },
+  {
+   "row": 13058,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "f88201e3150828b7b443ceb4df9aaa039a2026ab51f74239783edfb7297d4e63",
+    "correct_answer": "c4bc3ed0243ca8937db9a9bb991919a97b1bc9e67c19c8701da975770382d0a0",
+    "solution": "2a1f8ac7d8afe9e3bfd0e4b6615c35923ca2d899aa9e0b8d128ee137daf8a8d2"
+   },
+   "old_content_sha256": "bbce3fa64fb54688c9855fa7b8f5dcf33b63ee17f8936349cd7c3fed6b7f217a",
+   "new_content_sha256": "ce84236fe08bae05b0740a74d1a330a24bcc91e56db6dd3bc7c69e1cea4f6076",
+   "old_statement_sha256": "f88201e3150828b7b443ceb4df9aaa039a2026ab51f74239783edfb7297d4e63",
+   "new_statement_sha256": "f88201e3150828b7b443ceb4df9aaa039a2026ab51f74239783edfb7297d4e63",
+   "worksheet": {
+    "old_id": 1455510563,
+    "old_key": "56b211e385efcd250797b71312299ccbee524d33057a952e08b11d7e542bd853",
+    "new_key": "56b211e385efcd250797b71312299ccbee524d33057a952e08b11d7e542bd853",
+    "unmapped_id": 1455510563
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Обе части исходного равенства сопоставлены с 4d для всех допустимых четвёрок."
+  },
+  {
+   "row": 13059,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "ec8dfe56bcdc6cc94c077e362bc4d5634efec7467fa72654c50f21e05a6443d1",
+    "correct_answer": "b6dda4e51b0cd1994fc01edfb864612730c48daca59eaf62a10a83398c83ee62",
+    "solution": "275a02b028cbea318b7ec790a20d27bc2320c8c709018f8739e33771aa084031"
+   },
+   "old_content_sha256": "534bb1fef5c0dbb8bb01a03bf75dfb377639c2106a1af47a2c1f65e026c3bf75",
+   "new_content_sha256": "2045f4f09a4b6ae34df706b73d2b50a0a5edc1b94b23f52c23ce3dc14e42e38a",
+   "old_statement_sha256": "ec8dfe56bcdc6cc94c077e362bc4d5634efec7467fa72654c50f21e05a6443d1",
+   "new_statement_sha256": "ec8dfe56bcdc6cc94c077e362bc4d5634efec7467fa72654c50f21e05a6443d1",
+   "worksheet": {
+    "old_id": 1675310804,
+    "old_key": "63cbf49486c6ed5a39624bbf2fc0c79cfce075055b60a7001a7fc5fa10e17d31",
+    "new_key": "63cbf49486c6ed5a39624bbf2fc0c79cfce075055b60a7001a7fc5fa10e17d31",
+    "unmapped_id": 1675310804
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Доказано ограничение на первую цифру, поэтому деление по модулю 7 корректно."
+  },
+  {
+   "row": 13060,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "9284e7de0f9657e41975256005002c45ef6df19a25aca41298003824bb0ba275",
+    "correct_answer": "9271a7435efb0c4096f98d9a102f21c779d26e7be8f5bfdef668520ade9fef17",
+    "solution": "13b4d77a06be6a828c4eaecc52cbe18d5be49237468bbd9bf9d0b5467994d80e"
+   },
+   "old_content_sha256": "368bbaa54a205121ae7608afe4685912bebb2c18a16a51e3150619cc950b7034",
+   "new_content_sha256": "3752dff39a77c4c3f34400908139bb74c3d9be46fcb04ed36dfd5c4aa53cf30a",
+   "old_statement_sha256": "411bea783c4f2c4defd6d0bf2010d836eccecdb4e236b80a326b9ac24e548317",
+   "new_statement_sha256": "411bea783c4f2c4defd6d0bf2010d836eccecdb4e236b80a326b9ac24e548317",
+   "worksheet": {
+    "old_id": 1429249762,
+    "old_key": "d5121a62face14b13966b976641017a16636fde724e0f0de53ea33715a66401e",
+    "new_key": "d5121a62face14b13966b976641017a16636fde724e0f0de53ea33715a66401e",
+    "unmapped_id": 1429249762
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Разобраны две пары противоположных остатков и нулевой класс без двойного отрицания."
+  },
+  {
+   "row": 13061,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "3ae0f56f6d1ff5a01f9c75483cffe722087dcae17b4d72f299aa0730dd37f3bc",
+    "correct_answer": "d7c9232ee1be527a44d9b16091b285e2bd8d33c060a96cee9c6600494b8551cd",
+    "solution": "2838d6fbdd839f8ba94bb79af02aac7db29027cfee55459e88f95f7291459cb6"
+   },
+   "old_content_sha256": "807d39a6d96c42bee7681fbdfe14522a00e85e45f9369a46306a3517f686c534",
+   "new_content_sha256": "e048d9a792ee82f8fe9664a0fbbc5cd2a7b08cde780b2d6e5711d0f8eaa80bc6",
+   "old_statement_sha256": "ebcc211972df1f080b9a1e3fd985fae2a7be3f5551c948e15dec4cd31994f548",
+   "new_statement_sha256": "ebcc211972df1f080b9a1e3fd985fae2a7be3f5551c948e15dec4cd31994f548",
+   "worksheet": {
+    "old_id": 1201739763,
+    "old_key": "c7829373feb37b2fbecec3d677109574efcaca34cbfec5b7b5c5226f0675c51f",
+    "new_key": "c7829373feb37b2fbecec3d677109574efcaca34cbfec5b7b5c5226f0675c51f",
+    "unmapped_id": 1201739763
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Минимальность доказана двумя малыми таблицами остатков вместо ссылки на поисковую программу."
+  },
+  {
+   "row": 13062,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "c3b6015ef9b78e0e1b0aee0aea0df2e9f15d045b32f5eead3ad9a3bfac07220e",
+    "correct_answer": "289c866cf680712c1250e1b7a4038cc4d22c27d84845d3bc0e2f7f842466dd79",
+    "solution": "f10563c4957ee0b94e5c1374891f7e6dfa32eb034985271a8068b92050aa310f"
+   },
+   "old_content_sha256": "e4fd479763038d4613430a1e5594f1bb602c5821f13bfe8f58e7b01dfd5126b1",
+   "new_content_sha256": "cf8711a080d6e0d0212d4522f57be7571d8a334043890a74c05db423385a0d2f",
+   "old_statement_sha256": "c3b6015ef9b78e0e1b0aee0aea0df2e9f15d045b32f5eead3ad9a3bfac07220e",
+   "new_statement_sha256": "c3b6015ef9b78e0e1b0aee0aea0df2e9f15d045b32f5eead3ad9a3bfac07220e",
+   "worksheet": {
+    "old_id": 1762144466,
+    "old_key": "e8e9ac52bb606e0622880eb4b7ff1c4072527f7b993ff2d7899dc04b5398bc72",
+    "new_key": "e8e9ac52bb606e0622880eb4b7ff1c4072527f7b993ff2d7899dc04b5398bc72",
+    "unmapped_id": 1762144466
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Проверены все меньшие допустимые префиксы и чётные окончания."
+  },
+  {
+   "row": 13063,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "2c542e5d660571594f89cbc19d5b5748ee3ecb24e519cedc32a7c4559bdb61b1",
+    "correct_answer": "86d9a3d44b9549c31dd2006d8d822411bac63643ad3de94671dee1908770dc7d",
+    "solution": "5c257bb3de69fd045df5997bdce99d8c5ac9550c506bcaac8423fde76771b87e"
+   },
+   "old_content_sha256": "8de7ebd665730229ccefd0bee6567b8f021a2921e87b9a6458cecc3ab249cfc6",
+   "new_content_sha256": "010530f806a035cc392634a2594baac2368df43981c3ad467a8852deb81567db",
+   "old_statement_sha256": "2c542e5d660571594f89cbc19d5b5748ee3ecb24e519cedc32a7c4559bdb61b1",
+   "new_statement_sha256": "2c542e5d660571594f89cbc19d5b5748ee3ecb24e519cedc32a7c4559bdb61b1",
+   "worksheet": {
+    "old_id": 573212681,
+    "old_key": "a20c0389023ab1bbdf60e862894dc69a8a3b3f2710756e2a0cad22db2c3c8c29",
+    "new_key": "a20c0389023ab1bbdf60e862894dc69a8a3b3f2710756e2a0cad22db2c3c8c29",
+    "unmapped_id": 573212681
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Проверена невозможность продолжить большую запись после префикса 9856743."
+  },
+  {
+   "row": 13064,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "53fd48062358b51668881bcbc4dc0f2050ac915eae66f8f0e966c5a96fd74ab2",
+    "correct_answer": "ebbeed18a5021091e0b84fe9756efc178fab5b0aae9f38b2bf5e23f3849eea9e",
+    "solution": "088ec4f23d9b1b107638fe83db774a0aa0f2021a76d7a5f3d848d6e5554f6739"
+   },
+   "old_content_sha256": "157bdb1e5671cd0f826e04dd95f0712241afe67b3b57d763de129d28e84be856",
+   "new_content_sha256": "d879875ff1c07455552fef89a13cfd3796285a2d428dde390949209425939bd7",
+   "old_statement_sha256": "08ff6c7fdf465925f3508d8e8cedc439a79bb3683afe3b472c82b6aa3d64becc",
+   "new_statement_sha256": "08ff6c7fdf465925f3508d8e8cedc439a79bb3683afe3b472c82b6aa3d64becc",
+   "worksheet": {
+    "old_id": 961582964,
+    "old_key": "39415534a068a8b1ea6b9235bdd92869381c4bfe745d05556bf39b4ecd44e5d7",
+    "new_key": "39415534a068a8b1ea6b9235bdd92869381c4bfe745d05556bf39b4ecd44e5d7",
+    "unmapped_id": 961582964
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Приведён спуск в уравнении Пелля, который исключает пропущенные решения."
+  },
+  {
+   "row": 13065,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "bcb21eeb1bb206d73ae91f93d22b27cada7b3ef761fea3ad39cffa36c3ad49f6",
+    "correct_answer": "7c672c190bd80ec6aa7264d742510bb5d0e166323320452c3574c2487f8e1f37",
+    "solution": "5bd474e71f9cee34dee55f3d034454576ca393b0d0064475b24c6f5957f6b442"
+   },
+   "old_content_sha256": "74ee7a8e6e066b364eb5ab62c98e3058a2d33e70d191036b1b3a271034703f17",
+   "new_content_sha256": "3826bfe8a73cf030c830c7b3c78afaf48f48dbaf7ef83b4b534c3a334f59eabb",
+   "old_statement_sha256": "bcb21eeb1bb206d73ae91f93d22b27cada7b3ef761fea3ad39cffa36c3ad49f6",
+   "new_statement_sha256": "bcb21eeb1bb206d73ae91f93d22b27cada7b3ef761fea3ad39cffa36c3ad49f6",
+   "worksheet": {
+    "old_id": 736492001,
+    "old_key": "2bd6b7a16f09dc0fb3ce7e9a343ddc5ef3e510c11aaad8014ae806f515dac75f",
+    "new_key": "2bd6b7a16f09dc0fb3ce7e9a343ddc5ef3e510c11aaad8014ae806f515dac75f",
+    "unmapped_id": 736492001
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Кратность корня простому числу обоснована без ложного условия о первой степени."
+  },
+  {
+   "row": 13066,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "a9ac22fe7be24ff1153979ba85ac2c6317c7faba35b2a86901f3e716dadab555",
+    "correct_answer": "2af2e477775df98972858cae054f332c713e3a18c89f5cb2c4243b72d6abb28a",
+    "solution": "3467736e67ad1a312917c4cfa2f37f319f0632b531986181ef484e6965ef1c63"
+   },
+   "old_content_sha256": "f16cc8886754035eada7ccc1158a9bb3e60665cd93e95af9d463c98beb1a73c6",
+   "new_content_sha256": "46e4f16ec8f95c085e902974968948390a43573888c0dda7c1677eaa42d9e2a7",
+   "old_statement_sha256": "a9ac22fe7be24ff1153979ba85ac2c6317c7faba35b2a86901f3e716dadab555",
+   "new_statement_sha256": "a9ac22fe7be24ff1153979ba85ac2c6317c7faba35b2a86901f3e716dadab555",
+   "worksheet": {
+    "old_id": 940842755,
+    "old_key": "b7f59a83a6116e1183501a3291580153ac76fad32704a211ce5786bdb74d6f8d",
+    "new_key": "b7f59a83a6116e1183501a3291580153ac76fad32704a211ce5786bdb74d6f8d",
+    "unmapped_id": 940842755
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Доказана минимальность по позициям, исправлено деление на 11."
+  },
+  {
+   "row": 13067,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "ee8be9000bf6b576cd9b6c7e90e9347d5dd634ff4845eaf72ea5ece710a9bc8f",
+    "correct_answer": "024f5e29bc59e56262659aa2d6e4c21ce16c57285f4d64c1ba7fc1ccff14217a",
+    "solution": "8a58acee52cf5f32b4d183c2a7ca62cc67c32242c17a2ce573b949a4aa298e38"
+   },
+   "old_content_sha256": "4d15544ba699a0caf54da9734e6b068aafbbd85ed67dd794375e889ba5fc2b52",
+   "new_content_sha256": "786f47f8174d00f45898ffb1091a67f67567ebc2a339631f003c67b73b7a450d",
+   "old_statement_sha256": "ee8be9000bf6b576cd9b6c7e90e9347d5dd634ff4845eaf72ea5ece710a9bc8f",
+   "new_statement_sha256": "ee8be9000bf6b576cd9b6c7e90e9347d5dd634ff4845eaf72ea5ece710a9bc8f",
+   "worksheet": {
+    "old_id": 1930486101,
+    "old_key": "f2f25cd5fcbffa9edd6af9d09634b3d24d8ca18f162e327d1d5e19db8d04c009",
+    "new_key": "f2f25cd5fcbffa9edd6af9d09634b3d24d8ca18f162e327d1d5e19db8d04c009",
+    "unmapped_id": 1930486101
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Минимальные начальные цифры следуют из ограничения на восьмую цифру."
+  },
+  {
+   "row": 13068,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "6cb87d6f1c65114622ae25a14f4181c9d950eed2193322fbc2ebc28066a1a9e7",
+    "correct_answer": "1523b662871b049a426f70cf57fbeab33b79bb3731b96cdbd779a7f1126d41fb",
+    "solution": "e82a488e512d635488b1f572c81d73f44a86cef4edebde455842742e9c215614"
+   },
+   "old_content_sha256": "5c208f45b91225d7c4a8dc2404e9ec8d2512febeba7c3ae055684574ddda7218",
+   "new_content_sha256": "29b05b90eb7a025926e56db5265fabbcfcf2d80c80cf2feb45ebab94583e2f63",
+   "old_statement_sha256": "6cb87d6f1c65114622ae25a14f4181c9d950eed2193322fbc2ebc28066a1a9e7",
+   "new_statement_sha256": "6cb87d6f1c65114622ae25a14f4181c9d950eed2193322fbc2ebc28066a1a9e7",
+   "worksheet": {
+    "old_id": 1571975379,
+    "old_key": "dd93ec5376f526b05760a8edee5c5cbe124fa64e8b31a9e9b8d11b121c53b361",
+    "new_key": "dd93ec5376f526b05760a8edee5c5cbe124fa64e8b31a9e9b8d11b121c53b361",
+    "unmapped_id": 1571975379
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Исключены меньшие длины и проверены разряды без ссылки на программу."
+  },
+  {
+   "row": 13070,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "d77c803fde4eeff3ca5d1937b0179783331eb7c1f14c263b92c6d5895f872830",
+    "correct_answer": "509694b0a010c6431900e71b8210521af57d39ce8e64deb365f0a5c6c9a2ef6d",
+    "solution": "84cbb71e064a2ece8ea6737922eb8585ca0183bf31fe735a9416ba3a4b86ffad"
+   },
+   "old_content_sha256": "0cc554799537735db314f6d7f2c37caa6ef32b1075144ec679940468d9115604",
+   "new_content_sha256": "409f83324c27dd1f4fe8d911971965657d246cee5298f1b759e0b5ea4cb717ac",
+   "old_statement_sha256": "d77c803fde4eeff3ca5d1937b0179783331eb7c1f14c263b92c6d5895f872830",
+   "new_statement_sha256": "d77c803fde4eeff3ca5d1937b0179783331eb7c1f14c263b92c6d5895f872830",
+   "worksheet": {
+    "old_id": 461582177,
+    "old_key": "1b73ed21bdb82ce64626514b50359eb6f4cacef8b8fa01db078f5ce735cfb5ee",
+    "new_key": "1b73ed21bdb82ce64626514b50359eb6f4cacef8b8fa01db078f5ce735cfb5ee",
+    "unmapped_id": 461582177
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Обоснована биекция с нечётными делителями и исправлены примеры длин."
+  },
+  {
+   "row": 13071,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "b02656b67db2b1e3daf04d41353c1de3c082ca0b70ec0ec7f070c1abd1cbc8a5",
+    "correct_answer": "d17ff4360f16f2cb328746ad14b0712db7b8b2756210306fd97196b13ea6408c",
+    "solution": "7ef3b3dd231315bc6c1a52f97bdeefdd37175ebe10124b65e9759f118fecbcbe"
+   },
+   "old_content_sha256": "7530403d286ab4aa13d7d8b048b32c67effb2b76328bd40233df696f23d443a1",
+   "new_content_sha256": "84003d812f760d12c965bcfc03b20512302c7f20b7391a37a445410b0c1d835f",
+   "old_statement_sha256": "b02656b67db2b1e3daf04d41353c1de3c082ca0b70ec0ec7f070c1abd1cbc8a5",
+   "new_statement_sha256": "b02656b67db2b1e3daf04d41353c1de3c082ca0b70ec0ec7f070c1abd1cbc8a5",
+   "worksheet": {
+    "old_id": 1792273292,
+    "old_key": "6ac4a94c9a6afc3dd56d3977d501bd4d3a23bb2e6048b412fbd7a911620c4027",
+    "new_key": "6ac4a94c9a6afc3dd56d3977d501bd4d3a23bb2e6048b412fbd7a911620c4027",
+    "unmapped_id": 1792273292
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Для нечётных n доказана невозможность, для чётных дана общая конструкция."
+  },
+  {
+   "row": 13072,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "54ffbe79fc49da3cc38078af62bf75736d7919037aec60f9524463880e97d5be",
+    "correct_answer": "c44cdac17cf4c9a6105f32d08cc9e42cca16d0af8d93c37222a2230249717929",
+    "solution": "6338846ec03dc2a59d741686802268c32808c100b71832752ad5d5539ccbf036"
+   },
+   "old_content_sha256": "37e7ecee6515ac414729d9513a6a193f2100f1e2f7d5c201d979812f3d6654c5",
+   "new_content_sha256": "383de2f6634eb6db9cb1e6f76fd1bafa9dd2b9f49706ee874ef6bc2a4ba4c179",
+   "old_statement_sha256": "54ffbe79fc49da3cc38078af62bf75736d7919037aec60f9524463880e97d5be",
+   "new_statement_sha256": "54ffbe79fc49da3cc38078af62bf75736d7919037aec60f9524463880e97d5be",
+   "worksheet": {
+    "old_id": 464768577,
+    "old_key": "1ba48c01af0d2c3140b11e2f0aab9a1870ff42db00249b15c9649fa3849f5931",
+    "new_key": "1ba48c01af0d2c3140b11e2f0aab9a1870ff42db00249b15c9649fa3849f5931",
+    "unmapped_id": 464768577
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Исправлено частное и доказана позиция нуля сравнением по модулю 81."
+  },
+  {
+   "row": 13073,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "76437e1d8307009db10b1ebf0769c7dd0f30136444006d23a0c6c01f83b3cab7",
+    "correct_answer": "32143e609a9bf3085ef81847743422a50a3e2de6faa93780a81e0f3be4139d21",
+    "solution": "c2fc86ffbdea8dd08d06180da16add762c88909ad1ee22dea3075054173e4b40"
+   },
+   "old_content_sha256": "86def1bb94ee9fe01c681f9e14f01dc061d04779f277336e2b56953f0b3e82a0",
+   "new_content_sha256": "98f41cba5cd84f4cde80a5f455fe145ddec78f249e3669f3031fc2da5e46c60a",
+   "old_statement_sha256": "76437e1d8307009db10b1ebf0769c7dd0f30136444006d23a0c6c01f83b3cab7",
+   "new_statement_sha256": "76437e1d8307009db10b1ebf0769c7dd0f30136444006d23a0c6c01f83b3cab7",
+   "worksheet": {
+    "old_id": 265661193,
+    "old_key": "8fb7268937c49a9460552f4c30112a2d77198ee2a3079b21ed7990521ef46c2b",
+    "new_key": "8fb7268937c49a9460552f4c30112a2d77198ee2a3079b21ed7990521ef46c2b",
+    "unmapped_id": 265661193
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Убрано поручение редактору. Доказана минимальность проверкой пар нечётных чисел."
+  },
+  {
+   "row": 13074,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "35c3b09b79f88af8c18abaa82f7820a43d7c2197a268ccf6434620af1a7ee020",
+    "correct_answer": "ed157ea58d161a4c5db667da8ddd93c73019eb0fc18b958dc1879006ee08cd9b",
+    "solution": "f440cc1881b06e62961e532504208059b2ffc04ced351ad059803cd665cab385"
+   },
+   "old_content_sha256": "3e4f72a6c5c93d50e20feb18ab0b76af4eb3688b7850b8445159bb39aedce7b6",
+   "new_content_sha256": "1e900f509f8c8e8e0729d732db31415a18aa638db17480b1f1e048542d8c3bd1",
+   "old_statement_sha256": "35c3b09b79f88af8c18abaa82f7820a43d7c2197a268ccf6434620af1a7ee020",
+   "new_statement_sha256": "35c3b09b79f88af8c18abaa82f7820a43d7c2197a268ccf6434620af1a7ee020",
+   "worksheet": {
+    "old_id": 818849662,
+    "old_key": "30bf653eb839c63fee427aab28a267f9ada9558941007e321116a95f28c35871",
+    "new_key": "30bf653eb839c63fee427aab28a267f9ada9558941007e321116a95f28c35871",
+    "unmapped_id": 818849662
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Доказана нижняя граница через сумму десяти различных попарных сумм."
+  },
+  {
+   "row": 13075,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "d35f5fa9989873ec335b80d09afddddc79b58a3c67aa978344969413f607bca7",
+    "correct_answer": "aea92132c4cbeb263e6ac2bf6c183b5d81737f179f21efdc5863739672f0f470",
+    "solution": "6fefa011280e71ab215b5529506b8c8322ff0af0a89bd0db257deb63b8f7dc19"
+   },
+   "old_content_sha256": "8ad73149ba68c519421432ae7662e64f3479c17702ba6b85d5b011783d973342",
+   "new_content_sha256": "10ebc041402c418ea1307f31d045801ef591f7c9dee87f861e03768f26fa0046",
+   "old_statement_sha256": "6b917b941f906e6764b6450fc3945eb440e2d8e12ca42b1a9eb492765b75b422",
+   "new_statement_sha256": "6b917b941f906e6764b6450fc3945eb440e2d8e12ca42b1a9eb492765b75b422",
+   "worksheet": {
+    "old_id": 541754718,
+    "old_key": "203b431e95ac14425854f9b398372d8199b08a5547d6c59c7936e8c6c17b1509",
+    "new_key": "203b431e95ac14425854f9b398372d8199b08a5547d6c59c7936e8c6c17b1509",
+    "unmapped_id": 541754718
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Оба знака учтены с помощью модуля при разложении на множители."
+  },
+  {
+   "row": 13076,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "9f01e856a7e56131e381d21d8c151446b34cd6c28b96f191333c496724d9a858",
+    "correct_answer": "1523b662871b049a426f70cf57fbeab33b79bb3731b96cdbd779a7f1126d41fb",
+    "solution": "2d5bf4d5bca56f2b596a8b54b0410678d7bc10b955cf65add737f6423bf16825"
+   },
+   "old_content_sha256": "dc5235cf6c5b7e15eff088a2e3f82460e47e18791ac4d27400bc2c29b617b045",
+   "new_content_sha256": "bceb8ecc46466ed5b69f08fc94b348994bf6b5c98b722c7127036b1d6e7897a6",
+   "old_statement_sha256": "9f01e856a7e56131e381d21d8c151446b34cd6c28b96f191333c496724d9a858",
+   "new_statement_sha256": "9f01e856a7e56131e381d21d8c151446b34cd6c28b96f191333c496724d9a858",
+   "worksheet": {
+    "old_id": 771315728,
+    "old_key": "2dea15d0565f384825d3ad78673a17bf9603e445824dfd5899808aa586fe6db9",
+    "new_key": "2dea15d0565f384825d3ad78673a17bf9603e445824dfd5899808aa586fe6db9",
+    "unmapped_id": 771315728
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Меньшие кандидаты исключены проверкой квадратов и удвоенных квадратов."
+  },
+  {
+   "row": 13077,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "0b966c44bb14f3b05d4e30a4aa8a988df1431d816ef42242a72de279a9ec3bfb",
+    "correct_answer": "b35d537a9944098b67370db7598b5110b9776ec78ec8a354e1d9f0d53d86c885",
+    "solution": "faf72f8731da682cb553c51de08ff3297d773a319b54392593b811a9417923ad"
+   },
+   "old_content_sha256": "6e1cf49ceac1176fd96db2563ee3340d52c4c06a8ba7d496936c6a301cccc1a7",
+   "new_content_sha256": "8264bcbfeba6c727beb63fb161a89355c89eef8be2151b51a9f44f9d5e4c4872",
+   "old_statement_sha256": "0b966c44bb14f3b05d4e30a4aa8a988df1431d816ef42242a72de279a9ec3bfb",
+   "new_statement_sha256": "0b966c44bb14f3b05d4e30a4aa8a988df1431d816ef42242a72de279a9ec3bfb",
+   "worksheet": {
+    "old_id": 213832691,
+    "old_key": "8ca04f73699849d1d7f8763ae86258296ebe1601e7b1887977f272caf22b6146",
+    "new_key": "8ca04f73699849d1d7f8763ae86258296ebe1601e7b1887977f272caf22b6146",
+    "unmapped_id": 213832691
+   },
+   "changes": [
+    "solution"
+   ],
+   "reason": "Вместо неисполняемого кода дано короткое сравнение по модулю 31."
+  },
+  {
+   "row": 13078,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "01f936092fb5c55eae4e60960d5907fdbda55572304b69dca8bc76151265c427",
+    "correct_answer": "362ad425dfb7a200e4366febbaee28521dcbec17db8ec2c513e1f30a8abdd2f2",
+    "solution": "60d41a4ce3ee8de9697a407cfa6d98ae19d53c63a468773ee084e811e31454c6"
+   },
+   "old_content_sha256": "7c5e401ec1dd503276cf96ed9e90e83abdc33668bac49f88ccc34395df3705cf",
+   "new_content_sha256": "347a00f63b7698805a18f2caf4be748fabfb9ada9cef2b7abf5d87cb126da332",
+   "old_statement_sha256": "01f936092fb5c55eae4e60960d5907fdbda55572304b69dca8bc76151265c427",
+   "new_statement_sha256": "01f936092fb5c55eae4e60960d5907fdbda55572304b69dca8bc76151265c427",
+   "worksheet": {
+    "old_id": 1236650445,
+    "old_key": "49a6878d53c0b936b707778a57c08fcffdc7165e0053a4407165d3da76a7554e",
+    "new_key": "49a6878d53c0b936b707778a57c08fcffdc7165e0053a4407165d3da76a7554e",
+    "unmapped_id": 1236650445
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Исключены альтернативы для партнёра числа 15 и предъявлено полное разбиение."
+  },
+  {
+   "row": 13079,
+   "grade": 9,
+   "topic": "Арифметические конструкции",
+   "level": 4,
+   "sha256": {
+    "task_text": "97982c39e44b2cf1c86f29c33df10147baf736c81d14dde97c9784898e84e5ad",
+    "correct_answer": "159637876314479279c219592723899e9348c08bd53c21f948e3d8aa4d64c718",
+    "solution": "978a4a01fb3e1efc89edba707464fec6fe01dcc0fc04a451d196246281789489"
+   },
+   "old_content_sha256": "7d1c7a7b5a35d2429ee93e132430dde985e4dafae9f2685d6b38bb6a37896896",
+   "new_content_sha256": "ebc57847833ea8dc44469a2c6a6c82e7d6e953fb94df3b9aa8ff1f1b59a86f1f",
+   "old_statement_sha256": "97982c39e44b2cf1c86f29c33df10147baf736c81d14dde97c9784898e84e5ad",
+   "new_statement_sha256": "97982c39e44b2cf1c86f29c33df10147baf736c81d14dde97c9784898e84e5ad",
+   "worksheet": {
+    "old_id": 571819607,
+    "old_key": "2206041798c13714a58459d71f21554eabfd0cdf276fa575d5da2a5a97751ab5",
+    "new_key": "2206041798c13714a58459d71f21554eabfd0cdf276fa575d5da2a5a97751ab5",
+    "unmapped_id": 571819607
+   },
+   "changes": [
+    "correct_answer",
+    "solution"
+   ],
+   "reason": "Убрана служебная инструкция. Невозможность доказана остатками по модулям 5 и 9."
+  }
+ ]
+}
