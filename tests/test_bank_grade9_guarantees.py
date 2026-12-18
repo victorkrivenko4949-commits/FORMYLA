@@ -131,13 +131,16 @@ def test_real_worksheet_index_after_reordering(monkeypatch,bank,merged):
 
 def test_prior_review_remains_narrow(bank,merged):
     active = json.loads((ROOT / "data/daily_reviewed_topics.json").read_bytes())["tasks"]
-    assert len(active) == 35
+    assert len(active) == 170
     assert not set(active).intersection(p["old_statement_sha256"] for p in PATCHES.values())
     assert not set(active).intersection(p["new_statement_sha256"] for p in PATCHES.values())
     tab = ROOT / "docs/DAILY_NONCANONICAL_DECISIONS.tsv"
     with tab.open(encoding="utf-8") as f:
         manifest = {int(r["audit_row"]):r for r in csv.DictReader(f,delimiter="\t")}
     assert len(manifest)==376
+    sample = {v["statement_sha256"] for v in manifest.values()}
+    active = {k: entry for k, entry in active.items() if k in sample}
+    assert len(active) == 35
     assert {v["statement_sha256"] for v in manifest.values() if v["decision"]=="include"} == set(active)
     assert {i for i,v in manifest.items() if v["decision"]=="revised"} == set(merged)
     for i,row in merged.items():

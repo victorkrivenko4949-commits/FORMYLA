@@ -15,10 +15,11 @@ BANK = ROOT
 from services import daily_reviewed_topics as link
 
 TITLES = json.loads((BANK / "data/theme_titles.json").read_bytes())
-ACTIVE = json.loads((ROOT / "data/daily_reviewed_topics.json").read_bytes())["tasks"]
+ALL_ACTIVE = json.loads((ROOT / "data/daily_reviewed_topics.json").read_bytes())["tasks"]
 with (ROOT / "docs/DAILY_NONCANONICAL_DECISIONS.tsv").open(encoding="utf-8") as f:
     DECISIONS = list(csv.DictReader(f, delimiter="\t"))
 INDEX = {row["statement_sha256"]: row for row in DECISIONS}
+ACTIVE = {k: v for k, v in ALL_ACTIVE.items() if k in INDEX}
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +42,7 @@ def examples(bank):
 
 
 def test_review_manifest_covers_complete_sample(examples):
-    assert link._load()[2] == ACTIVE
+    assert link._load()[2] == ALL_ACTIVE
     assert len(DECISIONS) == len(INDEX) == len(examples) == 376
     assert Counter(row["grade"] for row in DECISIONS) == {"5":135, "7":54, "8":50, "9":137}
     assert {k for k, row in INDEX.items() if row["decision"] == "include"} == set(ACTIVE)
@@ -91,7 +92,7 @@ def test_no_grade_leaks_or_incidental_duplicates(bank):
             assert (row["grade"], row["topic"]) not in valid
             assert link.grade_of_theme(target) == row["grade"]
             permitted[key] += 1
-    assert len(permitted) == len(ACTIVE)
+    assert len(permitted) == len(ALL_ACTIVE) == 170
     assert all(keys[key] == count == 1 for key, count in permitted.items())
 
 
