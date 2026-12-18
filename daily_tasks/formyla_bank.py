@@ -80,6 +80,7 @@ def load() -> None:
     from services.daily_bank_keys import title_of_theme
     from services.daily_bank_source import theme_id_for
     from services.daily_reviewed_topics import reviewed_theme_id
+    from services.daily_bank_hold import is_deferred
 
     aliases = 0
     with open(_BANK_PATH, "r", encoding="utf-8") as f:
@@ -93,6 +94,8 @@ def load() -> None:
                     continue
                 key = (int(d["grade"]), topic, int(d["level"]))
             except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+                continue
+            if is_deferred(key[0], d.get("task_text") or ""):
                 continue
             index.setdefault(key, []).append(d)
             if theme_id_for(key[0], topic) is None:

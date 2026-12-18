@@ -122,6 +122,24 @@ _PINNED_IDS = {
     "f6d71e520e7ff34b91cdfa250826da330384f23077f163a46202dd7f3a443bd9": 1059294901,
     "fc6ed36e7ba7a3fb95dc04600545982ed0712c1ec0e8fa1cfdaeee8978a5f7e0": 1511170202,
     "fd4e50bdc67b3b276468fe14c4c44e43d15f96499f71f56e540adc971436fed2": 682331547,
+    # См. docs/BANK_EDITORIAL79_KEYS.tsv
+    "0a73f7aaab01919da76b04fde4765112c8182156bebfe29840ddc09e155969a5": 1682282976,
+    "35b7e73f7233143890b503366e36058dbba022822d33ee693259aa45a811feb4": 1685055828,
+    "3f0380b84140696afddd4e0ab5f29b30fc1561a2a917bd06bc6b8d2ffc177f2c": 1085858492,
+    "47911f47a001d36977d48247a3b9d9d100a4166bcac17d0e5294226528895c8f": 410168220,
+    "602f390c8af68f416e633771fc1a06b96e65d294f09c33962eab4d739ff425cb": 1190954193,
+    "60bc18f86a50a7d5c668ea1a7e57c23a0472665f4dc32d2d5222d39cbfbe59c8": 79138460,
+    "63c26a5bd9d686f878c5332e7b4328341925a431ee9e0fb7c814b59faae45011": 1231005015,
+    "65f1a62e22d9c7b45cef980fa6299c6a59ba5f0e300eceba32b245c7643dcdaa": 885321092,
+    "746e337ef080b89a6d0781d4bdf631c7bd5c9c6b23104e4297ba2782fee5b40a": 226248644,
+    "7974d41183c42f9c0a02cfcdb7c2f3c8fe1d23ce2720cc9b1261bcb5c11992f5": 1984570126,
+    "7e584b24c306c884c9e0482ccdf8d128be0b3d0c81f349fcfd0bc3cccd616f38": 1436141215,
+    "85f125611ac094c9669e73f83342071228897c4cdd916d4c416a9149cffc684e": 832034123,
+    "8eeddf5bf4d5bd570bbffdb64f3146c3cc5e2d283d325c5cd15a59bd073c5f13": 1591405334,
+    "c607389bc9e9938d1ad2cdd4ae0cedcf71db8e08f81845cd81cfd769ce85aa08": 1744444890,
+    "cf287d705611f4be02e889e0326a49ec2c0ba884315b212cec227599c9ec581f": 1814102280,
+    "d51aa2119ce1672b60c10c2776547505773fa2b4b91763ff8161996efea04a90": 946232014,
+    "ec441132c7fb7ec56f4ad11d8380c203ba58b10c28837501b355f146ad65f689": 1687313895,
 }
 _MIN_GENERATED_ID = 1_000_000
 _ID_LIMIT = 2 ** 31  # WorksheetTask.task_id и WorksheetMark.task_id — INTEGER.
@@ -198,6 +216,8 @@ def load(path=None) -> None:
 
         # При конфликте блокируем только спорный ID. Порядок обхода
         # не должен определять, что увидят в уже выданном листке.
+        from services.daily_bank_hold import is_deferred
+
         indexed = {}
         for d in rows:
             if not isinstance(d, dict):
@@ -223,6 +243,9 @@ def load(path=None) -> None:
                 continue
             grade, level, topic, d = entry
             by_id[tid] = d
+            # Уже выданный листок всё ещё открывается по закреплённому номеру.
+            if is_deferred(grade, d['task_text']):
+                continue
             by_grade_level.setdefault((grade, level), []).append(d)
             by_topic.setdefault(topic, []).append(d)
             by_grade_topic_level.setdefault((grade, topic, level), []).append(d)

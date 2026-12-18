@@ -143,13 +143,16 @@ def prefer_different_patterns(tasks, text_of, previous=(), assigned=()):
 
 def unique_fresh_tasks(tasks, issued, exclude_texts=()):
     """Исключить дубли до записи BankIssue, сохраняя порядок отбора."""
+    from services.daily_bank_hold import is_deferred
+
     seen = {statement_key(text) for text in exclude_texts}
     seen.update(statement_key(t.statement) for t in tasks if t.id in issued)
     history = seen.copy()
     result = []
     for task in tasks:
         key = statement_key(task.statement)
-        if key and key not in seen:
+        grade = grade_of_theme(getattr(task, 'subtopic', None))
+        if key and key not in seen and not is_deferred(grade, task.statement):
             seen.add(key)
             result.append(task)
     return prefer_different_patterns(result, lambda t: t.statement, previous=history)

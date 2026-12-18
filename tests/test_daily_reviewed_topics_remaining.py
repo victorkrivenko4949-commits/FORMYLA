@@ -294,7 +294,7 @@ def test_grade6_digits_and_extremes(rows):
     assert check(4330)==max(n for n in range(1000,10000) if n%36==0 and len(set(str(n)))==4)
     # Strictly from the initial position there is no immediate success.
     assert 2468004%11==0 and all((2468000+d*10**k)%11 for k in range(6) for d in (-1,1))
-    assert AUDIT[4331]["decision"]=="ambiguous"
+    assert AUDIT[4331]["initial_decision"]=="ambiguous" and AUDIT[4331]["decision"]=="revised"
 
 
 def test_grade6_advanced_digit_counts(rows):
@@ -714,7 +714,12 @@ def test_grade5_counting_graphs_and_routes(rows):
 
 
 def test_excluded_grade5_counting_examples(rows):
-    assert "b_3" in rows[1173]["solution"]
+    # The revised reflection proof counts the increasing two-row tableaux.
+    values=set(range(1,9))
+    valid=sum(all(a<b for a,b in zip(first,sorted(values-set(first))))
+              for first in combinations(sorted(values),4))
+    assert valid==14 and "70-56=14" in rows[1173]["solution"]
+    assert re.findall(r"\d+",rows[1173]["correct_answer"])==["14"]
     top={1,2,5,6}
     bottom=sorted(set(range(1,9))-top)
     assert bottom[2]==7 and all(a<b for a,b in zip(sorted(top),bottom))
@@ -1146,7 +1151,7 @@ def test_scope_and_previous_376_preserved(rows):
     assert len({(r['grade'],statement(r)) for r in rows.values()})==700
     assert not any(row["topic"]==title for row in rows.values() for k,title in TITLES.items()
                    if k.startswith(f'G{row["grade"]}_T'))
-    assert Counter(item["decision"] for item in AUDIT.values())=={
+    assert Counter(item["initial_decision"] for item in AUDIT.values())=={
         "include":135, "level":291, "ambiguous":15, "duplicate":102,
         "repair":42, "proof":22, "outside":93,
     }
@@ -1176,4 +1181,5 @@ def test_no_false_positives_or_unreviewed_content(rows):
     for i in (1192,1205,6043,6320,6327,6351,8949,8982,17749,17777):
         assert AUDIT[i]["decision"]=="duplicate"
     for i in (1999,6025,8957,8958,8959,8969,8976,17758,17759):
-        assert AUDIT[i]["decision"] in {"repair","proof"}
+        assert AUDIT[i]["initial_decision"] in {"repair","proof"}
+        assert AUDIT[i]["decision"]=="revised"
