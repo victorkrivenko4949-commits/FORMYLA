@@ -19,7 +19,12 @@ def load(path):
 
 
 def bank_report():
+    from services.daily_bank_hold import is_deferred
+    from services.daily_bank_keys import statement_key
     from services.daily_reviewed_topics import reviewed_theme_id
+    by_grade = set()
+    eligible, patterns = Counter(), Counter()
+    held = 0
     aliases = Counter()
     titles = load("data/theme_titles.json")
     theme_ids = {(int(key[1:].split('_')[0]), name): key for key, name in titles.items()}
@@ -49,13 +54,35 @@ def bank_report():
                     missing_figures += 1
             text = ' '.join(t['task_text'].replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
             texts[grade, text] += 1
+            # Keep raw counts below for old reports. For planning, count a
+            # statement only once per grade, in its first eligible topic.
+            key = statement_key(text)
+            if is_deferred(grade, text):
+                held += 1
+            elif (topic and t.get("verified") is True and not t.get("failed")
+                  and key and str(t.get("correct_answer") or "").strip()
+                  and str(t.get("solution") or "").strip() and (grade, key) not in by_grade):
+                by_grade.add((grade, key))
+                eligible[topic, level] += 1
+                patterns[topic, level, re.sub(r"\d+", "#", key)] += 1
             if topic:
                 sizes[topic, level] += 1
                 templates[topic, level, re.sub(r'\d+', '#', text)] += 1
             else:
                 unmatched[f'{grade} · {name}'] += 1
     cells = {f'{key} L{lv}': sizes[key, lv] for key in titles for lv in range(1, 5)}
+    available = {f'{key} L{lv}': eligible[key, lv] for key in titles for lv in range(1, 5)}
+    different = Counter(f'{topic} L{level}' for topic, level, _ in patterns)
     return {
+        'coverage': {
+            'deferred': held,
+            'distinct_statements_in_grade': len(by_grade),
+            'minimum': min(available.values(), default=0),
+            'below_ten': {key: n for key, n in available.items() if n < 10},
+            'below_five_numeric_patterns': {
+                key: different[key] for key in available if different[key] < 5
+            },
+        },
         'rows': sum(texts.values()), 'missing_fields': missing,
         'rows_with_svg': figures, 'missing_svg': missing_figures,
         'extra_same_text_in_grade': sum(n - 1 for n in texts.values()),
@@ -89,6 +116,7 @@ def catalog_report():
         'tasks': len(rows), 'unique_ids': len({t['uid'] for t in rows}),
         'statuses': dict(flags),
         'statement_images': sum(bool(t.get('statement_image')) for t in rows),
+        'distinct_statement_images': len({t['statement_image'] for t in rows if t.get('statement_image')}),
         'missing_statement_images': [t['uid'] for t in rows
                                      if t.get('statement_image') and not statement_image_url(t)],
         'leaked_answers': [t['uid'] for t in rows if ANSWER_IN_STATEMENT.search(t['text'])],
