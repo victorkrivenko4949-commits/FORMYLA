@@ -1,0 +1,20 @@
+<script>
+(function () {
+    function showText(img) {
+        const link = img.parentElement;
+        const text = link && link.nextElementSibling;
+        if (!text || !text.hasAttribute('data-olympiad-transcript')) return;
+        img.style.display = 'none';
+        link.querySelector('span').hidden = false;
+        text.open = true;
+    }
+    // A cached 404 may arrive before the end of the document.
+    document.querySelectorAll('img[data-olympiad-scan]').forEach(function (img) {
+        if (img.complete) {
+            if (!img.naturalWidth) showText(img);
+        } else {
+            img.addEventListener('error', function () { showText(img); }, {once: true});
+        }
+    });
+})();
+</script>

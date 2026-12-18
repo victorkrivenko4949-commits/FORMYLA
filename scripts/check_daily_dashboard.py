@@ -18,6 +18,7 @@ BASE = """<!doctype html><meta charset="utf-8">
 {% block extra_css %}{% endblock %}
 <body{% if data is defined %} class="page-daily-tasks"{% endif %}>
 <main class="main">{% block content %}{% endblock %}</main>
+{% include 'partials/olympiad_statement_fallback.html' %}
 {% block extra_js %}{% endblock %}
 <script defer src="/static/js/dt_solution_guard.js"></script>
 <script defer src="/static/js/dt_solution_minlen.js"></script>"""
@@ -86,6 +87,10 @@ def exercise(page, width, source):
             return route.abort()
         if path == "/daily_tasks/":
             return route.fulfill(content_type="text/html", body=html)
+        if path.startswith("/static/olymp_figures/v6/"):
+            if source == "bank":
+                return route.fulfill(status=404, body="Unavailable")
+            return route.fulfill(path=next((ROOT / "static/olymp_figures/v6").glob("*.png")))
         if path.startswith("/static/"):
             asset = (ROOT / path[1:]).resolve()
             if asset.is_relative_to(ROOT / "static") and asset.is_file():
@@ -218,7 +223,19 @@ def exercise(page, width, source):
     archive.locator("summary").first.click()
     expect(archive.locator("a").first).to_have_attribute("target", "_blank")
     expect(archive.locator('input[name="code"]')).to_have_value('test-code')
-    archive.locator("summary").last.click()
+    scan = archive.locator("img[data-olympiad-scan]")
+    transcript = archive.locator("details[data-olympiad-transcript]")
+    if source == "bank":
+        expect(scan).to_be_hidden()
+        expect(archive.locator("a").first).to_contain_text("Снимок не загрузился")
+        expect(transcript).to_have_js_property("open", True)
+    else:
+        expect(scan).to_be_visible()
+        assert scan.evaluate("img => img.complete && img.naturalWidth > 0")
+        expect(transcript).to_have_js_property("open", False)
+        transcript.locator("summary").click()
+    expect(transcript.locator(".dt-archive-text")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     expect(archive).to_contain_text("Текст из архива")
     expect(archive).to_contain_text("Отражение относительно прямой")
     assert reviews == []
@@ -424,7 +441,7 @@ def main():
         browser = pw.chromium.launch(headless=True, executable_path=exe)
         try:
             check_beacon(browser)
-            for width, source in [(360, "set"), (1280, "bank")]:
+            for width, source in [(320, "bank"), (360, "set"), (1280, "bank")]:
                 check_intake(browser, width)
                 page = browser.new_page(viewport={"width": width, "height": 800})
                 exercise(page, width, source)
