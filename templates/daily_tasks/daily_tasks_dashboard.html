@@ -1899,6 +1899,7 @@
       '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;"><button id="dt-submit-btn" class="dt-btn-primary">\u041e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c</button></div>' +
       '<div id="dt-modal-result" aria-live="polite" style="margin-top:16px;"></div>' +
+      '<a id="dt-report" target="_blank" rel="noopener noreferrer" style="display:inline-block;font-size:14px;line-height:1.5;color:var(--muted);padding:14px 0;text-underline-offset:3px;">Сообщить об ошибке в задаче</a>' +
       '</div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function(e) { if (e.target === ov) closeModal(); });
@@ -1968,6 +1969,8 @@
   });
 
   function closeModal() {
+    var rework = $('dt-rework');
+    if (rework) rework.value = '';
     if (dtModalEl) dtModalEl.style.display = 'none';
     dtLockScroll(false);
     document.dispatchEvent(new Event('daily:modal-closed'));
@@ -2058,6 +2061,63 @@
     try { localStorage.removeItem(dtDraftKey(item)); } catch (e) {}
   }
 
+  function showDailyFeedback(res, it) {
+    var ok = it.is_correct === true;
+    var _sol = it.solution || '';
+    var _feedback = it.ai_feedback || '';
+    var details = '';
+    var summary = '<div style="color:' + (ok ? '#3ECF8E' : '#E86A62') + ';font-weight:600;">' +
+      (ok ? '✓ Верно!' : 'В решении есть ошибка') + '</div>';
+    if (it.user_answer) {
+      summary += '<div style="color:var(--muted);margin-top:8px;overflow-wrap:anywhere;">Твой ответ: <b>' +
+        escapeHtmlPreserveLatex(String(it.user_answer)) + '</b></div>';
+    }
+    if (_feedback) {
+      details += '<div style="margin-top:10px;">' +
+        '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#7BA7F0;margin-bottom:6px;">💬 Комментарий ИИ-тьютора</div>' +
+        '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(76,125,255,0.10);border-left:3px solid rgba(76,125,255,0.6);border-radius:8px;">' + renderRich(_feedback) + '</div></div>';
+    }
+    if (!ok && it.correct_answer != null && String(it.correct_answer).trim()) {
+      details += '<div style="margin-top:12px;">Правильный ответ: <b>' +
+        escapeHtmlPreserveLatex(String(it.correct_answer)) + '</b></div>';
+    }
+    if (_sol) {
+      // TECHNIQUES_V2: кнопка «Изучить техники решения» — над блоком решения.
+      details += '<div style="margin-top:14px;text-align:center;">' +
+        '<button onclick="dtAnalyzeTechniques(' + it.id + ', this)" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
+        '</div>' +
+        '<div id="dt-techniques-result" style="margin-top:10px;margin-bottom:10px;display:none;"></div>';
+      // Чертёж прикрепляем к решению (если есть).
+      details += '<div>' +
+        '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#3ECF8E;margin-bottom:6px;">📘 Разбор решения</div>' +
+        '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.25);border-radius:10px;">' +
+        window.dtCatalogFigures(it.solution_figures) + (it.figure_url && !it.condition_figures ? '<img src="' + escapeHtml(it.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
+        renderRich(_sol) + '</div></div>';
+    }
+    if (!ok && details) {
+      summary += '<div style="margin:10px 0;line-height:1.5;">Проверь, что нашёл именно то, о чём спрашивается. ' +
+        'Попробуй ещё раз на бумаге или в черновике. В статистике останется первая попытка.</div>' +
+        '<label style="display:block;font-size:14px;">Черновик для самопроверки' +
+        '<textarea id="dt-rework" placeholder="Что стоит изменить в решении?" rows="2" autocomplete="off" ' +
+        'style="display:block;margin:6px 0;width:100%;font-size:16px;box-sizing:border-box;padding:10px;border-radius:8px;' +
+        'border:1px solid var(--border);background:var(--bg);color:var(--text);"></textarea></label>' +
+        '<small style="color:var(--muted);">Этот черновик исчезнет при закрытии задачи.</small>' +
+        '<details id="dt-reveal" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:600;' +
+        'padding:13px 10px;border-radius:10px;background:rgba(76,125,255,.14);">Сверить с разбором</summary>' +
+        details + '</details>';
+    } else {
+      summary += details;
+    }
+    res.innerHTML = summary;
+    function typeset(part) {
+      if (typeof reRenderMath === 'function') reRenderMath(part);
+      else if (typeof renderMath === 'function') renderMath(part);
+    }
+    typeset(res);
+    var reveal = res.querySelector('#dt-reveal');
+    if (reveal) reveal.addEventListener('toggle', function() { if (reveal.open) typeset(reveal); });
+  }
+
   function openTask(it) {
     if (!it) return;
     if (dtCurrentItem && dtModalEl.style.display !== 'none') dtSaveDraft(dtCurrentItem);
@@ -2073,6 +2133,10 @@
     dtCurrentItem = it;
     it.draftKey = dtDraftKey(it);
     window.dtCurrentItem = it;
+    var report = $('dt-report');
+    report.hidden = !/^(?:bank|set)$/.test(it.task_source) || !/^[1-9][0-9]{0,9}$/.test(String(it.id));
+    if (!report.hidden) report.href = '/about?daily_task=' + it.task_source + '-' + it.id + '#contact';
+    else report.removeAttribute('href');
     dtOpenStart = Date.now();
     // Заголовок ищем внутри активного окна: раньше из-за дубля ID (легаси-разметка
     // в шаблоне) текст попадал в скрытое окно и в модалке не отображался.
@@ -2107,37 +2171,7 @@
     res.innerHTML = '';
     res.removeAttribute('role');
     if (it.is_answered) {
-      var _sol = it.solution || '';
-      var _feedback = it.ai_feedback || '';
-      var _ansHtml = '';
-      if (it.user_answer) {
-        _ansHtml += '<div style="color:var(--muted);margin-top:8px;">Твой ответ: <b>' + escapeHtmlPreserveLatex(it.user_answer) + '</b></div>';
-      }
-      // 2026-09-15: показываем сохранённый в БД ИИ-разбор, чтобы при
-      // повторном открытии выглядело так же, как после ответа.
-      if (_feedback) {
-        _ansHtml += '<div style="margin-top:10px;">' +
-          '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#7BA7F0;margin-bottom:6px;">💬 Комментарий ИИ-тьютора</div>' +
-          '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(76,125,255,0.10);border-left:3px solid rgba(76,125,255,0.6);border-radius:8px;">' + renderRich(_feedback) + '</div></div>';
-      }
-      if (_sol) {
-        // TECHNIQUES_V2: кнопка «Изучить техники решения» — над блоком решения.
-        _ansHtml += '<div style="margin-top:14px;text-align:center;">' +
-          '<button onclick="dtAnalyzeTechniques(' + it.id + ', this)" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
-          '</div>' +
-          '<div id="dt-techniques-result" style="margin-top:10px;margin-bottom:10px;display:none;"></div>';
-        // Чертёж прикрепляем к решению (если есть).
-        _ansHtml += '<div>' +
-          '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#3ECF8E;margin-bottom:6px;">📘 Правильное решение</div>' +
-          '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.25);border-radius:10px;">' +
-          window.dtCatalogFigures(it.solution_figures) + (it.figure_url && !it.condition_figures ? '<img src="' + escapeHtml(it.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
-          renderRich(_sol) + '</div></div>';
-      }
-      res.innerHTML = '<div style="color:' + (it.is_correct ? '#3ECF8E' : '#E86A62') + ';font-weight:600;">' +
-        (it.is_correct ? '\u2713 Ранее решено верно' : '\u2717 Ранее отвечено неверно') + '</div>' + _ansHtml;
-      // DT_LATEX_FIX_V1: рендерим формулы в истории ответов (решение, фидбек, твой ответ).
-      if (typeof reRenderMath === 'function') reRenderMath(res);
-      if (typeof renderMath === 'function') renderMath(res);
+      showDailyFeedback(res, it);
       // 2026-09-15: повторный ответ запрещён — и поля, и кнопку блокируем.
       setAnswerDisabled(true);
       $('dt-submit-btn').textContent = 'Ответ уже отправлен';
@@ -2276,6 +2310,8 @@
             submitted.is_answered = true;
             submitted.is_correct = a.is_correct;
             submitted.solution = a.solution;
+            submitted.ai_feedback = a.feedback || '';
+            submitted.correct_answer = a.correct_answer;
             dtCurrentItem.is_answered = true;
             if (dtModalEl.style.display !== 'none') openTask(submitted);
           }
@@ -2293,31 +2329,10 @@
           return;
         }
         if (a && a.status === 'success') {
-          var ok = a.is_correct === true;
-          var html = '<div style="color:' + (ok ? '#3ECF8E' : '#E86A62') + ';font-weight:600;margin-bottom:8px;">' +
-            (ok ? '\u2713 Верно!' : '\u2717 Неверно') + '</div>';
-          if (!ok && a.correct_answer != null) {
-            html += '<div style="margin-bottom:6px;">Правильный ответ: <b>' + escapeHtmlPreserveLatex(a.correct_answer) + '</b></div>';
-          }
-          if (a.feedback) {
-            html += '<div style="margin-top:10px;">' +
-              '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#7BA7F0;margin-bottom:6px;">💬 Комментарий ИИ-тьютора</div>' +
-              '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(76,125,255,0.10);border-left:3px solid rgba(76,125,255,0.6);border-radius:8px;">' + renderRich(a.feedback) + '</div></div>';
-          }
-          if (a.solution) {
-            // TECHNIQUES_V2: кнопка «Изучить техники решения» — над блоком решения.
-            html += '<div style="margin-top:14px;text-align:center;">' +
-              '<button onclick="dtAnalyzeTechniques(' + dtCurrentItem.id + ', this)" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
-              '</div>' +
-              '<div id="dt-techniques-result" style="margin-top:10px;margin-bottom:10px;display:none;"></div>';
-            html += '<div>' +
-              '<div style="font-size:12px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#3ECF8E;margin-bottom:6px;">📘 Правильное решение</div>' +
-              '<div style="color:var(--text);line-height:1.6;padding:12px;background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.25);border-radius:10px;">' +
-              window.dtCatalogFigures(dtCurrentItem.solution_figures) + (dtCurrentItem.figure_url && !dtCurrentItem.condition_figures ? '<img src="' + escapeHtml(dtCurrentItem.figure_url) + '" alt="Чертёж" style="display:block;max-width:100%;max-height:300px;margin:0 auto 10px;border-radius:8px;background:#fff;padding:4px;box-sizing:border-box;">' : '') +
-              renderRich(a.solution) + '</div></div>';
-          }
-          res.innerHTML = html;
-          if (typeof renderMath === 'function') renderMath(res);
+          showDailyFeedback(res, Object.assign({}, submitted, {
+          is_correct: a.is_correct, correct_answer: a.correct_answer,
+          user_answer: a.user_answer || raw, ai_feedback: a.feedback, solution: a.solution
+        }));
           dtCurrentItem.is_answered = true;
           setAnswerDisabled(true);
           btn.textContent = 'Ответ уже отправлен';
@@ -2473,10 +2488,20 @@ function renderRich(s) {
 
   var hasHtml = /<\/?(p|br|strong|em|ul|ol|li|code|span|div|b|i|h\d)[\s>]/i.test(s);
   if (hasHtml) {
-    // Режем опасные теги, разрешённые оставляем
-    s = s.replace(/<(script|style|iframe|object|embed)[\s\S]*?<\/\1>/gi, '');
-    // '<' НЕ из разрешённого тега → текст (защита от всякого <junk>)
-    s = s.replace(/<(?![\s\/]*(p|br|strong|em|ul|ol|li|code|span|div|b|i|h[1-6])\b)/gi, '&lt;');
+    // От разметки оставляем только базовую структуру, без атрибутов.
+    // Математика вернётся обычными текстовыми узлами.
+    var holder = document.createElement('template');
+    holder.innerHTML = s;
+    function clean(node) {
+      if (node.nodeType === 3) return escapeHtmlPreserveLatex(node.data);
+      if (node.nodeType !== 1) return '';
+      var name = node.localName;
+      if (/^(script|style|iframe|object|embed|template|svg|math)$/.test(name)) return '';
+      var content = Array.from(node.childNodes, clean).join('');
+      if (!/^(p|br|strong|em|ul|ol|li|code|span|div|b|i|h[1-6])$/.test(name)) return content;
+      return name === 'br' ? '<br>' : '<' + name + '>' + content + '</' + name + '>';
+    }
+    s = Array.from(holder.content.childNodes, clean).join('');
   } else {
     // Чистый текст: экранируем и поддерживаем базовый markdown
     s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2487,8 +2512,13 @@ function renderRich(s) {
     s = s.replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s),.:;!]|$)/g, '$1<em>$2</em>');
   }
 
-  // Возвращаем LaTeX (содержимое уже экранировано/не тронуто)
-  s = s.replace(/@@MTH(\d+)@@/g, function(_, i) { return stash[+i]; });
+  // Угловые скобки в формулах остаются текстом даже при недоступном KaTeX.
+  s = s.replace(/@@MTH(\d+)@@/g, function(token, i) {
+    if (stash[+i] === undefined) return token;
+    var value = stash[+i];
+    if (hasHtml) value = value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    return escapeHtmlPreserveLatex(value);
+  });
   return s;
 }
 </script>

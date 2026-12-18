@@ -1005,17 +1005,36 @@ function getHint(itemId) {
 /**
  * Fallback LaTeX → styled spans when KaTeX CDN is unavailable.
  * Converts \(...\) to <span class="dt-latex-fallback">...</span>
- * and \[...\] to <div class="dt-latex-fallback dt-latex-display">...</div>.
+ * and display math to a block span. Never replace the enclosing form:
+ * rebuilding innerHTML would erase edits and detach its event handlers.
  */
 function renderLatexFallback(root) {
     if (!root) return;
-    // Inline: \(...\)
-    root.innerHTML = root.innerHTML.replace(/\\\(([\s\S]*?)\\\)/g, function(m, inner) {
-        return '<span class="dt-latex-fallback">' + inner.trim() + '</span>';
-    });
-    // Display: \[...\]
-    root.innerHTML = root.innerHTML.replace(/\\\[([\s\S]*?)\\\]/g, function(m, inner) {
-        return '<div class="dt-latex-fallback dt-latex-display">' + inner.trim() + '</div>';
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    var node;
+    while ((node = walker.nextNode())) {
+        if (!node.parentElement || node.parentElement.closest(
+            'input,textarea,select,script,style,pre,code,.katex,.dt-latex-fallback,[contenteditable]'
+        )) continue;
+        if (/[\\$]/.test(node.data)) nodes.push(node);
+    }
+    nodes.forEach(function(text) {
+        var formula = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]|\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
+        var match, offset = 0, fragment = document.createDocumentFragment();
+        while ((match = formula.exec(text.data))) {
+            var display = match[2] !== undefined || match[3] !== undefined;
+            var span = document.createElement('span');
+            span.className = 'dt-latex-fallback' + (display ? ' dt-latex-display' : '');
+            if (display) span.style.display = 'block';
+            span.textContent = (match[1] || match[2] || match[3] || match[4] || '').trim();
+            fragment.appendChild(document.createTextNode(text.data.slice(offset, match.index)));
+            fragment.appendChild(span);
+            offset = formula.lastIndex;
+        }
+        if (!offset) return;
+        fragment.appendChild(document.createTextNode(text.data.slice(offset)));
+        text.replaceWith(fragment);
     });
 }
 

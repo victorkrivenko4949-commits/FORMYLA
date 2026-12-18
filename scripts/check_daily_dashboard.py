@@ -175,7 +175,28 @@ def exercise(page, width, source):
     nxt.click()
     expect(statement).to_contain_text("Сегодня 3")
     expect(answer).to_have_value("4")
-    expect(el("#dt-modal-result")).to_contain_text("Пояснение")
+    expect(el("#dt-report")).to_have_attribute("href", f"/about?daily_task={source}-3#contact")
+    expect(el("#dt-rework")).to_be_editable()
+    assert "Пояснение" not in el("#dt-modal-result").inner_text()
+    el("#dt-rework").fill("Сверяю вычисление")
+    el("#dt-reveal summary").click()
+    expect(el("#dt-reveal")).to_contain_text("Пояснение")
+    expect(el("#dt-reveal")).to_contain_text("Правильный ответ: 5")
+    expect(el("#dt-rework")).to_have_value("Сверяю вычисление")
+    assert page.evaluate(r"""() => {
+      const area = document.createElement("section");
+      area.innerHTML = renderRich('<p class="extra"><strong>Оценка</strong> \\(a<b\\)</p>') +
+        '<textarea></textarea><p>$$S=42$$</p>';
+      const draft = area.querySelector('textarea');
+      draft.value = "Сохрани меня";
+      renderLatexFallback(area);
+      renderLatexFallback(area);
+      return area.querySelector('textarea') === draft && draft.value === "Сохрани меня"
+        && area.querySelectorAll('.dt-latex-fallback').length === 2
+        && area.querySelector('.dt-latex-fallback').textContent === "a<b"
+        && area.querySelector('p').attributes.length === 0;
+    }""")
+    expect(submit).to_be_disabled()
     close.click()
     assert requests == [
         (f"/daily_tasks/{i}/submit_ai", "source=" + store, value)
@@ -192,6 +213,26 @@ def exercise(page, width, source):
     expect(nxt).to_be_hidden()
     expect(archive).to_be_visible()
     expect(el("#dt-correct-count")).to_contain_text("Верно 2")
+    # Check the real contact draft in isolation. No contact POST or polling.
+    about = (ROOT / "templates/about.html").read_text(encoding="utf-8")
+    start = about.index("  const taskRef =")
+    script = about[start:about.index("  attachBtn.addEventListener", start)]
+    draft = page.evaluate("""({script,source}) => {
+      const field = document.createElement('textarea');
+      const wrap = document.createElement('div');
+      wrap.innerHTML = '<button type="button" data-category="bug"></button>';
+      let clicked = 0;
+      wrap.onclick = () => clicked++;
+      const run = new Function('textEl','location','quickWrap','autoResize',script);
+      for (const search of ['?daily_task=set-0','?daily_task=bank-3x','?daily_task=other-2']) {
+        run(field, {search,hash:'#contact'},wrap,()=>{});
+        if (field.value) throw Error('bad draft');
+      }
+      run(field, {search:'?daily_task='+source+'-3',hash:'#contact'},wrap,()=>{});
+      run(field, {search:'?daily_task=set-5',hash:'#contact'},wrap,()=>{});
+      return [field.value.trim(),clicked];
+    }""", dict(script=script, source=source))
+    assert draft == ["Задача дня (" + ("банк" if source == "bank" else "набор") + " №3).", 1]
     assert not errors, errors
     print(width, source, "OK")
 
