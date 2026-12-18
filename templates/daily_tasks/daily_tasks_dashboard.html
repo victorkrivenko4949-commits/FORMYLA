@@ -295,7 +295,22 @@
   }
   .dt-ready-title { font-size: 18px; font-weight: 600; color: var(--text); }
   .dt-ready-meta { font-size: 14px; color: var(--muted); }
-  .dt-ready-actions { display: flex; gap: 10px; }
+  .dt-week { margin: 0 0 12px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .dt-week summary { width: fit-content; color: var(--text); font-weight: 600; min-height: 44px; padding: 10px 0; cursor: pointer; }
+  .dt-week summary:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 3px; }
+  .dt-week ul { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 32rem;
+                margin: 12px 0; padding: 0; list-style: none; text-align: center; }
+  .dt-week li { padding: 4px 0; font-size: clamp(11px,3vw,13px); font-variant-numeric: tabular-nums; }
+  .dt-week li span { display: block; color: var(--text); font-weight: 650; margin-top: 4px; }
+  .dt-week li .dt-week-empty { color: var(--muted); }
+  .dt-archive-text { margin: 12px 0; white-space: pre-line; overflow-wrap: anywhere; }
+  .dt-ready-actions { display: flex; gap: 10px; max-width: 100%; }
+#dt-next { min-height: 46px; white-space: normal; }
+#dt-next:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 3px; }
+@media (max-width: 600px) {
+  .dt-ready-actions, #dt-next { width: 100%; }
+  .dt-ready-header { padding: 14px; }
+}
   .dt-btn-secondary {
     display: inline-block; padding: 8px 20px;
     background: transparent; color: var(--text);
@@ -827,11 +842,48 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-daily-tasks" style="max-width:1200px;margin:0 auto;padding:24px 16px 60px;">
+<div class="page-daily-tasks" data-student="{{ current_user.id if current_user is defined else 0 }}" style="max-width:1200px;margin:0 auto;padding:24px 16px 60px;">
 
   <!-- Page header -->
   <div style="font-size:20px;font-weight:800;margin:0 0 6px;display:inline-block;background:linear-gradient(90deg,#8ea2ff,#5eead4,#ffc36b);-webkit-background-clip:text;background-clip:text;color:transparent;">Главное — возвращаться каждый день</div>
   <h2 style="font-size:26px;font-weight:700;margin-bottom:12px;color:var(--text);">Задачи дня</h2>
+
+  {% if data and data.status in ('ready', 'partial') and data.get('items') and not data.assignment and not data.probnik_code and not data.parent_children and (current_user is not defined or current_user.role == 'student') %}
+    <div class="dt-ready-header">
+      <div>
+        <div class="dt-ready-title">Твои задачи на <span id="dt-date"></span></div>
+        <div class="dt-ready-meta" role="status" aria-atomic="true">
+          Отвечено <span id="dt-progress-summary">0/0</span>
+          <span id="dt-correct-count"></span>
+        </div>
+      </div>
+      <div class="dt-ready-actions">
+        <button type="button" class="dt-btn-primary dt-hidden" id="dt-next" data-daily-action=""></button>
+      </div>
+    </div>
+
+  {% endif %}
+
+  {% if daily_activity %}{% include 'daily_tasks/week.html' %}{% endif %}
+  {% if archive_example %}
+    {% from '_olympiad_statement.html' import statement %}
+    <section class="dt-focus dt-hidden" id="dt-archive-example" aria-label="Задача прошлого тура">
+      <details>
+        <summary data-daily-action="archive">
+          <span>Попробовать задачу олимпиады</span> · {{ archive_example.title }}
+        </summary>
+        <p>{{ data.daily_context.name }} · {{ focus_grade }} класс · {{ archive_example.label }} · №{{ archive_example.number }}</p>
+        {{ statement(archive_example.image, archive_example.text, 'dt-archive-text') }}
+        <p>Попробуй решить на бумаге. Это дополнительная задача по сегодняшней теме.
+          Весь вариант можно пройти отдельно с самопроверкой. Результат за день сохранится.</p>
+        <form method="post" action="{{ url_for('daily_tasks.open_focus_variant') }}">
+          <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">
+          <input type="hidden" name="code" value="{{ archive_example.code }}">
+          <button type="submit">Открыть весь вариант</button>
+        </form>
+      </details>
+    </section>
+  {% endif %}
 
   <!-- SUPPORT_V1: баннер «написать в поддержку» — ведёт в чат «Связаться с нами» (/about#contact) -->
   <a href="/about#contact"
@@ -980,18 +1032,18 @@
         {% if _debt_tasks_total %}
         <div class="dt-debt-header">
           <span class="dt-debt-title" id="dt-debt-body-title">Долг: {{ data.debt.total }} задач</span>
-          <span class="dt-debt-hint">Нерешённые задачи прошлых дней — реши, пока не сгорели</span>
+          <span class="dt-debt-hint">Здесь можно закончить задачи прошлых дней. Рядом указан оставшийся срок.</span>
         </div>
         {% for _grp in data.debt.by_date %}
         <div class="dt-debt-group">
           <div class="dt-debt-group-date">{{ _grp.date }}</div>
           {% for _dt in _grp.tasks %}
-          <div class="dt-debt-item" data-debt-item-id="{{ _dt.id }}">
+          <div class="dt-debt-item" data-debt-item-id="{{ _dt.id }}" data-task-source="{{ _dt.task_source }}">
             {% if _dt.figure_url %}<img class="dt-debt-item-figure" src="{{ _dt.figure_url }}" alt="Чертёж" loading="lazy">{% endif %}
             <span class="dt-debt-item-topic">#{{ _dt.position or loop.index }} {{ _dt.topic or '' }}</span>
             {% if _dt.difficulty_level %}<span class="dt-debt-item-level">уровень {{ _dt.difficulty_level }}</span>{% endif %}
-            {% if _dt.days_left is not none %}<span class="dt-debt-item-days">{% if _dt.days_left >= 0 %}{{ _dt.days_left }} дн.{% else %}сгорел{% endif %}</span>{% endif %}
-            <button type="button" class="dt-debt-item-open" onclick="openDebtTask({{ _dt.id }})">Открыть задачу <span aria-hidden="true">&rarr;</span></button>
+            {% if _dt.days_left is not none %}<span class="dt-debt-item-days">{% if _dt.days_left >= 0 %}{{ _dt.days_left }} дн.{% else %}срок истёк{% endif %}</span>{% endif %}
+            <button type="button" class="dt-debt-item-open" onclick="openDebtTask({{ _dt.id }}, this.parentElement.dataset.taskSource)">Открыть задачу <span aria-hidden="true">&rarr;</span></button>
           </div>
           {% endfor %}
         </div>
@@ -1016,7 +1068,7 @@
         </div>
         {% endif %}
         {% if not _debt_tasks_total and not _extra_debts %}
-        <div class="dt-debt-empty" style="padding:8px 4px;color:var(--muted);font-size:13px;">Активных долгов сейчас нет — все задания выполнены.</div>
+        <div class="dt-debt-empty" style="padding:8px 4px;color:var(--muted);font-size:13px;">Активных долгов сейчас нет.</div>
         {% endif %}
       </div>
     </div>
@@ -1044,9 +1096,9 @@
           {% set _dt_word = "задач" %}
         {% endif %}
         <span class="dt-countdown-text">
-          До истечения 24 часов:
+          До обновления набора
           <span style="display:block;font-size:11px;color:var(--muted);margin-top:2px;">
-            После {{ _dt_total }} {{ _dt_word }} удалятся и можно будет сгенерировать новые
+            В текущем наборе {{ _dt_total }} {{ _dt_word }}
           </span>
         </span>
         <span class="dt-countdown-time" id="dt-countdown-time">--:--:--</span>
@@ -1229,38 +1281,22 @@
   <!-- Failed state -->
   <div id="dt-failed-state" class="dt-hidden">
     <div class="dt-empty-card" style="border-color:rgba(232,106,98,0.35);">
-      <div class="dt-empty-title" style="color:var(--bad);">Не удалось сгенерировать задачи</div>
+      <div class="dt-empty-title" style="color:var(--bad);">Не удалось подготовить занятие</div>
       <div class="dt-empty-sub">
         <div id="dt-failed-message"
              style="color:var(--bad);margin-bottom:14px;line-height:1.45;
                     word-break:break-word;"></div>
         <div style="color:var(--muted);font-size:14px;">
-          Это не отняло твою дневную попытку — можно попробовать снова.
+          Обнови страницу чуть позже. Если задачи не появятся, напиши в поддержку.
         </div>
       </div>
-      <button class="dt-btn-primary" id="dt-btn-retry" onclick="startGeneration()">
-        Попробовать снова
-      </button>
+      <a class="dt-btn-primary" id="dt-btn-retry" href="{{ url_for('daily_tasks.get_daily_tasks') }}">Обновить страницу</a>
+      <a class="dt-btn-secondary" href="/about#contact">Поддержка</a>
     </div>
   </div>
 
   <!-- Ready state -->
   <div id="dt-ready-state" class="dt-hidden">
-    <div class="dt-ready-header">
-      <div>
-        <div class="dt-ready-title">Твои задачи на <span id="dt-date"></span></div>
-        <div class="dt-ready-meta">
-          Выполнено <span id="dt-progress-summary">0/0</span>
-        </div>
-      </div>
-      <div class="dt-ready-actions"></div>
-    </div>
-
-    <!-- План подготовки -->
-    <div class="dt-plan-note" style="padding:12px 16px;margin-bottom:14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:14px;line-height:1.6;">
-      <strong style="color:var(--text);">План подготовки:</strong> решай все задачи дня, изучи все методы нужного класса, решай пробники реальных олимпиад.
-    </div>
-
     <!-- Summary card -->
     <div id="dt-summary-card" class="dt-summary-card dt-hidden">
       <span id="dt-summary-text"></span>
@@ -1666,25 +1702,24 @@
     var now = new Date();
     loadCalendar(now.getFullYear(), now.getMonth() + 1);
     renderTasks();
-    bindActionButtons();
   });
 
   // ── Task cards rendering ────────────────────────────────
   function escapeHtml(s) {
     s = (s == null ? '' : String(s));
-    return s.replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   // ── TECHNIQUES_V1: анализ техник решения ────────────────────────────
-  function dtAnalyzeTechniques(itemId) {
+  function dtAnalyzeTechniques(itemId, btn) {
     if (typeof itemId === 'undefined' || itemId === null) return;
     var resultEl = document.getElementById('dt-techniques-result');
     if (!resultEl) return;
-    var btn = event && event.target;
+    if (!dtCurrentItem || dtCurrentItem.id !== itemId) return;
     if (btn) { btn.disabled = true; btn.textContent = 'Определяю методы…'; }
     resultEl.style.display = 'block';
     resultEl.innerHTML = '<div style="color:var(--muted);font-size:13px;">Анализирую решение…</div>';
-    fetch('/daily_tasks/' + itemId + '/analyze_techniques?source=' + ((parseInitData() || {}).daily_set_id ? 'set' : 'bank'), {
+    fetch('/daily_tasks/' + itemId + '/analyze_techniques?source=' + dtCurrentItem.task_source, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -1729,12 +1764,44 @@
   }
   window.dtAnalyzeTechniques = dtAnalyzeTechniques;
 
+  function renderNextStep(data, items) {
+    var next = $('dt-next');
+    if (!next) return;
+    next.onclick = null;
+    next.classList.add('dt-hidden');
+    if (!items.length || (data.status !== 'ready' && data.status !== 'partial')) return;
+
+    var answered = items.filter(function(it) { return it.is_answered; });
+    var correct = answered.filter(function(it) { return it.is_correct === true; });
+    $('dt-progress-summary').textContent = answered.length + '/' + items.length;
+    $('dt-correct-count').textContent = answered.length ? ' · Верно ' + correct.length : '';
+
+    var example = $('dt-archive-example');
+    if (example) {
+      example.classList.toggle('dt-hidden', answered.length !== items.length);
+      if (answered.length === items.length && typeof reRenderMath === 'function') reRenderMath(example);
+    }
+    var index = items.findIndex(function(it) { return !it.is_answered; });
+    if (index >= 0) {
+      next.dataset.dailyAction = 'next';
+      next.textContent = answered.length ? 'Продолжить с задачи №' + (index + 1) : 'Решить первую задачу';
+    } else {
+      index = items.findIndex(function(it) { return it.is_correct === false; });
+      if (index < 0) return;
+      next.dataset.dailyAction = 'review';
+      next.textContent = 'Разобрать ошибку в задаче №' + (index + 1);
+    }
+    next.onclick = function() { openTask(items[index]); };
+    next.classList.remove('dt-hidden');
+  }
+
   function renderTasks() {
     var data = parseInitData(); if (!data) return;
     var grid = $('dt-task-grid'); if (!grid) return;
     var items = (data.items && data.items.length) ? data.items : [];
-    if (!items.length) { return; }
+    renderNextStep(data, items);
     grid.innerHTML = '';
+    if (!items.length) return;
     items.forEach(function(it, idx) {
       var card = document.createElement('div');
       card.className = 'dt-card' + (it.is_answered ? (it.is_correct ? ' dt-done' : ' dt-flagged') : '');
@@ -1797,21 +1864,6 @@
     });
   }
 
-  // ── Fraction / answer normalization ─────────────────────
-  function normalizeAnswer(raw) {
-    if (raw == null) return '';
-    var s = String(raw).trim().replace(',', '.');
-    var m = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)\s*$/);
-    if (m) {
-      var num = parseFloat(m[1]), den = parseFloat(m[2]);
-      if (den !== 0 && isFinite(num) && isFinite(den)) {
-        var v = num / den;
-        return String(Math.round(v * 1e9) / 1e9);
-      }
-    }
-    return s;
-  }
-
   // ── Answer modal ────────────────────────────────────────
   var dtModalEl = null;
   var dtOpenStart = 0;
@@ -1824,7 +1876,7 @@
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:flex-start;justify-content:center;background:rgba(7,12,24,0.35);overflow-y:auto;padding:40px 16px;';
     ov.innerHTML =
       '<div class="dt-modal-box" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);max-width:680px;width:100%;padding:24px 26px;color:var(--text);position:relative;">' +
-      '<button id="dt-modal-close" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--muted);font-size:26px;cursor:pointer;line-height:1;">\u00d7</button>' +
+      '<button type="button" aria-label="Закрыть задачу" id="dt-modal-close" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--muted);font-size:26px;cursor:pointer;line-height:1;">\u00d7</button>' +
       '<div class="dt-modal-title" id="dt-modal-title" style="font-size:13px;text-transform:uppercase;letter-spacing:0.5px;color:var(--accent-hi);margin-bottom:10px;"></div>' +
       '<div class="dt-modal-body" id="dt-modal-statement" style="font-size:16px;line-height:1.6;margin-bottom:18px;white-space:pre-wrap;"></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">' +
@@ -1846,7 +1898,7 @@
         '</div>' +
       '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;"><button id="dt-submit-btn" class="dt-btn-primary">\u041e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c</button></div>' +
-      '<div id="dt-modal-result" style="margin-top:16px;"></div>' +
+      '<div id="dt-modal-result" aria-live="polite" style="margin-top:16px;"></div>' +
       '</div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function(e) { if (e.target === ov) closeModal(); });
@@ -1918,6 +1970,7 @@
   function closeModal() {
     if (dtModalEl) dtModalEl.style.display = 'none';
     dtLockScroll(false);
+    document.dispatchEvent(new Event('daily:modal-closed'));
   }
 
   var dtCurrentItem = null;
@@ -1954,58 +2007,72 @@
     }).catch(function() { return file; });
   }
 
-  function dtDraftKey(itemId) { return 'dt_draft_' + itemId; }
+  // Задачи из двух таблиц могут иметь одинаковый id, в том числе в долгах.
+  var pendingChecks = new Set();
 
-  function dtSaveDraft(itemId) {
-    if (!itemId) return;
+  function dailySource(data) {
+    return data.daily_set_id ? 'set' : 'bank';
+  }
+
+  function dtDraftKey(item) {
+    return ['dt_draft', document.querySelector('.page-daily-tasks').dataset.student, item.task_source, item.id].join('_');
+  }
+
+  function setAnswerDisabled(disabled) {
+    ['dt-answer-input', 'dt-solution-input', 'dt-solution-photo',
+     'dt-photo-btn', 'dt-photo-remove', 'dt-submit-btn'].forEach(function(id) {
+      var el = $(id);
+      if (el) el.disabled = disabled;
+    });
+  }
+
+  function dtSaveDraft(item) {
+    if (!item || item.is_answered) return;
     try {
       var inp = $('dt-answer-input');
       var sol = $('dt-solution-input');
       var draft = {
+        savedAt: Date.now(),
         answer: inp ? inp.value : '',
         solution: sol ? sol.value : ''
       };
-      localStorage.setItem(dtDraftKey(itemId), JSON.stringify(draft));
+      if (draft.answer || draft.solution) localStorage.setItem(dtDraftKey(item), JSON.stringify(draft));
+      else dtClearDraft(item);
     } catch (e) { /* ignore */ }
   }
 
-  function dtLoadDraft(itemId) {
+  function dtLoadDraft(item) {
     try {
-      var raw = localStorage.getItem(dtDraftKey(itemId));
+      var raw = localStorage.getItem(dtDraftKey(item));
       if (!raw) return null;
-      return JSON.parse(raw);
+      var draft = JSON.parse(raw);
+      if (draft.savedAt && Date.now() - draft.savedAt > 86400000) {
+        dtClearDraft(item);
+        return null;
+      }
+      return draft;
     } catch (e) { return null; }
   }
 
-  function dtClearDraft(itemId) {
-    try { localStorage.removeItem(dtDraftKey(itemId)); } catch (e) {}
+  function dtClearDraft(item) {
+    try { localStorage.removeItem(dtDraftKey(item)); } catch (e) {}
   }
 
   function openTask(it) {
-    // Сохраняем черновик предыдущей задачи перед переключением.
-    if (dtCurrentItem && dtCurrentItem.id !== it.id) {
-      dtSaveDraft(dtCurrentItem.id);
+    if (!it) return;
+    if (dtCurrentItem && dtModalEl.style.display !== 'none') dtSaveDraft(dtCurrentItem);
+    var data = parseInitData() || {};
+    it.task_source = it.task_source || dailySource(data);
+    if (it.task_source === dailySource(data)) {
+      var fresh = (data.items || []).find(function(row) { return row.id === it.id; });
+      if (fresh) it = Object.assign({}, fresh, { task_source: it.task_source });
     }
-    // Подтягиваем свежие данные по id из dt-init-data — иначе при
-    // повторном открытии решённой задачи item.user_answer === null.
-    try {
-      var initDataEl = document.getElementById('dt-init-data');
-      if (initDataEl && it && it.id !== undefined) {
-        var d = JSON.parse(initDataEl.textContent || '{}');
-        if (d.items) {
-          for (var _fi = 0; _fi < d.items.length; _fi++) {
-            if (String(d.items[_fi].id) === String(it.id)) {
-              it = d.items[_fi];
-              break;
-            }
-          }
-        }
-      }
-    } catch (_e4) {}
     ensureModal();
     dtLockScroll(true);
     dtSyncFullscreen();
     dtCurrentItem = it;
+    it.draftKey = dtDraftKey(it);
+    window.dtCurrentItem = it;
     dtOpenStart = Date.now();
     // Заголовок ищем внутри активного окна: раньше из-за дубля ID (легаси-разметка
     // в шаблоне) текст попадал в скрытое окно и в модалке не отображался.
@@ -2031,13 +2098,14 @@
     var photoInput = $('dt-solution-photo');
     if (photoInput) photoInput.value = '';
     // Восстанавливаем сохранённый черновик (ответ + решение) для этой задачи.
-    var draft = dtLoadDraft(it.id);
+    var draft = dtLoadDraft(it);
     if (draft && !it.is_answered) {
       if (draft.answer) inp.value = draft.answer;
       if (sol && draft.solution) sol.value = draft.solution;
     }
     var res = $('dt-modal-result');
     res.innerHTML = '';
+    res.removeAttribute('role');
     if (it.is_answered) {
       var _sol = it.solution || '';
       var _feedback = it.ai_feedback || '';
@@ -2055,7 +2123,7 @@
       if (_sol) {
         // TECHNIQUES_V2: кнопка «Изучить техники решения» — над блоком решения.
         _ansHtml += '<div style="margin-top:14px;text-align:center;">' +
-          '<button onclick="dtAnalyzeTechniques(' + it.id + ')" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
+          '<button onclick="dtAnalyzeTechniques(' + it.id + ', this)" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
           '</div>' +
           '<div id="dt-techniques-result" style="margin-top:10px;margin-bottom:10px;display:none;"></div>';
         // Чертёж прикрепляем к решению (если есть).
@@ -2071,14 +2139,7 @@
       if (typeof reRenderMath === 'function') reRenderMath(res);
       if (typeof renderMath === 'function') renderMath(res);
       // 2026-09-15: повторный ответ запрещён — и поля, и кнопку блокируем.
-      inp.disabled = true;
-      var solInput = $('dt-solution-input');
-      if (solInput) solInput.disabled = true;
-      var photoLabel = document.querySelector('label[for="dt-solution-photo"]');
-      if (photoLabel) { photoLabel.style.opacity = '0.45'; photoLabel.style.pointerEvents = 'none'; }
-      var photoInp = $('dt-solution-photo');
-      if (photoInp) photoInp.disabled = true;
-      $('dt-submit-btn').disabled = true;
+      setAnswerDisabled(true);
       $('dt-submit-btn').textContent = 'Ответ уже отправлен';
       $('dt-submit-btn').onclick = null;
       inp.onkeydown = null;
@@ -2087,31 +2148,81 @@
       dtModalEl.style.display = 'flex';
       return;
     } else {
-      if (typeof renderMath === 'function') renderMath(res);
-      inp.disabled = false;
-      $('dt-submit-btn').disabled = false;
-      $('dt-submit-btn').textContent = 'Проверить';
+      var checking = pendingChecks.has(dtDraftKey(it));
+      setAnswerDisabled(checking);
+      $('dt-submit-btn').textContent = checking ? 'Проверяю…' : 'Проверить';
       $('dt-submit-btn').onclick = submitAnswer;
       inp.onkeydown = function(e) { if (e.key === 'Enter') submitAnswer(); };
       // Автосохранение черновика при вводе (ответ и решение).
-      inp.oninput = function() { if (dtCurrentItem) dtSaveDraft(dtCurrentItem.id); };
+      inp.oninput = function() { if (dtCurrentItem) dtSaveDraft(dtCurrentItem); };
       if (sol) {
-        sol.oninput = function() { if (dtCurrentItem) dtSaveDraft(dtCurrentItem.id); };
+        sol.oninput = function() { if (dtCurrentItem) dtSaveDraft(dtCurrentItem); };
       }
     }
     dtModalEl.style.display = 'flex';
     inp.focus();
   }
 
+  function applyDailyResult(submitted, answer, verdict) {
+    var data = parseInitData();
+    if (!data) return;
+    function record(item) {
+      item.user_answer = verdict.user_answer || answer;
+      item.is_answered = true;
+      item.is_correct = verdict.is_correct === true;
+      item.ai_feedback = verdict.feedback || '';
+      item.correct_answer = verdict.correct_answer;
+      item.solution = verdict.solution || '';
+    }
+    if (submitted.task_source === dailySource(data)) {
+      var items = data.items || [];
+      var item = items.find(function(it) { return it.id === submitted.id; });
+      if (item) {
+        record(item);
+        data.progress = {
+          completed: items.filter(function(it) { return it.is_answered; }).length,
+          total: items.length
+        };
+      }
+    }
+    var remaining = 0;
+    var updated = false;
+    var groups = (data.debt && data.debt.by_date) || [];
+    groups.forEach(function(group) {
+      (group.tasks || []).forEach(function(it) {
+        if (it.id === submitted.id && it.task_source === submitted.task_source) {
+          record(it);
+          updated = true;
+        }
+        if (!it.is_answered) remaining++;
+      });
+    });
+    if (updated) {
+      data.debt.total = remaining;
+      var row = document.querySelector('.dt-debt-item[data-debt-item-id="' + submitted.id +
+                                       '"][data-task-source="' + submitted.task_source + '"]');
+      var open = row && row.querySelector('.dt-debt-item-open');
+      if (open) open.textContent = verdict.is_correct ? '✓ Решено' : 'Посмотреть разбор';
+      var label = $('dt-debt-toggle-label');
+      if (label) label.textContent = remaining ? 'Задачи за прошлые дни · ' + remaining : 'Прошлые занятия';
+      var title = $('dt-debt-body-title');
+      if (title) title.textContent = remaining ? 'Осталось задач · ' + remaining : 'На все задачи даны ответы';
+    }
+    $('dt-init-data').textContent = JSON.stringify(data);
+    renderTasks();
+  }
+
   function submitAnswer() {
     if (!dtCurrentItem || dtCurrentItem.is_answered) return;
+    var submitted = dtCurrentItem;
+    var key = dtDraftKey(submitted);
+    if (pendingChecks.has(key)) return;
     var inp = $('dt-answer-input');
     var solutionInp = $('dt-solution-input');
     var res = $('dt-modal-result');
     var btn = $('dt-submit-btn');
     var raw = inp.value.trim();
     if (!raw) { inp.focus(); return; }
-    var normalized = normalizeAnswer(raw);
 
     // Решение: текст или фото из тетрадки
     var solutionText = solutionInp ? solutionInp.value.trim() : '';
@@ -2122,8 +2233,16 @@
       return;
     }
 
-    btn.disabled = true;
-    var oldTxt = btn.textContent;
+    dtSaveDraft(submitted);
+    pendingChecks.add(key);
+    setAnswerDisabled(true);
+    function release() {
+      pendingChecks.delete(key);
+      if (dtDraftKey(dtCurrentItem) !== key) return false;
+      setAnswerDisabled(false);
+      btn.textContent = 'Проверить';
+      return true;
+    }
     btn.textContent = 'Проверяю…';
     res.innerHTML = (photoFile
       ? '<div style="color:var(--muted);">ИИ-тьютор проверяет ответ и решение по фото — подождите около 15 секунд…</div>'
@@ -2141,15 +2260,38 @@
     }
 
     function doAiSubmit(imagesB64) {
-      fetch('/daily_tasks/' + dtCurrentItem.id + '/submit_ai?source=' + ((parseInitData() || {}).daily_set_id ? 'set' : 'bank'), {
+      fetch('/daily_tasks/' + submitted.id + '/submit_ai?source=' + submitted.task_source, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: buildSubmitBody(imagesB64)
       })
       .then(function(r) { return r.json(); })
       .then(function(a) {
-        btn.disabled = false;
-        btn.textContent = oldTxt;
+        var active = release();
+        if (a && a.already_answered) {
+          dtClearDraft(submitted);
+          applyDailyResult(submitted, raw, a);
+          if (active) {
+            submitted.user_answer = a.user_answer;
+            submitted.is_answered = true;
+            submitted.is_correct = a.is_correct;
+            submitted.solution = a.solution;
+            dtCurrentItem.is_answered = true;
+            if (dtModalEl.style.display !== 'none') openTask(submitted);
+          }
+          return;
+        }
+        if (a && a.status === 'success') {
+          dtClearDraft(submitted);
+          applyDailyResult(submitted, raw, a);
+        }
+        if (!active) return;
+        if (a && a.retryable) {
+          res.setAttribute('role', 'alert');
+          res.textContent = a.message;
+          btn.textContent = 'Проверить ещё раз';
+          return;
+        }
         if (a && a.status === 'success') {
           var ok = a.is_correct === true;
           var html = '<div style="color:' + (ok ? '#3ECF8E' : '#E86A62') + ';font-weight:600;margin-bottom:8px;">' +
@@ -2165,7 +2307,7 @@
           if (a.solution) {
             // TECHNIQUES_V2: кнопка «Изучить техники решения» — над блоком решения.
             html += '<div style="margin-top:14px;text-align:center;">' +
-              '<button onclick="dtAnalyzeTechniques(' + dtCurrentItem.id + ')" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
+              '<button onclick="dtAnalyzeTechniques(' + dtCurrentItem.id + ', this)" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
               '</div>' +
               '<div id="dt-techniques-result" style="margin-top:10px;margin-bottom:10px;display:none;"></div>';
             html += '<div>' +
@@ -2177,102 +2319,14 @@
           res.innerHTML = html;
           if (typeof renderMath === 'function') renderMath(res);
           dtCurrentItem.is_answered = true;
-          dtCurrentItem.is_correct = ok;
-          dtCurrentItem.user_answer = raw;
-          dtCurrentItem.solution = a.solution || dtCurrentItem.solution || '';
-          dtClearDraft(dtCurrentItem.id);
-          // Обновляем dt-init-data, чтобы при повторном открытии этой задачи
-          // показывался ответ и решение, а не «только условие».
-          try {
-            var initDataEl = document.getElementById('dt-init-data');
-            if (initDataEl) {
-              var d = JSON.parse(initDataEl.textContent || '{}');
-              if (d.items) {
-                for (var _di = 0; _di < d.items.length; _di++) {
-                  if (String(d.items[_di].id) === String(dtCurrentItem.id)) {
-                    d.items[_di].user_answer = raw;
-                    d.items[_di].is_correct = !!ok;
-                    // БЕЗ ЭТОГО ПОЛЯ renderTasks() ниже рисовал карточку как
-                    // «— Не решено», а openTask() при повторном открытии
-                    // показывал пустую форму вместо сохранённого ответа —
-                    // состояние появлялось только после перезагрузки страницы.
-                    d.items[_di].is_answered = true;
-                    // Сохраняем ИИ-разбор, чтобы повторное открытие без
-                    // перезагрузки выглядело один-в-один как после ответа.
-                    d.items[_di].ai_feedback = a.feedback || '';
-                    if (a.solution) d.items[_di].solution = a.solution;
-                    break;
-                  }
-                }
-                if (a.set_progress && typeof a.set_progress.completed === 'number') {
-                  d.progress = { completed: a.set_progress.completed, total: a.set_progress.total };
-                }
-              }
-              if (d.debt && d.debt.by_date) {
-                var _debtUpdated = false;
-                var _debtRemaining = 0;
-                for (var _dg = 0; _dg < d.debt.by_date.length; _dg++) {
-                  var _dtasks = d.debt.by_date[_dg].tasks || [];
-                  for (var _dt2 = 0; _dt2 < _dtasks.length; _dt2++) {
-                    if (String(_dtasks[_dt2].id) === String(dtCurrentItem.id)) {
-                      _dtasks[_dt2].is_answered = true;
-                      _dtasks[_dt2].user_answer = raw;
-                      _dtasks[_dt2].is_correct = !!ok;
-                      _dtasks[_dt2].ai_feedback = a.feedback || '';
-                      if (a.solution) _dtasks[_dt2].solution = a.solution;
-                      _debtUpdated = true;
-                    }
-                    if (!_dtasks[_dt2].is_answered) _debtRemaining++;
-                  }
-                }
-                if (_debtUpdated) {
-                  d.debt.total = _debtRemaining;
-                  var _row = document.querySelector('.dt-debt-item[data-debt-item-id="' + dtCurrentItem.id + '"]');
-                  if (_row) {
-                    var _openBtn = _row.querySelector('.dt-debt-item-open');
-                    if (_openBtn) {
-                      _openBtn.textContent = ok ? '\u2713 Решено' : 'Отвечено';
-                      _openBtn.style.background = ok ? 'rgba(62, 207, 142, 0.2)' : 'rgba(232, 106, 98, 0.2)';
-                      _openBtn.style.color = ok ? '#3ECF8E' : '#E86A62';
-                      _openBtn.style.boxShadow = 'none';
-                    }
-                  }
-                  var _lbl = document.getElementById('dt-debt-toggle-label');
-                  if (_lbl) {
-                    _lbl.innerHTML = _debtRemaining > 0
-                      ? '&#9203; Открыть долги: ' + _debtRemaining + ' задач'
-                      : '&#9203; Открыть долги';
-                  }
-                  var _bt = document.getElementById('dt-debt-body-title');
-                  if (_bt) {
-                    _bt.textContent = _debtRemaining > 0 ? 'Долг: ' + _debtRemaining + ' задач' : 'Задачи долга решены';
-                  }
-                }
-              }
-              initDataEl.textContent = JSON.stringify(d);
-            }
-          } catch (_e3) {}
-          // Счётчик «Выполнено X/Y» в шапке — сразу, без перезагрузки.
-          try {
-            var _pb = $('dt-progress-summary');
-            if (_pb && a.set_progress && typeof a.set_progress.completed === 'number') {
-              _pb.textContent = a.set_progress.completed + '/' + a.set_progress.total;
-            } else if (_pb) {
-              // set_progress не пришёл (старое API) — инкремент локально.
-              var _parts = (_pb.textContent || '0/0').split('/');
-              var _completed = parseInt(_parts[0] || '0', 10) + 1;
-              var _total = parseInt(_parts[1] || '0', 10) || _completed;
-              _pb.textContent = _completed + '/' + _total;
-            }
-          } catch (_e6) {}
-          renderTasks();
+          setAnswerDisabled(true);
+          btn.textContent = 'Ответ уже отправлен';
         } else {
           res.innerHTML = '<div style="color:var(--bad);">' + escapeHtmlPreserveLatex((a && (a.message || a.error)) || 'Ошибка проверки') + '</div>';
         }
       })
       .catch(function(e) {
-        btn.disabled = false;
-        btn.textContent = oldTxt;
+        if (!release()) return;
         res.innerHTML = '<div style="color:var(--bad);">Сетевая ошибка</div>';
         console.warn('[dt-submit-ai]', e);
       });
@@ -2291,14 +2345,12 @@
           doAiSubmit(b64 ? [b64] : []);
         };
         reader.onerror = function() {
-          btn.disabled = false;
-          btn.textContent = oldTxt;
+          if (!release()) return;
           res.innerHTML = '<div style="color:var(--bad);">Не удалось прочитать фото</div>';
         };
         reader.readAsDataURL(cf);
       }).catch(function() {
-        btn.disabled = false;
-        btn.textContent = oldTxt;
+        if (!release()) return;
         res.innerHTML = '<div style="color:var(--bad);">Не удалось обработать фото</div>';
       });
     } else {
@@ -2306,31 +2358,6 @@
     }
   }
 
-
-  function bindActionButtons() {
-    var buttons = document.querySelectorAll('.dt-btn-primary, .dt-btn-secondary');
-    buttons.forEach(function(b) {
-      var t = (b.textContent || '').toLowerCase();
-      if (t.indexOf('\u0441\u0433\u0435\u043d\u0435\u0440') >= 0 ||
-          t.indexOf('\u043f\u0435\u0440\u0435\u0433\u0435\u043d') >= 0 ||
-          t.indexOf('\u043f\u043e\u043f\u0440\u043e\u0431') >= 0) {
-        b.addEventListener('click', triggerGenerate);
-      }
-    });
-  }
-
-  function triggerGenerate() {
-    var topicEl = $('dt-topic-input');
-    var topic = topicEl ? topicEl.value.trim() : '';
-    fetch('/daily_tasks/regenerate', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ topic: topic })
-    })
-    .then(function(r) { return r.json().catch(function() { return {}; }); })
-    .then(function() { setTimeout(function() { window.location.reload(); }, 1500); })
-    .catch(function(err) { console.warn('[dt-gen]', err); });
-  }
 
   window.takeDayOff = function() {
     fetch('/daily_tasks/take-day-off', {
@@ -2364,7 +2391,7 @@
   };
 
   // ── Долг: открыть задачу в той же модалке (условие + решение + чертёж) ──
-  window.openDebtTask = function(itemId) {
+  window.openDebtTask = function(itemId, source) {
     try {
       var initDataEl = document.getElementById('dt-init-data');
       if (!initDataEl) return;
@@ -2375,8 +2402,9 @@
         var tasks = debt.by_date[g].tasks || [];
         for (var t = 0; t < tasks.length; t++) {
           var it = tasks[t];
-          if (String(it.id) === String(itemId)) {
+          if (String(it.id) === String(itemId) && it.task_source === source) {
             openTask({
+              task_source: source,
               id: it.id,
               position: it.position,
               topic: it.topic,
@@ -2464,5 +2492,6 @@ function renderRich(s) {
   return s;
 }
 </script>
+<script src="{{ url_for('static', filename='js/daily_activity.js') }}?v={{ asset_version }}"></script>
 {% include 'partials/math_keyboard.html' %}
 {% endblock %}

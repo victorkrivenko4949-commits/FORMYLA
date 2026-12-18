@@ -104,6 +104,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     # неудачную генерацию без задач или повторный ответ отдельным учеником.
     bank, sets, answered, correct = set(), set(), set(), set()
     answer_days = set()
+    last_answer = {}
     for uid, source, issued, answer, ok in rows("""
         SELECT s.id, 'bank', b.created_at, b.answered_at, b.is_correct
         FROM students s JOIN bank_issues b ON b.user_id = s.id
@@ -122,6 +123,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                 answer_days.add((uid, (timestamp + MSK).date()))
         if in_window(uid, answer):
             answered.add(uid)
+            last_answer[uid] = max(last_answer.get(uid, timestamp), timestamp)
             if ok:
                 correct.add(uid)
 
@@ -141,6 +143,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         'cta_shown': None,
         'cta_yes_among_shown': None,
         'cta_later_among_shown': None,
+        'daily_controls_v1': None,
     }
     tables = set(inspect(conn).get_table_names())
     # services/page_views.py удаляет историю старше 90 дней.
@@ -154,13 +157,26 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
 
     if 'funnel_events' in tables and conn.execute(text('SELECT 1 FROM funnel_events LIMIT 1')).first():
         done, shown, yes, later = set(), set(), set(), set()
+        controls = {key: (set(), {}) for key in ('next', 'review', 'week', 'archive')}
         for uid, event, ts in rows("""
             SELECT s.id, f.event, f.created_at FROM students s JOIN funnel_events f ON f.user_id = s.id
             WHERE f.event IN ('intake_done', 'daily_tasks_start_shown',
-                              'daily_tasks_start_yes', 'daily_tasks_start_later')
+                              'daily_tasks_start_yes', 'daily_tasks_start_later',
+                              'daily_next_v1_shown', 'daily_next_v1_open',
+                              'daily_review_v1_shown', 'daily_review_v1_open',
+                              'daily_archive_v1_shown', 'daily_archive_v1_open',
+                              'daily_week_v1_shown', 'daily_week_v1_open')
               AND f.created_at < :stop ORDER BY f.created_at, f.id
         """):
             if not in_window(uid, ts):
+                continue
+            if '_v1_' in event:
+                name, stage = event.removeprefix('daily_').split('_v1_')
+                impressions, opens = controls[name]
+                if stage == 'shown':
+                    impressions.add(uid)
+                elif uid in impressions:
+                    opens.setdefault(uid, _utc(ts))
                 continue
             if event == 'intake_done':
                 done.add(uid)
@@ -171,6 +187,20 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         metrics.update(intake_done=among_mature(done), cta_shown=among_mature(shown),
                        cta_yes_among_shown=_rate(len(yes), len(shown)),
                        cta_later_among_shown=_rate(len(later), len(shown)))
+
+        if any(impressions for impressions, _ in controls.values()):
+            observed = {}
+            for name, (impressions, opens) in controls.items():
+                if not impressions:
+                    observed[name] = None
+                    continue
+                measurement = {'opened_among_shown': _rate(len(opens), len(impressions))}
+                if name == 'next':
+                    followed = sum(uid in last_answer and last_answer[uid] >= ts
+                                   for uid, ts in opens.items())
+                    measurement['answered_after_open'] = _rate(followed, len(opens))
+                observed[name] = measurement
+            metrics['daily_controls_v1'] = observed
 
     def return_rates(days):
         starters = {(uid, (ts + MSK).date()) for uid, ts in signup.items()

@@ -1,0 +1,219 @@
+"""Offline dashboard smoke test. Run with python -m scripts.check_daily_dashboard.
+
+Requires Playwright and local Chromium/Chrome. No Flask server, account, model
+or network access. The first request returns after another task is opened.
+"""
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = """<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}
+:root{--surface:white;--text:black;--accent:blue;--border:gray}</style>
+{% block extra_css %}{% endblock %}
+{% block content %}{% endblock %}
+{% block extra_js %}{% endblock %}
+<script defer src="/static/js/dt_solution_guard.js"></script>
+<script defer src="/static/js/dt_solution_minlen.js"></script>"""
+
+
+def dashboard(source, role="student", status="ready", complete=False):
+    loader = ChoiceLoader([
+        DictLoader({"base.html": BASE, "partials/math_keyboard.html": ""}),
+        FileSystemLoader(str(ROOT / "templates")),
+    ])
+    env = Environment(autoescape=True, loader=loader)
+    items = [
+        dict(id=i, difficulty_level=2, text=f"Сегодня {i}", topic="Тема", task_text=f"Сегодня {i}",
+             user_answer="5" if complete else None, is_answered=complete,
+             is_correct=True if complete else None)
+        for i in [3, 5]
+    ]
+    old = dict(id=3, difficulty_level=2, task_text="Вчера", topic="Вчера", days_left=1,
+               task_source="bank" if source == "set" else "set")
+    data = dict(
+        date="2026-12-17", status=status, items=items,
+        daily_set_id=9 if source == "set" else None,
+        progress=dict(completed=2 if complete else 0, total=2),
+        debt=dict(total=1, by_date=[dict(date="2026-12-16", tasks=[old])]),
+    )
+    data['daily_context'] = {'name': 'Курчатов'}
+    extra = {}
+    if role == 'student' and status in {'ready', 'partial'}:
+        extra = dict(
+            archive_example=dict(
+                title='Углы', label='2024 · Финал', number='5', code='test-code',
+                text='Текст из архива', image='/static/olymp_figures/v6/' + 'a' * 24 + '.png',
+            ),
+            focus_csrf='local', focus_grade=9,
+        )
+    return env.get_template("daily_tasks/daily_tasks_dashboard.html").render(
+        data=data, current_user=dict(id=14, role=role),
+        url_for=lambda endpoint, filename=None: "/static/" + filename if filename else "/daily_tasks/focus/variant",
+        **extra,
+    )
+
+
+def exercise(page, width, source):
+    page.set_default_timeout(30000)
+    expect.set_options(timeout=30000)
+    errors, requests, pending = [], [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    html = dashboard(source)
+    origin = "http://formyla.test"
+    other = "bank" if source == "set" else "set"
+
+    def intercept(route):
+        req = route.request
+        url = urlsplit(req.url)
+        path = url.path
+        if url.hostname != "formyla.test":
+            return route.abort()
+        if path == "/daily_tasks/":
+            return route.fulfill(content_type="text/html", body=html)
+        if path.startswith("/static/"):
+            asset = (ROOT / path[1:]).resolve()
+            if asset.is_relative_to(ROOT / "static") and asset.is_file():
+                return route.fulfill(path=asset)
+        if path.endswith("/submit_ai"):
+            requests.append((path, url.query, req.post_data_json["user_answer"]))
+            if len(requests) == 1:
+                pending.append(route)
+                return
+            if len(requests) == 2:
+                return route.fulfill(status=503, json=dict(status="error", retryable=True, message="Повтори"))
+            return route.fulfill(json=dict(status="success", is_correct=True, solution="Подробности"))
+        return route.fulfill(json={})
+
+    page.add_init_script("window.dailyEvents=[];window.track=(event,...props)=>dailyEvents.push([event,...props])")
+    page.route("**/*", intercept)
+    page.goto(origin + "/daily_tasks/")
+    el = page.locator
+    nxt = el("#dt-next")
+    summary = el("#dt-progress-summary")
+    answer = el("#dt-answer-input")
+    solution = el("#dt-solution-input")
+    submit = el("#dt-submit-btn")
+    close = el("#dt-modal-close")
+    statement = el("#dt-modal-statement")
+    archive = el("#dt-archive-example")
+    expect(archive).to_be_hidden()
+    expect(nxt).to_have_text("Решить первую задачу")
+    assert nxt.bounding_box()["y"] < 360
+    assert nxt.bounding_box()["x"] + nxt.bounding_box()["width"] <= width + 1
+    nxt.click()
+    expect(statement).to_contain_text("Сегодня 3")
+    answer.fill("4")
+    solution.fill("Коротко")
+    submit.click()
+    expect(el("#dt-minlen-hint")).to_be_visible()
+    assert not requests
+    solution.fill("Полное обоснование 1")
+    expect(el("#dt-minlen-hint")).to_have_count(0)
+    assert page.evaluate("""() => new Promise(resolve => {
+        let changes = 0;
+        const node = document.querySelector('#dt-minlen-counter');
+        const observer = new MutationObserver(() => ++changes);
+        observer.observe(node, {childList:true});
+        requestAnimationFrame(() => requestAnimationFrame(() =>
+            requestAnimationFrame(() => {observer.disconnect(); resolve(changes);})));
+    })""") == 0
+    with page.expect_request("**/submit_ai?source=*"):
+        submit.click()
+    expect(submit).to_be_disabled()
+    close.click()
+    el("#dt-debt-toggle").click()
+    el(".dt-debt-item-open").click()
+    expect(statement).to_contain_text("Вчера")
+    expect(answer).to_be_empty()
+    assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('dt_guard_v1:'))")
+    answer.fill("9")
+    solution.fill("Полное обоснование 2")
+    pending.pop().fulfill(json=dict(status="success", is_correct=False,
+                                    correct_answer="5", solution="Пояснение"))
+    expect(summary).to_have_text("1/2")
+    expect(answer).to_have_value("9")
+    expect(solution).to_have_value("Полное обоснование 2")
+    expect(submit).to_be_enabled()
+    submit.click()
+    expect(submit).to_have_text("Проверить ещё раз")
+    expect(el("#dt-modal-result")).to_have_text("Повтори")
+    expect(answer).to_have_value("9")
+    expect(solution).to_have_value("Полное обоснование 2")
+    submit.click()
+    expect(submit).to_have_text("Ответ уже отправлен")
+    expect(summary).to_have_text("1/2")
+    close.click()
+    expect(archive).to_be_hidden()
+    expect(nxt).to_have_text("Продолжить с задачи №2")
+    el(".dt-card").first.click()
+    expect(solution).to_be_disabled()
+    close.click()
+    nxt.click()
+    expect(statement).to_contain_text("Сегодня 5")
+    expect(solution).to_be_enabled()
+    expect(el("#dt-solution-photo")).to_be_enabled()
+    answer.fill("5")
+    solution.fill("Полное обоснование 3")
+    submit.click()
+    expect(summary).to_have_text("2/2")
+    expect(el("#dt-correct-count")).to_contain_text("Верно 1")
+    close.click()
+    expect(archive).to_be_visible()
+    archive.locator("summary").first.click()
+    expect(archive.locator("a")).to_have_attribute("target", "_blank")
+    expect(archive.locator('input[name="code"]')).to_have_value('test-code')
+    archive.locator("summary").last.click()
+    expect(archive).to_contain_text("Текст из архива")
+    assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('dt_draft_'))")
+    expect(nxt).to_have_text("Разобрать ошибку в задаче №1")
+    nxt.click()
+    expect(statement).to_contain_text("Сегодня 3")
+    expect(answer).to_have_value("4")
+    expect(el("#dt-modal-result")).to_contain_text("Пояснение")
+    close.click()
+    assert requests == [
+        (f"/daily_tasks/{i}/submit_ai", "source=" + store, value)
+        for i, store, value in [(3, source, "4"), (3, other, "9"), (3, other, "9"), (5, source, "5")]
+    ], requests
+    events = page.evaluate('window.dailyEvents')
+    for action in ['next', 'archive', 'review']:
+        shown = ['daily_' + action + '_v1_shown']
+        opened = ['daily_' + action + '_v1_open']
+        assert events.count(shown) == events.count(opened) == 1, events
+        assert events.index(shown) < events.index(opened)
+    html = dashboard(source, complete=True)
+    page.reload()
+    expect(nxt).to_be_hidden()
+    expect(archive).to_be_visible()
+    expect(el("#dt-correct-count")).to_contain_text("Верно 2")
+    assert not errors, errors
+    print(width, source, "OK")
+
+
+def main():
+    with sync_playwright() as pw:
+        exe = next(p for p in (pw.chromium.executable_path,
+                   "C:/Program Files/Google/Chrome/Application/chrome.exe",
+                   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe") if Path(p).exists())
+        browser = pw.chromium.launch(headless=True, executable_path=exe)
+        try:
+            for width, source in [(360, "set"), (1280, "bank")]:
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                exercise(page, width, source)
+                page.close()
+            for role, status in [("teacher", "teacher"), ("parent", "ready"),
+                                 ("student", "method_day"), ("student", "probnik_assignment"),
+                                 ("student", "blocked")]:
+                assert 'id="dt-next"' not in dashboard("set", role, status)
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()

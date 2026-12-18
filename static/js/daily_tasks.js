@@ -136,25 +136,16 @@ function showTeacherState(data) {
 /**
  * Показать состояние «генерация провалилась».
  *
- * Берём сообщение из data.error_message (приходит из routes.py для
- * status='failed') либо data.summary, либо общий fallback. Кнопка
- * «Попробовать снова» вызывает startGeneration() — он сам сбросит
- * failed-сет и запустит новую генерацию. Failed-сет НЕ считается
- * израсходованной попыткой 1/день (см. routes.regenerate).
+ * Показываем только код ошибки. Ручная генерация отключена.
  */
 function showFailedState(data) {
     var el = document.getElementById('dt-failed-state');
-    var msg = (data && (data.error_message || data.summary)) || '';
-    msg = String(msg || '').replace(/^(✗|\[ERROR\])\s*/, '');  // убираем дубликат значка
-
-    if (el) {
-        // Заполняем сообщение, если шаблон содержит #dt-failed-message
-        var msgEl = document.getElementById('dt-failed-message');
-        if (msgEl && msg) {
-            msgEl.textContent = msg;
-        }
-        el.classList.remove('dt-hidden');
-    }
+    if (!el) return;
+    var msg = document.getElementById('dt-failed-message');
+    // Старые сообщения джоба могли содержать инструкции для администратора.
+    var code = String(data.error_message || data.summary || '').match(/\bHTTP\s+([45]\d\d)\b/i);
+    if (msg) msg.textContent = code ? 'Код для поддержки — HTTP ' + code[1] : '';
+    el.classList.remove('dt-hidden');
 }
 
 function showGeneratingState(data) {

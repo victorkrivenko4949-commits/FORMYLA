@@ -46,13 +46,37 @@ def intake_page():
 # POST /intake/start
 # ══════════════════════════════════════════════════════════════════════
 
+def _intake_response(payload):
+    """Offer a real olympiad before opening the first daily set."""
+    result = payload.get('result')
+    if (payload.get('done') and isinstance(result, dict)
+            and current_user.role == 'student'):
+        try:
+            from services.daily_olympiad import focus_choices, user_cycle_grade, user_olympiad
+            from services.security import get_csrf_token
+            grade = user_cycle_grade(current_user.id)
+            choices = focus_choices(grade, current_user.id)
+            if choices:
+                current = user_olympiad(current_user.id) or {}
+                result['daily_focus_picker'] = {
+                    'grade': grade,
+                    'choices': choices,
+                    'selected': current.get('slug'),
+                    'csrf_token': get_csrf_token(),
+                }
+        except Exception:
+            # The completed questionnaire must survive missing catalog data.
+            logger.exception('Could not offer daily focus after intake')
+    return jsonify(payload), 200
+
+
 @intake_bp.route('/start', methods=['POST'])
 @login_required
 def start_intake():
     """Начать анкету. Возвращает первый вопрос."""
     from services.intake_service import start
     result = start(current_user.id)
-    return jsonify(result), 200
+    return _intake_response(result)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -75,7 +99,7 @@ def answer_intake():
 
     from services.intake_service import answer
     result = answer(current_user.id, qid, key)
-    return jsonify(result), 200
+    return _intake_response(result)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -148,7 +172,7 @@ def submit_intake_anchor():
 
     from services.intake_service import submit_anchor
     result = submit_anchor(current_user.id, int(task_id), user_answer)
-    return jsonify(result), 200
+    return _intake_response(result)
 
 
 # ══════════════════════════════════════════════════════════════════════

@@ -33,9 +33,10 @@
     </form>
   </details>
   {% if focus.status == 'stale_set' %}
-    <p>{% if focus.former_name %}Сегодняшний набор выдан под олимпиаду «{{ focus.former_name }}».
+    <p>{% if focus.former_slug == focus.slug and focus.former_grade == focus.grade %}План подготовки обновлён. Сегодняшние задачи и ответы сохранены.
+      {% elif focus.former_name %}Сегодняшний набор выдан под олимпиаду «{{ focus.former_name }}».
       {% else %}Сегодняшние задачи и ответы сохранены.{% endif %}
-      Новая цель начнёт действовать со следующей выдачи.</p>
+      Изменения вступят в силу со следующей выдачи.</p>
   {% elif focus.status == 'no_profile' %}
     <p>Для этой олимпиады в твоём классе пока нет плана. Сейчас действует общая подготовка.</p>
   {% elif focus.status == 'pending' %}
@@ -43,7 +44,13 @@
   {% elif focus.status == 'applied' and focus.source == 'catalog_frequency' %}
     <p>Для тренировок учитываем твой уровень и темы прошлых лет.
       Чаще всего встречались {% for title in focus.top_themes %}«{{ title }}»{% if not loop.last %} и {% endif %}{% endfor %}.
-      Заданий с автоматически определённой темой — {{ focus.sample_size }}.</p>
+      {% if focus.reviewed_tasks and focus.reviewed_tasks == focus.catalog_total %}
+        Темы проверены по решениям. Для подбора использовано {{ focus.sample_size }} из {{ focus.catalog_total }} заданий.
+      {% elif focus.reviewed_tasks %}
+        Сверено по решениям {{ focus.reviewed_tasks }} из {{ focus.catalog_total }} заданий. Для остальных темы определяются автоматически.
+      {% else %}
+        Заданий с автоматически определённой темой — {{ focus.sample_size }}.
+      {% endif %}</p>
   {% endif %}
   {% if practice_variants %}
     <details>

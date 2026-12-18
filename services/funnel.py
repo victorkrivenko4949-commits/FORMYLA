@@ -43,7 +43,12 @@ UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term
 # события, которые считаются «первыми» и дедуплицируются по (user_id, event)
 ONCE_EVENTS = ('signup', 'intake_done', 'first_task_solved')
 # события, которые можно присылать с клиента через /api/ev
-CLIENT_EVENTS = ('intake_done', 'first_task_solved', 'limit_hit', 'paywall_view',
+DAILY_CONTROL_EVENTS = tuple(
+    f'daily_{action}_v1_{stage}'
+    for action in ('next', 'review', 'week', 'archive')
+    for stage in ('shown', 'open')
+)
+CLIENT_EVENTS = DAILY_CONTROL_EVENTS + ('intake_done', 'first_task_solved', 'limit_hit', 'paywall_view',
                  'subscribe_view', 'founder_offer_click', 'mock_start', 'mock_complete',
                  'daily_tasks_start_shown', 'daily_tasks_start_yes', 'daily_tasks_start_later')
 SOURCES = ('tg', 'teacher', 'parent', 'referral', 'organic', 'social', 'direct_visit', 'internal')
@@ -364,7 +369,7 @@ def api_event():
     if ev not in CLIENT_EVENTS:
         return jsonify(ok=False, error='event_not_allowed'), 400
     props = data.get('props') if isinstance(data.get('props'), dict) else {}
-    return jsonify(ok=track(ev, props))
+    return jsonify(ok=track(ev, {} if ev in DAILY_CONTROL_EVENTS else props))
 
 
 # ──────────────────────────── install ────────────────────────────

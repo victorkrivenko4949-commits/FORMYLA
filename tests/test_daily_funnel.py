@@ -169,3 +169,29 @@ def test_cross_storage_answer_returns_deduplicate_and_cover_last_cohort_day(snap
     assert final[key]['d7'] == {'n': 1, 'eligible': 1, 'pct': 100.0}
     assert final['returns_among_d0_active_msk']['d7'] is None
     assert final['activation_24h']['solved']['n'] == 0
+
+
+def test_dashboard_controls_deduplicate_and_respect_action_order(snapshot):
+    assert stats(snapshot)['activation_24h']['daily_controls_v1'] is None
+    db = sqlite3.connect(snapshot)
+    db.executescript("""
+        INSERT INTO funnel_events (user_id,event,created_at) VALUES
+        (2,'daily_next_v1_shown','2026-11-30 22:00:00'),
+        (2,'daily_next_v1_open','2026-11-30 22:00:01'),
+        (2,'daily_next_v1_open','2026-11-30 22:00:02'),
+        (2,'daily_week_v1_shown','2026-11-30 22:00:03'),
+        (2,'daily_archive_v1_open','2026-11-30 22:00:04'),
+        (3,'daily_next_v1_shown','2026-12-02 01:11:12'),
+        (3,'daily_next_v1_open','2026-12-02 01:11:13'),
+        (4,'daily_next_v1_open','2026-12-08 01:00:01'),
+        (4,'daily_next_v1_shown','2026-12-08 01:00:02'),
+        (4,'daily_next_v1_open','2026-12-08 21:00:00'),
+        (5,'daily_next_v1_shown','2026-12-08 21:00:00');
+    """)
+    db.close()
+    controls = stats(snapshot)['activation_24h']['daily_controls_v1']
+    assert controls['next']['opened_among_shown'] == {'n': 2, 'eligible': 3, 'pct': 66.67}
+    assert controls['next']['answered_after_open'] == {'n': 1, 'eligible': 2, 'pct': 50.0}
+    assert controls['archive'] is None
+    assert controls['week']['opened_among_shown'] == {'n': 0, 'eligible': 1, 'pct': 0.0}
+    assert stats(snapshot, exclude_ids=[2])['activation_24h']['daily_controls_v1']['week'] is None

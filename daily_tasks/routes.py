@@ -132,6 +132,49 @@ def _save_solution_photos(user_id: int, images_b64: list) -> list:
     return urls
 
 
+_DAILY_CHECK_TIMEOUT = 60
+
+
+def _daily_check(**kwargs):
+    """Keep outages out of student grades for both daily-task stores."""
+    import concurrent.futures
+    import math
+    try:
+        from services.solution_check_pipeline import check_solution
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        try:
+            job = executor.submit(check_solution, entity_type='daily_task', **kwargs)
+            verdict = job.result(timeout=_DAILY_CHECK_TIMEOUT)
+        finally:
+            # A context manager would wait for the worker even after a timeout.
+            executor.shutdown(wait=False)
+        if isinstance(verdict, dict) and verdict.get('ocr_failed'):
+            return verdict
+        if (not isinstance(verdict, dict) or verdict.get('ai_failure')
+                or verdict.get('status', 'success') != 'success'
+                or type(verdict.get('is_correct')) is not bool):
+            logger.warning('No valid daily-task verdict')
+            return None
+        score = float(verdict.get('score', 0.0))
+        if not math.isfinite(score):
+            return None
+        return dict(verdict, score=score)
+    except concurrent.futures.TimeoutError:
+        logger.warning('Daily-task check timed out')
+    except Exception:
+        logger.exception('Daily-task check failed')
+    return None
+
+
+def _retry_daily_check(*, saving=False):
+    message = ('Не удалось сохранить результат.' if saving
+               else 'Сейчас не получилось проверить решение.')
+    return jsonify({
+        'status': 'error', 'retryable': True,
+        'message': message + ' Попробуй ещё раз. Не закрывай окно, чтобы сохранить введённое.',
+    }), 503
+
+
 def _submit_bank_answer(task_id: int, issue):
     """AI-проверка и сохранение ответа на задачу из банка (DailyTaskBank).
 
@@ -189,35 +232,14 @@ def _submit_bank_answer(task_id: int, issue):
             "error": "Опиши решение или прикрепи фото.",
         }), 400
 
-    # ── AI-проверка (тот же pipeline) ───────────────────────────────
-    is_correct = False
-    feedback = ""
-    score = None
-    try:
-        from services.solution_check_pipeline import check_solution
-        import concurrent.futures as _cf
-        with _cf.ThreadPoolExecutor(max_workers=1) as _executor:
-            _future = _executor.submit(
-                check_solution,
-                entity_type="daily_task",
-                task_text=task.statement or "",
-                correct_answer=task.answer or "",
-                solution_ref=task.solution or "",
-                user_answer=user_answer,
-                user_solution=user_solution,
-                images_b64=images_b64,
-                difficulty_level=task.level or 1,
-            )
-            try:
-                _verdict = _future.result(timeout=60)
-            except _cf.TimeoutError:
-                _verdict = None
-        if _verdict:
-            is_correct = bool(_verdict.get("is_correct"))
-            feedback = _verdict.get("feedback") or ""
-            score = _verdict.get("score")
-    except Exception as e:
-        logger.exception("_submit_bank_answer: pipeline failed: %s", e)
+    _verdict = _daily_check(
+        task_text=task.statement or "", correct_answer=task.answer or "",
+        solution_ref=task.solution or "", user_answer=user_answer,
+        user_solution=user_solution, images_b64=images_b64,
+        difficulty_level=task.level or 1,
+    )
+    if _verdict is None:
+        return _retry_daily_check()
 
     # 2026-09-15: фото не распозналось — не пишем «неверно», просим
     # переслать. Ответ не сохраняем, чтобы можно было попробовать ещё раз.
@@ -231,17 +253,9 @@ def _submit_bank_answer(task_id: int, issue):
             ),
         }), 422
 
-    if not feedback:
-        # Fallback без AI: умное сравнение ответа с эталоном
-        # (0,5↔0.5, «x=5»↔«5», пробелы, регистр — как в банке неточностей).
-        try:
-            from utils.math_answer_utils import compare_math_answers
-            is_correct = bool(compare_math_answers(
-                user_answer, task.answer or ""
-            ))
-        except Exception:
-            is_correct = False
-        feedback = "Молодец, верно!" if is_correct else "Неверно. Посмотри решение ниже."
+    is_correct = _verdict['is_correct']
+    score = _verdict['score']
+    feedback = _verdict.get('feedback') or ('Верно!' if is_correct else 'Посмотри разбор решения.')
 
     # ── Сохраняем в BankIssue ────────────────────────────────────────
     # ОДНА транзакция: ответ и +5 XP коммитятся вместе. Раньше было два
@@ -286,6 +300,9 @@ def _submit_bank_answer(task_id: int, issue):
             "_submit_bank_answer: db commit failed — ответ и/или XP ПОТЕРЯНЫ task=%d user=%s: %s",
             task_id, getattr(current_user, "id", None), e,
         )
+
+    if not _saved_ok:
+        return _retry_daily_check(saving=True)
 
     # STREAK_V2: верный ответ на задачу из банка тоже засчитывает день —
     # только если ответ реально сохранён (не после rollback).
@@ -465,6 +482,19 @@ def choose_focus():
     return redirect(url_for('daily_tasks.get_daily_tasks'), code=303)
 
 
+def _hide_unanswered_solutions(data):
+    """Do not put the reference answer in the initial dashboard or its JSON."""
+    for row in data.get("items") or []:
+        if not row.get("is_answered"):
+            row.pop("correct_answer", None)
+            row.pop("solution", None)
+    for group in (data.get("debt") or {}).get("by_date") or []:
+        for row in group.get("tasks") or []:
+            if not row.get("is_answered"):
+                row.pop("correct_answer", None)
+                row.pop("solution", None)
+
+
 @daily_tasks_bp.route("/", methods=["GET"])
 @login_required
 def get_daily_tasks():
@@ -503,12 +533,23 @@ def get_daily_tasks():
             from services.security import get_csrf_token
             kw['focus_csrf'] = get_csrf_token()
             kw['focus_grade'] = grade
+            if _d.get('status') in ('ready', 'partial'):
+                from services.daily_activity import recent_daily_activity
+                kw['daily_activity'] = recent_daily_activity(user_id)
             kw['focus_choices'] = focus_choices(grade, user_id)
             from services.daily_olympiad import practice_options
             from services.free_access import free_access_for
             slug = (_d.get('daily_context') or {}).get('slug')
             if slug and free_access_for(current_user):
                 kw['practice_variants'] = practice_options(slug, grade)
+                if _d.get('status') in ('ready', 'partial') and _d.get('items') and not _d.get('assignment') and not _d.get('parent_children'):
+                    try:
+                        from services.daily_olympiad import archive_example
+                        kw['archive_example'] = archive_example(_d['daily_context'], _d['items'])
+                    except (OSError, ValueError, KeyError, TypeError):
+                        logger.exception('Could not match an optional archive example')
+        if tpl == "daily_tasks/daily_tasks_dashboard.html" and isinstance(_d, dict):
+            _hide_unanswered_solutions(_d)
         return _flask_render(tpl, **kw)
 
     # ── SESSION_PLAN_V1: план 6 занятий и долги — на ЛЮБОМ варианте
@@ -1267,6 +1308,7 @@ def get_daily_tasks():
 
     if wants_html:
         return render_template("daily_tasks/daily_tasks_dashboard.html", data={**data, "theme_today": real_theme_title, "daily_context": _daily_ctx, "parent_children": _parent_children})
+    _hide_unanswered_solutions(data)
     return jsonify(data), 200
 
 
@@ -1762,7 +1804,12 @@ def analyze_techniques(item_id: int):
     task_label = ""
 
     # 1) Сгенерированная ежедневная задача
-    item = None if request.args.get('source') == 'bank' else DailyTaskItem.query.get(item_id)
+    requested_source = request.args.get('source')
+    if requested_source not in (None, 'bank', 'set'):
+        return jsonify({"status": "error", "message": "Неизвестный источник задачи"}), 400
+    item = None if requested_source == 'bank' else DailyTaskItem.query.get(item_id)
+    if not item and requested_source == 'set':
+        return jsonify({"status": "error", "message": "Задача не найдена"}), 404
     if item:
         daily_set = DailyTaskSet.query.get(item.daily_set_id)
         if not daily_set or daily_set.user_id != current_user.id:
@@ -1937,8 +1984,15 @@ def submit_answer_ai(item_id: int):
     ).first()
     # Числовые ключи DailyTaskItem и DailyTaskBank могут совпасть.
     # Новые клиенты явно указывают источник, старые сохраняют прежний путь.
-    if _bank_issue is not None and request.args.get('source') != 'set':
+    source = request.args.get('source')
+    if source not in (None, 'bank', 'set'):
+        return jsonify({"status": "error", "message": "Неизвестный источник задачи"}), 400
+    if source == 'bank' and _bank_issue is None:
+        return jsonify({"status": "error", "message": "Задача не найдена"}), 404
+    if _bank_issue is not None and source != 'set':
         _resp = _submit_bank_answer(item_id, _bank_issue)
+        if isinstance(_resp, tuple) and _resp[1] != 200:
+            return _resp
         # PROBNIK_DAILY_V1: отвечены все задачи варианта пробника —
         # завершаем занятие-пробник (идемпотентно, вне пилота — no-op).
         try:
@@ -1964,6 +2018,7 @@ def submit_answer_ai(item_id: int):
             "status": "error",
             "message": "На эту задачу уже отвечено.",
             "already_answered": True,
+            "user_answer": item.user_answer,
             "is_correct": item.is_correct,
             "correct_answer": item.correct_answer,
             "solution": item.solution,
@@ -2003,58 +2058,17 @@ def submit_answer_ai(item_id: int):
             "error": "Опиши решение или прикрепи фото.",
         }), 400
 
-    # Если AI-проверка недоступна (нет файла services/ai_tutor_review.py на проде)
-    if review_attempt is None:
-        return jsonify({
-            "status": "error",
-            "message": "AI-проверка временно недоступна",
-        }), 503
-
-    # Единый pipeline проверки (OCR + checker) с жёстким таймаутом 60 секунд.
-    import concurrent.futures as _cf
-    _verdict = None
-    try:
-        from services.solution_check_pipeline import check_solution
-        with _cf.ThreadPoolExecutor(max_workers=1) as _executor:
-            _future = _executor.submit(
-                check_solution,
-                entity_type="daily_task",
-                task_text=item.task_text or "",
-                correct_answer=item.correct_answer or "",
-                solution_ref=item.solution or "",
-                user_answer=user_answer,
-                user_solution=user_solution,
-                images_b64=images_b64,
-                difficulty_level=getattr(item, "difficulty_level", 4) or 4,
-            )
-            try:
-                _verdict = _future.result(timeout=60)
-            except _cf.TimeoutError:
-                logger.warning("submit_answer_ai: pipeline timed out after 60s — fallback")
-    except Exception as e:  # pragma: no cover
-        logger.exception("submit_answer_ai: pipeline failed: %s", e)
-
+    _verdict = _daily_check(
+        task_text=item.task_text or "", correct_answer=item.correct_answer or "",
+        solution_ref=item.solution or "", user_answer=user_answer,
+        user_solution=user_solution, images_b64=images_b64,
+        difficulty_level=getattr(item, "difficulty_level", 4) or 4,
+    )
     from services.md_render import md_render
     from utils.math_text_fixer import wrap_bare_math
 
     if _verdict is None:
-        # Таймаут или ошибка — сохраняем ответ без AI-проверки.
-        # Fallback: сверяем введённый ответ с эталоном тем же умным
-        # сравнением, что в банке неточностей (учитывает 0,5↔0.5, x=5↔5).
-        # Иначе XP за верные ответы терялись при каждом сбое AI (баг 15.09).
-        score = 0.0
-        try:
-            from utils.math_answer_utils import compare_math_answers
-            is_correct = bool(compare_math_answers(
-                user_answer, item.correct_answer or ""
-            ))
-        except Exception:
-            is_correct = False
-        feedback = (
-            "Молодец, верно!"
-            if is_correct
-            else "AI-проверка временно недоступна. Ответ сохранён."
-        )
+        return _retry_daily_check()
     elif _verdict.get("ocr_failed"):
         # 2026-09-15: фото не распозналось — НЕ считаем «неверно», просто
         # просим перефотографировать. Ответ в БД не пишем, чтобы можно было
@@ -2086,6 +2100,11 @@ def submit_answer_ai(item_id: int):
     # Сохраняем ответ ученика в БД
     from datetime import datetime as _dt
     try:
+        from services.daily_bank_link import claim_linked_answer
+        if not claim_linked_answer(item, user_answer[:4000]):
+            db.session.rollback()
+            return jsonify({"status": "conflict",
+                            "message": "Ответ уже изменился. Обновите страницу."}), 409
         item.user_answer = user_answer[:4000]
         item.is_correct = is_correct
         item.answered_at = _dt.utcnow()
@@ -2134,6 +2153,9 @@ def submit_answer_ai(item_id: int):
         db.session.rollback()
         logger.exception("submit_answer_ai: db commit failed: %s", e)
         _saved_ok = False
+
+    if not _saved_ok:
+        return _retry_daily_check(saving=True)
 
     # STREAK_V2: верный ответ на задачу дня засчитывает день в серию —
     # только если ответ реально сохранён (не после rollback).

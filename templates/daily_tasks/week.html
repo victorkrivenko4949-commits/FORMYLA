@@ -1,0 +1,19 @@
+{% if daily_activity %}
+<details class="dt-week">
+  <summary data-daily-action="week">За 7 полных дней · верно {{ daily_activity.correct }} из {{ daily_activity.answered }}</summary>
+  <div class="dt-week-intro">Дней с ответами — {{ daily_activity.active }} из 7. Последний результат каждой задачи учитывается в день проверки по Москве.</div>
+  <ul aria-label="Результаты по дням">
+  {% for day in daily_activity.days %}
+    <li>
+      <time datetime="{{ day.date.isoformat() }}">{{ day.date.strftime('%d.%m') }}</time>
+      {% if day.answered %}
+        <span aria-label="Верно {{ day.correct }} из {{ day.answered }}">{{ day.correct }}/{{ day.answered }}</span>
+      {% else %}
+        <span class="dt-week-empty" aria-label="Нет ответов">—</span>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  <div>Показаны только задачи дня. Прочерк означает, что за этот день нет сохранённых результатов.</div>
+</details>
+{% endif %}

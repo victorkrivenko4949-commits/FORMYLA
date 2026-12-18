@@ -324,6 +324,13 @@
     font-size: 13px;
   }
 
+  .intake-focus { display:grid; gap:7px; width:min(100%,340px); margin:18px auto 0; text-align:left; }
+  .intake-focus label { font-size:15px; font-weight:600; }
+  .intake-focus select { display:block; font:inherit; font-size:16px; max-width:100%;
+      width:100%; min-width:0; color:var(--text); background:var(--surface2);
+      border:1px solid var(--border); border-radius:12px; min-height:46px; padding:8px; }
+  .intake-focus small { font-size:13px; color:var(--text-soft); line-height:1.45; }
+  .intake-focus select:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
   .intake-next { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:20px; }
   .intake-next a { display:inline-flex; align-items:center; justify-content:center;
     text-decoration:none; min-height:44px; max-width:100%; box-sizing:border-box; }
@@ -524,6 +531,36 @@
     } catch (e) {}
   }
 
+  function prepareDailyFocus(card, picker) {
+    if (!picker || !Array.isArray(picker.choices) || !picker.choices.length || !picker.csrf_token) return;
+    const form = card.querySelector('#intake-focus');
+    const select = form.querySelector('select');
+    const start = card.querySelector('#intake-daily-start');
+    form.querySelector('input[name="csrf_token"]').value = picker.csrf_token;
+    select.add(new Option(picker.selected ? 'Общая подготовка' : 'Пока не знаю — общая подготовка', ''));
+    for (const opt of picker.choices) select.add(new Option(opt.name, opt.slug));
+    const original = picker.selected || '';
+    if (Array.from(select.options).some(opt => opt.value === original)) select.value = original;
+    else if (original) return; // Do not silently clear a curator plan.
+    form.querySelector('label').textContent = 'К чему готовишься? · ' + picker.grade + ' класс';
+    function update() {
+      start.textContent = select.value !== original ? 'Сохранить и открыть задачи →' : 'Открыть задачи дня →';
+    }
+    select.addEventListener('change', update);
+    start.addEventListener('click', event => {
+      if (select.value === original) return;
+      event.preventDefault();
+      if (form.dataset.busy === '1') return;
+      form.dataset.busy = '1';
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
+    });
+    window.addEventListener('pageshow', () => { form.dataset.busy = ''; });
+    form.hidden = false;
+    card.querySelector('#intake-start-note').hidden = true;
+    update();
+  }
+
   function bindDailyStart(card) {
     const start = card.querySelector('#intake-daily-start');
     let shown = false;
@@ -534,7 +571,7 @@
     }
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
+        if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
           recordView();
           observer.disconnect();
         }
@@ -581,10 +618,18 @@
       <div class="intake-finish">
         <h2 tabindex="-1">Анкета готова</h2>
         ${score}
-        <p style="color:var(--text-soft);line-height:1.55;">
+        <p id="intake-start-note" style="color:var(--text-soft);line-height:1.55;">
           В «Задачах дня» тебя ждёт план занятия. Там можно выбрать олимпиаду,
           чтобы чаще тренировать темы из её заданий.
         </p>
+        <form id="intake-focus" method="post" action="/daily_tasks/focus" hidden>
+          <div class="intake-focus">
+            <label for="intake-focus-select">К чему готовишься?</label>
+            <input type="hidden" name="csrf_token">
+            <select id="intake-focus-select" name="slug"></select>
+            <small>Выбор влияет на темы нового набора. Уже выданные задачи и ответы сохранятся.</small>
+          </div>
+        </form>
         <div class="intake-next">
           <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>
           <a id="intake-later" href="/" class="intake-later">Позже, на главную</a>
@@ -593,6 +638,7 @@
       </div>
     `;
     bindDailyStart(card);
+    prepareDailyFocus(card, result.daily_focus_picker);
     card.querySelector('h2').focus();
     if (typeof reRenderMath === 'function') reRenderMath(card);
   }
