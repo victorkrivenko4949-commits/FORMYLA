@@ -926,17 +926,35 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     from routes.intake import intake_bp
     from services.daily_olympiad import daily_context, user_olympiad
     from services.theme_registry import theme_title
+    from scripts.daily_funnel import MSK, report
+    from services import funnel
 
     if intake_bp.name not in app.blueprints:
         app.register_blueprint(intake_bp)
+    monkeypatch.setattr(funnel, "_tables_ready", False)
+    monkeypatch.setattr(funnel, "ENABLED", True)
+    funnel.install(app)
     monkeypatch.setenv('FORMYLA_FREE_ACCESS', '1')
     monkeypatch.setattr('services.insight_queue.enqueue_screen', lambda **kw: None)
     monkeypatch.setattr('services.probnik_daily.maybe_finish_probnik_day', lambda uid: None)
     _mk_user(app, 'reserved-for-admin@test.local')
     student = User(email="first-day@test.local", role="student", nickname="first-day")
     db.session.add(student)
+    db.session.flush()
+    registered = student.created_at
+    student.last_login = registered
     db.session.commit()
     uid = student.id
+
+    def snapshot():
+        day = (registered + MSK).date()
+        with db.engine.connect() as conn:
+            return report(conn, day, day, as_of=registered + timedelta(days=2))
+
+    def click(name):
+        response = client.post("/api/ev", json={"event": name, "props": {"after_view": True}})
+        assert response.status_code == 200 and response.json["ok"]
+
     _mk_olympiad(app, 'kurchatov', 'Курчатов')
     _mk_olympiad(app, 'rosatom', 'Росатом')
     _mk_olympiad(app, 'unlisted-olympiad', 'Без профиля')
@@ -1011,10 +1029,12 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
         assert not BankIssue.query.filter_by(user_id=uid).count()
 
     unissued()
+    click("daily_tasks_start_yes")
     answer = client.post("/daily_tasks/focus", data={"slug": slug, "csrf_token": picker["csrf_token"]})
     unissued()
     if expected is None:
         assert answer.status_code == 400
+        assert snapshot()["optional_steps_24h_v1"] is None
         assert user_olympiad(uid) is None
         assert daily_context(uid)["status"] == "no_olympiad"
         assert get_cycle_info(uid)["active"]
@@ -1070,10 +1090,12 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     attempts = iter([None, {"is_correct": True, "score": 1, "feedback": "Верно"}])
     monkeypatch.setattr("services.solution_check_pipeline.check_solution", lambda **kw: next(attempts))
     submit = f"/daily_tasks/{saved_id}/submit_ai?source=set"
+    click("daily_next_v1_open")
     retry = client.post(submit, json=payload)
     assert retry.status_code == 503 and retry.json["retryable"]
     db.session.expire_all()
     assert not db.session.get(DailyTaskItem, saved_id).user_answer
+    assert snapshot()["activation_24h"]["answered"]["n"] == 0
     accepted = client.post(submit, json=payload)
     assert accepted.status_code == 200 and accepted.json["is_correct"]
     assert client.post(submit, json=payload).status_code == 409
@@ -1081,6 +1103,14 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     db.session.expire_all()
     saved = db.session.get(DailyTaskItem, saved_id)
     assert saved.task_text == text and saved.user_answer == payload["user_answer"]
+
+    measured = snapshot()
+    activation = measured["activation_24h"]
+    assert activation["intake_done"]["n"] == 1
+    assert activation["answered"]["n"] == activation["solved"]["n"] == 1
+    assert activation["daily_controls_v1"]["next"]["answered_after_open"]["n"] == 1
+    assert activation["cta_path_24h_v1"]["solved_among_path_answerers"]["n"] == 1
+    assert measured["optional_steps_24h_v1"]["first_answers_by_steps"]["both"]["n"] == 1
 
     # New cookie jar and ORM session. No intake state carried over from the browser.
     set_id = daily.id
@@ -1098,6 +1128,7 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
         assert returning.get("/daily_tasks/").status_code == 200
         assert db.session.get(DailyTaskItem, saved_id).user_answer == payload["user_answer"]
         assert db.session.get(User, uid).experience_points == xp
+    assert snapshot() == measured
     rows = DailyTaskItem.query.filter_by(daily_set_id=set_id).order_by(DailyTaskItem.position).all()
     assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
     from datetime import datetime
