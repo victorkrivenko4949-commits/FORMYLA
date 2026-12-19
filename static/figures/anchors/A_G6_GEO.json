@@ -1,47 +1,39 @@
 {
   "canvas": {
-    "width": 400,
-    "height": 420,
+    "width": 406,
+    "height": 410,
     "margin": 30
   },
   "constructions": [
     {
       "type": "free_point",
       "id": "A",
-      "x": 100,
-      "y": 340,
+      "x": 54,
+      "y": 338,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "B",
-      "x": 300,
-      "y": 340,
+      "x": 294,
+      "y": 338,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "D",
-      "x": 100,
-      "y": 170,
+      "x": 54,
+      "y": 98,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "C",
-      "x": 300,
-      "y": 170,
-      "label": "",
-      "side": "auto"
-    },
-    {
-      "type": "free_point",
-      "id": "A2",
-      "x": 160,
-      "y": 290,
+      "x": 294,
+      "y": 98,
       "label": "",
       "side": "auto"
     },
@@ -49,15 +41,15 @@
       "type": "free_point",
       "id": "B2",
       "x": 360,
-      "y": 290,
+      "y": 284,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "D2",
-      "x": 160,
-      "y": 120,
+      "x": 120,
+      "y": 44,
       "label": "",
       "side": "auto"
     },
@@ -65,7 +57,7 @@
       "type": "free_point",
       "id": "C2",
       "x": 360,
-      "y": 120,
+      "y": 44,
       "label": "",
       "side": "auto"
     },
@@ -95,12 +87,6 @@
     },
     {
       "type": "segment",
-      "id": "A2B2",
-      "p1": "A2",
-      "p2": "B2"
-    },
-    {
-      "type": "segment",
       "id": "B2C2",
       "p1": "B2",
       "p2": "C2"
@@ -110,18 +96,6 @@
       "id": "C2D2",
       "p1": "C2",
       "p2": "D2"
-    },
-    {
-      "type": "segment",
-      "id": "D2A2",
-      "p1": "D2",
-      "p2": "A2"
-    },
-    {
-      "type": "segment",
-      "id": "AA2",
-      "p1": "A",
-      "p2": "A2"
     },
     {
       "type": "segment",
@@ -146,7 +120,7 @@
       "id": "pAB1",
       "p1": "A",
       "p2": "B",
-      "ratio": 0.333,
+      "ratio": 0.3333333333333333,
       "label": "",
       "side": "auto"
     },
@@ -155,25 +129,25 @@
       "id": "pAB2",
       "p1": "A",
       "p2": "B",
-      "ratio": 0.667,
+      "ratio": 0.6666666666666666,
       "label": "",
       "side": "auto"
     },
     {
       "type": "point_on_segment",
       "id": "pCD1",
-      "p1": "C",
-      "p2": "D",
-      "ratio": 0.333,
+      "p1": "D",
+      "p2": "C",
+      "ratio": 0.3333333333333333,
       "label": "",
       "side": "auto"
     },
     {
       "type": "point_on_segment",
       "id": "pCD2",
-      "p1": "C",
-      "p2": "D",
-      "ratio": 0.667,
+      "p1": "D",
+      "p2": "C",
+      "ratio": 0.6666666666666666,
       "label": "",
       "side": "auto"
     },
@@ -182,7 +156,7 @@
       "id": "pAD1",
       "p1": "A",
       "p2": "D",
-      "ratio": 0.333,
+      "ratio": 0.3333333333333333,
       "label": "",
       "side": "auto"
     },
@@ -191,7 +165,7 @@
       "id": "pAD2",
       "p1": "A",
       "p2": "D",
-      "ratio": 0.667,
+      "ratio": 0.6666666666666666,
       "label": "",
       "side": "auto"
     },
@@ -200,7 +174,7 @@
       "id": "pBC1",
       "p1": "B",
       "p2": "C",
-      "ratio": 0.333,
+      "ratio": 0.3333333333333333,
       "label": "",
       "side": "auto"
     },
@@ -209,7 +183,7 @@
       "id": "pBC2",
       "p1": "B",
       "p2": "C",
-      "ratio": 0.667,
+      "ratio": 0.6666666666666666,
       "label": "",
       "side": "auto"
     },
@@ -239,6 +213,152 @@
       "id": "grid_h2",
       "p1": "pAD2",
       "p2": "pBC2",
+      "dashed": true
+    },
+    {
+      "type": "point_on_segment",
+      "id": "top1",
+      "p1": "D2",
+      "p2": "C2",
+      "ratio": 0.3333333333333333,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "right1",
+      "p1": "B2",
+      "p2": "C2",
+      "ratio": 0.3333333333333333,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "depthD1",
+      "p1": "D",
+      "p2": "D2",
+      "ratio": 0.3333333333333333,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "depthC1",
+      "p1": "C",
+      "p2": "C2",
+      "ratio": 0.3333333333333333,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "depthB1",
+      "p1": "B",
+      "p2": "B2",
+      "ratio": 0.3333333333333333,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "segment",
+      "id": "top_w1",
+      "p1": "pCD1",
+      "p2": "top1",
+      "dashed": true
+    },
+    {
+      "type": "segment",
+      "id": "top_d1",
+      "p1": "depthD1",
+      "p2": "depthC1",
+      "dashed": true
+    },
+    {
+      "type": "segment",
+      "id": "side_h1",
+      "p1": "pBC1",
+      "p2": "right1",
+      "dashed": true
+    },
+    {
+      "type": "segment",
+      "id": "side_d1",
+      "p1": "depthB1",
+      "p2": "depthC1",
+      "dashed": true
+    },
+    {
+      "type": "point_on_segment",
+      "id": "top2",
+      "p1": "D2",
+      "p2": "C2",
+      "ratio": 0.6666666666666666,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "right2",
+      "p1": "B2",
+      "p2": "C2",
+      "ratio": 0.6666666666666666,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "depthD2",
+      "p1": "D",
+      "p2": "D2",
+      "ratio": 0.6666666666666666,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "depthC2",
+      "p1": "C",
+      "p2": "C2",
+      "ratio": 0.6666666666666666,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "point_on_segment",
+      "id": "depthB2",
+      "p1": "B",
+      "p2": "B2",
+      "ratio": 0.6666666666666666,
+      "label": "",
+      "side": "auto"
+    },
+    {
+      "type": "segment",
+      "id": "top_w2",
+      "p1": "pCD2",
+      "p2": "top2",
+      "dashed": true
+    },
+    {
+      "type": "segment",
+      "id": "top_d2",
+      "p1": "depthD2",
+      "p2": "depthC2",
+      "dashed": true
+    },
+    {
+      "type": "segment",
+      "id": "side_h2",
+      "p1": "pBC2",
+      "p2": "right2",
+      "dashed": true
+    },
+    {
+      "type": "segment",
+      "id": "side_d2",
+      "p1": "depthB2",
+      "p2": "depthC2",
       "dashed": true
     }
   ]

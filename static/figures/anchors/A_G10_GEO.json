@@ -9,7 +9,7 @@
       "type": "free_point",
       "id": "O",
       "x": 210,
-      "y": 210,
+      "y": 204,
       "label": "O",
       "side": "right"
     },
@@ -22,32 +22,32 @@
     {
       "type": "free_point",
       "id": "C1",
-      "x": 110,
-      "y": 130,
+      "x": 90,
+      "y": 114,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "D1",
-      "x": 310,
-      "y": 130,
+      "x": 330,
+      "y": 114,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "C2",
-      "x": 135,
-      "y": 270,
+      "x": 120,
+      "y": 84,
       "label": "",
       "side": "auto"
     },
     {
       "type": "free_point",
       "id": "D2",
-      "x": 285,
-      "y": 270,
+      "x": 300,
+      "y": 84,
       "label": "",
       "side": "auto"
     },

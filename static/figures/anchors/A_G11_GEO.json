@@ -1,6 +1,6 @@
 {
   "canvas": {
-    "width": 420,
+    "width": 510,
     "height": 380,
     "margin": 30
   },
@@ -8,32 +8,32 @@
     {
       "type": "free_point",
       "id": "A",
-      "x": 60,
-      "y": 320,
+      "x": 65,
+      "y": 280,
       "label": "A",
       "side": "bottom_left"
     },
     {
       "type": "free_point",
       "id": "B",
-      "x": 340,
-      "y": 320,
+      "x": 335,
+      "y": 280,
       "label": "B",
       "side": "bottom_right"
     },
     {
       "type": "free_point",
       "id": "C",
-      "x": 380,
-      "y": 80,
+      "x": 445,
+      "y": 101.1145618,
       "label": "C",
       "side": "top_right"
     },
     {
       "type": "free_point",
       "id": "D",
-      "x": 100,
-      "y": 80,
+      "x": 175,
+      "y": 101.1145618,
       "label": "D",
       "side": "top_left"
     },

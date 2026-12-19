@@ -1,39 +1,39 @@
 {
   "canvas": {
-    "width": 460,
-    "height": 380,
+    "width": 408,
+    "height": 450,
     "margin": 30
   },
   "constructions": [
     {
       "type": "free_point",
       "id": "A",
-      "x": 80,
-      "y": 320,
+      "x": 60,
+      "y": 352,
       "label": "A",
       "side": "bottom_left"
     },
     {
       "type": "free_point",
       "id": "B",
-      "x": 380,
-      "y": 320,
+      "x": 348,
+      "y": 352,
       "label": "B",
       "side": "bottom_right"
     },
     {
       "type": "free_point",
       "id": "D",
-      "x": 140,
-      "y": 60,
+      "x": 144,
+      "y": 64,
       "label": "D",
       "side": "top_left"
     },
     {
       "type": "free_point",
       "id": "C",
-      "x": 340,
-      "y": 60,
+      "x": 264,
+      "y": 64,
       "label": "C",
       "side": "top_right"
     },
@@ -75,7 +75,8 @@
       "p1": "D",
       "p2": "A",
       "p3": "B",
-      "dashed": true
+      "dashed": true,
+      "foot_id": "H"
     }
   ]
 }
