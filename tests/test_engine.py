@@ -378,6 +378,27 @@ class TestAngleBisector:
         execute_construction(fresh_ctx, {"type": "angle_bisector", "id": "bis", "p1": "A", "p2": "B", "p3": "C"})
         assert "bis" in fresh_ctx.lines
 
+    @pytest.mark.parametrize("with_foot", [True, False])
+    def test_drawn_bisector_ends_on_opposite_side(self, fresh_ctx, with_foot):
+        for key, x, y in (("A", 30, 0), ("B", 0, 0), ("C", 0, 40)):
+            execute_construction(fresh_ctx, {"type": "free_point", "id": key, "x": x, "y": y})
+        spec = {"type": "angle_bisector", "id": "bis", "vertex": "B", "side_a": "A", "side_b": "C"}
+        if with_foot:
+            spec["foot_id"] = "L"
+        execute_construction(fresh_ctx, spec)
+        vertex, end = fresh_ctx.segments["bis"]
+        assert vertex == fresh_ctx.points["B"]
+        assert end == pytest.approx((120 / 7, 120 / 7))
+        if with_foot:
+            assert end == fresh_ctx.points["L"]
+
+    def test_straight_angle_draws_along_the_bisector(self, fresh_ctx):
+        for key, y in (("A", 30), ("B", 0), ("C", -30)):
+            execute_construction(fresh_ctx, {"type": "free_point", "id": key, "x": 20, "y": y})
+        execute_construction(fresh_ctx, {"type": "angle_bisector", "id": "bis", "p1": "A", "p2": "B", "p3": "C"})
+        start, end = fresh_ctx.segments["bis"]
+        assert end[1] == start[1] and end[0] != start[0]
+
     def test_angle_bisector_right_angle(self, fresh_ctx):
         execute_construction(fresh_ctx, {"type": "free_point", "id": "A", "x": 1, "y": 0})
         execute_construction(fresh_ctx, {"type": "free_point", "id": "B", "x": 0, "y": 0})

@@ -708,52 +708,30 @@ def execute_construction(ctx: BuildContext, constr: dict):
                              "dashed": constr.get("dashed", False),
                              "parents": [side_a_ref, vertex_ref, side_b_ref],
                              "vertex": vertex_ref}
-            # Сегмент биссектрисы зададим ниже — от вершины до foot_id (D).
-            ctx.segments[cid] = (p2, p2)
-            # foot_id — точка на биссектрисе.  Настоящее пересечение с
-            # противолежащей стороной (side_a–side_b) вычислять нельзя: сторона
-            # может быть «вырожденным углом» 180° для угла между p1 и p3.
-            # Поэтому foot_id = точка на биссектрисе на фиксированном расстоянии
-            # от вершины (по направлению биссектрисы).  Это гарантирует
-            # существование точки, на которую можно ссылаться дальше.
+            # Для угла ABC точка L на AC делит основание как AL:LC = AB:BC.
+            # Рисуем отрезок BL и в случае, когда L не требуется подписывать.
+            ab, bc = geom.dist(p1, p2), geom.dist(p2, p3)
+            foot = (geom.point_on_segment(p1, p3, ab / (ab + bc))
+                    if ab + bc > geom.EPS else p2)
+            if geom.dist(foot, p2) < geom.EPS:
+                # На развёрнутом угле пересечение совпадает с вершиной.
+                # Направление берём из уже рассчитанной прямой.
+                a, b, _ = line_bis
+                norm = math.hypot(a, b)
+                if norm > geom.EPS:
+                    foot = (p2[0] + 40 * b / norm, p2[1] - 40 * a / norm)
+            ctx.segments[cid] = (p2, foot)
             foot_id = constr.get("foot_id")
-            if foot_id and isinstance(foot_id, str) and foot_id:
+            if isinstance(foot_id, str) and foot_id:
                 if foot_id != cid and foot_id in ctx.points:
                     raise ConstructionError(
                         cid, ctype,
                         f"точка '{foot_id}' уже существует (повторное создание foot_id)"
                     )
-                # foot_id — точка на биссектрисе.  Правильно ставить её как
-                # НАСТОЯЩЕЕ пересечение биссектрисы с противолежащей стороной
-                # (отрезок side_a–side_b), а не на произвольном расстоянии от
-                # вершины (иначе D уезжает за пределы фигуры и углы с подписями
-                # расходятся).  Вычисляем пересечение прямой биссектрисы с
-                # прямой через p1 и p3.
-                try:
-                    side_line = geom.line_through_points(p1, p3)
-                    foot_pt = geom.intersect_lines(line_bis, side_line)
-                    if foot_pt is None:
-                        # Параллельны (вырожденный угол) — fallback на точку
-                        # на биссектрисе на фиксированном расстоянии.
-                        import math as _math
-                        v1 = (p1[0] - p2[0], p1[1] - p2[1])
-                        v3 = (p3[0] - p2[0], p3[1] - p2[1])
-                        n1 = _math.hypot(v1[0], v1[1]) or 1.0
-                        n3 = _math.hypot(v3[0], v3[1]) or 1.0
-                        d = (v1[0]/n1 + v3[0]/n3, v1[1]/n1 + v3[1]/n3)
-                        nd = _math.hypot(d[0], d[1]) or 1.0
-                        foot_pt = (p2[0] + 40.0*d[0]/nd, p2[1] + 40.0*d[1]/nd)
-                    ctx.points[foot_id] = foot_pt
-                    ctx.meta[foot_id] = {"type": "angle_bisector_foot",
-                                         "label": foot_id,
-                                         "side": "auto", "hidden": False,
-                                         "parents": [vertex_ref]}
-                except Exception:
-                    ctx.points[foot_id] = (p2[0] + 40.0, p2[1])
-                    ctx.meta[foot_id] = {"type": "angle_bisector_foot",
-                                         "label": foot_id,
-                                         "side": "auto", "hidden": False,
-                                         "parents": [vertex_ref]}
+                ctx.points[foot_id] = foot
+                ctx.meta[foot_id] = {"type": "angle_bisector_foot",
+                                     "label": foot_id, "side": "auto", "hidden": False,
+                                     "parents": [vertex_ref]}
                 ctx.meta[cid]["foot_id"] = foot_id
 
         elif ctype == "perpendicular_bisector":
@@ -2869,7 +2847,7 @@ def render_svg(ctx: BuildContext,
             "stroke-linecap": "round",
         })
         ET.SubElement(svg, "text", {
-            "x": f"{lx + 34}", "y": f"{ly + 4}",
+            "x": f"{lx + 36}", "y": f"{ly + 4}",
             "fill": settings.label_color,
             "font-family": "Arial, Helvetica, sans-serif",
             "font-size": str(settings.legend_font_size),
@@ -2883,7 +2861,7 @@ def render_svg(ctx: BuildContext,
                 "stroke-linecap": "round", "stroke-dasharray": settings.dash_array,
             })
             ET.SubElement(svg, "text", {
-                "x": f"{gx + 34}", "y": f"{ly + 4}",
+                "x": f"{gx + 36}", "y": f"{ly + 4}",
                 "fill": settings.dash_color,
                 "font-family": "Arial, Helvetica, sans-serif",
                 "font-size": str(settings.legend_font_size),
