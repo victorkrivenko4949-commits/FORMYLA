@@ -70,6 +70,12 @@
 
 Исправлены исходные параметры построений и заново собраны семь SVG штатным движком. В движке отрезок биссектрисы мог начинаться и заканчиваться в вершине. Теперь его конец совпадает с пересечением биссектрисы и противоположной стороны. Автоматические тесты сравнивают линии из файлов с построением и проверяют границы холста. У новых версий в журнале стоит `pending`. Даты одобрения предыдущих версий сохранены. Все семь рисунков открыты и просмотрены в Chromium. В анкете и в разборе их можно открыть крупнее в новой вкладке. Для редакционной приёмки нужно отдельно подтвердить новые версии.
 
+## Достоверность статистики первого занятия
+
+Воспроизведена ошибка порядка событий. В SQLite нажатие могло оказаться записанным с точностью до секунды, а ответ с точностью до микросекунды. Ответ до нажатия попадал в число ответов после нажатия. Теперь для учебных событий сохраняется время UTC с микросекундами. Если порядок нельзя установить, переход не засчитывается. В [описании отчёта](DAILY_ACTIVITY_MEASUREMENT.md) указаны знаменатели, правила для фоновой выдачи, неоднозначной оценки и повторных нажатий.
+
+В 28 проверках аналитики прошли синтетические сценарии, включая одинаковый отчёт на SQLite и PostgreSQL 16.2 со смещением сессии записи UTC+9. Проверены разница в одну микросекунду, граница суток по Москве, полный срок для D1 и D7 и исключение служебного аккаунта. Дополнительно в пяти сценариях Flask проверена запись событий по настоящим маршрутам приложения. При отказе проверяющего первая попытка не появилась, после сохранения появился один результат, повторный вход его не изменил. Неподдерживаемая олимпиада не засчитана как выбранная. Клики отправлял тестовый клиент, ответы внешней модели имитировались.
+
 ## Что остаётся проверить
 
 1. Сверить уже импортированные версии десяти решений с файлом, а опубликованные назначения с правилами сохранения ответов. Убедиться, что старые работы продолжают открываться.
@@ -87,7 +93,8 @@ python -m pytest -q tests/test_night_bank_kurchatov.py tests/test_catalog_night_
 python -m pytest -q tests/test_daily_archive_example.py tests/test_daily_archive_links.py tests/test_daily_archive_review.py
 python -m scripts.check_daily_selection --seeds 16
 python -m pytest -q geoexact/test_web_errors.py geoexact/test_ocr_deploy.py geoexact/test_printed_ocr.py geoexact/test_label_subscripts.py tests/test_solution_ocr_chain.py tests/test_tutor_photo_ocr.py
-python -m pytest -q tests/test_daily_funnel.py tests/test_daily_optional_steps.py tests/test_daily_activity.py tests/test_daily_quest_attempts.py
+python -m pytest -q --noconftest tests/test_daily_funnel.py tests/test_daily_optional_steps.py tests/test_daily_funnel_storage.py
+python -m pytest -q tests/test_daily_activity.py tests/test_daily_quest_attempts.py
 python -m pytest -q --noconftest tests/test_intake_geometry.py tests/test_engine.py tests/test_engine_ch6.py tests/test_foot_id_validation.py
 python -m pytest -q tests/test_intake_q6_commitment.py tests/test_daily_scalar_answers.py
 python -m scripts.check_daily_dashboard
