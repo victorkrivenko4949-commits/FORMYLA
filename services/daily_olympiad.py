@@ -815,11 +815,27 @@ def _reviewed_by_uid(slug, grade):
 
 
 @lru_cache(maxsize=32)
-def _reviewed_examples(slug, grade):
-    examples = {}
+def _examples_by_topic(slug, grade):
+    groups = {}
     for theme, example in _reviewed_by_uid(slug, grade).values():
-        if theme not in examples or (example["image"] and not examples[theme]["image"]):
-            examples[theme] = example
+        groups.setdefault(theme, []).append(example)
+    for choices in groups.values():
+        choices.sort(key=lambda card: not card["image"])
+    return groups
+
+
+def _exercise_id(example):
+    return example["code"], example["number"]
+
+
+def _reviewed_examples(slug, grade, week=0, exclude=()):
+    examples = {}
+    for theme, choices in _examples_by_topic(slug, grade).items():
+        for offset in range(len(choices)):
+            card = choices[(week + offset) % len(choices)]
+            if _exercise_id(card) not in exclude:
+                examples[theme] = card
+                break
     return examples
 
 
@@ -830,7 +846,7 @@ def _method_links():
         return json.load(stream)
 
 
-def _related_exercise(slug, grade, theme, text):
+def _related_exercise(slug, grade, theme, text, exclude=()):
     import hashlib
     from services.daily_bank_keys import statement_key
     from services.daily_bank_skills import archive_method
@@ -851,26 +867,78 @@ def _related_exercise(slug, grade, theme, text):
     for ref in options:
         if ref["uid"] in pool:
             _, exercise = pool[ref["uid"]]
-            return dict(exercise, skill=ref["skill"])
+            if _exercise_id(exercise) not in exclude:
+                return dict(exercise, skill=ref["skill"])
     return None
 
 
-def archive_example(context, items):
+def _recent_training(user_id, context, on_date):
+    """Reconstruct possible recommendations from assignments, never from answers."""
+    from datetime import timedelta
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from models import BankIssue, DailyTaskBank, db
+
+    start = on_date - timedelta(days=7)
+    sets = db.session.query(
+        DailyTaskSet.target_date, DailyTaskSet.olympiad_context,
+        DailyTaskItem.topic, DailyTaskItem.subtopic, DailyTaskItem.task_text,
+    ).join(DailyTaskItem, DailyTaskItem.daily_set_id == DailyTaskSet.id).filter(
+        DailyTaskSet.user_id == user_id, DailyTaskSet.target_date >= start,
+        DailyTaskSet.target_date < on_date, DailyTaskSet.status.in_(("ready", "partial")),
+    ).order_by(DailyTaskSet.target_date, DailyTaskItem.position)
+    bank = db.session.query(
+        BankIssue.issued_date, BankIssue.olympiad_context,
+        DailyTaskBank.section, BankIssue.subtopic, DailyTaskBank.statement,
+    ).join(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id).filter(
+        BankIssue.user_id == user_id, BankIssue.issued_date >= start, BankIssue.issued_date < on_date,
+    ).order_by(BankIssue.issued_date, BankIssue.id)
+
+    days = {}
+    for rows in (sets, bank):
+        occupied = set(days)  # A saved set takes priority over legacy bank rows.
+        for day, stamp, topic, subtopic, text in rows:
+            if day in occupied or not stamp:
+                continue
+            try:
+                past = json.loads(stamp)
+            except ValueError:
+                continue
+            if (isinstance(past, dict) and past.get("olympiad_slug") == context["slug"]
+                    and past.get("grade") == context["grade"]
+                    and past.get("profile_version") == context.get("profile_version")):
+                days.setdefault(day, []).append(dict(topic=topic, subtopic=subtopic, text=text))
+    return days
+
+
+def archive_example(context, items, *, on_date=None, user_id=None):
     """Choose one optional follow-up using the topic actually taught today."""
     if not context or context.get('status') != 'applied' or not context.get('reviewed_tasks'):
         return None
+    recent = set()
+    if user_id is not None and on_date:
+        for day, past in sorted(_recent_training(user_id, context, on_date).items()):
+            example = _pick_archive(context, past, day, recent)
+            if example:
+                recent.add(_exercise_id(example))
+    return _pick_archive(context, items, on_date, recent)
+
+
+def _pick_archive(context, items, on_date, recent):
     from services.daily_bank_source import theme_id_for
 
     grade = context['grade']
     slug = catalog_slug(context["slug"])
-    examples = _reviewed_examples(slug, grade)
+    # A topic returns every seven days. Rotate only the topic fallback.
+    # An unused match to the technique taught today always takes priority.
+    week = (on_date.toordinal() - 1) // 7 if on_date else 0
+    examples = _reviewed_examples(slug, grade, week, recent)
     fallback = None
     for task in items:
         theme = (theme_id_for(grade, task.get('subtopic'))
                  or theme_id_for(grade, task.get('topic')))
         text = task.get("task_text") or task.get("text")
         if theme and text:
-            related = _related_exercise(slug, grade, theme, text)
+            related = _related_exercise(slug, grade, theme, text, recent)
             if related:
                 return dict(related, practice_id=task.get("id"))
         if not fallback and theme and theme in examples:

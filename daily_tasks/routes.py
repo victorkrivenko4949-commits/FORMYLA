@@ -571,7 +571,9 @@ def get_daily_tasks():
                     try:
                         from services.daily_olympiad import archive_example
                         from services.daily_archive import sign_exercise
-                        kw['archive_example'] = archive_example(_d['daily_context'], _d['items'])
+                        kw['archive_example'] = archive_example(
+                            _d['daily_context'], _d['items'], on_date=today, user_id=user_id,
+                        )
                         kw['archive_ticket'] = sign_exercise(user_id, _d, kw['archive_example'])
                     except (OSError, ValueError, KeyError, TypeError):
                         logger.exception('Could not match an optional archive example')

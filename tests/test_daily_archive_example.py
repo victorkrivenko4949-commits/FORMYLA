@@ -1,4 +1,5 @@
 """Optional past-paper exercise after daily training. No solution is embedded."""
+from datetime import date, timedelta
 from pathlib import Path
 
 from services.olymp_solution_origin import solution_status
@@ -82,3 +83,58 @@ def test_archive_rejects_unrelated_or_incomplete_illustrations(monkeypatch, tmp_
     monkeypatch.setattr(daily_archive, '_FIGURES', tmp_path)
     assert not daily_archive.statement_diagram(task)
     assert not daily_archive._review(dict(task, fig_solution=['figures_all/missing.png']))
+
+
+@pytest.mark.parametrize('grade', [9, 10, 11])
+def test_topic_rotation_reaches_every_reviewed_statement_within_its_grade(grade):
+    context = dict(CONTEXT, grade=grade)
+    pool = daily_olympiad._reviewed_by_uid('kurchatov', grade)
+    by_theme = {}
+    for theme, example in pool.values():
+        by_theme.setdefault(theme, []).append(example)
+    for theme, choices in by_theme.items():
+        observed = []
+        for week in range(len(choices)):
+            today = date(2026, 12, 19) + timedelta(weeks=week)
+            result = daily_olympiad.archive_example(context, [{'subtopic': theme}], on_date=today)
+            assert result in choices
+            observed.append((result['code'], result['number']))
+        assert len(set(observed)) == len(choices)
+
+
+def test_previous_bank_exercise_is_specific_to_pupil_goal_and_week(app):
+    from models import BankIssue, DailyTaskBank, User, db
+
+    student = User(email="archive@test.local", role="student", nickname="archive")
+    other = User(email="classmate@test.local", role="student", nickname="classmate")
+    task = DailyTaskBank(subtopic="G9_T07", section="algebra", level=1, statement="3 + 3")
+    db.session.add_all([student, other, task])
+    db.session.flush()
+    today = date(2026, 12, 19)
+    context = dict(CONTEXT, profile_version=4)
+    items = [dict(subtopic=task.subtopic, text=task.statement, id=task.id)]
+    stamp = dict(olympiad_slug="kurchatov", grade=9, profile_version=4)
+    issue = BankIssue(task_id=task.id, user_id=student.id, subtopic=task.subtopic, level=1,
+                      issued_date=today - timedelta(days=1), olympiad_context=json.dumps(stamp))
+    db.session.add(issue)
+    db.session.flush()
+
+    def recommend(user):
+        return daily_olympiad.archive_example(context, items, on_date=today, user_id=user.id)
+
+    first = daily_olympiad.archive_example(context, items, on_date=today)
+    second = recommend(student)
+    assert second and second["text"] != first["text"]
+    assert recommend(student) == second
+    assert recommend(other) == first
+    for invalid in ("broken", json.dumps(dict(stamp, grade=10)),
+                    json.dumps(dict(stamp, olympiad_slug="rosatom")),
+                    json.dumps(dict(stamp, profile_version=3))):
+        issue.olympiad_context = invalid
+        db.session.flush()
+        assert recommend(student) == first
+    issue.olympiad_context = json.dumps(stamp)
+    for days in (0, 8):
+        issue.issued_date = today - timedelta(days=days)
+        db.session.flush()
+        assert recommend(student) == first

@@ -1111,7 +1111,9 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     assert result.json["source"].startswith("https://")
 
 
-@pytest.mark.parametrize("grade,slug", [(9, "kurchatov"), (10, "rosatom")])
+@pytest.mark.parametrize("grade,slug", [
+    (9, "kurchatov"), (10, "kurchatov"), (11, "kurchatov"), (10, "rosatom"),
+])
 def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, grade, slug):
     """Use actual bank rows and persisted history through two turns of the weekly cycle."""
     from curator import monthly_cycle
@@ -1119,7 +1121,7 @@ def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, 
     from models import db
     from services import daily_task_rotation as rotation
     from services.daily_bank_keys import statement_key
-    from services.daily_olympiad import profile_for
+    from services.daily_olympiad import archive_example, daily_context, profile_for
     from services.theme_registry import theme_title
 
     now = datetime(2026, 12, 19, 9, tzinfo=timezone.utc)
@@ -1139,7 +1141,9 @@ def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, 
     themes = cycle["themes"]
     assert len(set(themes)) == len(themes) == 7
     assert set(themes) <= set(profile_for(slug, grade)["themes"])
+
     seen = set()
+    seen_archive = set()
     for day in range(14):
         info = monthly_cycle.get_cycle_info(uid)
         theme = themes[day % 7]
@@ -1157,6 +1161,14 @@ def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, 
         assert result["shown_date"] == now.date().isoformat()
         assert {t["topic"] for t in tasks} == {theme_title(theme)}
         assert rotation.pick_daily_set(uid)["tasks"] == tasks
+        context = daily_context(uid)
+        items = [dict(t, id=t["task_id"]) for t in tasks]
+        example = archive_example(context, items, on_date=now.date(), user_id=uid)
+        assert example and example["practice_id"] in {t["id"] for t in items}
+        assert example == archive_example(context, items, on_date=now.date(), user_id=uid)
+        archive_key = statement_key(example["text"])
+        assert archive_key and archive_key not in seen_archive, (day + 1, theme, example["code"])
+        seen_archive.add(archive_key)
         for task in tasks:
             key = statement_key(task["task_text"])
             assert key and key not in seen, (day + 1, theme, task["task_text"][:120])
@@ -1167,3 +1179,4 @@ def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, 
         now += timedelta(days=1)
     assert DailyTaskSet.query.filter_by(user_id=uid).count() == 14
     assert len(seen) == 105
+    assert len(seen_archive) == 14
