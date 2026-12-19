@@ -105,7 +105,8 @@ from services.security import init_security, sanitize_text, sanitize_json_payloa
 init_security(app)
 
 # ─── V9: Centralised build info (one source for /__version, footer, cache-bust) ──
-import subprocess as _sp
+from pathlib import Path as _BuildPath
+from services.build_info import commit_info
 from datetime import datetime, timezone as _tz
 
 _BUILD_TIME = datetime.now(_tz.utc).isoformat()
@@ -115,44 +116,7 @@ _BUILD_TIME = datetime.now(_tz.utc).isoformat()
 # подтягивались свежие файлы (asset_version в шаблонах).
 _BUILD_START_TS = str(int(datetime.now(_tz.utc).timestamp()))
 
-def _get_commit_info():
-    """Returns (commit, source, branch) — computed once at module load."""
-    # 1. RENDER_GIT_COMMIT env (Render deployment)
-    commit = os.environ.get("RENDER_GIT_COMMIT")
-    if commit:
-        branch = os.environ.get("RENDER_GIT_BRANCH", "")
-        if not branch:
-            try:
-                branch = _sp.run(
-                    ['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
-                    capture_output=True, text=True, timeout=5
-                ).stdout.strip()
-            except Exception:
-                branch = "unknown"
-        return commit, "render_env", branch or "unknown"
-
-    # 2. Local git
-    try:
-        commit = _sp.run(
-            ['git', 'rev-parse', 'HEAD'],
-            capture_output=True, text=True, timeout=5
-        ).stdout.strip()
-        if commit:
-            branch = ""
-            try:
-                branch = _sp.run(
-                    ['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
-                    capture_output=True, text=True, timeout=5
-                ).stdout.strip()
-            except Exception:
-                branch = "unknown"
-            return commit, "git_local", branch or "unknown"
-    except Exception:
-        pass
-
-    return "unknown", "unknown", "unknown"
-
-_BUILD_COMMIT, _BUILD_COMMIT_SOURCE, _BUILD_BRANCH = _get_commit_info()
+_BUILD_COMMIT, _BUILD_COMMIT_SOURCE, _BUILD_BRANCH = commit_info(_BuildPath(__file__).resolve().parent)
 _BUILD_COMMIT_SHORT = _BUILD_COMMIT[:8] if _BUILD_COMMIT != "unknown" else "unknown"
 
 
