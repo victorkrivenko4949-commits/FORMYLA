@@ -265,3 +265,69 @@ def test_action_must_be_provably_earlier_than_the_answer(snapshot, event_time, e
     for name in ("olympiad_saved", "probe_completed"):
         assert steps[name]["observed"]["n"] == 1
         assert steps[name]["first_answer_after"]["n"] == expected
+
+
+def test_cta_steps_follow_the_same_students_and_show_existing_assignments(snapshot):
+    db = sqlite3.connect(snapshot)
+    db.executescript("""
+        DELETE FROM funnel_events;
+        INSERT INTO funnel_events (user_id,event,created_at) VALUES
+            (2, 'daily_tasks_start_shown', '2026-11-30 21:30:01'),
+            (2, 'daily_tasks_start_yes', '2026-11-30 21:30:02'),
+            (2, 'daily_tasks_start_yes', '2026-11-30 22:30:00'),
+            (3, 'daily_tasks_start_shown', '2026-12-02 00:01:01'),
+            (3, 'daily_tasks_start_yes', '2026-12-02 00:01:02'),
+            (4, 'daily_tasks_start_shown', '2026-12-08 00:01:01'),
+            (4, 'daily_tasks_start_yes', '2026-12-08 00:01:02');
+    """)
+    db.close()
+    key = "cta_path_24h_v1"
+    path = stats(snapshot)["activation_24h"][key]
+    assert path["issued_among_yes"] == {"n": 2, "eligible": 3, "pct": 66.67}
+    assert path["already_issued_among_issued"] == {"n": 1, "eligible": 2, "pct": 50.0}
+    assert path["first_answer_after_yes_among_issued"] == {"n": 2, "eligible": 2, "pct": 100.0}
+    assert path["solved_among_path_answerers"] == {"n": 1, "eligible": 2, "pct": 50.0}
+    # A click after the first answer must not take credit for a later solution.
+    db = sqlite3.connect(snapshot)
+    db.execute("UPDATE funnel_events SET created_at='2026-12-02 01:06:00' "
+               "WHERE user_id=3 AND event='daily_tasks_start_yes'")
+    db.commit()
+    db.close()
+    a = stats(snapshot)["activation_24h"]
+    assert a["solved"]["n"] == 1
+    assert a[key]["solved_among_path_answerers"] == {"n": 0, "eligible": 1, "pct": 0.0}
+    assert stats(snapshot, exclude_ids=[2, 3])["activation_24h"][key][
+        "first_answer_after_yes_among_issued"] == {"n": 0, "eligible": 0, "pct": None}
+
+
+def test_missing_cta_and_first_result_of_a_tied_or_ungraded_answer(snapshot):
+    db = sqlite3.connect(snapshot)
+    db.executescript("""
+        DROP TABLE funnel_events;
+        INSERT INTO bank_issues VALUES
+            (3, '2026-12-02 00:01:01', '2026-12-02 01:05:00', 0),
+            (4, '2026-12-08 00:02:01', '2026-12-08 00:03:00', NULL);
+        INSERT INTO daily_task_items VALUES
+            (20, '2026-11-30 22:12:00', 1);
+    """)
+    db.close()
+    a = stats(snapshot)["activation_24h"]
+    assert a["cta_path_24h_v1"] is None
+    assert a["answered"]["n"] == 3 and a["solved"]["n"] == 2
+    first = a["first_answer_v1"]
+    assert first["unknown_among_answerers"] == {"n": 2, "eligible": 3, "pct": 66.67}
+    assert first["correct_among_known"] == {"n": 0, "eligible": 1, "pct": 0.0}
+    assert first["solved_after_incorrect"] == {"n": 1, "eligible": 1, "pct": 100.0}
+    only_unknown = stats(snapshot, exclude_ids=[2])["activation_24h"]["first_answer_v1"]
+    assert only_unknown["correct_among_known"]["pct"] is None
+
+
+def test_a_background_issue_after_the_answer_does_not_confirm_the_path(snapshot):
+    db = sqlite3.connect(snapshot)
+    db.execute("UPDATE bank_issues SET created_at='2026-11-30 22:13:00' WHERE user_id=2")
+    db.execute("UPDATE daily_task_sets SET generated_at='2026-11-30 22:12:00' WHERE user_id=2")
+    db.commit()
+    db.close()
+    a = stats(snapshot)["activation_24h"]
+    assert a["cta_path_24h_v1"]["first_answer_after_yes_among_issued"]["n"] == 0
+    assert a["first_answer_v1"]["correct_among_known"] == {"n": 1, "eligible": 2, "pct": 50.0}

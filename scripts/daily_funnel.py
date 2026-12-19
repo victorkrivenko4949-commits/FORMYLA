@@ -9,6 +9,11 @@ python scripts/daily_funnel.py --postgres --start 2026-12-01 --end 2026-12-15
 Окно 24 ч отсчитываем от создания аккаунта, время первого входа неизвестно.
 У каждого показателя n учеников из eligible, pct = null при пустом знаменателе.
 Первая попытка здесь означает наличие сохранённого ответа, даже неверного.
+first_answer_v1 отделяет первый результат от последующего успеха за 24 часа.
+При отсутствии оценки или конфликте одновременных результатов он неизвестен.
+cta_path_24h_v1 отслеживает тех же учеников от нажатия кнопки открытия задач до решения.
+Набор может быть выдан ещё до нажатия. Учитываем первую попытку после
+нажатия, только если она была первой за сутки и задание уже было выдано.
 Открытие — успешная загрузка HTML /daily_tasks, включая экраны без задач.
 Готовый набор может появиться в фоне. Выдача не доказывает посещения.
 CTR считается по ученикам с показом кнопки, затем кликом в первые 24 ч.
@@ -94,6 +99,31 @@ def _after_view(props):
     return isinstance(props, dict) and props.get("after_view") is True
 
 
+def _first_results(verdicts, solved):
+    """The first recorded response may be ungraded or have conflicting ties."""
+    right = {uid for uid, ok in verdicts.items() if ok is True}
+    wrong = {uid for uid, ok in verdicts.items() if ok is False}
+    known = len(right) + len(wrong)
+    return {
+        'unknown_among_answerers': _rate(len(verdicts) - known, len(verdicts)),
+        'correct_among_known': _rate(len(right), known),
+        'solved_after_incorrect': _rate(len(wrong & solved), len(wrong)),
+    }
+
+
+def _cta_path(yes, already_issued, issued, first_answer, solved):
+    """Student-level sequence. A task may already have been generated in the background."""
+    assigned = yes.keys() & issued.keys()
+    attempts = {uid for uid in assigned if uid in first_answer
+                and first_answer[uid] > yes[uid] and first_answer[uid] >= issued[uid]}
+    return {
+        'issued_among_yes': _rate(len(assigned), len(yes)),
+        'already_issued_among_issued': _rate(len(already_issued), len(assigned)),
+        'first_answer_after_yes_among_issued': _rate(len(attempts), len(assigned)),
+        'solved_among_path_answerers': _rate(len(attempts & solved), len(attempts)),
+    }
+
+
 def _optional_steps(first_answer, saved, completed, eligible):
     if not saved and not completed:
         return None
@@ -155,6 +185,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     # неудачную генерацию без задач или повторный ответ отдельным учеником.
     bank, sets, answered, correct = set(), set(), set(), set()
     answer_days = set()
+    first_issue, first_verdict = {}, {}
     first_answer, last_answer = {}, {}
     saved, completed = {}, {}
     for uid, source, issued, answer, ok in rows("""
@@ -169,13 +200,19 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     """):
         if in_window(uid, issued):
             (bank if source == 'bank' else sets).add(uid)
+            issued_at = _utc(issued)
+            first_issue[uid] = min(first_issue.get(uid, issued_at), issued_at)
         if uid in signup and answer is not None:
             timestamp = _utc(answer)
             if signup[uid] <= timestamp < now:
                 answer_days.add((uid, (timestamp + MSK).date()))
         if in_window(uid, answer):
             answered.add(uid)
-            first_answer[uid] = min(first_answer.get(uid, timestamp), timestamp)
+            verdict = bool(ok) if ok is not None else None
+            if uid not in first_answer or timestamp < first_answer[uid]:
+                first_answer[uid], first_verdict[uid] = timestamp, verdict
+            elif timestamp == first_answer[uid] and first_verdict[uid] != verdict:
+                first_verdict[uid] = None
             last_answer[uid] = max(last_answer.get(uid, timestamp), timestamp)
             if ok:
                 correct.add(uid)
@@ -191,6 +228,8 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         'answered': among_mature(answered),
         'solved': among_mature(correct),
         'solved_among_answerers': _rate(len(correct), len(answered)),
+        'first_answer_v1': _first_results(first_verdict, correct),
+        'cta_path_24h_v1': None,
         'daily_page_opened': None,
         'intake_done': None,
         'cta_shown': None,
@@ -209,7 +248,8 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         metrics['daily_page_opened'] = _rate(len(opened), len(covered))
 
     if 'funnel_events' in tables and conn.execute(text('SELECT 1 FROM funnel_events LIMIT 1')).first():
-        done, shown, yes, later = set(), set(), set(), set()
+        done, shown, later = set(), set(), set()
+        yes, already_issued = {}, set()
         controls = {key: (set(), {}) for key in ('next', 'review', 'week', 'archive', 'card')}
         # Legacy offline snapshots can omit the props column.
         columns = {col["name"] for col in inspect(conn).get_columns("funnel_events")}
@@ -250,12 +290,19 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
             else:
                 if _after_view(props):
                     shown.add(uid)
-                if uid in shown:
-                    (yes if event == 'daily_tasks_start_yes' else later).add(uid)
+                if uid not in shown:
+                    continue
+                if event == 'daily_tasks_start_yes':
+                    if uid not in yes and uid in first_issue and first_issue[uid] < _utc(ts):
+                        already_issued.add(uid)
+                    _record_first(yes, uid, ts)
+                else:
+                    later.add(uid)
         # The presence of unrelated funnel events does not imply CTA tracking.
         if done:
             metrics['intake_done'] = among_mature(done)
         if shown:
+            metrics['cta_path_24h_v1'] = _cta_path(yes, already_issued, first_issue, first_answer, correct)
             metrics.update(cta_shown=among_mature(shown),
                            cta_yes_among_shown=_rate(len(yes), len(shown)),
                            cta_later_among_shown=_rate(len(later), len(shown)))
