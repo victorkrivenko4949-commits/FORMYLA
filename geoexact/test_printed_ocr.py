@@ -1,0 +1,104 @@
+"""OCR on local printed conditions. No network services or student uploads."""
+from pathlib import Path
+
+import pytest
+
+from geoexact import printed_ocr as ocr
+
+SCANS = Path(__file__).resolve().parents[1] / "static/olymp_figures/v6"
+
+
+@pytest.mark.parametrize("filename,angles", [
+    ("221c3359292d1c03366f04cb.png", ["BQH", "CPH"]),
+    ("1d008df6992852c9621711d3.png", ["A", "ADB"]),
+    ("3418800db3bf78460b9ab361.png", ["BAC", "BDC", "ABD", "ACD", "BAD", "BCD", "ABC", "ADC"]),
+])
+def test_printed_angles_survive_ocr(filename, angles):
+    pytest.importorskip("tesserocr")
+    text, error = ocr.recognize((SCANS / filename).read_bytes(), timeout=20)
+    assert error is None
+    assert text.count("∠") == len(angles)
+    if "ADB" in angles:
+        assert "P и Q" in text and "A, P, Q, D" in text
+    for name in angles:
+        assert "∠" + name in text
+
+
+def test_printed_point_z_is_not_an_angle_or_a_number():
+    pytest.importorskip("tesserocr")
+    text, error = ocr.recognize((SCANS / "357d8d955e0b6a54decf2c50.png").read_bytes(), timeout=20)
+    assert error is None
+    assert "точке Z." in text and "OZ" in text
+    assert "∠" not in text
+
+
+def test_angle_shape_preserves_a_real_z_and_digit():
+    from PIL import Image
+
+    # Bounding boxes in the original PNG for ∠BQH, point Z and task number 2.
+    with Image.open(SCANS / "221c3359292d1c03366f04cb.png") as scan:
+        image = scan.convert("RGB")
+        assert ocr._angle_shape(image, (22, 93, 40, 114))
+        assert not ocr._angle_shape(image, (-1, 0, 40, 114))
+        assert not ocr._angle_shape(image, None)
+    with Image.open(SCANS / "357d8d955e0b6a54decf2c50.png") as scan:
+        image = scan.convert("RGB")
+        assert not ocr._angle_shape(image, (106, 166, 125, 187))
+        assert not ocr._angle_shape(image, (22, 22, 35, 42))
+
+
+def _words(text):
+    return [(word, (i, 1, i + 1, 2), 90) for i, word in enumerate(text.split())]
+
+
+def test_z_requires_segment_context_and_english_evidence():
+    for text in ("В точке 2. Найдите площадь.", "Точка 2 и прямая ABC."):
+        words = _words(text)
+        assert ocr._confirmed_points(text, words, _words(text.replace("2", "Z"))) == text
+    text = "В точке 2. Найдите длину OZ."
+    words = _words(text)
+    assert ocr._confirmed_points(text, words, words) == text
+    assert ocr._confirmed_points(text, words, _words(text.replace("2", "Z"))) == text.replace("2", "Z")
+
+
+def test_two_weaker_q_readings_need_independent_boxes_and_matching_context():
+    text = "Пусть P u © — середины. Точки A, P, ©, D лежат на окружности."
+    words = _words(text)
+    first, second = [(w.replace("©", "Q"), box, 67) for w, box, _ in words if "©" in w]
+    assert ocr._confirmed_points(text, words, [first, first]) == text
+    assert ocr._confirmed_points(text, words, [first, ("Q", second[1], 70)]) == text
+    assert ocr._confirmed_points(text, words, [first, second]) == text.replace("©", "Q")
+    assert ocr._point_labels("Пусть P u Q — середины.") == "Пусть P и Q — середины."
+    assert ocr._point_labels("Отрезок AB u функция u.") == "Отрезок AB u функция u."
+
+
+def test_subscript_one_requires_a_lowered_glyph_with_a_stem_and_base():
+    from PIL import Image
+
+    with Image.open(SCANS / "3c457ecdc10c65469856b5ac.png") as scan:
+        image = scan.convert("RGB")
+        # In B₁, Tesseract reads the subscript and punctuation as two commas.
+        letter = (22, 94, 42, 115)
+        assert ocr._index_one_shape(image, letter, (44, 106, 51, 119))
+        assert not ocr._index_one_shape(image, letter, (57, 112, 60, 121))
+        assert not ocr._index_one_shape(image, (22, 106, 42, 119), (44, 106, 51, 119))
+        assert not ocr._index_one_shape(image, letter, (95, 106, 102, 119))
+
+
+def test_printed_subscripts_preserve_list_punctuation():
+    pytest.importorskip("tesserocr")
+    text, error = ocr.recognize((SCANS / "3c457ecdc10c65469856b5ac.png").read_bytes(), timeout=20)
+    assert error is None
+    assert "A₁, B₁, C₁, D₁ соответственно" in " ".join(text.split())
+    assert "AA₁ = CC₁," in text
+    assert "P и Q" in text
+
+
+def test_extra_reading_does_not_run_on_large_or_unmarked_input():
+    from types import SimpleNamespace
+
+    large = SimpleNamespace(width=2000, height=1600)
+    small = SimpleNamespace(width=800, height=600)
+    assert not ocr._symbol_corrections(None, large, "ZABC = ZCBD.")
+    assert not ocr._symbol_corrections(None, small, "AB, CD и Z. Угол A равен 30°.")
+    assert not ocr._symbol_corrections(None, small, "1. Отмечены точки Ay, C,, D.")
