@@ -402,7 +402,7 @@
   }
 
   // Сжатие/конвертация фото (HEIC с iPhone и тяжёлые JPEG -> JPEG ≤1600px),
-  // тот же приём, что и у загрузки фото-решений.
+  // для компактных PNG сохраняем тонкие штрихи без потерь JPEG.
   function compressPhoto(file) {
     // Некоторые мобильные браузеры не умеют createImageBitmap или не
     // декодируют им HEIC/нестандартные файлы с камеры. Резерв — обычный
@@ -443,14 +443,21 @@
       bitmap.draw(cv, w, h);
       if (bitmap.close) bitmap.close();
       return new Promise((resolve, reject) => {
-        cv.toBlob(blob => {
-          // Пустой blob (приватный режим iOS и др.) — отправлять исходный
-          // файл нельзя: сервер может не понять его формат. Честная ошибка
-          // полезнее молчаливой отправки неподдерживаемых байтов.
-          if (!blob) { reject(new Error("Не удалось подготовить фото. Попробуйте снимок меньшего размера.")); return; }
-          const nm = (file.name || "photo").replace(/\.[^.]+$/, "");
-          resolve(new File([blob], nm + ".jpg", {type: "image/jpeg"}));
+        // Исходный файл не отправляем. Canvas учитывает поворот, убирает
+        // метаданные и подставляет белый фон под прозрачные пиксели.
+        const fail = () => reject(new Error("Не удалось подготовить фото. Попробуйте снимок меньшего размера."));
+        const jpeg = () => cv.toBlob(blob => {
+          if (blob && blob.size) resolve(blob);
+          else fail();
         }, "image/jpeg", quality);
+        if (file.type === "image/png" || (!file.type && /\.png$/i.test(file.name || ""))) {
+          cv.toBlob(blob => {
+            if (blob && blob.size && blob.size <= 1024 * 1024) resolve(blob);
+            else jpeg();
+          }, "image/png");
+        } else {
+          jpeg();
+        }
       });
     });
   }
@@ -468,6 +475,20 @@
   // только текст из поля условия. Фотографию и её временный адрес не сохраняем.
   let recognizing = false, proposal = null, previewUrl = null;
   const compareHint = "Сверьте буквы точек, числа и формулы с фото. Текст ниже можно исправить.";
+  function photoHint(value) {
+    if (value.engine !== "tesseract") return compareHint;
+    // Подозрительные места показываем в исходном виде. Угадывать индекс нельзя.
+    const fragments = value.plain.split(/\s+/).filter((word, i, words) => {
+      if (word.length > 14) return false;
+      if (/[©№]|[A-ZА-Я],[,.]|^Z[A-ZА-Я]{3}(?![A-ZА-Я])/.test(word)) return true;
+      // После знака параллельности модель иногда путает N с кириллической М.
+      return ["||", "∥", "⊥"].includes(words[i - 1]) && /^[A-ZА-Я][А-Я][.,;:]?$/.test(word);
+    });
+    const examples = [...new Set(fragments)].slice(0, 3).map(word => "«" + word + "»");
+    if (examples.length) return "Сверьте с фото " + examples.join(", ") +
+      ". Проверьте буквы точек, индексы и знаки углов. Текст ниже можно исправить.";
+    return "Сверьте с фото буквы точек, индексы, углы и числа. Текст ниже можно исправить.";
+  }
   function zoomScan(zoomed) {
     el("scan").classList.toggle("gx-zoomed", zoomed);
     el("zoom").setAttribute("aria-pressed", String(zoomed));
@@ -489,7 +510,7 @@
     el("proposal").hidden = true;
     el("proposal-text").textContent = "";
     el("dismiss").textContent = "Убрать фото";
-    el("compare-hint").textContent = compareHint;
+    el("compare-hint").textContent = photoHint(value);
     persistForm();
     status("Проверьте условие и нажмите «Построить чертёж».");
   }
@@ -526,7 +547,7 @@
       const d = await jsonResponse(r);
       const raw = String(d.text || "").trim();
       if (raw.length < 10) throw new Error("На фото не найден текст условия.");
-      const value = {plain: latexToPlain(raw), raw};
+      const value = {plain: latexToPlain(raw), raw, engine: d.engine};
       previewUrl = URL.createObjectURL(compressed);
       el("preview").src = previewUrl;
       el("compare").hidden = false;

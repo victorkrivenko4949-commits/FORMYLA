@@ -1,4 +1,5 @@
 """Offline photo comparison checks with Playwright, a catalog scan and a simulated server."""
+from base64 import b64decode
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -56,12 +57,17 @@ def check(browser, width):
     expect(submit).to_be_enabled()
     preview = page.locator("#gx-preview")
 
-    def start_photo():
+    def start_photo(mime="image/png"):
         with page.expect_request("**/recognize_photo"):
             page.locator("#gx-photo-input").set_input_files(SCAN)
         expect(submit).to_be_disabled()
         assert len(pending) == 1
-        return pending.pop()
+        route = pending.pop()
+        payload = route.request.post_data_json
+        assert payload["mime"] == mime
+        signature = b"\x89PNG\r\n\x1a\n" if mime == "image/png" else b"\xff\xd8"
+        assert b64decode(payload["image"], validate=True).startswith(signature)
+        return route
 
     start_photo().fulfill(json={"text": TEXT, "engine": "tesseract"})
     expect(problem).to_have_value(TEXT)
@@ -76,6 +82,23 @@ def check(browser, width):
     assert preview.get_attribute("src") is None
     expect(problem).to_have_value(TEXT)
 
+    problem.fill("")
+    # A large lossless canvas should fall back to a real JPEG from the same canvas.
+    page.evaluate("""() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function(cb, type, quality) {
+        if (type !== "image/png") return original.call(this, cb, type, quality);
+        HTMLCanvasElement.prototype.toBlob = original;
+        cb(new Blob([new Uint8Array(1024 * 1024 + 1)], {type}));
+      };
+    }""")
+    uncertain = "Выделены точки A, В,, C,, D. Докажите, что OX || АМ."
+    start_photo("image/jpeg").fulfill(json={"text": uncertain, "engine": "tesseract"})
+    expect(problem).to_have_value(uncertain)
+    expect(page.locator("#gx-compare-hint")).to_contain_text("В,,")
+    expect(page.locator("#gx-compare-hint")).to_contain_text("АМ")
+    expect(page.locator("#gx-compare-hint")).to_contain_text("индекс")
+    page.locator("#gx-dismiss").click()
     problem.fill("")
     request = start_photo()
     draft = "Свой текст, введённый во время ожидания."
@@ -96,6 +119,7 @@ def check(browser, width):
     start_photo().fulfill(json={"text": TEXT, "engine": "tesseract"})
     page.locator("#gx-use-photo").click()
     expect(problem).to_have_value(TEXT)
+    expect(page.locator("#gx-compare-hint")).not_to_contain_text("В,,")
     changed = TEXT.replace("AH", "AK")
     problem.fill(changed)
     submit.click()
