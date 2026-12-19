@@ -38,9 +38,8 @@ _week1_lock = threading.Lock()
 MODEL = "deepseek-v4-pro"          # env DEEPSEEK_MODEL переопределяет
 GENERATION_TIMEOUT_SEC = 90        # куратор «думает» — пользователь не ждёт
 FALLBACK_MESSAGE = (
-    "Я на связи, но сейчас не могу ответить развёрнуто — техническая заминка.\n"
-    "Коротко: главное — не бросай график. Если что-то не получается — напиши "
-    "в Поддержку, они отвечают всегда."
+    "Сейчас не удалось получить ответ куратора. Попробуй ещё раз чуть позже. "
+    "Для выбора олимпиады можно воспользоваться списком над чатом."
 )
 
 WEEK1_SYSTEM_MESSAGE_TEMPLATE = (
@@ -107,7 +106,7 @@ ADMIN_PROMPT_EXTRA = """Дополнительные правила:
 1. Поднять уровень задач дня на 1 (шкала 1–4)  → [[ACTION {"type": "raise_level"}]]
 2. Снизить уровень задач дня на 1               → [[ACTION {"type": "lower_level"}]]
 3. Поменять дни занятий (от 1 до 7 разных дней, 0=Пн … 6=Вс) → [[ACTION {"type": "set_days", "days": [0, 2, 4]}]]
-4. Перестроить задачи дня под олимпиаду (только одна явно выбранная цель, slug из доступного списка текущего класса, темы зависят от профиля и пробелов ученика) → [[ACTION {"type": "set_olympiad", "slug": "rosatom"}]]
+Выбор олимпиады обрабатывает сайт. Не отправляй ACTION для смены цели и не обещай, что цель изменилась. Если ученик спрашивает о нескольких олимпиадах, помоги сравнить их. Для выбора предложи список над чатом или команду «Выбираю» с названием одной олимпиады.
 Правила действий: служебную строку пиши ОТДЕЛЬНОЙ последней строкой ответа, без пояснений вокруг неё — ученик её не увидит, система выполнит действие и сама допишет итог. Не пиши «готово» сам — итог допишет система. Если просьба неясная (например, не названы дни) — сначала уточни, без действия. Не предлагай покупку подписки. По вопросам прежних платежей направляй в поддержку."""
 
 
@@ -476,6 +475,7 @@ def _context_block(ctx: Dict[str, Any]) -> str:
 TOPIC_MATH = 'math'
 TOPIC_SITE = 'site'
 TOPIC_OFF = 'off'
+_PROVIDER_UNAVAILABLE = 'provider_unavailable'
 
 TOPIC_CLASSIFIER_PROMPT = (
     "Ты — классификатор сообщений для куратора сайта FORMYLA.net "
@@ -528,6 +528,10 @@ def classify_topic(user_text: str) -> Optional[str]:
             max_tokens=60)
         return _parse_topic(raw)
     except Exception as e:  # noqa: BLE001
+        # Повторный запрос с тем же ключом не исправит отказ авторизации.
+        if getattr(e, 'status_code', None) in (401, 402, 403):
+            logger.warning('[curator_chat] provider unavailable (HTTP %s)', e.status_code)
+            return _PROVIDER_UNAVAILABLE
         logger.warning('[curator_chat] topic classification failed: %s', e)
         return None
 
@@ -614,16 +618,45 @@ def _enforce_plan(messages: List[Dict[str, str]], text: str,
     return drop_off_plan_sentences(text, n)
 
 
+def _offline_reply(user_id: int) -> Dict[str, Any]:
+    """Доступный без модели следующий шаг по текущей цели, без мутаций плана."""
+    message = FALLBACK_MESSAGE
+    try:
+        from services.daily_olympiad import daily_context
+        goal = daily_context(user_id)
+        if goal.get('status') in ('applied', 'pending', 'stale_set'):
+            message = (f'Сейчас не удалось получить ответ куратора. '
+                       f'Твоя цель — {goal["name"]}, {goal["grade"]} класс. ')
+            if goal['status'] == 'stale_set':
+                message += 'Продолжай начатый набор. Новая цель действует со следующей выдачи.'
+            else:
+                message += 'Открой «Задачи дня», чтобы продолжить подготовку.'
+            message += ' Сменить цель можно над чатом.'
+    except Exception:
+        logger.warning('[curator_chat] daily focus unavailable for fallback')
+    return {'content': message, 'fallback': True, 'off_topic': False}
+
+
 def generate_reply(user_id: int, user_text: str,
-                   ctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                   ctx: Optional[Dict[str, Any]] = None, *,
+                   current_message_id: Optional[int] = None) -> Dict[str, Any]:
     """Ответ куратора на сообщение ученика. Никогда не бросает.
 
     Возвращает {'content': str, 'fallback': bool, 'off_topic': bool}.
     Посторонняя тема (не математика и не сайт FORMYLA) — вежливый отказ
     без генерации развёрнутого ответа.
     """
+    from services.curator_actions import explicit_goal_slug, set_olympiad
+    slug = explicit_goal_slug(user_text)
+    if slug:
+        result = set_olympiad(user_id, slug)
+        return {'content': result['message'], 'fallback': False, 'off_topic': False,
+                'actions': [dict(result, type='set_olympiad')]}
+
     # CURATOR_TOPICS_V1: сначала дешёвая классификация темы сообщения.
     topic = classify_topic(user_text)
+    if topic == _PROVIDER_UNAVAILABLE:
+        return _offline_reply(user_id)
     if topic == TOPIC_OFF:
         return {'content': OFF_TOPIC_MESSAGE, 'fallback': False, 'off_topic': True}
 
@@ -636,6 +669,8 @@ def generate_reply(user_id: int, user_text: str,
         history = []
     messages: List[Dict[str, str]] = _system_messages(ctx)
     for m in history:
+        if current_message_id is not None and m['id'] == current_message_id:
+            continue
         if m['role'] == 'user':
             messages.append({'role': 'user', 'content': m['content']})
         elif m['role'] == 'curator':
@@ -657,13 +692,14 @@ def generate_reply(user_id: int, user_text: str,
                     text = with_capabilities_hint(text)
                 except Exception as e:  # noqa: BLE001
                     logger.warning('[curator_chat] actions failed: %r', e)
+                    return {'content': FALLBACK_MESSAGE, 'fallback': True, 'off_topic': False}
             else:
                 text = _strip_actions(text)
             if text:
                 return {'content': text, 'fallback': False, 'off_topic': False, 'actions': results}
     except Exception as e:  # noqa: BLE001
         logger.warning('[curator_chat] generation failed: %s', e)
-    return {'content': FALLBACK_MESSAGE, 'fallback': True, 'off_topic': False}
+    return _offline_reply(user_id)
 
 
 # ── Приветствие на старте (сразу, не через неделю) ─────────────────────────

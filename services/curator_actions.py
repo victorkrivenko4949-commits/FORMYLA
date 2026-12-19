@@ -8,7 +8,8 @@
   * перестроить задачи дня под другую олимпиаду — темы идут в порядке
     профиля для класса ученика с учётом его слабых тем.
 
-Как это работает: модель в конце ответа пишет служебную строку
+Олимпиаду ученик задаёт явной командой или через форму. Для уровня и
+дней занятий модель в конце ответа пишет служебную строку
     [[ACTION {"type": "set_days", "days": [0, 2, 4]}]]
 сервер её вырезает, проверяет и выполняет. Ученик видит обычный ответ
 и строку с итогом («✅ Готово: …» или «⚠️ Не получилось…» с подсказкой
@@ -132,6 +133,43 @@ def set_days(user_id: int, days: Any) -> Dict[str, Any]:
         logger.warning('[curator_actions] days failed: %r', e)
         _rollback()
         return _fail('Не получилось поменять дни занятий.')
+
+
+# Поддерживаем названия из каталога и наиболее употребительные падежи.
+# Применяем команду только целиком. Вопрос, цитата, отрицание и сравнение
+# остаются сообщениями для обсуждения. Отсутствие модели не мешает выбору.
+_GOAL_COMMAND = re.compile(
+    r'(?:пожалуйста,? )?(?:я )?'
+    r'(?:выбираю|хочу готовиться к|давай готовиться к|'
+    r'(?:переключи|поменяй|смени|настрой|поставь|выбери)'
+    r'(?: мне)?(?: цель| задачи дня| подготовку)?(?: на| под)?) '
+    r'(?:олимпиад[уае] )?(?P<name>[^?!,]+?)'
+    r'(?:,? (?:переключи задачи дня|пожалуйста))?[!.]*'
+)
+_GOAL_NAMES = {
+    'kurchatov': ('курчатов', 'курчатова', 'курчатову'),
+    'rosatom': ('росатом', 'росатома', 'росатому'),
+    'lomonosov': ('ломоносов', 'ломоносова', 'ломоносову'),
+    'euler': ('эйлер', 'эйлера', 'эйлеру'),
+    'vsosh': ('всош', 'всероссийская олимпиада школьников'),
+    'phystech': ('физтех', 'физтеху'),
+    'vysshaya-proba': ('высшая проба', 'высшую пробу', 'высшей пробе'),
+    'spbgu': ('спбгу',),
+    'mmo': ('ммо', 'московская математическая олимпиада'),
+    'matprazdnik': ('матпраздник', 'математический праздник'),
+    'formula-unity': ('формула единства', 'третье тысячелетие'),
+    'turnir-gorodov': ('турнир городов', 'турниру городов'),
+    'pokori-vorobievy-gory': ('покори воробьевы горы', 'пвг'),
+}
+
+
+def explicit_goal_slug(user_text: str) -> Optional[str]:
+    value = ' '.join(user_text.casefold().replace('ё', 'е').split())
+    match = _GOAL_COMMAND.fullmatch(value)
+    if not match:
+        return None
+    name = match['name'].strip('«»"“” ')
+    return next((slug for slug, names in _GOAL_NAMES.items() if name == slug or name in names), None)
 
 
 def set_olympiad(user_id: int, slug: str) -> Dict[str, Any]:
@@ -391,9 +429,11 @@ def state_lines(user_id: int, grade: Optional[int]) -> List[str]:
 # ── Выполнение ──────────────────────────────────────────────────────────
 
 def run_actions(user_id: int, actions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    if sum(a.get('type') == 'set_olympiad' for a in actions) > 1:
+    # Служебная строка модели не является согласием ученика.
+    if any(a.get('type') == 'set_olympiad' for a in actions):
         return [{'type': 'set_olympiad', 'ok': False,
-                 'message': 'Какую одну олимпиаду выбрать для задач дня? Пока оставляю прежние настройки.'}]
+                 'message': 'Цель осталась прежней. Чтобы изменить её, выбери олимпиаду над чатом '
+                            'или напиши «Выбираю» и название одной олимпиады.'}]
     results = []
     for a in actions:
         t = str(a.get('type') or '')
@@ -403,8 +443,6 @@ def run_actions(user_id: int, actions: List[Dict[str, Any]]) -> List[Dict[str, A
             results.append(change_level(user_id, -1))
         elif t == 'set_days':
             results.append(set_days(user_id, a.get('days')))
-        elif t == 'set_olympiad':
-            results.append(set_olympiad(user_id, a.get('slug') or ''))
         else:
             results.append(_fail('Это я пока сделать не могу.'))
         results[-1]['type'] = t

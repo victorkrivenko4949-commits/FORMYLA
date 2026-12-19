@@ -181,7 +181,7 @@ class DeepSeekClient:
 
                 if resp.status != 200:
                     snippet = body[:300]
-                    logger.warning("DeepSeek HTTP %s (%.1fs): %s", resp.status, _dt, snippet)
+                    logger.warning("DeepSeek HTTP %s (%.1fs)", resp.status, _dt)
                     if attempt < 2 and (resp.status == 429 or resp.status >= 500):
                         delay = 10 if resp.status == 429 else 2
                         await asyncio.sleep(delay * (attempt + 1))

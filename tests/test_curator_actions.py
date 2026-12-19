@@ -494,19 +494,24 @@ def test_curator_does_not_offer_inactive_goals_or_claim_an_unbuilt_cycle(app, mo
     assert not result['ok'] and 'Готово' not in result['message']
 
 
-def test_goal_in_chat_and_dashboard_share_class_selection_and_real_messages(app, client, monkeypatch):
+def _logged_in_chat(client, app, uid):
     from routes.curator_chat import curator_chat_bp
-    from services.daily_olympiad import daily_context
 
     if curator_chat_bp.name not in app.blueprints:
         app.register_blueprint(curator_chat_bp)
+    with client.session_transaction() as session:
+        session["_user_id"] = str(uid)
+        session["_csrf_token"] = "choose"
+
+
+def test_goal_in_chat_and_dashboard_share_class_selection_and_real_messages(app, client, monkeypatch):
+    from services.daily_olympiad import daily_context
+
     uid = _user('curator-ui@test.local', grade=8, plan=None)
     k = _olymp('kurchatov', 'Курчатов')
     _olymp('rosatom', 'Росатом')
     _active_goal(uid, k, grade=9)
-    with client.session_transaction() as session:
-        session["_user_id"] = str(uid)
-        session["_csrf_token"] = "choose"
+    _logged_in_chat(client, app, uid)
     page = client.get('/curator').get_data(as_text=True)
     assert 'Цель для задач дня · 9 класс' in page
     assert 'value="kurchatov" selected' in page
@@ -528,3 +533,97 @@ def test_goal_in_chat_and_dashboard_share_class_selection_and_real_messages(app,
     assert '[[ACTION' not in response.json['messages'][-1]['content']
     assert daily_context(uid)['slug'] == 'kurchatov'
     assert 'value="kurchatov" selected' in client.get('/curator').get_data(as_text=True)
+
+
+def test_model_cannot_switch_focus_when_student_asks_for_advice(app, client, monkeypatch):
+    from services.daily_olympiad import user_olympiad
+
+    uid = _user('goal-advice@test.local', grade=9, plan=None)
+    _olymp('kurchatov', 'Курчатов')
+    _active_goal(uid, _olymp('rosatom', 'Росатом'))
+    _logged_in_chat(client, app, uid)
+    monkeypatch.setattr(curator_chat, 'classify_topic', lambda _: None)
+    prompts = []
+
+    def wrong_choice(messages, **kwargs):
+        prompts.append(messages)
+        return 'Готово!\n[[ACTION {"type":"set_olympiad","slug":"kurchatov"}]]'
+
+    monkeypatch.setattr(curator_chat, '_call_deepseek', wrong_choice)
+    question = 'Курчатов или Росатом, что лучше для меня?'
+    response = client.post('/api/curator/chat', json={'text': question})
+    assert response.status_code == 200 and response.json['ok']
+    assert user_olympiad(uid)['slug'] == 'rosatom'
+    assert 'daily_goal' not in response.json
+    last = response.json['messages'][-1]['content']
+    assert 'Готово' not in last and '[[ACTION' not in last and 'над чатом' in last
+    assert [m['content'] for m in prompts[-1] if m['role'] == 'user'] == [question]
+
+
+def test_student_can_set_focus_during_outage_and_failed_reply_is_not_duplicated(app, client, monkeypatch):
+    from services.daily_olympiad import user_olympiad
+
+    uid = _user('goal-outage@test.local', grade=9, plan=None)
+    _olymp('kurchatov', 'Курчатов')
+    _logged_in_chat(client, app, uid)
+    calls = []
+
+    def offline(*args, **kwargs):
+        calls.append(True)
+        raise TimeoutError()
+
+    monkeypatch.setattr(curator_chat, '_call_deepseek', offline)
+    msg = 'Выбираю «Курчатов»!'
+    response = client.post('/api/curator/chat', json={'text': msg})
+    assert response.json['daily_goal'] == {'selected': 'kurchatov', 'stale': False}
+    assert not calls
+    assert user_olympiad(uid)['slug'] == 'kurchatov'
+    question = 'Помоги разобраться с задачами дня'
+    response = client.post('/api/curator/chat', json={'text': question})
+    assert calls and response.json['ok'] and 'daily_goal' not in response.json
+    assert 'над чатом' in response.json['messages'][-1]['content']
+
+    monkeypatch.setattr(curator_chat, 'generate_reply', offline)
+    response = client.post('/api/curator/chat', json={'text': 'Как мне продолжить?'})
+    assert response.json['ok']
+    users = [m['content'] for m in response.json['messages'] if m['role'] == 'user']
+    assert users == [msg, question, 'Как мне продолжить?']
+    assert user_olympiad(uid)['slug'] == 'kurchatov'
+
+
+@pytest.mark.parametrize('message, expected', [
+    ('Выбираю Курчатова', 'kurchatov'),
+    ('Хочу готовиться к Курчатову, переключи задачи дня.', 'kurchatov'),
+    ('Пожалуйста, переключи задачи дня на «Росатом»!', 'rosatom'),
+    ('Я выбираю Высшую пробу', 'vysshaya-proba'),
+    ('Не переключай задачи дня на Курчатова', None),
+    ('Что выбрать, Курчатова или Росатом?', None),
+    ('Я выбираю Курчатова или Росатом', None),
+    ('Хочу готовиться к Курчатову, но цель пока не меняй', None),
+    ('Выбираю Курчатова?', None),
+    ('«Выбираю Курчатова»', None),
+    ('да', None),
+])
+def test_focus_requires_an_unambiguous_command(message, expected):
+    assert ca.explicit_goal_slug(message) == expected
+
+
+def test_key_rejection_shows_current_plan_without_retry_or_mutation(app, monkeypatch):
+    from daily_tasks.pipeline.deepseek_client import DeepSeekHTTPError
+    from services.daily_olympiad import user_olympiad
+
+    uid = _user('curator-key@test.local', grade=9, plan=None)
+    _olymp('kurchatov', 'Курчатов')
+    assert ca.set_olympiad(uid, 'kurchatov')['ok']
+    requests = []
+
+    def denied(messages, **kwargs):
+        requests.append(messages)
+        raise DeepSeekHTTPError(401, 'sensitive diagnostic')
+
+    monkeypatch.setattr(curator_chat, '_call_deepseek', denied)
+    reply = curator_chat.generate_reply(uid, 'Как мне продолжить?')
+    assert reply['fallback'] and len(requests) == 1
+    assert 'Курчатов' in reply['content'] and '9 класс' in reply['content']
+    assert 'sensitive' not in reply['content']
+    assert user_olympiad(uid)['slug'] == 'kurchatov'

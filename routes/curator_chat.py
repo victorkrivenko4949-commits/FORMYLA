@@ -80,16 +80,22 @@ def chat_history():
 @login_required
 def chat_send():
     payload = request.get_json(silent=True) or {}
-    text = (payload.get('text') or '').strip()
-    if not text:
+    text = payload.get('text') if isinstance(payload, dict) else None
+    if not isinstance(text, str) or not text.strip():
         return jsonify({'ok': False, 'error': 'Пустое сообщение'}), 400
+    text = text.strip()
     if len(text) > 2000:
-        text = text[:2000]
+        return jsonify({'ok': False, 'error': 'Сократи сообщение до 2000 символов.'}), 400
     try:
-        from services.curator_chat import add_message, generate_reply, get_history
-        add_message(current_user.id, 'user', text)
+        from services.curator_chat import FALLBACK_MESSAGE, add_message, generate_reply, get_history
+        message = add_message(current_user.id, 'user', text)
         db.session.commit()
-        reply = generate_reply(current_user.id, text)
+        try:
+            reply = generate_reply(current_user.id, text, current_message_id=message.id)
+        except Exception as e:
+            logger.warning('[curator_chat] generation failed: %s', e)
+            db.session.rollback()
+            reply = {'content': FALLBACK_MESSAGE, 'fallback': True}
         add_message(current_user.id, 'curator', reply['content'],
                     meta={'fallback': reply.get('fallback', False)})
         db.session.commit()
@@ -110,17 +116,7 @@ def chat_send():
             db.session.rollback()
         except Exception:
             pass
-        # Пользователь никогда не видет «тишину»: сохраняем его сообщение
-        # и отдаём fallback-ответ без обращения к модели.
-        try:
-            from services.curator_chat import FALLBACK_MESSAGE, add_message, get_history
-            add_message(current_user.id, 'user', text)
-            add_message(current_user.id, 'curator', FALLBACK_MESSAGE,
-                        meta={'fallback': True})
-            db.session.commit()
-            return jsonify({'ok': True, 'messages': get_history(current_user.id)})
-        except Exception:
-            return jsonify({'ok': False, 'error': 'Сообщение не отправлено'}), 500
+        return jsonify({'ok': False, 'error': 'Не удалось сохранить переписку'}), 500
 
 
 @curator_chat_bp.route('/api/curator/support/history')

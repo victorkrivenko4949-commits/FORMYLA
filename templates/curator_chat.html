@@ -249,7 +249,9 @@
     if (!list || !list.length) {
       var empty = document.createElement('div');
       empty.className = 'cur-empty';
-      empty.textContent = 'Напиши куратору что-нибудь — например, какая у тебя цель по олимпиадам.';
+      empty.textContent = focusSelect
+        ? 'Спроси, какая олимпиада тебе подойдёт. Чтобы задать цель, напиши «Выбираю» и название одной олимпиады или выбери её над чатом.'
+        : 'Расскажи, к чему готовишься, или спроси, как разобраться с задачей.';
       msgsEl.appendChild(empty);
       return;
     }
