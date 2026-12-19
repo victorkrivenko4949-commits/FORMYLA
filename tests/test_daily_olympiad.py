@@ -924,7 +924,6 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     from daily_tasks.services import today_in_user_tz
     from models import BankIssue, User, db
     from routes.intake import intake_bp
-    from services import intake_service
     from services.daily_olympiad import daily_context, user_olympiad
     from services.theme_registry import theme_title
 
@@ -941,11 +940,10 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     _mk_olympiad(app, 'kurchatov', 'Курчатов')
     _mk_olympiad(app, 'rosatom', 'Росатом')
     _mk_olympiad(app, 'unlisted-olympiad', 'Без профиля')
-    sections = ("geometry", "number_theory", "logic", "algebra", "combinatorics")
-    anchors = [dict(db_id=600+i, statement=f"{i}+1", section=section,
-                    answer=str(i+1), solution=f"Сумма равна {i+1}.", level=1, figure_url=None)
-               for i, section in enumerate(sections)]
-    monkeypatch.setattr(intake_service, "pick_anchors", lambda level: (anchors, {}))
+    # Load the actual onboarding bank through the normal first visit.
+    reference = {row["section"]: row for line in (_ROOT / "data/anchors.jsonl").read_text(
+        encoding="utf-8").splitlines() if line.strip() and (row := json.loads(line))["grade"] == grade}
+    assert len(reference) == 5
     with client.session_transaction() as sess:
         sess["_user_id"] = str(uid)
         sess["_fresh"] = True
@@ -972,14 +970,34 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
             assert post("skip")["done"]
             assert post("start") == result
     initial_xp = db.session.get(User, uid).experience_points or 0
-    assert post("anchor", task_id=601, answer="2") == result
+    assert post("anchor", task_id=999999, answer="2") == result
+    seen_sections = set()
     for i in range(5):
-        assert not {"solution", "answer"}.intersection(result["anchor"])
-        assert result["anchor"]["task_id"] == 600+i
-        result = post("anchor", task_id=600+i, answer=str(i+1))
+        task = result["anchor"]
+        task_id = task["task_id"]
+        assert not {"solution", "answer"}.intersection(task)
+        assert task["anchor_idx"] == i + 1 and task["section"] not in seen_sections
+        seen_sections.add(task["section"])
+        original = reference[task["section"]]
+        assert task["statement"] == original["statement"]
+        typed = original["answer"]
+        if grade == 9 and slug == "kurchatov" and i == 0:
+            assert typed == "28"
+            bad = client.post("/intake/anchor", json={"task_id": task_id, "answer": "2 8"})
+            assert bad.status_code == 422 and bad.json["invalid_answer"]
+            assert "одно число" in bad.json["error"]
+            for invalid in [True, ["28"], {"answer": "28"}]:
+                bad = client.post("/intake/anchor", json={"task_id": task_id, "answer": invalid})
+                assert bad.status_code == 400
+            assert post("start") == result
+            typed = "28,0"
+        result = post("anchor", task_id=task_id, answer=typed)
     assert result["done"] and result["result"]["anchors_correct"] == 5
-    assert result["result"]["anchor_solutions"][0]["answer"] == "1"
-    assert post("anchor", task_id=604, answer="5")["result"]["anchors_correct"] == 5
+    solutions = result["result"]["anchor_solutions"]
+    assert len(solutions) == 5 and all(row["solution"] for row in solutions)
+    figure = f"/static/figures/anchors/A_G{grade}_GEO.svg"
+    assert [row["figure_url"] for row in solutions if row["figure_url"]] == [figure]
+    assert post("anchor", task_id=task_id, answer=typed)["result"]["anchors_correct"] == 5
     assert post("skip")["done"]
     assert post("start")["result"]["anchors_correct"] == 5
     assert db.session.get(User, uid).experience_points == initial_xp + 20
@@ -1063,6 +1081,24 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     db.session.expire_all()
     saved = db.session.get(DailyTaskItem, saved_id)
     assert saved.task_text == text and saved.user_answer == payload["user_answer"]
+
+    # New cookie jar and ORM session. No intake state carried over from the browser.
+    set_id = daily.id
+    xp = db.session.get(User, uid).experience_points
+    db.session.remove()
+    with app.app_context():
+        returning = app.test_client()
+        with returning.session_transaction() as sess:
+            sess["_user_id"] = str(uid)
+            sess["_fresh"] = True
+        resumed = returning.post("/intake/start", json={}).get_json()
+        assert resumed["done"] and resumed["result"]["anchors_correct"] == 5
+        assert resumed["result"]["daily_focus_picker"]["selected"] == slug
+        assert resumed["result"]["anchor_solutions"] == solutions
+        assert returning.get("/daily_tasks/").status_code == 200
+        assert db.session.get(DailyTaskItem, saved_id).user_answer == payload["user_answer"]
+        assert db.session.get(User, uid).experience_points == xp
+    rows = DailyTaskItem.query.filter_by(daily_set_id=set_id).order_by(DailyTaskItem.position).all()
     assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
     from datetime import datetime
     for other in rows[1:]:

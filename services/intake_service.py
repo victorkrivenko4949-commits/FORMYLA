@@ -29,7 +29,7 @@ from services.intake_questions import (
     compute_prior, IntakeResult,
 )
 from services.anchors import pick_anchors
-from services.anchors import check_answer as check_anchor_answer
+from services.anchors import check_intake_answer as check_anchor_answer
 
 logger = logging.getLogger(__name__)
 
@@ -496,6 +496,11 @@ def submit_anchor(user_id: int, task_id: int, user_answer: str) -> Dict[str, Any
     correct_answer = current_anchor.get('answer', '')
     skipped = user_answer.strip() == '__skip__'
     is_correct = False if skipped else check_anchor_answer(user_answer, correct_answer)
+    if is_correct is None:
+        return {
+            'done': False, 'invalid_answer': True,
+            'error': 'Введи одно число без единиц измерения. Если не знаешь ответ, нажми «Не знаю».',
+        }
 
     state['anchor_results'].append({
         'task_id': current_anchor['db_id'],
@@ -587,6 +592,8 @@ def finish(user_id: int, state: Optional[Dict] = None) -> Dict[str, Any]:
             'answer': task.get('answer', ''),
             'solution': task.get('solution', ''),
             'correct': user_correct,
+            'skipped': bool(i < len(anchor_results) and anchor_results[i].get('skipped')),
+            'figure_url': task.get('figure_url'),
         })
 
     result_payload = {

@@ -168,7 +168,10 @@ def submit_intake_anchor():
     if not isinstance(data, dict):
         return jsonify({'done': False, 'error': 'Нужен объект с ответом.'}), 400
     task_id = data.get('task_id')
-    user_answer = str(data.get('answer', '') or '')
+    raw = data.get('answer')
+    if type(raw) not in (str, int, float):
+        return jsonify(done=False, error='Введи ответ или выбери «Не знаю».'), 400
+    user_answer = str(raw)
 
     if (type(task_id) not in (str, int) or not str(task_id).isascii()
             or not str(task_id).isdecimal() or len(str(task_id)) > 20 or int(task_id) <= 0
@@ -177,6 +180,8 @@ def submit_intake_anchor():
 
     from services.intake_service import submit_anchor
     result = submit_anchor(current_user.id, int(task_id), user_answer)
+    if result.get('invalid_answer'):
+        return jsonify(result), 422
     return _intake_response(result)
 
 

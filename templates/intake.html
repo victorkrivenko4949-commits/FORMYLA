@@ -189,8 +189,18 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
     display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    color: var(--accent-hi);
     align-items: center;
     justify-content: center;
+  }
+
+  .intake-anchor-figure span {
+    display: block;
+    font-size: 13px;
+    padding: 8px;
+    text-align: center;
   }
 
   .intake-anchor-figure img {
@@ -485,12 +495,17 @@
     return html;
   }
 
+  function anchorFigure(url, alt) {
+    if (!url || !/^\/static\/figures\/anchors\/[A-Za-z0-9_-]+\.svg$/.test(url)) return '';
+    return `<a class="intake-anchor-figure" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
+      <img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy">
+      <span>Открыть чертёж в новой вкладке ↗</span>
+    </a>`;
+  }
+
   function renderAnchor(anchor, qIndex, total) {
     updateProgress(qIndex, total);
-    let figureHtml = '';
-    if (anchor.figure_url) {
-      figureHtml = `<div class="intake-anchor-figure"><img src="${escapeHtml(anchor.figure_url)}" alt="Чертёж" loading="lazy"></div>`;
-    }
+    const figureHtml = anchorFigure(anchor.figure_url, 'Чертёж');
     const html = `
       <div class="intake-anchor-label">Задача по разделу «${escapeHtml(anchor.section_ru)}» (${anchor.anchor_idx} из ${anchor.total_anchors})</div>
       <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;">Это не экзамен — ответь, как получится. По этим задачам мы просто подберём тебе стартовый уровень. Если пока не знаешь ответ, нажми «Не знаю».</div>
@@ -603,10 +618,11 @@
       solutionsHtml += '<div style="margin-top:24px;text-align:left;border-top:1px solid var(--border);padding-top:20px;">';
       solutionsHtml += '<h3 style="color:var(--text);font-size:16px;font-weight:700;margin:0 0 12px;">Разбор стартовых задач</h3>';
       anchorSolutions.forEach(function(sol) {
-        const okIcon = sol.correct === true ? '✅' : (sol.correct === false ? '❌' : '');
+        const okIcon = sol.skipped ? '· Пропущено' : sol.correct === true ? '✅' : (sol.correct === false ? '❌' : '');
         solutionsHtml += '<div style="background:var(--surface2);border:1px solid var(--border-soft);border-radius:10px;padding:14px 16px;margin-bottom:10px;">';
         solutionsHtml += '<div style="color:var(--accent-hi);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">' + escapeHtml(sol.section_ru) + ' ' + okIcon + '</div>';
         solutionsHtml += '<div style="color:var(--muted);font-size:13px;margin-bottom:8px;">' + escapeHtml(sol.statement).replace(/\n/g, '<br>') + '</div>';
+        solutionsHtml += anchorFigure(sol.figure_url, 'Чертёж к разбору');
         solutionsHtml += '<div class="intake-solution-block" style="color:var(--text-soft);font-size:13px;line-height:1.7;">' + solutionToHtml(sol.solution) + '</div>';
         solutionsHtml += '<div style="color:var(--accent-hi);font-size:13px;margin-top:6px;">Ответ: ' + escapeHtml(sol.answer) + '</div>';
         solutionsHtml += '</div>';
@@ -678,7 +694,11 @@
     const buttons = card.querySelectorAll('button:not(:disabled)');
     buttons.forEach(btn => { btn.disabled = true; });
     const answer = document.getElementById('anchor-answer');
-    if (answer) answer.readOnly = true;
+    if (answer) {
+      answer.readOnly = true;
+      answer.removeAttribute('aria-invalid');
+      answer.removeAttribute('aria-describedby');
+    }
     const note = document.getElementById('intake-step-error');
     if (note) note.remove();
     if (selected) {
@@ -687,8 +707,14 @@
     }
     try {
       const result = await apiCall(API_BASE + path, body);
-      if (result.error && !result.done) showStepError(result.error);
-      else processResponse(result);
+      if (result.error && !result.done) {
+        showStepError(result.error);
+        if (answer && result.invalid_answer) {
+          answer.setAttribute('aria-invalid', 'true');
+          answer.setAttribute('aria-describedby', 'intake-step-error');
+          answer.focus();
+        }
+      } else processResponse(result);
     } catch (e) {
       showStepError('Нет ответа от сервера. Проверь соединение и попробуй ещё раз.');
     } finally {

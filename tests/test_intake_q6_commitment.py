@@ -128,3 +128,23 @@ def test_short_diagnostic_rejects_late_answers_and_hides_solutions(intake_flow, 
     assert len(svc._get_session_state()["anchor_results"]) == 1
     assert svc.submit_anchor(1, 9001, "__skip__")["done"]
     assert [r["correct"] for r in svc._get_session_state()["anchor_results"]] == [True, False]
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("28,0", True), ("28.", True), ("28.000", True), ("56/2", True),
+    ("28,1", False), ("0", False), ("−28", False), ("2 8", None),
+    ("28 или 29", None), ("28 см", None), ("28/0", None), ("2" * 200, None),
+])
+def test_intake_numbers_distinguish_format_from_mistakes(value, expected):
+    from services.anchors import check_intake_answer
+
+    assert check_intake_answer(value, "28") is expected
+
+
+def test_intake_preserves_grouped_thousands_and_word_keys():
+    from services.anchors import check_intake_answer
+
+    for separator in (" ", "\u00a0", "\u202f"):
+        assert check_intake_answer("151" + separator + "200", "151200") is True
+    assert check_intake_answer("Нет.", "нет") is True
+    assert check_intake_answer("да", "нет") is False

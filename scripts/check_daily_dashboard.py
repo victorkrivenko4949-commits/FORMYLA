@@ -481,6 +481,11 @@ def check_intake(browser, width):
         dict(name="Курчатов", slug="kurchatov"), dict(name="Росатом", slug="rosatom")
     ])
 
+    diagram = "/static/figures/anchors/A_G9_GEO.svg"
+    sample = dict(task_id=21, statement="Найди площадь трапеции ABCD.", figure_url=diagram,
+                  section_ru="Геометрия", anchor_idx=5, total_anchors=5)
+    attempts = []
+
     def handle(route):
         path = urlsplit(route.request.url).path
         if path == "/intake/":
@@ -488,6 +493,18 @@ def check_intake(browser, width):
         if path == "/intake/start":
             return route.fulfill(json=dict(done=True, result=dict(
                 anchors_count=5, anchors_correct=4, daily_focus_picker=picker)))
+        if path == diagram:
+            return route.fulfill(path=ROOT / diagram.lstrip("/"))
+        if path == "/intake/anchor":
+            value = route.request.post_data_json["answer"]
+            attempts.append(value)
+            if value == "1 28":
+                return route.fulfill(status=422, json=dict(
+                    done=False, invalid_answer=True, error="Введи одно число без единиц измерения."))
+            return route.fulfill(json=dict(done=True, result=dict(
+                anchors_count=5, anchors_correct=4, daily_focus_picker=picker,
+                anchor_solutions=[dict(sample, answer="128", solution="Площадь равна 128.",
+                                       correct=False, skipped=True)])))
         return route.abort()
 
     page.route("**/*", handle)
@@ -521,6 +538,25 @@ def check_intake(browser, width):
         ["daily_tasks_start_shown"], ["daily_tasks_start_yes", {"after_view": True}]
     ]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.evaluate("anchor => processResponse({anchor, q_index: 10, total_questions: 10})", sample)
+    answer = page.locator("#anchor-answer")
+    answer.fill("1 28")
+    answer.press("Enter")
+    expect(answer).to_have_attribute("aria-invalid", "true")
+    expect(answer).to_be_focused()
+    expect(answer).to_have_value("1 28")
+    expect(answer).to_be_editable()
+    expect(page.locator("#intake-step-error")).to_contain_text("одно число")
+    page.get_by_role("button", name="Не знаю").click()
+    expect(page.locator("#intake-card")).to_contain_text("Пропущено")
+    expect(page.locator("#intake-card")).not_to_contain_text("❌")
+    image = page.get_by_alt_text("Чертёж к разбору")
+    expect(page.locator("a.intake-anchor-figure")).to_have_attribute("href", diagram)
+    expect(page.locator("a.intake-anchor-figure")).to_have_attribute("target", "_blank")
+    image.scroll_into_view_if_needed()
+    page.wait_for_function("document.querySelector('.intake-anchor-figure img')?.naturalWidth > 0")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert attempts == ["1 28", "__skip__"]
     assert not errors, errors
     page.close()
     print(width, "intake OK")

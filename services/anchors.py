@@ -464,6 +464,23 @@ def normalize_answer(raw: str) -> str:
     return s
 
 
+def check_intake_answer(user_answer: str, correct_answer: str) -> Optional[bool]:
+    """Для числовой стартовой задачи None означает просьбу уточнить запись."""
+    if not re.fullmatch(r"[0-9]{1,14}", correct_answer.strip()):
+        return check_answer(user_answer, correct_answer)
+    from services.daily_scalar_answers import compare_daily_scalar
+
+    if len(user_answer) > 160:
+        return None
+    value = user_answer.strip()
+    # Сохраняем группировку тысяч в «151 200», не склеивая «2 8» в «28».
+    if re.fullmatch(r"[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+(?:[.,][0-9]+)?", value):
+        value = "".join(value.split())
+    if re.fullmatch(r"[0-9]+\.", value):
+        value = value[:-1]
+    return compare_daily_scalar(value, correct_answer, single_value=True)
+
+
 def check_answer(user_answer: str, correct_answer: str) -> bool:
     """Проверить ответ ученика против эталонного.
 
