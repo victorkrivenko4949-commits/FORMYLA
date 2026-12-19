@@ -322,6 +322,16 @@
     .page-daily-tasks #dt-blocked-state .dt-empty-card { padding:18px 14px !important; }
     #dt-blocked-message { margin-bottom:0 !important; }
   }
+  #dt-blocked-state { overflow-wrap: anywhere; }
+  #dt-blocked-state .dt-empty-title { color:var(--text); }
+  #dt-blocked-state .dt-empty-sub { color:var(--text-soft); margin:0 auto; max-width:50ch; }
+  #dt-blocked-state .dt-test-goal { margin-bottom:8px; color:var(--text-soft); font-size:14px; }
+  #dt-blocked-state .dt-btn-primary {
+    box-sizing:border-box; max-width:100%; min-height:44px; margin-top:14px;
+    padding:12px 20px; border-radius:10px; text-decoration:none; white-space:normal;
+    color:white; background:#344fc5;
+  }
+  #dt-blocked-state .dt-btn-primary:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
   #dt-today-brief:not(:empty) { margin-top: 6px; font-size: 15px; line-height: 1.4; overflow-wrap:anywhere; }
   /* Системная светлая тема не должна ставить тёмный текст поверх синей кнопки. */
   html[data-theme="light"] :is(#dt-next, #dt-submit-btn, #dt-archive-compare, #dt-btn-retry),
@@ -901,14 +911,19 @@
   <!-- Blocked state: сначала тест по теме дня, потом задачи дня -->
   <div id="dt-blocked-state" class="{{ 'dt-hidden' if not (data and data.status == 'blocked') }}">
     <div class="dt-empty-card" style="border-color: rgba(99,102,241,0.35);">
-      <div class="dt-empty-title" style="color: #8c9abc;">Сначала — тест по теме</div>
+      {% set goal = data.daily_context if data and data.daily_context else {} %}
+      {% if data and data.status == 'blocked' and goal.status == 'applied' and goal.name and goal.grade %}
+        <div class="dt-test-goal">{{ goal.name }} · {{ goal.grade }} класс</div>
+      {% endif %}
+      <div class="dt-empty-title">Сначала — тест по теме</div>
       <div class="dt-empty-sub" id="dt-blocked-message">
         {% if data and data.blocked_theme_title %}
           <strong>«{{ data.blocked_theme_title }}»</strong><br>
         {% endif %}
-        Пять задач помогут выбрать уровень тренировки. Заложи около 15 минут. После теста откроются задачи дня.
+        Анкета даёт общую оценку. Пять задач помогут подобрать уровень тренировки именно по этой теме.
+        Тест займёт около 15 минут. Затем откроются задачи дня.
       </div>
-      <a href="/prep/probe" class="dt-btn-primary" style="display:inline-block;margin-top:14px;padding:10px 22px;border-radius:10px;background:rgba(90,174,255,0.22);color:#eaf3ff;font-weight:600;text-decoration:none;">Открыть тест по теме</a>
+      <a href="/prep/probe" class="dt-btn-primary" aria-describedby="dt-blocked-message">Открыть тест по теме</a>
     </div>
   </div>
 
@@ -1076,9 +1091,9 @@
         {% elif _s.week_one %}
         {# неделя 1 не входит в блок 1-из-6: вместо «занятие 6 из 6» — день диагностики #}
         <div style="font-weight:700;color:var(--text);font-size:15px;">
-          Сегодня — диагностика{% if _s.diag_day_num %}, день {{ _s.diag_day_num }} из 7{% endif %}: практика{% if _s.theme %} по теме куратора{% endif %}
+          {% if data.status == 'blocked' %}Тест по теме и практика{% else %}Задачи дня{% endif %}{% if _s.diag_day_num %} · день {{ _s.diag_day_num }} из 7{% endif %}
         </div>
-        <div style="color:var(--muted);font-size:13px;margin-top:2px;">Первая неделя — тест и задачи дня. Методы начнутся после неё.</div>
+        <div style="color:var(--muted);font-size:13px;margin-top:2px;">На первой неделе по твоим ответам подбираем сложность для каждой темы.</div>
         {% else %}
         <div style="font-weight:700;color:var(--text);font-size:15px;">
           Сегодня — занятие {{ _s.position_in_block }} из {{ _s.block_size }}:

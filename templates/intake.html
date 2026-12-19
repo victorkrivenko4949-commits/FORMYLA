@@ -302,8 +302,14 @@
   }
 
   .intake-finish p {
-    color: var(--muted);
-    margin-bottom: 24px;
+    color: var(--text-soft);
+    line-height: 1.5;
+    margin: 0 0 12px;
+  }
+  .intake-finish #intake-test-note {
+    max-width: 46ch;
+    margin: 14px auto 0;
+    font-size: 15px;
   }
 
   /* ── Loading spinner ───────────────────────────── */
@@ -351,6 +357,8 @@
   @media (max-width: 480px) {
     .intake-container { padding: 30px 14px 60px; }
     .intake-card { padding: 24px 18px; }
+    .intake-finish { padding: 0; }
+    .intake-finish h2 { font-size: 20px; }
     .intake-card h2 { font-size: 16px; }
     .intake-option { padding: 12px 14px; font-size: 14px; }
     .intake-classes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
@@ -550,8 +558,18 @@
     if (Array.from(select.options).some(opt => opt.value === original)) select.value = original;
     else if (original) return; // Do not silently clear a curator plan.
     form.querySelector('label').textContent = 'К чему готовишься? · ' + picker.grade + ' класс';
+    const later = card.querySelector('#intake-later');
+    const note = form.querySelector('#intake-focus-note');
+    const defaultStart = start.textContent;
+    const defaultLater = later.textContent;
     function update() {
-      start.textContent = select.value !== original ? 'Сохранить и открыть задачи →' : 'Открыть задачи дня →';
+      const changed = select.value !== original;
+      start.textContent = changed ? 'Сохранить цель и продолжить →' : defaultStart;
+      later.textContent = changed ? 'На главную без смены цели' : defaultLater;
+      note.textContent = changed
+        ? 'Уже выданные задачи и ответы сохранятся. Цель изменит следующий набор.'
+        : '';
+      note.hidden = !changed;
     }
     select.addEventListener('change', update);
     start.addEventListener('click', event => {
@@ -562,10 +580,13 @@
       if (form.requestSubmit) form.requestSubmit();
       else form.submit();
     });
-    window.addEventListener('pageshow', () => { form.dataset.busy = ''; });
+    window.addEventListener('pageshow', () => {
+      form.dataset.busy = '';
+      update();
+    });
     form.hidden = false;
     card.querySelector('#intake-start-note').textContent =
-      'Выбери олимпиаду, чтобы чаще тренировать темы из её заданий. Можно начать и без выбора.';
+      'Олимпиада определяет темы тренировок. Можно начать и без выбора.';
     update();
   }
 
@@ -644,11 +665,14 @@
           <div class="intake-focus">
             <label for="intake-focus-select">К чему готовишься?</label>
             <input type="hidden" name="csrf_token">
-            <select id="intake-focus-select" name="slug"></select>
-            <small>Если на сегодня уже есть задачи, новая цель изменит следующий набор. Ответы сохранятся.</small>
+            <select id="intake-focus-select" name="slug" aria-describedby="intake-focus-note"></select>
+            <small id="intake-focus-note" hidden></small>
           </div>
         </form>
-        <p id="intake-test-note">Перед новой темой может быть тест из пяти задач. Он поможет подобрать сложность именно по этой теме.</p>
+        <p id="intake-test-note">
+          ${hasAnchors ? 'Задачи анкеты помогают оценить общий уровень.' : ''}
+          Перед новой темой возможен тест из пяти задач. По нему подберём сложность именно для этой темы.
+        </p>
         <div class="intake-next">
           <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>
           <a id="intake-later" href="/" class="intake-later">Позже, на главную</a>
