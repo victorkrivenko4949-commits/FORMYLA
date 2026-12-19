@@ -24,6 +24,26 @@
   background: rgba(20,26,46,.75); border: 1px solid #334155; border-radius: 16px;
   margin-top: 14px; overflow: hidden;
 }
+.cur-goal {
+  padding: 12px 16px; background: #131d33; color: #e2e8f0;
+  border-bottom: 1px solid #334155; font-size: 14px; line-height: 1.4;
+}
+.cur-goal label { font-weight: 700; }
+.cur-goal-row { display: flex; gap: 8px; margin: 7px 0; }
+.cur-goal select, .cur-goal button {
+  min-height: 44px; border-radius: 10px; padding: 6px 12px; font: inherit;
+}
+.cur-goal select { min-width: 0; flex: 1; background: #1c2a43; color: #f1f5f9; border: 1px solid #526580; }
+.cur-goal button { border: none; background: #f4b942; font-weight: 700; color: #181205; cursor: pointer; }
+.cur-goal a { color: #f4b942; }
+.cur-goal :focus-visible { outline: 2px solid #f4b942; outline-offset: 2px; }
+.cur-goal p { font-size: 13px; margin: 0; color: #cbd5e1; }
+@media (max-width: 490px) {
+  .cur-goal { padding: 10px; }
+  .cur-goal-row { flex-direction: column; }
+  .cur-goal select { width: 100%; font-size: 16px; }
+  .cur-card .cur-goal ~ .cur-msgs { height: calc(100dvh - 482px); min-height: 190px; }
+}
 .cur-msgs { height: 46vh; min-height: 320px; overflow-y: auto; padding: 18px 16px 8px; }
 .cur-msg { display: flex; gap: 10px; margin-bottom: 14px; }
 .cur-msg.user { flex-direction: row-reverse; }
@@ -127,6 +147,24 @@
   </div>
 
   <div class="cur-card" id="card-curator">
+    {% if daily_goal and daily_goal.grade %}
+    <form class="cur-goal" method="post" action="{{ url_for('daily_tasks.choose_focus') }}">
+      <input type="hidden" name="csrf_token" value="{{ daily_goal.csrf_token }}">
+      <label for="cur-focus">Цель для задач дня · {{ daily_goal.grade }} класс</label>
+      <div class="cur-goal-row">
+        <select id="cur-focus" name="slug" aria-describedby="cur-focus-note">
+          <option value="">Общая подготовка</option>
+          {% for item in daily_goal.choices %}
+          <option value="{{ item.slug }}"{% if item.slug == daily_goal.selected %} selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+        <button id="cur-apply" type="submit">Открыть задачи дня</button>
+      </div>
+      <p id="cur-focus-note" aria-live="polite">{% if daily_goal.stale %}Текущие задачи и ответы сохранены. Новая цель действует со следующей выдачи.{% else %}Олимпиада задаёт темы. Уровень упражнений зависит от твоих результатов.{% endif %}</p>
+    </form>
+    {% elif daily_goal %}
+    <div class="cur-goal"><a href="/intake/">Укажи класс в анкете</a>, чтобы выбрать олимпиаду для задач дня.</div>
+    {% endif %}
     <div class="cur-msgs" id="msgs"></div>
     <div class="cur-typing" id="typing">
       <div class="cur-t-ava">🎓</div>
@@ -160,6 +198,27 @@
   var inputEl = document.getElementById('input-curator');
   var sendEl = document.getElementById('send-curator');
   var typingTimer = null;
+  var focusSelect = document.getElementById('cur-focus');
+  var focusApply = document.getElementById('cur-apply');
+  var focusNote = document.getElementById('cur-focus-note');
+  var savedFocus = focusSelect && focusSelect.value;
+  var savedNote = focusNote && focusNote.textContent;
+  function refreshFocus() {
+    var changed = focusSelect.value !== savedFocus;
+    focusApply.textContent = changed ? 'Сохранить и открыть задачи' : 'Открыть задачи дня';
+    focusNote.textContent = changed
+      ? 'Выданные задачи и ответы сохранятся. Новая цель повлияет на следующую выдачу.'
+      : savedNote;
+  }
+  if (focusSelect) {
+    focusSelect.addEventListener('change', refreshFocus);
+    focusSelect.form.addEventListener('submit', function (event) {
+      if (focusSelect.value === savedFocus) {
+        event.preventDefault();
+        window.location.assign("{{ url_for('daily_tasks.get_daily_tasks') }}");
+      }
+    });
+  }
 
   function fmtTime(iso) {
     if (!iso) return '';
@@ -241,7 +300,17 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: text })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) { render(d.messages); } else { inputEl.value = text; load(); }
+      if (d.ok) {
+        render(d.messages);
+        if (d.daily_goal && focusSelect) {
+          if (focusSelect.value === savedFocus) focusSelect.value = d.daily_goal.selected;
+          savedFocus = d.daily_goal.selected;
+          savedNote = d.daily_goal.stale
+            ? 'Текущие задачи и ответы сохранены. Новая цель действует со следующей выдачи.'
+            : 'Цель сохранена. Открой задачи дня, чтобы продолжить.';
+          refreshFocus();
+        }
+      } else { inputEl.value = text; load(); }
     }).catch(function () {
       inputEl.value = text;
       load();

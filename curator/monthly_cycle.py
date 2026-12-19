@@ -506,6 +506,13 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
         else:
             prof = None
 
+        # Не расходуем первый день новой цели на уже выданный набор.
+        # При следующем входе без набора соберём цикл с учётом свежих ответов.
+        if prof and prof['source'] == 'catalog_frequency':
+            from services.daily_olympiad import daily_context
+            if daily_context(user_id)['status'] == 'stale_set':
+                return {'applied': False, 'reason': 'next_issue'}
+
         # ── нет полноценного цикла → штатное создание ─────────────
         if not mc.get('themes') or not mc.get('started_at'):
             built = build_or_get_cycle(user_id, grade)

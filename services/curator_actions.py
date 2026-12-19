@@ -6,7 +6,7 @@
   * поднять (или снизить) уровень сложности задач дня;
   * поменять дни занятий (столько же дней, сколько даёт тариф);
   * перестроить задачи дня под другую олимпиаду — темы идут в порядке
-    популярности на этой олимпиаде в классе ученика.
+    профиля для класса ученика с учётом его слабых тем.
 
 Как это работает: модель в конце ответа пишет служебную строку
     [[ACTION {"type": "set_days", "days": [0, 2, 4]}]]
@@ -134,54 +134,61 @@ def set_days(user_id: int, days: Any) -> Dict[str, Any]:
         return _fail('Не получилось поменять дни занятий.')
 
 
-def _find_olympiad(slug: str):
-    from models import OlympiadPrep
-    from services.daily_olympiad import _PREP_TO_CATALOG
-    candidates = [slug] + [k for k, v in _PREP_TO_CATALOG.items() if v == slug]
-    for s in candidates:
-        row = OlympiadPrep.query.filter_by(slug=s).first()
-        if row is not None:
-            return row
-    return None
-
-
 def set_olympiad(user_id: int, slug: str) -> Dict[str, Any]:
-    """Перестроить задачи дня под олимпиаду (через план подготовки)."""
+    """Настроить только задачи дня, как при выборе в анкете."""
+    from services.daily_olympiad import (
+        catalog_slug, configure_daily_focus, daily_context, focus_choices, user_cycle_grade,
+    )
+
     try:
-        from datetime import date, timedelta
-        from models import db, PrepPlan, User
-        from services.daily_olympiad import profile_for, user_cycle_grade, catalog_slug
-        slug = (slug or '').strip().lower()
-        grade = user_cycle_grade(user_id)
-        if not slug:
+        if not isinstance(slug, str) or not slug.strip():
             return _fail('Не понял, какую олимпиаду выбрать.')
-        olymp = _find_olympiad(slug)
-        if olymp is None:
-            return _fail('Такой олимпиады нет в нашем списке.')
-        prof = profile_for(olymp.slug, grade, freq=True)
-        if not prof:
-            return {'ok': False,
-                    'message': f'ℹ️ Олимпиады «{olymp.name}» нет для {grade} класса '
-                               f'(или по ней пока нет задач) — выбери другую.'}
-        plan = (PrepPlan.query.filter_by(user_id=user_id, status='active')
-                .order_by(PrepPlan.id.desc()).first())
-        if plan is not None:
-            plan.olympiad_id = olymp.id
-            db.session.commit()
+        from models import User, db
+        student = db.session.get(User, user_id)
+        if not student or student.role != 'student':
+            return {'ok': False, 'message': 'Выбор олимпиады доступен в профиле ученика.'}
+        grade = user_cycle_grade(user_id)
+        if not grade:
+            return {'ok': False, 'message': 'Сначала укажи класс в анкете. Затем выберем олимпиаду.'}
+        key = catalog_slug(slug.strip().lower())
+        goal = next((o for o in focus_choices(grade, user_id)
+                     if catalog_slug(o['slug']) == key), None)
+        if not goal:
+            return {'ok': False, 'message': f'Для {grade} класса такой цели пока нет. '
+                    'Выбери другую олимпиаду в списке над чатом.'}
+
+        result = configure_daily_focus(user_id, goal['slug'])
+        if result is None:
+            return _fail('Не получилось сохранить выбор олимпиады.')
+        ctx = daily_context(user_id)
+        if ctx.get('slug') != goal['slug'] or ctx.get('grade') != grade:
+            return _fail('Цель изменилась. Проверь выбор в «Задачах дня».')
+        deferred = result.get('reason') == 'next_issue' and ctx['status'] == 'stale_set'
+        if not deferred and (not result.get('applied') or ctx['status'] not in ('applied', 'stale_set')):
+            return {'ok': False, 'message': 'Цель сохранена. Пока не удалось обновить темы. '
+                    'Открой «Задачи дня» для повторной попытки.'}
+
+        message = f'Цель для задач дня — {goal["name"]}, {grade} класс.'
+        if ctx['status'] == 'stale_set':
+            message += ' Сегодняшние задачи и ответы сохранены. Новая цель действует со следующей выдачи.'
         else:
-            from services.prep_planner import generate_prep_plan
-            user = User.query.get(user_id)
-            generate_prep_plan(user, olymp, None, date.today() + timedelta(days=60), {})
-        try:
-            from curator.monthly_cycle import apply_olympiad_cycle
-            apply_olympiad_cycle(user_id)
-        except Exception as e:  # noqa: BLE001
-            logger.warning('[curator_actions] apply cycle failed: %r', e)
-        top = top_themes_line(olymp.slug, grade, k=3)
-        tail = f' Первыми пойдут самые частые там темы: {top}.' if top else ''
-        return {'ok': True,
-                'message': f'✅ Готово: задачи дня теперь под «{prof["name"]}», '
-                           f'{grade} класс.{tail} Новый порядок — со следующей выдачи.'}
+            from curator.monthly_cycle import get_cycle_info, _measured_themes_for_user
+            from services.theme_registry import theme_title
+            cycle = get_cycle_info(user_id)
+            topic = cycle.get('current_theme')
+            if topic:
+                title = theme_title(topic)
+                message += f' Тема по плану — «{title}».'
+                if _measured_themes_for_user(user_id).get(topic, 3) < 3:
+                    message += ' По твоим результатам эту тему стоит закрепить.'
+                elif title in (ctx.get('top_themes') or []):
+                    message += ' Она часто встречается в заданиях прошлых лет для твоего класса.'
+                from services.pilot import can_take_theme_test
+                if cycle.get('blocked') and can_take_theme_test(student):
+                    message += ' В день тренировки начни с короткого теста в «Задачах дня».'
+                else:
+                    message += ' Открой «Задачи дня», чтобы продолжить.'
+        return {'ok': True, 'message': message}
     except Exception as e:  # noqa: BLE001
         logger.warning('[curator_actions] olympiad failed: %r', e)
         _rollback()
@@ -211,25 +218,6 @@ def top_themes_line(slug: str, grade: Optional[int], k: int = 5) -> str:
         return ''
 
 
-def olympiads_for_grade(grade: Optional[int]) -> List[Tuple[str, str]]:
-    """[(slug, название)] олимпиад, под которые можно перестроить задачи."""
-    out: List[Tuple[str, str]] = []
-    if not grade:
-        return out
-    try:
-        from services.daily_olympiad import (OLYMPIAD_PROFILES, _FREQ_NAMES,
-                                             _freq_data, profile_for)
-        slugs = list((_freq_data().get('olympiads') or {}).keys())
-        slugs += [s for s in OLYMPIAD_PROFILES if s not in slugs]
-        for s in slugs:
-            prof = profile_for(s, grade, freq=True)
-            if prof:
-                out.append((s, prof['name']))
-    except Exception as e:  # noqa: BLE001
-        logger.warning('[curator_actions] olympiads list failed: %r', e)
-    return out
-
-
 def daily_task_count(user_id: int) -> Optional[int]:
     """Сколько задач дня выдаётся ученику сегодня (единый источник правды).
 
@@ -254,7 +242,7 @@ def daily_task_count(user_id: int) -> Optional[int]:
         return None
 
 
-def plan_lines(user_id: int) -> List[str]:
+def plan_lines(user_id: int, *, focus_status: str = "") -> List[str]:
     """CURATOR_PLAN_GUARD_V1: реальный план ученика для «Данных ученика».
 
     Куратор советует ТОЛЬКО по этим строкам: занятие сегодня, сколько
@@ -278,6 +266,11 @@ def plan_lines(user_id: int) -> List[str]:
     if n:
         lines.append(f'- ПЛАН: задач дня сегодня — {n} (это фиксированная норма, '
                      f'больше задач в день не выдаётся)')
+    if focus_status == 'pending':
+        return lines
+    if focus_status == 'stale_set':
+        lines.append('- ПЛАН: сегодня продолжить уже выданные задачи. Новая цель действует со следующей выдачи.')
+        return lines
     try:
         from curator.monthly_cycle import get_cycle_info
         from services.theme_registry import theme_title
@@ -343,7 +336,12 @@ def with_capabilities_hint(text: str) -> str:
 
 def state_lines(user_id: int, grade: Optional[int]) -> List[str]:
     """Строки «Данных ученика»: реальный план, уровень, дни и олимпиада."""
-    lines: List[str] = plan_lines(user_id)
+    from services.daily_olympiad import daily_context, focus_choices, user_cycle_grade
+
+    grade = user_cycle_grade(user_id) or grade
+    context = daily_context(user_id)
+    status = context['status']
+    lines = plan_lines(user_id, focus_status=status)
     try:
         from services.level_engine import get_state
         lines.append(f"- уровень задач дня: {get_state(user_id)['level']} из 4")
@@ -359,29 +357,43 @@ def state_lines(user_id: int, grade: Optional[int]) -> List[str]:
                          + ('' if plan == 'free' else f' (на тарифе нужно ровно {required_days_count(plan)})'))
     except Exception:
         pass
-    try:
-        from services.daily_olympiad import user_olympiad
-        uo = user_olympiad(user_id)
-        if uo:
-            lines.append(f"- задачи дня сейчас под олимпиаду: {uo['name']} (slug {uo['slug']})")
-            top = top_themes_line(uo['slug'], grade)
+    if status in ('applied', 'stale_set', 'pending'):
+        lines.append(f"- выбранная олимпиада для задач дня — {context['name']} (slug {context['slug']})")
+        if status == 'pending':
+            lines.append('- Настройка тем ожидает обновления. Попроси открыть «Задачи дня».')
+        elif status == 'applied' and context.get('source') == 'catalog_frequency':
+            top = top_themes_line(context['slug'], grade)
             if top:
-                lines.append(f'- самые частые темы этой олимпиады в {grade} классе '
-                             f'(по реальным вариантам): {top}')
-        else:
-            lines.append('- олимпиада для задач дня не выбрана')
-    except Exception:
-        pass
-    avail = olympiads_for_grade(grade)
+                lines.append(f'- частые темы по архиву за {grade} класс (порядок занятий индивидуален) — {top}')
+    elif status == 'no_profile':
+        lines.append('- Для этой олимпиады в текущем классе нет профиля, действует общая подготовка.')
+    else:
+        lines.append('- олимпиада для задач дня не выбрана')
+    if grade:
+        from curator.monthly_cycle import _measured_themes_for_user
+        from services.theme_registry import theme_title, themes_of_grade
+        levels = _measured_themes_for_user(user_id)
+        practice = [t for t in themes_of_grade(grade) if levels.get(t, 3) < 3]
+        if practice:
+            topics = sorted(practice, key=levels.get)[:3]
+            lines.append('- По результатам стоит потренировать: '
+                         + ', '.join(theme_title(t) for t in topics)
+                         + '. Это рекомендации, конкретные задания бери из плана.')
+    avail = focus_choices(grade, user_id)
     if avail:
-        lines.append('- олимпиады, под которые можно перестроить задачи дня (slug — название): '
-                     + '; '.join(f'{s} — {n}' for s, n in avail))
+        lines.append('- доступные олимпиады для задач дня (slug — название): '
+                     + '; '.join(f"{o['slug']} — {o['name']}" for o in avail))
+    else:
+        lines.append('- Список олимпиад пуст. Предложи общую подготовку без смены цели.')
     return lines
 
 
 # ── Выполнение ──────────────────────────────────────────────────────────
 
 def run_actions(user_id: int, actions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    if sum(a.get('type') == 'set_olympiad' for a in actions) > 1:
+        return [{'type': 'set_olympiad', 'ok': False,
+                 'message': 'Какую одну олимпиаду выбрать для задач дня? Пока оставляю прежние настройки.'}]
     results = []
     for a in actions:
         t = str(a.get('type') or '')
@@ -408,5 +420,8 @@ def apply_reply(user_id: int, text: str) -> Tuple[str, List[Dict[str, Any]]]:
     if not actions:
         return clean, []
     results = run_actions(user_id, actions)
+    # Текст модели составлен до смены цели и может обещать другую тему или успех при отказе.
+    if any(r['type'] == 'set_olympiad' for r in results):
+        clean = ''
     notes = '\n'.join(r['message'] for r in results)
     return (clean + '\n\n' + notes).strip(), results

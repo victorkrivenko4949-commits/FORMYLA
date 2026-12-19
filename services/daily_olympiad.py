@@ -455,6 +455,15 @@ def set_daily_focus(user_id: int, slug: str) -> bool:
     return True
 
 
+def configure_daily_focus(user_id: int, slug: str) -> Optional[Dict]:
+    """Общий путь анкеты, куратора и страницы задач. При сбое цикл повторят при входе."""
+    from curator.monthly_cycle import apply_olympiad_cycle
+
+    if not set_daily_focus(user_id, slug):
+        return None
+    return apply_olympiad_cycle(user_id)
+
+
 def user_olympiad(user_id: int) -> Optional[Dict]:
     """Выбор ученика для тренировок, по умолчанию — активный план."""
     try:

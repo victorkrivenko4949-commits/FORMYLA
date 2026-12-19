@@ -489,14 +489,12 @@ def review_focus_exercise():
 def choose_focus():
     """Выбор темы подготовки не выдаёт новый набор взамен начатого."""
     from services.security import validate_csrf
-    from services.daily_olympiad import set_daily_focus
+    from services.daily_olympiad import configure_daily_focus
     if current_user.role != 'student' or not validate_csrf(request.form.get('csrf_token')):
         abort(403)
     slug = request.form.get('slug')
-    if slug is None or not set_daily_focus(current_user.id, slug):
+    if slug is None or configure_daily_focus(current_user.id, slug) is None:
         abort(400, description='Для этого класса пока нет такого плана.')
-    from curator.monthly_cycle import apply_olympiad_cycle
-    apply_olympiad_cycle(current_user.id)
     return redirect(url_for('daily_tasks.get_daily_tasks'), code=303)
 
 
@@ -794,7 +792,7 @@ def get_daily_tasks():
     # задачи дня тестом НЕ блокируем — выдаём задачи как обычно.
     _test_required = can_take_theme_test(current_user)
     from services.free_access import free_access_enabled
-    if free_access_enabled() and (_test_required or _method_day):
+    if (free_access_enabled() or _daily_ctx.get('status') == 'stale_set') and (_test_required or _method_day):
         # При переходе на новый план не прячем уже выданный набор за тестом.
         from models import BankIssue
         if (DailyTaskSet.query.filter_by(user_id=user_id, target_date=today)

@@ -525,6 +525,20 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
     """
     today = datetime.now(MSK_TZ).date()
 
+    # Сначала возвращаем начатое, даже если в новом плане требуется тест.
+    if not force_regenerate:
+        saved = _saved_daily_set(user_id, today)
+        if saved is not None:
+            return saved
+
+    # Этим путём пользуется и планировщик без входа на страницу задач.
+    from services.daily_olympiad import daily_context
+    if daily_context(user_id)['status'] == 'pending':
+        from curator.monthly_cycle import apply_olympiad_cycle
+        if not apply_olympiad_cycle(user_id).get('applied'):
+            return {'tasks': [], 'subject': 'math', 'count': 0,
+                    'shown_date': today.isoformat(), 'empty_reason': 'profile_pending'}
+
     # ═══════════════════════════════════════════════════════════════
     # ШАГ -1: Утренний срез — если cycle.blocked (первый день темы в
     # 7-темном месяце).  Финальный месяц (< 7 тем) среза не требует.
@@ -577,11 +591,6 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                         }
     except Exception as _pe:
         logger.warning("daily_rotation: probe check failed: %s", _pe)
-
-    if not force_regenerate:
-        saved = _saved_daily_set(user_id, today)
-        if saved is not None:
-            return saved
 
     # ── Сбор параметров ───────────────────────────────────────────
     count = _get_daily_tasks_count(user_id)

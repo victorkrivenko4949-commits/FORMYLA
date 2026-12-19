@@ -366,3 +366,165 @@ def test_plan_lines_in_context(app, monkeypatch):
 def test_hint_not_duplicated():
     t = ca.with_capabilities_hint('Привет')
     assert ca.with_capabilities_hint(t) == t
+
+
+def _active_goal(uid, olympiad, grade=9):
+    plan = PrepPlan(user_id=uid, olympiad_id=olympiad.id, target_grade=grade, status='active',
+                    start_date=datetime.utcnow().date(), target_date=datetime.utcnow().date() + timedelta(days=90))
+    db.session.add(plan)
+    db.session.commit()
+    return plan
+
+
+def test_curator_resolves_conflicting_intake_choice_without_rewriting_plan(app, monkeypatch):
+    from services.daily_olympiad import daily_context, set_daily_focus, user_olympiad
+
+    uid = _user('goal@test.local', grade=8, plan=None)
+    k = _olymp('kurchatov', 'Курчатов')
+    r = _olymp('rosatom', 'Росатом')
+    plan = _active_goal(uid, k)
+    assert set_daily_focus(uid, r.slug)
+    monkeypatch.setattr(curator_chat, 'classify_topic', lambda _: None)
+    monkeypatch.setattr(curator_chat, '_call_deepseek', lambda *a, **kw:
+                        'Выбираем цель.\n[[ACTION {"type":"set_olympiad","slug":"kurchatov"}]]')
+    reply = curator_chat.generate_reply(uid, 'Хочу готовиться к Курчатову, переключи задачи дня.')
+    assert reply['actions'][0]['ok']
+    assert user_olympiad(uid)['slug'] == 'kurchatov'
+    assert daily_context(uid)['status'] == 'applied'
+    assert curator_chat.build_context(uid)['grade'] == 9
+    assert ca.set_olympiad(uid, 'rosatom')['ok']
+    assert user_olympiad(uid)['slug'] == r.slug
+    assert db.session.get(PrepPlan, plan.id).olympiad_id == k.id
+
+
+@pytest.mark.parametrize('weak,level', [('G9_T07', 1), ('G9_T05', 2)])
+def test_curator_personalizes_first_assignment_and_keeps_it_on_switch(app, monkeypatch, weak, level):
+    from curator import monthly_cycle
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from services.daily_olympiad import daily_context
+    from services.daily_task_rotation import pick_daily_set
+    from services.theme_registry import theme_title
+
+    from datetime import timezone
+    from services import daily_task_rotation as rotation
+
+    now = datetime(2026, 12, 19, 9, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+
+    monkeypatch.setattr("daily_tasks.services.today_in_user_tz", lambda: now.date())
+    monkeypatch.setattr(monthly_cycle, "datetime", Clock)
+    monkeypatch.setattr(rotation, "datetime", Clock)
+    monkeypatch.setenv('FORMYLA_FREE_ACCESS', '1')
+    uid = _user('begin@test.local', grade=9, plan=None)
+    _olymp('kurchatov', 'Курчатов')
+    _olymp('rosatom', 'Росатом')
+    cs = CuratorState.query.filter_by(user_id=uid).one()
+    cs.level_by_theme = json.dumps({weak: {'mu': level}})
+    db.session.commit()
+    result = ca.set_olympiad(uid, 'kurchatov')
+    assert result['ok'] and theme_title(weak) in result['message'], result
+    assert 'по твоим результатам' in result['message'].lower()
+    assert not PrepPlan.query.filter_by(user_id=uid).count()
+    assert monthly_cycle.get_cycle_info(uid)['current_theme'] == weak
+    assert any('стоит потренировать' in line and theme_title(weak) in line
+               for line in ca.state_lines(uid, 9))
+    assert daily_context(uid)['status'] == 'applied'
+    monthly_cycle.advance_day(uid)
+    tasks = pick_daily_set(uid)['tasks']
+    assert tasks and all(t['topic'] == theme_title(weak) for t in tasks)
+    first = db.session.get(DailyTaskItem, tasks[0]['task_id'])
+    assert first.difficulty_level == level
+    first.user_answer = '42'
+    first.answered_at = datetime.utcnow()
+    db.session.commit()
+    result = ca.set_olympiad(uid, 'rosatom')
+    assert result['ok'] and 'следующ' in result['message']
+    assert daily_context(uid)['status'] == 'stale_set'
+    assert 'следующ' in ' '.join(ca.state_lines(uid, 9)).lower()
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
+    assert db.session.get(DailyTaskItem, first.id).user_answer == '42'
+    again = pick_daily_set(uid)['tasks']
+    assert [t['task_id'] for t in again] == [t['task_id'] for t in tasks]
+    assert 'solution' in again[0] and all('solution' not in t for t in again[1:])
+    # Уточнение результата после смены цели тоже влияет на следующее занятие.
+    priority = weak if level == 1 else 'G9_T07'
+    if priority != weak:
+        cs.level_by_theme = json.dumps({weak: {'mu': 4}, priority: {'mu': 1}})
+        db.session.commit()
+    now += timedelta(days=1 if level == 1 else 3)
+    assert daily_context(uid)['status'] == 'pending'
+    if level == 1:
+        monthly_cycle.apply_olympiad_cycle(uid)
+    else:
+        # На ещё не проверенной теме нужна диагностика, даже при прямой выдаче.
+        probe = pick_daily_set(uid)
+        assert probe.get('probe_required') and probe['theme_id'] == priority
+        assert DailyTaskSet.query.filter_by(user_id=uid).count() == 1
+    assert monthly_cycle.get_cycle_info(uid)['current_theme'] == priority
+    monthly_cycle.advance_day(uid)
+    new = pick_daily_set(uid)['tasks']
+    assert new and all(t['topic'] == theme_title(priority) for t in new)
+    context = daily_context(uid)
+    assert context['slug'] == 'rosatom' and context['status'] == 'applied'
+    assert db.session.get(DailyTaskItem, first.id).user_answer == '42'
+
+
+def test_curator_does_not_offer_inactive_goals_or_claim_an_unbuilt_cycle(app, monkeypatch):
+    from services.daily_olympiad import user_olympiad
+
+    uid = _user('choices@test.local', grade=9, plan=None)
+    _olymp('kurchatov', 'Курчатов')
+    _olymp('rosatom', 'Росатом').is_active = False
+    db.session.commit()
+    assert 'rosatom' not in '\n'.join(ca.state_lines(uid, 9))
+    assert not ca.set_olympiad(uid, 'rosatom')['ok']
+    assert not user_olympiad(uid)
+    reply, actions = ca.apply_reply(uid, 'Готово!\n'
+                                    '[[ACTION {"type":"set_olympiad","slug":"kurchatov"}]]\n'
+                                    '[[ACTION {"type":"set_olympiad","slug":"rosatom"}]]')
+    assert not actions[0]['ok'] and 'Готово' not in reply
+    assert not user_olympiad(uid)
+    monkeypatch.setattr('curator.monthly_cycle.apply_olympiad_cycle',
+                        lambda _: {'applied': False, 'reason': 'error'})
+    result = ca.set_olympiad(uid, 'kurchatov')
+    assert not result['ok'] and 'Готово' not in result['message']
+
+
+def test_goal_in_chat_and_dashboard_share_class_selection_and_real_messages(app, client, monkeypatch):
+    from routes.curator_chat import curator_chat_bp
+    from services.daily_olympiad import daily_context
+
+    if curator_chat_bp.name not in app.blueprints:
+        app.register_blueprint(curator_chat_bp)
+    uid = _user('curator-ui@test.local', grade=8, plan=None)
+    k = _olymp('kurchatov', 'Курчатов')
+    _olymp('rosatom', 'Росатом')
+    _active_goal(uid, k, grade=9)
+    with client.session_transaction() as session:
+        session["_user_id"] = str(uid)
+        session["_csrf_token"] = "choose"
+    page = client.get('/curator').get_data(as_text=True)
+    assert 'Цель для задач дня · 9 класс' in page
+    assert 'value="kurchatov" selected' in page
+    assert 'action="/daily_tasks/focus"' in page
+    assert client.post('/daily_tasks/focus', data={'slug': 'rosatom'}).status_code == 403
+    result = client.post('/daily_tasks/focus', data={'slug': 'rosatom', 'csrf_token': 'choose'})
+    assert result.status_code == 303
+    assert daily_context(uid)['slug'] == 'rosatom'
+    assert 'value="rosatom" selected' in client.get('/curator').get_data(as_text=True)
+
+    monkeypatch.setattr(curator_chat, 'classify_topic', lambda _: None)
+    monkeypatch.setattr(curator_chat, '_call_deepseek', lambda *a, **kw:
+                        'Меняю цель.\n[[ACTION {"type":"set_olympiad","slug":"kurchatov"}]]')
+    response = client.post('/api/curator/chat', json={'text': 'Выбираю Курчатова'})
+    assert response.status_code == 200 and response.json['ok']
+    assert response.json['daily_goal'] == {'selected': 'kurchatov', 'stale': False}
+    assert 'Курчатов' in response.json['messages'][-1]['content']
+    assert 'в заданиях прошлых лет' in response.json['messages'][-1]['content']
+    assert '[[ACTION' not in response.json['messages'][-1]['content']
+    assert daily_context(uid)['slug'] == 'kurchatov'
+    assert 'value="kurchatov" selected' in client.get('/curator').get_data(as_text=True)
