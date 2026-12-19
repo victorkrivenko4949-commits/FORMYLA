@@ -402,12 +402,12 @@
   }
 
   // Сжатие/конвертация фото (HEIC с iPhone и тяжёлые JPEG -> JPEG ≤1600px),
-  // для компактных PNG сохраняем тонкие штрихи без потерь JPEG.
+  // компактные изображения сохраняем без дополнительных потерь JPEG.
   function compressPhoto(file) {
     // Некоторые мобильные браузеры не умеют createImageBitmap или не
     // декодируют им HEIC/нестандартные файлы с камеры. Резерв — обычный
     // <img> через object URL: он декодирует всё, что показывает браузер,
-    // а canvas заодно убирает EXIF-поворот и перекодирует в JPEG.
+    // а canvas учитывает EXIF-поворот и удаляет метаданные.
     const loadViaImg = () => new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
@@ -428,7 +428,7 @@
           .catch(loadViaImg)
       : loadViaImg;
     return loadBitmap().then(bitmap => {
-      const maxDim = 1600, quality = 0.82;
+      const maxDim = 1600, quality = 0.92;
       let w = bitmap.width, h = bitmap.height;
       if (Math.max(w, h) > maxDim) {
         const k = maxDim / Math.max(w, h);
@@ -450,14 +450,12 @@
           if (blob && blob.size) resolve(blob);
           else fail();
         }, "image/jpeg", quality);
-        if (file.type === "image/png" || (!file.type && /\.png$/i.test(file.name || ""))) {
-          cv.toBlob(blob => {
-            if (blob && blob.size && blob.size <= 1024 * 1024) resolve(blob);
-            else jpeg();
-          }, "image/png");
-        } else {
-          jpeg();
-        }
+        // A second JPEG pass blurs small indices. Keep the decoded pixels
+        // lossless when the cleaned canvas fits the same 1 MiB budget.
+        cv.toBlob(blob => {
+          if (blob && blob.size && blob.size <= 1024 * 1024) resolve(blob);
+          else jpeg();
+        }, "image/png");
       });
     });
   }
@@ -475,20 +473,64 @@
   // только текст из поля условия. Фотографию и её временный адрес не сохраняем.
   let recognizing = false, proposal = null, previewUrl = null;
   const compareHint = "Сверьте буквы точек, числа и формулы с фото. Текст ниже можно исправить.";
-  function photoHint(value) {
-    if (value.engine !== "tesseract") return compareHint;
-    // Подозрительные места показываем в исходном виде. Угадывать индекс нельзя.
-    const fragments = value.plain.split(/\s+/).filter((word, i, words) => {
-      if (word.length > 14) return false;
-      if (/[©№]|[A-ZА-Я],[,.]|^Z[A-ZА-Я]{3}(?![A-ZА-Я])/.test(word)) return true;
-      // После знака параллельности модель иногда путает N с кириллической М.
-      return ["||", "∥", "⊥"].includes(words[i - 1]) && /^[A-ZА-Я][А-Я][.,;:]?$/.test(word);
-    });
-    const examples = [...new Set(fragments)].slice(0, 3).map(word => "«" + word + "»");
-    if (examples.length) return "Сверьте с фото " + examples.join(", ") +
-      ". Проверьте буквы точек, индексы и знаки углов. Текст ниже можно исправить.";
-    return "Сверьте с фото буквы точек, индексы, углы и числа. Текст ниже можно исправить.";
+  function reviewSpans(text) {
+    // Keep source offsets for selecting the original characters, without
+    // substituting a point, angle or subscript based on a guess.
+    const spans = [];
+    const hasAngles = text.includes("∠");
+    const words = [...text.matchAll(/\S+/g)];
+    for (let i = 0; i < words.length && spans.length < 5; i++) {
+      const match = words[i], token = match[0], prev = words[i - 1]?.[0] || "";
+      if (token.length > 14) continue;
+      let start = match.index, part = token;
+      const splitName = /треугольник[аеуы]?$/i.test(words[i - 2]?.[0] || "") &&
+        /^[A-ZА-Я]$/.test(prev) && /^[A-ZА-Я]{2}[.,;:]?$/.test(token);
+      if (splitName) {
+        start = words[i - 1].index;
+        part = text.slice(start, match.index + token.length);
+      } else if (!(
+        /[©№]|[A-ZА-Я],[,.]|^Z[A-ZА-Я]{3}(?![A-ZА-Я])/.test(token) ||
+        /[A-ZА-Я](?:['’][A-ZА-Яи]|\\(?=[,.;:]|$))/.test(token) ||
+        (/^(?:точки|отрезков)$/i.test(prev) && /^[A-ZА-Я]{1,2}и$/.test(token) &&
+          /^[A-ZА-Я]{1,2}[.,;:]?$/.test(words[i + 1]?.[0] || "")) ||
+        (["||", "∥", "⊥"].includes(prev) && /^[A-ZА-Я][А-Я][.,;:]?$/.test(token)) ||
+        (/тетраэдр[аеу]?$/i.test(prev) && /^[A-ZА-Я]{3}[.,;:]?$/.test(token)) ||
+        (/[+=]$/.test(prev) && /^[A-ZА-Я]{4}$/.test(token) && hasAngles)
+      )) continue;
+      if (!/,[,.]$/.test(part)) part = part.replace(/[.,;:]$/, "");
+      if (part && part.length <= 16) spans.push({start, part});
+    }
+    return spans;
   }
+  function updatePhotoHint() {
+    if (proposal || el("compare").hidden || !recognized) return;
+    const hint = el("compare-hint"), field = el("problem");
+    if (recognized.engine !== "tesseract") {
+      hint.textContent = compareHint;
+      return;
+    }
+    const spans = reviewSpans(field.value);
+    hint.textContent = spans.length
+      ? "Нажмите на обозначение и сверьте его с фото. Проверьте буквы, индексы и углы."
+      : "Сверьте с фото буквы точек, индексы, углы и числа. Текст ниже можно исправить.";
+    if (!spans.length) return;
+    const actions = document.createElement("span");
+    actions.className = "gx-compare-actions";
+    for (const {start, part} of spans) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = part;
+      button.setAttribute("aria-label", "Выделить в условии " + part);
+      button.addEventListener("click", () => {
+        if (field.value.slice(start, start + part.length) !== part) return updatePhotoHint();
+        field.focus();
+        field.setSelectionRange(start, start + part.length);
+      });
+      actions.append(button);
+    }
+    hint.append(actions);
+  }
+  el("problem").addEventListener("input", updatePhotoHint);
   function zoomScan(zoomed) {
     el("scan").classList.toggle("gx-zoomed", zoomed);
     el("zoom").setAttribute("aria-pressed", String(zoomed));
@@ -496,6 +538,7 @@
   }
   function clearComparison() {
     proposal = null;
+    el("compare-hint").replaceChildren();
     el("proposal").hidden = el("compare").hidden = true;
     el("proposal-text").textContent = "";
     el("preview").removeAttribute("src");
@@ -510,7 +553,7 @@
     el("proposal").hidden = true;
     el("proposal-text").textContent = "";
     el("dismiss").textContent = "Убрать фото";
-    el("compare-hint").textContent = photoHint(value);
+    updatePhotoHint();
     persistForm();
     status("Проверьте условие и нажмите «Построить чертёж».");
   }
@@ -547,7 +590,10 @@
       const d = await jsonResponse(r);
       const raw = String(d.text || "").trim();
       if (raw.length < 10) throw new Error("На фото не найден текст условия.");
-      const value = {plain: latexToPlain(raw), raw, engine: d.engine};
+      // Tesseract returns literal text. Its stray backslashes next to
+      // indices and punctuation must stay visible for comparison.
+      const plain = d.engine === "tesseract" ? raw : latexToPlain(raw);
+      const value = {plain, raw, engine: d.engine};
       previewUrl = URL.createObjectURL(compressed);
       el("preview").src = previewUrl;
       el("compare").hidden = false;

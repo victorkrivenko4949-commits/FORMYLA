@@ -57,9 +57,9 @@ def check(browser, width):
     expect(submit).to_be_enabled()
     preview = page.locator("#gx-preview")
 
-    def start_photo(mime="image/png"):
+    def start_photo(mime="image/png", upload=SCAN):
         with page.expect_request("**/recognize_photo"):
-            page.locator("#gx-photo-input").set_input_files(SCAN)
+            page.locator("#gx-photo-input").set_input_files(upload)
         expect(submit).to_be_disabled()
         assert len(pending) == 1
         route = pending.pop()
@@ -82,6 +82,35 @@ def check(browser, width):
     assert preview.get_attribute("src") is None
     expect(problem).to_have_value(TEXT)
 
+    problem.fill("")
+    # Small phone JPEGs should not lose another generation of fine markings.
+    jpeg = page.evaluate("""() => {
+        const c = document.createElement('canvas');
+        c.width = 120; c.height = 40;
+        c.getContext('2d').fillText('ABCD', 5, 25);
+        return c.toDataURL('image/jpeg').split(',')[1];
+    }""")
+    upload = dict(name="test.jpg", mimeType="image/jpeg", buffer=b64decode(jpeg))
+    noisy = "В тетраэдре АВС ∠BAD+ ABCO = ∠ABC. Вершины A\\, B₁, C₁. У треугольника X ВУ сторона OY || СМ."
+    start_photo(upload=upload).fulfill(json={"text": noisy, "engine": "tesseract"})
+    expect(problem).to_have_value(noisy)
+    marks = page.locator("#gx-compare-hint button")
+    assert marks.all_text_contents() == ["АВС", "ABCO", "A\\", "X ВУ", "СМ"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for fragment in ["АВС", "ABCO", "A\\", "X ВУ", "СМ"]:
+        marks.filter(has_text=fragment).first.click()
+        expect(problem).to_be_focused()
+        assert problem.evaluate("f=>f.value.slice(f.selectionStart,f.selectionEnd)") == fragment
+    page.keyboard.insert_text("CN")
+    expect(marks).to_have_count(4)
+    expect(problem).to_have_value(noisy.replace("СМ", "CN"))
+    assert submissions == []
+    problem.fill("Диагонали ABC'D. Точки Ри Q — середины отрезков AC'и BD соответственно.")
+    expect(marks).to_have_count(3)
+    assert marks.all_text_contents() == ["ABC'D", "Ри", "AC'и"]
+    problem.fill("Диагонали ABCD. Точки P и Q — середины отрезков AC и BD соответственно.")
+    expect(marks).to_have_count(0)
+    page.locator("#gx-dismiss").click()
     problem.fill("")
     # A large lossless canvas should fall back to a real JPEG from the same canvas.
     page.evaluate("""() => {
