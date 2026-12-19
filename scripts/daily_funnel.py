@@ -347,6 +347,35 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
             'answer_returns_among_d0_answerers_msk': return_rates(answer_days)}
 
 
+def weekly_summary(conn, start, end, *, exclude_ids=(), as_of=None):
+    """Fixed-width aggregate lines for consoles. Preserve denominators and missing signals."""
+    now = as_of or datetime.now(timezone.utc)
+    if start > end:
+        raise ValueError('Ожидается start <= end')
+
+    def fraction(metric):
+        return '-' if metric is None else f"{metric['n']}/{metric['eligible']}"
+
+    yield 'MSK signup dates | created/login | measured 24h and returns'
+    while start <= end:
+        stop = min(start + 6 * DAY, end)
+        data = report(conn, start, stop, as_of=now, exclude_ids=exclude_ids)
+        a = data['activation_24h']
+        r = data['answer_returns_among_d0_answerers_msk']
+        s = data['optional_steps_24h_v1'] or {}
+        yield (f"{start}..{stop} | {data['created_student_accounts']}/"
+               f"{data['with_recorded_login']} | 24h eligible {a['eligible']}")
+        yield (f"  intake {fraction(a['intake_done'])}  CTA {fraction(a['cta_yes_among_shown'])}"
+               f"  opened {fraction(a['daily_page_opened'])}")
+        yield (f"  goal {fraction(s.get('olympiad_saved', {}).get('observed'))}"
+               f"  test {fraction(s.get('probe_completed', {}).get('observed'))}"
+               f"  issued {fraction(a['either_source'])}")
+        yield (f"  answered {fraction(a['answered'])}  solved {fraction(a['solved'])}"
+               f"  first correct {fraction(a['first_answer_v1']['correct_among_known'])}")
+        yield f"  answered again D1 {fraction(r['d1'])}  D7 {fraction(r['d7'])}"
+        start = stop + DAY
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -356,8 +385,14 @@ def main():
     parser.add_argument('--end', type=date.fromisoformat, required=True)
     parser.add_argument('--exclude-id', type=int, action='append', default=[],
                         help='Дополнительный служебный аккаунт. Можно повторять. ID 1 исключён всегда.')
+    parser.add_argument('--weekly-summary', action='store_true',
+                        help='Краткий текст по 7 дней от даты start, последняя группа может быть короче.')
     args = parser.parse_args()
     with read_only(args.sqlite) as conn:
+        if args.weekly_summary:
+            for line in weekly_summary(conn, args.start, args.end, exclude_ids=args.exclude_id):
+                print(line)
+            return
         result = report(conn, args.start, args.end, exclude_ids=args.exclude_id)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 

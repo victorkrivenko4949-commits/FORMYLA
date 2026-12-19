@@ -331,3 +331,16 @@ def test_a_background_issue_after_the_answer_does_not_confirm_the_path(snapshot)
     a = stats(snapshot)["activation_24h"]
     assert a["cta_path_24h_v1"]["first_answer_after_yes_among_issued"]["n"] == 0
     assert a["first_answer_v1"]["correct_among_known"] == {"n": 1, "eligible": 2, "pct": 50.0}
+
+
+def test_console_summary_keeps_small_cohorts_and_unknown_events(snapshot):
+    from scripts.daily_funnel import weekly_summary
+    with read_only(snapshot) as conn:
+        lines = list(weekly_summary(conn, date(2026, 12, 1), date(2026, 12, 8),
+                                    as_of=datetime(2026, 12, 17, tzinfo=timezone.utc)))
+    assert len(lines) == 11
+    assert lines[1].startswith('2026-12-01..2026-12-07 |')
+    assert lines[6].startswith('2026-12-08..2026-12-08 |')
+    assert 'goal -' in lines[3] and 'test -' in lines[3]
+    assert 'answered again D1 ' in lines[5] and 'D7 ' in lines[5]
+    assert all(len(line) < 80 for line in lines)
