@@ -14,7 +14,9 @@ python scripts/daily_funnel.py --postgres --start 2026-12-01 --end 2026-12-15
 CTR считается по ученикам с показом кнопки, затем кликом в первые 24 ч.
 Новые клиенты отмечают совершённое после показа действие в самом клике.
 Для старых клиентов учитывается только подтверждённый порядок на сервере.
-answered_after_open учитывает любой последующий ответ ученика в этом окне.
+answered_after_open учитывает любой строго последующий ответ ученика в этом окне.
+При совпадении времени порядок не установлен. Для старых событий SQLite
+без долей секунды ответ должен быть как минимум в следующую секунду.
 optional_steps_24h_v1 — добровольный выбор конкретной олимпиады и завершение
 теста по теме. Сохраняем первый момент каждого события и первый ответ за сутки.
 Доли first_answer_after считаются среди совершивших соответствующее действие.
@@ -68,6 +70,14 @@ def read_only(sqlite_path=None):
 def _utc(value):
     dt = datetime.fromisoformat(value) if isinstance(value, str) else value
     return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+
+
+def _record_first(events, uid, value):
+    """Use the latest possible instant when an old SQLite event lacks fractions."""
+    when = _utc(value)
+    if isinstance(value, str) and len(value) == 19:
+        when = when.replace(microsecond=999999)
+    events[uid] = min(events.get(uid, when), when)
 
 
 def _rate(n, eligible):
@@ -220,10 +230,10 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
             if not in_window(uid, ts):
                 continue
             if event == 'daily_olympiad_saved_v1':
-                saved.setdefault(uid, _utc(ts))
+                _record_first(saved, uid, ts)
                 continue
             if event == 'daily_probe_completed_v1':
-                completed.setdefault(uid, _utc(ts))
+                _record_first(completed, uid, ts)
                 continue
             if '_v1_' in event:
                 name, stage = event.removeprefix('daily_').split('_v1_')
@@ -231,7 +241,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                 if stage == 'shown' or _after_view(props):
                     impressions.add(uid)
                 if stage == 'open' and uid in impressions:
-                    opens.setdefault(uid, _utc(ts))
+                    _record_first(opens, uid, ts)
                 continue
             if event == 'intake_done':
                 done.add(uid)
@@ -258,7 +268,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                     continue
                 measurement = {'opened_among_shown': _rate(len(opens), len(impressions))}
                 if name == 'next':
-                    followed = sum(uid in last_answer and last_answer[uid] >= ts
+                    followed = sum(uid in last_answer and last_answer[uid] > ts
                                    for uid, ts in opens.items())
                     measurement['answered_after_open'] = _rate(followed, len(opens))
                 observed[name] = measurement

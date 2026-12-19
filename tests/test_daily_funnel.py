@@ -237,3 +237,31 @@ def test_unrelated_events_do_not_imply_observed_zero(snapshot):
     a = stats(snapshot)['activation_24h']
     assert a['intake_done'] is None and a['cta_shown'] is None
     assert a['cta_yes_among_shown'] is None and a['daily_controls_v1'] is None
+
+
+@pytest.mark.parametrize("event_time,expected", [
+    ("2026-11-30 22:10:00", 0),            # Legacy SQLite truncated a later click to seconds.
+    ("2026-11-30 22:10:00.499999", 1),
+    ("2026-11-30 22:10:00.500000", 0),     # Equal stamps say nothing about order.
+    ("2026-11-30 22:10:00.500001", 0),
+    ("2026-11-30 22:09:59", 1),
+])
+def test_action_must_be_provably_earlier_than_the_answer(snapshot, event_time, expected):
+    db = sqlite3.connect(snapshot)
+    db.execute("UPDATE bank_issues SET answered_at='2026-11-30 22:10:00.500000' "
+               "WHERE user_id=2 AND is_correct=0")
+    db.execute("INSERT INTO funnel_events (user_id,event,created_at) VALUES "
+               "(2,'daily_next_v1_shown','2026-11-30 22:09:58')")
+    db.executemany("INSERT INTO funnel_events (user_id,event,created_at) VALUES (2,?,?)",
+                   [(name, event_time) for name in ("daily_next_v1_open", "daily_olympiad_saved_v1",
+                                                   "daily_probe_completed_v1")])
+    db.commit()
+    db.close()
+    result = stats(snapshot)
+    next_button = result["activation_24h"]["daily_controls_v1"]["next"]
+    assert next_button["opened_among_shown"]["n"] == 1
+    assert next_button["answered_after_open"]["n"] == expected
+    steps = result["optional_steps_24h_v1"]
+    for name in ("olympiad_saved", "probe_completed"):
+        assert steps[name]["observed"]["n"] == 1
+        assert steps[name]["first_answer_after"]["n"] == expected

@@ -67,8 +67,13 @@ def test_server_timestamp_preserves_subseconds(monkeypatch):
         monkeypatch.setattr(funnel, "datetime", Clock)
         session.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
         session.commit()
-        assert funnel.track("daily_olympiad_saved_v1", user_id=2)
-        assert session.execute(text("SELECT created_at FROM funnel_events")).scalar() == "2026-12-01 12:00:00.456789"
+        events = (*funnel.DAILY_SERVER_EVENTS, *funnel.DAILY_CONTROL_EVENTS, "intake_done",
+                  "daily_tasks_start_shown", "daily_tasks_start_yes", "daily_tasks_start_later",
+                  "first_task_solved")
+        for event in events:
+            assert funnel.track(event, user_id=2)
+        seen = dict(session.execute(text("SELECT event, created_at FROM funnel_events")).all())
+        assert seen == dict.fromkeys(events, "2026-12-01 12:00:00.456789")
 
 
 def test_first_attempt_across_sources_and_optional_paths():

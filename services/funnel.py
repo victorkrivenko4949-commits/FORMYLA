@@ -201,19 +201,24 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
         path = (request.path if request else '')[:200]
         referrer = ((request.referrer if request else '') or '')[:300]
         payload = json.dumps(props or {}, ensure_ascii=False)
+        # Ответы сохраняются в UTC с микросекундами. SQLite обрезает
+        # CURRENT_TIMESTAMP до секунды, а PostgreSQL NOW() берёт начало
+        # транзакции. Для этапов занятия используем одни часы с ответами.
+        stamp = None
+        if event.startswith("daily_") or event in ("intake_done", "first_task_solved"):
+            stamp = datetime.utcnow().isoformat(" ", timespec="microseconds")
         if _is_pg():
-            sql = ('INSERT INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer) '
-                   'VALUES (:u, :a, :e, CAST(:p AS JSONB), :s, :r, :path, :rr) ON CONFLICT DO NOTHING')
+            stamp_sql = 'CAST(:stamp AS TIMESTAMP)' if stamp else 'DEFAULT'
+            sql = ('INSERT INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer, created_at) '
+                   f'VALUES (:u, :a, :e, CAST(:p AS JSONB), :s, :r, :path, :rr, {stamp_sql}) ON CONFLICT DO NOTHING')
         else:
-            # Для сравнения с answered_at важны доли секунды. Иначе выбор после
-            # попытки в ту же секунду может выглядеть более ранним.
             sql = ('INSERT OR IGNORE INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer, created_at) '
                    'VALUES (:u, :a, :e, :p, :s, :r, :path, :rr, COALESCE(:stamp, CURRENT_TIMESTAMP))')
         res = db.session.execute(text(sql), {
             'u': uid, 'a': (session.get('anon_id') if session else None),
             'e': str(event)[:40], 'p': payload, 's': (src or None),
             'r': (rf or None), 'path': path, 'rr': referrer or None,
-            'stamp': datetime.utcnow().isoformat(' ') if event in DAILY_SERVER_EVENTS else None,
+            'stamp': stamp,
         })
         db.session.commit()
         return bool(getattr(res, 'rowcount', 0))
