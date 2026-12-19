@@ -17,7 +17,9 @@
 
 {# Match the exact reviewed diagram, including when a paper is assigned to a pupil. #}
 {% macro diagram_caption(path) %}
-  {% if path and path.split('?')[0].endswith('/15b321c6da82e85e59d4933c57e8526d7b245df9db4624869afe7458a3ef8574_statement.png') %}
+  {% if path and path.split('?')[0].endswith('/197c8f65c681a162591f55cf447eff36dc0c494b180235065ba3bce56baf04da_statement.png') %}
+    <p class="statement-caption">На рисунке показан ход улитки на маленькой таблице. В задаче 300 столбцов и 50 строк.</p>
+  {% elif path and path.split('?')[0].endswith('/15b321c6da82e85e59d4933c57e8526d7b245df9db4624869afe7458a3ef8574_statement.png') %}
     <p class="statement-caption">На левой схеме E лежит на AD, а K на AB. На правой схеме E лежит на CD, а K на CB. В обоих случаях H — точка пересечения высот BE и DK.</p>
   {% endif %}
 {% endmacro %}

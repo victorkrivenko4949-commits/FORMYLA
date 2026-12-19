@@ -778,7 +778,7 @@ def practice_options(slug, grade):
 def _reviewed_by_uid(slug, grade):
     """Match only curated UIDs in variants available in the daily practice picker."""
     from services.real_probnik import statement_image_url
-    from services.daily_archive import _review
+    from services.daily_archive import _review, statement_diagram
     from services.theme_registry import theme_title
 
     key = catalog_slug(slug)
@@ -798,15 +798,19 @@ def _reviewed_by_uid(slug, grade):
             if not task.get('source') or not task.get('num'):
                 continue
             image = statement_image_url(task)
-            if task.get('fig_statement') and not image:
+            diagram = statement_diagram(task) if not image else None
+            if task.get('fig_statement') and not (image or diagram):
                 continue  # Never show a statement without its required diagram.
             review = _review(task)
             if not review or not review["source"]:
                 continue
-            examples[task["uid"]] = (theme, dict(
+            example = dict(
                 title=theme_title(theme), code=option['code'], label=option['label'],
                 number=task['num'], text=task['text'], image=image,
-            ))
+            )
+            if diagram:
+                example["diagram"] = diagram
+            examples[task["uid"]] = (theme, example)
     return examples
 
 

@@ -1,6 +1,7 @@
 """Self-check of the one archive exercise offered after today's training."""
 from hashlib import sha256
-from pathlib import PurePosixPath
+from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 from flask import current_app
@@ -8,6 +9,30 @@ from itsdangerous import BadData, URLSafeSerializer
 
 from services.daily_olympiad import daily_context, practice_variants
 from services.olymp_solution_origin import solution_status
+
+
+_FIGURES = Path(__file__).resolve().parents[1] / "static" / "olymp_figures"
+
+
+def _figure_url(file):
+    if not isinstance(file, str) or not re.fullmatch(
+        r"(?:FINAL_FIGURES|figures_all)/[A-Za-z0-9_-]+\.(?:png|svg)", file
+    ):
+        return None
+    if (_FIGURES / file).is_file():
+        return "/static/olymp_figures/" + file
+    return None
+
+
+def statement_diagram(task):
+    """Only show a separate diagram explicitly attached to this statement."""
+    uid = task.get("uid")
+    if not isinstance(uid, str) or not re.fullmatch(r"[a-f0-9]{64}", uid):
+        return None
+    file = f"FINAL_FIGURES/{uid}_statement.png"
+    if task.get("fig_statement") == [file]:
+        return _figure_url(file)
+    return None
 
 
 def _signer():
@@ -98,9 +123,10 @@ def _review(task):
         return None
     figures = []
     for file in task.get("fig_solution") or ():
-        path = PurePosixPath(file)
-        if not path.is_absolute() and ".." not in path.parts and "\\" not in file:
-            figures.append("/static/olymp_figures/" + file)
+        url = _figure_url(file)
+        if not url:
+            return None  # The proof may depend on every diagram.
+        figures.append(url)
     return {
         "origin": "Редакционный разбор" if status == "editorial" else "Разбор из каталога",
         "source": _source(task.get("source_url") or task.get("source") or ""),

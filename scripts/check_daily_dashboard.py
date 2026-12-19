@@ -11,6 +11,10 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SNAIL = ("/static/olymp_figures/FINAL_FIGURES/"
+         "197c8f65c681a162591f55cf447eff36dc0c494b180235065ba3bce56baf04da_statement.png")
+PROOF = ("/static/olymp_figures/figures_all/"
+         "cd44a108088a45e9b34b3c8609a2c292e014e26fd9426902e04326093408168a_editorial.svg")
 BASE = """<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}
@@ -62,6 +66,8 @@ def dashboard(source, role="student", status="ready", complete=False):
             ),
             focus_csrf='local', focus_grade=9, archive_ticket='example',
         )
+        if complete:
+            extra['archive_example'].update(image=None, diagram=SNAIL)
     return env.get_template("daily_tasks/daily_tasks_dashboard.html").render(
         data=data, current_user=dict(id=14, role=role),
         url_for=lambda endpoint, filename=None: "/static/" + filename if filename else (
@@ -89,6 +95,8 @@ def exercise(page, width, source):
             return route.abort()
         if path == "/daily_tasks/":
             return route.fulfill(content_type="text/html", body=html)
+        if path in (SNAIL, PROOF) and source == "bank":
+            return route.fulfill(status=404, body="Unavailable")
         if path.startswith("/static/olymp_figures/v6/"):
             if source == "bank":
                 return route.fulfill(status=404, body="Unavailable")
@@ -101,7 +109,7 @@ def exercise(page, width, source):
             reviews.append(req.post_data)
             if len(reviews) == 1:
                 return route.fulfill(status=503, json={"error": "offline"})
-            return route.fulfill(json=dict(origin="Редакционный разбор", answer="7", figures=[],
+            return route.fulfill(json=dict(origin="Редакционный разбор", answer="7", figures=[PROOF],
                                            solution="Разбор прошлой задачи", source="https://tasks.olimpiada.ru/"))
         if path.endswith("/submit_ai"):
             requests.append((path, url.query, req.post_data_json["user_answer"]))
@@ -249,6 +257,18 @@ def exercise(page, width, source):
     expect(el("#dt-archive-review")).to_contain_text("Разбор прошлой задачи")
     expect(el("#dt-archive-notes")).to_have_value("Личный черновик")
     assert reviews == ["csrf_token=local&ticket=example"] * 2
+    def check_figure(link, path):
+        expect(link).to_have_attribute("href", path)
+        expect(link).to_have_attribute("target", "_blank")
+        if source == "bank":
+            expect(link).to_contain_text("Рисунок не загрузился")
+        else:
+            image = link.locator("img")
+            expect(image).to_be_visible()
+            assert image.evaluate("img => img.complete && img.naturalWidth > 0")
+            assert image.bounding_box()["width"] <= width
+
+    check_figure(el("#dt-archive-figures a"), PROOF)
     el("#dt-archive-back").click()
     expect(el(".dt-card").last).to_be_focused()
     year = el("#dt-paper-year")
@@ -309,6 +329,10 @@ def exercise(page, width, source):
     expect(el("#dt-today-brief")).to_contain_text("На сегодня всё")
     expect(archive).to_be_visible()
     expect(el("#dt-correct-count")).to_contain_text("Верно 2")
+    archive.locator("summary").first.click()
+    expect(archive.locator(".dt-archive-text")).to_be_visible()
+    expect(archive.locator(".statement-caption")).to_contain_text("300 столбцов и 50 строк")
+    check_figure(archive.locator(".dt-archive-figure"), SNAIL)
     # Check the real contact draft in isolation. No contact POST or polling.
     about = (ROOT / "templates/about.html").read_text(encoding="utf-8")
     start = about.index("  const taskRef =")

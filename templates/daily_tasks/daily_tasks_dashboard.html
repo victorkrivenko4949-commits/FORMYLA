@@ -312,7 +312,8 @@
   }
   #dt-archive-example .dt-compare button { min-height: 44px; margin-top: 10px; white-space: normal; }
   #dt-archive-review { overflow-wrap: anywhere; max-width: 100%; line-height: 1.65; }
-  #dt-archive-review img { display: block; max-width: 100%; height: auto; margin: 12px 0; background: white; }
+  #dt-archive-example .dt-archive-figure { display: block; overflow-wrap: anywhere; }
+  #dt-archive-example .dt-archive-figure img { display: block; max-width: 100%; height: auto; margin: 12px 0; background: white; }
   #dt-archive-review .katex-display { overflow-x: auto; overflow-y: hidden; }
   #dt-archive-example .dt-compare :focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 3px; }
   .dt-archive-text { margin: 12px 0; white-space: pre-line; overflow-wrap: anywhere; }
@@ -930,7 +931,7 @@
 
   {% if daily_activity %}{% include 'daily_tasks/week.html' %}{% endif %}
   {% if archive_example %}
-    {% from '_olympiad_statement.html' import statement %}
+    {% from '_olympiad_statement.html' import statement, diagram_caption %}
     <section class="dt-focus dt-hidden" id="dt-archive-example" data-practice-id="{{ archive_example.practice_id or '' }}" aria-label="Задача прошлого тура">
       <details>
         <summary data-daily-action="archive">
@@ -938,6 +939,12 @@
         </summary>
         <p>{{ data.daily_context.name }} · {{ focus_grade }} класс · {{ archive_example.label }} · №{{ archive_example.number }}</p>
         {{ statement(archive_example.image, archive_example.text, 'dt-archive-text') }}
+        {% if archive_example.diagram %}
+          <a class="dt-archive-figure" href="{{ archive_example.diagram }}" target="_blank" rel="noopener noreferrer">
+            <img src="{{ archive_example.diagram }}" alt="Рисунок к условию. Открыть в полном размере">
+          </a>
+          {{ diagram_caption(archive_example.diagram) }}
+        {% endif %}
         <p>{% if archive_example.skill %}Здесь пригодится тот же приём, что и в тренировке — «{{ archive_example.skill }}».{% else %}Это задание прошлого тура по сегодняшней теме.{% endif %} Реши его на бумаге или набросай идею здесь. За самопроверку баллы не начисляются.</p>
         {% if archive_ticket %}
           <div class="dt-compare">
@@ -1841,7 +1848,19 @@
     year.hidden = false;
   }
 
+  function watchArchiveFigure(img) {
+    function showLink() {
+      img.parentElement.textContent = 'Рисунок не загрузился. Открыть отдельно';
+    }
+    if (img.complete) {
+      if (!img.naturalWidth) showLink();
+    } else {
+      img.addEventListener('error', showLink, { once: true });
+    }
+  }
+
   function bindArchiveReview() {
+    document.querySelectorAll('#dt-archive-example .dt-archive-figure img').forEach(watchArchiveFigure);
     var button = $('dt-archive-compare');
     if (!button) return;
     var notice = $('dt-archive-notice');
@@ -1881,10 +1900,17 @@
         var images = $('dt-archive-figures');
         images.replaceChildren();
         (result.figures || []).forEach(function(url, index) {
+          var link = document.createElement('a');
+          link.className = 'dt-archive-figure';
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
           var img = document.createElement('img');
+          img.alt = 'Рисунок к разбору ' + (index + 1) + '. Открыть в полном размере';
+          link.appendChild(img);
+          images.appendChild(link);
           img.src = url;
-          img.alt = 'Рисунок к разбору ' + (index + 1);
-          images.appendChild(img);
+          watchArchiveFigure(img);
         });
         if (result.source) {
           $('dt-archive-source').href = result.source;

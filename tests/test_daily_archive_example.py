@@ -21,7 +21,7 @@ def test_archive_examples_are_traceable_and_do_not_leak_the_solution():
     for theme, example in examples.items():
         assert daily_olympiad.archive_example(CONTEXT, [{'topic': theme_title(theme)}]) == example
         assert daily_olympiad.archive_example(CONTEXT, [{'subtopic': theme}]) == example
-        assert set(example) == {'title', 'code', 'label', 'number', 'text', 'image'}
+        assert set(example) - {'diagram'} == {'title', 'code', 'label', 'number', 'text', 'image'}
         variant = options[example['code']]['variant']
         task, = [t for t in variant['tasks'] if t['num'] == example['number']]
         assert task['text'] == example['text']
@@ -30,8 +30,8 @@ def test_archive_examples_are_traceable_and_do_not_leak_the_solution():
         assert task['source'] and solution_status(task) in {'official_found', 'official', 'editorial'}
         if example['image']:
             assert (ROOT / example['image'].lstrip('/')).is_file()
-        else:
-            assert not task.get('fig_statement')
+        elif task.get('fig_statement'):
+            assert example['diagram'] == '/static/olymp_figures/' + task['fig_statement'][0]
 
 
 @pytest.mark.parametrize('status', ['stale_set', 'pending', 'no_profile', 'no_olympiad'])
@@ -45,3 +45,40 @@ def test_no_example_for_different_grade_or_unreviewed_topics():
     assert not daily_olympiad.archive_example(CONTEXT, [{'topic': 'G8_T07'}])
     assert not daily_olympiad.archive_example(CONTEXT, [{'topic': 'Неизвестная тема'}])
     assert not daily_olympiad.archive_example(dict(CONTEXT, reviewed_tasks=0), [{'topic': 'G9_T02'}])
+
+
+@pytest.mark.parametrize('grade,count,diagrams', [(9, 61, 1), (10, 65, 1), (11, 66, 2)])
+def test_reviewed_kurchatov_pool_keeps_required_diagrams(grade, count, diagrams):
+    from services.daily_archive import _review
+
+    tasks = {t['uid']: t for paper in daily_olympiad.practice_variants('kurchatov', grade)
+             for t in paper['variant']['tasks']}
+    pool = daily_olympiad._reviewed_by_uid('kurchatov', grade)
+    assert len(pool) == count
+    assert sum('diagram' in example for _, example in pool.values()) == diagrams
+    for uid, (_, example) in pool.items():
+        task = tasks[uid]
+        proof = _review(task)
+        assert proof and proof['source'] and proof['solution']
+        assert 'solution' not in example and 'answer' not in example
+        if task.get('fig_statement') and not example['image']:
+            assert task['fig_statement'] == [f'FINAL_FIGURES/{uid}_statement.png']
+            assert example['diagram'] == '/static/olymp_figures/' + task['fig_statement'][0]
+            assert (ROOT / example['diagram'].lstrip('/')).is_file()
+        else:
+            assert 'diagram' not in example
+
+
+def test_archive_rejects_unrelated_or_incomplete_illustrations(monkeypatch, tmp_path):
+    from services import daily_archive
+
+    task = next(t for paper in daily_olympiad.practice_variants('kurchatov', 9)
+                for t in paper['variant']['tasks'] if t['uid'].startswith('197c8f65c681'))
+    path, = task['fig_statement']
+    assert daily_archive.statement_diagram(task)
+    assert not daily_archive.statement_diagram(dict(task, uid='0' * 64))
+    for paths in ([path, path], [path.replace('_statement', '_solution')], ['../' + path]):
+        assert not daily_archive.statement_diagram(dict(task, fig_statement=paths))
+    monkeypatch.setattr(daily_archive, '_FIGURES', tmp_path)
+    assert not daily_archive.statement_diagram(task)
+    assert not daily_archive._review(dict(task, fig_solution=['figures_all/missing.png']))
