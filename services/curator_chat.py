@@ -261,6 +261,8 @@ def build_context(user_id: int, since: Optional[datetime] = None,
         if cs is not None:
             grade = getattr(cs, 'grade', None)
             ps = _prep_state_dict(cs) or {}
+            from services.curator_goals import goal_from_state
+            ctx['learning_goal'] = goal_from_state(ps)
             intake = ps.get('intake') or None
             if not grade and isinstance(intake, dict) and intake.get('class_level'):
                 grade = intake.get('class_level')
@@ -415,6 +417,12 @@ def _context_block(ctx: Dict[str, Any]) -> str:
         lines.append(f"- класс: {ctx['grade']}")
     if ctx.get('plan_display'):
         lines.append(f"- доступ: {ctx['plan_display']}")
+    if ctx.get('learning_goal'):
+        goal = ctx['learning_goal']
+        lines.append(f"- Личная цель ученика — {goal['title']}. {goal['step']} "
+                     'Используй это в совете, не меняя расписание и олимпиаду.')
+    if ctx.get('progress_detail'):
+        lines.append(ctx['progress_detail'])
     if ctx.get('olympiads'):
         lines.append(f"- прежние интересы из анкеты: {ctx['olympiads']}")
     elif isinstance(ctx.get('intake'), dict):
@@ -661,6 +669,13 @@ def generate_reply(user_id: int, user_text: str,
         return {'content': OFF_TOPIC_MESSAGE, 'fallback': False, 'off_topic': True}
 
     ctx = ctx or build_context(user_id)
+    if any(word in user_text.casefold() for word in ('прогресс', 'результат', 'улучш', 'сравни', 'успех', 'динамик')):
+        try:
+            from services.daily_activity import progress_context, topic_progress
+            detail = progress_context(topic_progress(user_id, ctx.get('grade')))
+            ctx = dict(ctx, progress_detail=detail or '- Нет двух сопоставимых дней для оценки прогресса.')
+        except Exception:
+            logger.warning('curator_chat: topic comparison unavailable', exc_info=True)
     try:
         history = get_history(user_id, limit=12)
     except Exception as e:  # noqa: BLE001

@@ -18,6 +18,8 @@ def test_printed_angles_survive_ocr(filename, angles):
     text, error = ocr.recognize((SCANS / filename).read_bytes(), timeout=20)
     assert error is None
     assert text.count("∠") == len(angles)
+    if "BAC" in angles:
+        assert "тетраэдре ABCD" in text and "ребер AB и CD" in text
     if "ADB" in angles:
         assert "P и Q" in text and "A, P, Q, D" in text
     for name in angles:
@@ -28,6 +30,7 @@ def test_printed_point_z_is_not_an_angle_or_a_number():
     pytest.importorskip("tesserocr")
     text, error = ocr.recognize((SCANS / "357d8d955e0b6a54decf2c50.png").read_bytes(), timeout=20)
     assert error is None
+    assert "OX || AN и OY || CN." in text and "XBY" in text
     assert "точке Z." in text and "OZ" in text
     assert "∠" not in text
 
@@ -90,7 +93,8 @@ def test_printed_subscripts_preserve_list_punctuation():
     text, error = ocr.recognize((SCANS / "3c457ecdc10c65469856b5ac.png").read_bytes(), timeout=20)
     assert error is None
     assert "A₁, B₁, C₁, D₁ соответственно" in " ".join(text.split())
-    assert "AA₁ = CC₁," in text
+    assert "AA₁ = CC₁, BB₁ = DD₁." in text
+    assert "A₁OB₁ и C₁OD₁" in text and "четырехугольника ABCD" in text
     assert "P и Q" in text
 
 
@@ -102,3 +106,25 @@ def test_extra_reading_does_not_run_on_large_or_unmarked_input():
     assert not ocr._symbol_corrections(None, large, "ZABC = ZCBD.")
     assert not ocr._symbol_corrections(None, small, "AB, CD и Z. Угол A равен 30°.")
     assert not ocr._symbol_corrections(None, small, "1. Отмечены точки Ay, C,, D.")
+
+
+def test_parallel_segments_need_two_confirmations_without_a_named_m():
+    source = "В точке N. OX || АМ и OY || СМ."
+    alternate = _words("В точке N. OX || AN и OY || CN.")
+    assert ocr._confirmed_points(source, _words(source), alternate).endswith("AN и OY || CN.")
+    for suffix in (" Точка M.", " Точка М."):
+        text = source + suffix
+        assert ocr._confirmed_points(text, _words(text), alternate) == text
+    assert ocr._confirmed_points(source, _words(source), alternate[:-1]) == source
+
+
+def test_tetrahedron_requires_matching_ink_and_references():
+    from PIL import Image
+    image = Image.new("RGB", (200, 30), "white")
+    text = "В тетраэдре АВС выполнены равенства ZBAD = ZACD."
+    original = _words(text)
+    box = (10, 0, 100, 25)
+    original[2] = ("АВС", box, 80)
+    second = [("ABC'D", box, 80)]
+    assert ocr._tetrahedron_label(text, original, second, image) is None
+    assert ocr._tetrahedron_label(text, original, [("ABCE", box, 95)], image) is None

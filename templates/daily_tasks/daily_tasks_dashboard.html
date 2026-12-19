@@ -886,7 +886,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-daily-tasks" data-student="{{ current_user.id if current_user is defined else 0 }}" style="max-width:1200px;margin:0 auto;padding:24px 16px 60px;">
+<div class="page-daily-tasks" data-activity-csrf="{{ focus_csrf or '' }}" data-student="{{ current_user.id if current_user is defined else 0 }}" style="max-width:1200px;margin:0 auto;padding:24px 16px 60px;">
 
   <!-- Page header -->
   <h2 style="font-size:26px;font-weight:700;margin-bottom:12px;color:var(--text);">Задачи дня</h2>
@@ -1933,6 +1933,7 @@
         }
         notice.textContent = '';
         panel.hidden = false;
+        panel.dispatchEvent(new Event('daily:archive-reviewed', {bubbles:true}));
         if (typeof reRenderMath === 'function') reRenderMath(panel);
         else if (typeof renderMath === 'function') renderMath(panel);
         button.hidden = true;
@@ -2105,6 +2106,7 @@
       '<button type="button" aria-label="Закрыть задачу" id="dt-modal-close" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--muted);font-size:26px;cursor:pointer;line-height:1;">\u00d7</button>' +
       '<div class="dt-modal-title" id="dt-modal-title" style="font-size:13px;text-transform:uppercase;letter-spacing:0.5px;color:var(--accent-hi);margin-bottom:10px;"></div>' +
       '<div class="dt-modal-body" id="dt-modal-statement" style="font-size:16px;line-height:1.6;margin-bottom:18px;white-space:pre-wrap;"></div>' +
+      '<div id="dt-practice-hint" class="dt-edit-only"></div>' +
       '<div class="dt-edit-only" style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">' +
         '<input type="text" id="dt-answer-input" data-kb data-kb-label="\u041e\u0442\u0432\u0435\u0442" placeholder="\u0422\u0432\u043e\u0439 \u043e\u0442\u0432\u0435\u0442 (\u043d\u0430\u043f\u0440. 0.25 \u0438\u043b\u0438 1/4)" autocomplete="off" style="flex:1;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:#070C18;color:var(--text);font-size:16px;">' +
         '<button type="button" class="kb-field-btn" data-kb-target="dt-answer-input" onclick="openKbFor(\'dt-answer-input\')" title="\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043a\u043b\u0430\u0432\u0438\u0430\u0442\u0443\u0440\u0443">\u2328\ufe0f</button>' +
@@ -2246,7 +2248,7 @@
 
   // Задачи из двух таблиц могут иметь одинаковый id, в том числе в долгах.
   var pendingChecks = new Set();
-  var failedChecks = new Map();  // Только сообщения в этой вкладке, без фото и ответов.
+  var failedChecks = new Map();  // Сообщение и текст с фото только в памяти этой вкладки, отдельно по задаче.
 
   function dailySource(data) {
     return data.daily_set_id ? 'set' : 'bank';
@@ -2261,10 +2263,45 @@
     return item.draftKey || dtDraftKey(item, source) || [item.task_source || source, item.id].join(':');
   }
 
-  function showCheckFailure(message) {
+  function showCheckFailure(failure) {
     var result = $('dt-modal-result');
     result.setAttribute('role', 'alert');
-    result.textContent = message;
+    result.textContent = failure.message;
+    if (failure.ocrText) {
+      // The student chooses whether to append. Never store an unconfirmed OCR draft.
+      var key = checkKey(dtCurrentItem);
+      var attached = dtSolutionPhotoFile;
+      var label = document.createElement('label');
+      label.style.cssText = 'display:block;margin:12px 0;line-height:1.5;';
+      label.textContent = 'Сверь текст с фото и исправь пропуски. Попытка ещё не засчитана.';
+      var draft = document.createElement('textarea');
+      draft.id = 'dt-ocr-draft';
+      draft.rows = 5;
+      draft.autocomplete = 'off';
+      draft.style.cssText = 'display:block;width:100%;margin-top:8px;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;';
+      draft.value = failure.ocrText;
+      draft.addEventListener('input', function() { failure.ocrText = draft.value; });
+      label.appendChild(draft);
+      result.appendChild(label);
+      var append = document.createElement('button');
+      append.type = 'button';
+      append.id = 'dt-ocr-append';
+      append.className = 'dt-btn-secondary';
+      append.textContent = 'Добавить текст к решению и убрать фото';
+      append.addEventListener('click', function() {
+        if (!dtCurrentItem || checkKey(dtCurrentItem) !== key || pendingChecks.has(key)) return;
+        var text = draft.value.trim();
+        if (!text) { draft.focus(); return; }
+        var input = $('dt-solution-input');
+        input.value += (input.value ? '\n' : '') + text;
+        if (attached && dtSolutionPhotoFile === attached) $('dt-photo-remove').click();
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+        failedChecks.set(key, {message:'Текст добавлен. Проверь решение и отправь ещё раз.'});
+        result.textContent = failedChecks.get(key).message;
+        input.focus();
+      });
+      result.appendChild(append);
+    }
     $('dt-submit-btn').textContent = 'Проверить ещё раз';
     if (dtModalEl.style.display !== 'none') result.scrollIntoView({block: 'nearest'});
   }
@@ -2351,12 +2388,14 @@
         '<textarea id="dt-rework" placeholder="Что стоит изменить в решении?" rows="2" autocomplete="off" ' +
         'style="display:block;margin:6px 0;width:100%;font-size:16px;box-sizing:border-box;padding:10px;border-radius:8px;' +
         'border:1px solid var(--border);background:var(--bg);color:var(--text);"></textarea></label>' +
-        '<small style="color:var(--muted);">Этот черновик исчезнет при закрытии задачи.</small>' +
-        '<details id="dt-reveal" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:600;' +
-        'padding:13px 10px;border-radius:10px;background:rgba(76,125,255,.14);">Сверить с разбором</summary>' +
-        details + '</details>';
-    } else {
-      summary += details;
+        '<small style="color:var(--muted);">Этот черновик исчезнет при закрытии задачи.</small>';
+    } else if (!ok) {
+      summary += '<p>Перечитай условие и проверь первый шаг. Если сомневаешься в проверке, сообщи об ошибке по ссылке ниже.</p>';
+    }
+    if (details) {
+      summary += '<details id="dt-reveal" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:600;' +
+        'padding:13px 10px;border-radius:10px;background:rgba(76,125,255,.14);">' +
+        (ok ? 'Посмотреть разбор' : 'Сверить с разбором') + '</summary>' + details + '</details>';
     }
     res.innerHTML = summary;
     function typeset(part) {
@@ -2365,7 +2404,29 @@
     }
     typeset(res);
     var reveal = res.querySelector('#dt-reveal');
-    if (reveal) reveal.addEventListener('toggle', function() { if (reveal.open) typeset(reveal); });
+    if (reveal) {
+      markHelp(reveal, it, 'daily_solution_open_v1');
+      reveal.addEventListener('toggle', function() { if (reveal.open) typeset(reveal); });
+    }
+  }
+
+  function markHelp(details, item, event) {
+    details.dataset.helpEvent = event;
+    details.dataset.taskSource = item.task_source;
+    details.dataset.taskId = item.id;
+  }
+
+  function preparePracticeHint(item) {
+    var slot = $('dt-practice-hint');
+    slot.replaceChildren();
+    if (item.is_answered || !item.practice_hint) return;
+    var hint = document.createElement('details');
+    hint.innerHTML = '<summary style="cursor:pointer;padding:12px 0;color:var(--accent-hi);">Подсказка к первому шагу</summary>' +
+      '<p style="line-height:1.5;margin:0 0 16px;"></p>';
+    hint.querySelector('p').textContent = item.practice_hint;
+    markHelp(hint, item, 'daily_hint_open_v1');
+    slot.appendChild(hint);
+    if (typeof reRenderMath === 'function') reRenderMath(hint);
   }
 
   function openTask(it) {
@@ -2384,6 +2445,7 @@
     dtCurrentItem = it;
     it.draftKey = dtDraftKey(it);
     window.dtCurrentItem = it;
+    preparePracticeHint(it);
     var report = $('dt-report');
     report.hidden = !/^(?:bank|set)$/.test(it.task_source) || !/^[1-9][0-9]{0,9}$/.test(String(it.id));
     if (!report.hidden) report.href = '/about?daily_task=' + it.task_source + '-' + it.id + '#contact';
@@ -2546,11 +2608,11 @@
       btn.textContent = 'Проверить';
       return true;
     }
-    function failed(message) {
+    function failed(message, ocrText) {
       var active = release();
       // Фотографии не записываем в локальный черновик.
       var reminder = photoFile ? ' Если фото не прикреплено, выбери его заново.' : '';
-      failedChecks.set(key, message + reminder);
+      failedChecks.set(key, {message: message + (ocrText ? '' : reminder), ocrText: ocrText});
       renderTasks();
       if (active) showCheckFailure(failedChecks.get(key));
     }
@@ -2583,6 +2645,9 @@
       .then(async function(r) {
         var a = await r.json();
         if (!r.ok && !(r.status === 409 && a && a.already_answered)) {
+          if (r.status === 422 && a && a.ocr_failed && typeof a.ocr_text === 'string') {
+            return {error: a.message, ocrText: a.ocr_text};
+          }
           return {error: a && (a.message || a.error)};
         }
         return a;
@@ -2591,7 +2656,7 @@
       .then(function(a) {
         if (!a || a.retryable || typeof a.is_correct !== 'boolean' ||
             (a.status !== 'success' && !a.already_answered)) {
-          failed((a && (a.message || a.error)) || 'Результат не получен. Повтори проверку.');
+          failed((a && (a.message || a.error)) || 'Результат не получен. Повтори проверку.', a && a.ocrText);
           return;
         }
         var active = release();
@@ -2604,6 +2669,7 @@
           figure_url: a.figure_url || submitted.figure_url, solution_figures: a.solution_figures
         });
         dtCurrentItem.is_answered = true;
+        $('dt-practice-hint').replaceChildren();
         if (a.already_answered) {
           if (dtModalEl.style.display !== 'none') openTask(result);
           return;
@@ -2692,6 +2758,7 @@
           if (String(it.id) === String(itemId) && it.task_source === source) {
             openTask({
               task_source: source,
+              practice_hint: it.practice_hint,
               id: it.id,
               position: it.position,
               topic: it.topic,

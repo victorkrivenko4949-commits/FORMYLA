@@ -11,7 +11,7 @@ import pytest
 
 def _call_check_answer(client, user_answer, mock_review_return,
                        user_solution="", slot=0, task_id=1,
-                       difficulty=1, streak=0):
+                       difficulty=1, streak=0, photos=None):
     """Simulate a POST to /api/check_adaptive_answer with given patches.
 
     Replaces the solution-check pipeline so no external AI call is made.
@@ -63,6 +63,7 @@ def _call_check_answer(client, user_answer, mock_review_return,
                 "user_answer": user_answer,
                 "user_solution": user_solution,
                 "slot": slot,
+                "solution_images_b64": photos or [],
             },
         )
 
@@ -242,6 +243,29 @@ def test_wrong_answer_good_method_neutral(client):
     assert data["new_level"] == 1  # level=1 clamped, 0->1
 
 
+def test_unreadable_page_can_retry_same_slot(client):
+    failed = dict(ocr_failed=True, ai_failure=True, status="failed", feedback="Проверь фото № 2",
+                  ocr={"text": "Первая строка", "review_pages": [2]},
+                  solution="HIDDEN", correct_answer="HIDDEN")
+    response = _call_check_answer(client, "5", failed, slot=1, difficulty=4,
+                                  streak=1, photos=["first", "second"])
+    assert response.status_code == 422 and response.cache_control.no_store
+    payload = response.get_json()
+    assert payload["ocr_failed"] and payload["retryable"]
+    assert payload["ocr_text"] == "Первая строка" and "№ 2" in payload["message"]
+    assert not ({"solution", "correct_answer", "score", "ocr"} & payload.keys())
+    with client.session_transaction() as state:
+        assert state["adaptive_current_difficulty"] == 4 and state["partial_correct_streak"] == 1
+        assert state["adaptive_slots"][0]["status"] == "pending"
+    ok = dict(score=1.0, feedback="Верно", answer_correct=True, method_correct=True,
+              confidence=1.0, category="correct")
+    again = _call_check_answer(client, "5", ok, slot=1, user_solution="2x = 10, x = 5",
+                               difficulty=4, streak=1)
+    assert again.status_code == 200 and again.get_json()["new_level"] == 5
+    with client.session_transaction() as state:
+        assert sum(slot["status"] == "answered" for slot in state["adaptive_slots"]) == 1
+
+
 def test_ai_failure_neutral(client):
     """ТЗ FORMYLA v2: сбой AI (answer_correct=None) -> 0 баллов, уровень не меняется."""
     mock_return = {
@@ -346,6 +370,18 @@ def test_score_does_not_claim_level_changes_at_bounds(client, level, correct, po
     assert "[Разбор]" in data["feedback"]
 
 
+def _level_task(level):
+    """Make the two level-selection regressions runnable in an empty test database."""
+    from models import AdaptiveTask, db
+    task = AdaptiveTask(class_level=9, difficulty_level=level, topic="algebra",
+                        task_text=f"Найди x, если x + {level} = 10.",
+                        solution=f"x = 10 - {level} = {10 - level}", correct_answer=str(10 - level),
+                        criteria_1_point="Верный ответ", criteria_2_points="Есть объяснение")
+    db.session.add(task)
+    db.session.flush()
+    return task
+
+
 def test_stale_pending_slot_reassigned_after_level_change(client):
     """Регрессия: если pending-слот был назначен при cur=3, а потом cur стал 5
     (юзер ответил на другой слот +1+1), то при открытии этого слота задача
@@ -358,12 +394,7 @@ def test_stale_pending_slot_reassigned_after_level_change(client):
     # Подготавливаем сессию: один pending-слот с task назначенной при cur=3,
     # потом меняем cur на 5 и открываем тот же слот.
     with flask_app.app_context():
-        # Берём 2 реальные задачи разных уровней из БД для теста.
-        # Если БД пуста — тест пропускаем.
-        t3 = AdaptiveTask.query.filter_by(difficulty_level=3).first()
-        t5 = AdaptiveTask.query.filter_by(difficulty_level=5).first()
-        if not (t3 and t5):
-            pytest.skip("Нет задач уровня 3 и 5 в формьила-БД для теста")
+        t3, t5 = _level_task(3), _level_task(5)
 
         with flask_app.test_client() as c:
             with c.session_transaction() as sess:
@@ -425,11 +456,7 @@ def test_picker_prefers_higher_levels_over_lower(client):
     flask_app.config["TESTING"] = True
 
     with flask_app.app_context():
-        # Берём задачи уровня 3 и 7 — НЕТ задачи уровня 5
-        t3 = AdaptiveTask.query.filter_by(difficulty_level=3).first()
-        t7 = AdaptiveTask.query.filter_by(difficulty_level=7).first()
-        if not (t3 and t7):
-            pytest.skip("Нет задач уровня 3 и 7 в БД для теста")
+        t3, t7 = _level_task(3), _level_task(7)
 
         with flask_app.test_client() as c:
             with c.session_transaction() as sess:

@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const seen = new Set();
+  let archiveShown = false;
   const opened = new Set();
 
   function emit(action, type) {
@@ -16,6 +17,43 @@
     }
   }
 
+  // Detailed observations use a separate authenticated endpoint. Never send
+  // answers, rendered text or draft values. Reopening a panel is a new event.
+  function record(event, fields) {
+    const root = document.querySelector('[data-activity-csrf]');
+    if (!root || !root.dataset.activityCsrf || document.visibilityState !== 'visible') return;
+    try {
+      fetch('/daily_tasks/activity', {
+        method: 'POST', credentials: 'same-origin', keepalive: true,
+        body: new URLSearchParams({event, csrf_token: root.dataset.activityCsrf, ...fields})
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function archiveEvent(stage) {
+    const button = document.getElementById('dt-archive-compare');
+    if (button && button.dataset.ticket) {
+      record('daily_example_' + stage + '_v1', {ticket: button.dataset.ticket});
+    }
+  }
+
+  function observeDetails() {
+    document.addEventListener('toggle', event => {
+      const panel = event.target;
+      if (panel.tagName !== 'DETAILS' || !panel.open || !panel.getClientRects().length) return;
+      if (panel.dataset.helpEvent) {
+        record(panel.dataset.helpEvent, {
+          source: panel.dataset.taskSource, task_id: panel.dataset.taskId
+        });
+      } else if (panel.parentElement.id === 'dt-archive-example') {
+        archiveEvent('open');
+      }
+    }, true);
+    document.addEventListener('daily:archive-reviewed', event => {
+      if (event.target.getClientRects().length) archiveEvent('review');
+    });
+  }
+
   function show(el, activated) {
     const action = el.dataset.dailyAction;
     if (!action || document.visibilityState !== 'visible' || seen.has(action)) return;
@@ -25,10 +63,15 @@
     if (width <= 0 || height <= 0 || (!activated && width * height < rect.width * rect.height * 0.5)) return;
     const modal = document.getElementById('dt-modal');
     if (modal && modal.getClientRects().length) return;
+    if (action === 'archive' && !archiveShown) {
+      archiveEvent('shown');
+      archiveShown = true;
+    }
     if (emit(action, 'shown')) seen.add(action);
   }
 
   function observe() {
+    observeDetails();
     const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.5) show(entry.target);

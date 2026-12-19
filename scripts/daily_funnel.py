@@ -147,6 +147,91 @@ def _optional_steps(first_answer, saved, completed, eligible):
     }
 
 
+def _observed_paths(events, accounts, now):
+    """Deduplicate by account, and require ordered steps in one session or one paper."""
+    eligible = {uid: _utc(ts) for uid, ts, _ in accounts if _utc(ts) + DAY <= now}
+    logged_in = {uid for uid, _, login in accounts if login}
+    requests, accepted, errors, cooldown = set(), set(), set(), set()
+    viewed, entered, after_view = set(), set(), set()
+    accepted_sessions, viewed_sessions = set(), set()
+    no_session = set()
+    help_users = {'daily_hint_open_v1': set(), 'daily_solution_open_v1': set()}
+    shown, opened, reviewed = set(), set(), set()
+    for uid, name, stamp, props, session_id in events:
+        if uid not in eligible or not eligible[uid] <= _utc(stamp) < eligible[uid] + DAY:
+            continue
+        if name.startswith('login_code_'):
+            key = (uid, session_id)
+            if name == 'login_code_request_v1':
+                requests.add(uid)
+                if not session_id:
+                    no_session.add(uid)
+            elif name == 'login_code_accepted_v1':
+                accepted.add(uid)
+                if session_id:
+                    accepted_sessions.add(key)
+                else:
+                    no_session.add(uid)
+            elif name in ('login_code_unavailable_v1', 'login_code_failed_v1'):
+                errors.add(uid)
+            elif name == 'login_code_cooldown_v1':
+                cooldown.add(uid)
+            elif name == 'login_code_view_v1' and key in accepted_sessions:
+                viewed.add(uid)
+                viewed_sessions.add(key)
+            elif name == 'login_code_success_v1' and uid in logged_in:
+                entered.add(uid)
+                if key in viewed_sessions:
+                    after_view.add(uid)
+            continue
+        if uid not in logged_in:
+            continue
+        if isinstance(props, str):
+            try:
+                props = json.loads(props)
+            except ValueError:
+                continue
+        if not isinstance(props, dict):
+            continue
+        if name in help_users:
+            if props.get('source') in ('bank', 'set') and type(props.get('task_id')) is int:
+                help_users[name].add(uid)
+            continue
+        # A click on a second problem must not confirm a view of the first one.
+        identifiers = [props.get(k) for k in ('issued_date', 'source', 'slug', 'grade', 'code', 'number')]
+        if any(type(x) not in (int, str) or not x for x in identifiers):
+            continue
+        exercise = (uid, *identifiers)
+        if name == 'daily_example_shown_v1':
+            shown.add(exercise)
+        elif name == 'daily_example_open_v1' and exercise in shown:
+            opened.add(exercise)
+        elif name == 'daily_example_review_v1' and exercise in opened:
+            reviewed.add(exercise)
+    result = {}
+    if requests:
+        measurable = requests & {uid for uid, _ in accepted_sessions}
+        result['email_code_24h_v1'] = {
+            'requested': _rate(len(requests), len(eligible)),
+            'provider_accepted': _rate(len(accepted & requests), len(requests)),
+            'had_send_failure': _rate(len(errors & requests), len(requests)),
+            'had_cooldown': _rate(len(cooldown & requests), len(requests)),
+            'missing_session_marker': len(no_session),
+            'viewed_in_sending_session': _rate(len(viewed & requests), len(measurable)),
+            'signed_in_after_view': _rate(len(after_view & requests), len(viewed & requests)),
+            'signed_in_among_requesters': _rate(len(entered & requests), len(requests)),
+        }
+    if shown or any(help_users.values()):
+        count = lambda records: len({row[0] for row in records})
+        result['learning_support_24h_v1'] = {
+            'hint_opened': _rate(len(help_users['daily_hint_open_v1']), len(logged_in & eligible.keys())),
+            'solution_opened': _rate(len(help_users['daily_solution_open_v1']), len(logged_in & eligible.keys())),
+            'archive_opened_among_shown': _rate(count(opened), count(shown)),
+            'archive_reviewed_among_opened': _rate(count(reviewed), count(opened)),
+        }
+    return result
+
+
 def report(conn, start, end, *, as_of=None, exclude_ids=()):
     now = _utc(as_of or datetime.now(timezone.utc))
     today = (now + MSK).date()
@@ -254,6 +339,18 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         # Legacy offline snapshots can omit the props column.
         columns = {col["name"] for col in inspect(conn).get_columns("funnel_events")}
         payload = "f.props" if "props" in columns else "NULL"
+        marker = "f.anon_id" if "anon_id" in columns else "NULL"
+        observations = rows(f"""
+            SELECT s.id, f.event, f.created_at, {payload}, {marker}
+            FROM students s JOIN funnel_events f ON f.user_id = s.id
+            WHERE f.event IN ('login_code_request_v1', 'login_code_accepted_v1',
+                'login_code_unavailable_v1', 'login_code_failed_v1', 'login_code_cooldown_v1',
+                'login_code_view_v1', 'login_code_success_v1', 'daily_hint_open_v1',
+                'daily_solution_open_v1', 'daily_example_shown_v1', 'daily_example_open_v1',
+                'daily_example_review_v1')
+              AND f.created_at >= :lo AND f.created_at < :stop ORDER BY f.created_at, f.id
+        """)
+        metrics.update(_observed_paths(observations, accounts, now))
         for uid, event, ts, props in rows(f"""
             SELECT s.id, f.event, f.created_at, {payload}
             FROM students s JOIN funnel_events f ON f.user_id = s.id
@@ -373,6 +470,20 @@ def weekly_summary(conn, start, end, *, exclude_ids=(), as_of=None):
         yield (f"  answered {fraction(a['answered'])}  solved {fraction(a['solved'])}"
                f"  first correct {fraction(a['first_answer_v1']['correct_among_known'])}")
         yield f"  answered again D1 {fraction(r['d1'])}  D7 {fraction(r['d7'])}"
+        login = a.get('email_code_24h_v1')
+        if login:
+            yield (f"  mail requested {fraction(login['requested'])}"
+                   f"  accepted {fraction(login['provider_accepted'])}"
+                   f"  send error {fraction(login['had_send_failure'])}")
+            yield (f"  viewed {fraction(login['viewed_in_sending_session'])}"
+                   f"  signed in after view {fraction(login['signed_in_after_view'])}"
+                   f"  missing marker {login['missing_session_marker']}")
+        learning = a.get('learning_support_24h_v1')
+        if learning:
+            yield (f"  hint {fraction(learning['hint_opened'])}"
+                   f"  solution {fraction(learning['solution_opened'])}"
+                   f"  archive {fraction(learning['archive_opened_among_shown'])}"
+                   f"  review {fraction(learning['archive_reviewed_among_opened'])}")
         start = stop + DAY
 
 

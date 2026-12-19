@@ -35,7 +35,8 @@ logger = logging.getLogger(__name__)
 # Пороги «низкого доверия» к распознаванию.
 MIN_CHARS = 8            # меньше символов — почти наверняка пусто/мусор
 LOW_CONF_CHARS = 20      # меньше — помечаем low_confidence
-GARBAGE_RATIO = 0.6      # доля неалфавитных символов, при которой считаем мусором
+GARBAGE_RATIO = 0.6      # минимальная доля читаемых символов
+GARBAGE_CONFIDENCE = 0.2
 
 
 def _mime_from_b64(b64: str) -> str:
@@ -276,7 +277,9 @@ def _ocr_gemini_vision(b64: str, task_text: str) -> Optional[str]:
                 timeout=(15, 60),
             )
             if _resp.status_code != 200:
-                logger.warning("[solution_ocr] gemini vision %s HTTP %s: %s", _model, _resp.status_code, _resp.text[:200])
+                logger.warning("[solution_ocr] gemini vision %s HTTP %s", _model, _resp.status_code)
+                if _resp.status_code in (401, 403, 429):
+                    break
                 continue
             _body = _resp.json()
             if not _body.get("choices"):
@@ -297,7 +300,9 @@ def _ocr_deepseek_vision(b64: str, task_text: str) -> Optional[str]:
     повтор без параметра при отказе провайдера. None при сбое.
     """
     from services.deepseek_vision import decode_photo
-    prompt = "Верни текст с изображения, формулы в LaTeX."
+    prompt = ("Перепиши только написанное учеником. Формулы оформи в LaTeX. "
+              "Не решай задачу, не дополняй и не исправляй ответ. "
+              "Если ничего не читается, верни UNREADABLE. Пропуски отмечай [неразборчиво].")
     if task_text:
         prompt += f"\n\nДля контекста, задача: {task_text[:600]}"
     return decode_photo(b64, _mime_from_b64(b64), prompt, max_tokens=8192)
@@ -320,19 +325,26 @@ def _estimate_confidence(text: str) -> Tuple[float, bool, Optional[str]]:
     t = (text or "").strip()
     if not t:
         return 0.0, True, "На фото не удалось разобрать решение."
-    if len(t) < MIN_CHARS:
+    if len(t) < MIN_CHARS and re.search(r"[a-zA-Zа-яА-ЯёЁ0-9]", t):
         return 0.1, True, "Распознано слишком мало текста — проверьте фото."
 
     # Доля «нечитаемых» символов
     readable = len(re.findall(r"[a-zA-Zа-яА-ЯёЁ0-9\s=+\-*/^_\\]", t))
     ratio = readable / max(1, len(t))
     if ratio < GARBAGE_RATIO:
-        return 0.2, True, "Распознанный текст похож на мусор — сделайте фото чётче."
+        return GARBAGE_CONFIDENCE, True, "Распознанный текст похож на мусор — сделайте фото чётче."
 
     if len(t) < LOW_CONF_CHARS:
         return 0.5, True, "Текст короткий — проверка может быть неточной."
 
     return 0.85, False, None
+
+
+def _transcript(value):
+    text = value.strip() if isinstance(value, str) else ""
+    if not text or re.fullmatch(r"(?i)(?:UNREADABLE|неразборчиво|не удалось распознать)(?:[.!])?", text):
+        return None
+    return text
 
 
 def ocr_solution_images(
@@ -365,6 +377,8 @@ def ocr_solution_images(
     any_low = False
     warnings: List[str] = []
     any_normalized = False
+    review_pages = []
+    confidences = []
 
     for idx, raw in enumerate(images, start=1):
         b64 = _strip_dataurl(raw)
@@ -380,14 +394,14 @@ def ocr_solution_images(
         # стабильно работает. Ниже — резервы.
         text = None
         engine = "none"
-        text = _ocr_deepseek_vision(b64, task_text)
+        text = _transcript(_ocr_deepseek_vision(b64, task_text))
         if text:
             engine = "deepseek_vision"
 
         # Шаг 2: Gemini через OdiRouter (резерв, если задан GEMINI_API_KEY).
         # OpenRouter в цепочке не участвует: Gemini у нас только на OdiRouter.
         if not text:
-            text = _ocr_gemini_vision(b64, task_text)
+            text = _transcript(_ocr_gemini_vision(b64, task_text))
             if text:
                 engine = "gemini_vision"
 
@@ -395,7 +409,7 @@ def ocr_solution_images(
         if not text:
             try:
                 img_bytes = base64.b64decode(b64)
-                text = _ocr_tesseract(img_bytes, mime)
+                text = _transcript(_ocr_tesseract(img_bytes, mime))
                 if text:
                     engine = "tesseract"
             except Exception as e:
@@ -403,7 +417,7 @@ def ocr_solution_images(
 
         # Шаг 4: Novita vision (резерв).
         if not text:
-            text = _ocr_novita_vision(b64, task_text)
+            text = _transcript(_ocr_novita_vision(b64, task_text))
             if text:
                 engine = "novita_vision"
 
@@ -413,11 +427,15 @@ def ocr_solution_images(
                 any_normalized = True
                 text = normalized
             conf, low, warn = _estimate_confidence(text)
-            if engine == "tesseract" and not low:
-                # Tesseract не умеет рукописную математику: выдаёт
-                # правдоподобный на вид мусор («Da 292а 4»). Не доверяем.
+            # A short, clear expression can be the whole answer. A missing
+            # page, an uncertain local reading or a gap needs a pupil's check.
+            if (engine == "tesseract" or conf == GARBAGE_CONFIDENCE or
+                    re.search(r"(?i)\bUNREADABLE\b|\[неразборчиво\]", text)):
                 low = True
-                warn = "Распознавание фото ненадёжно — сверь с фото."
+                review_pages.append(idx)
+                conf = min(conf, 0.3)
+                warn = f"Фото {idx} нужно сверить с оригиналом."
+            confidences.append(conf)
             if low:
                 any_low = True
                 if warn:
@@ -427,6 +445,8 @@ def ocr_solution_images(
             engines_used.append(engine)
         else:
             engines_used.append("none")
+            review_pages.append(idx)
+            confidences.append(0.0)
             warnings.append(f"Фото {idx}: не удалось распознать.")
             any_low = True
 
@@ -438,24 +458,12 @@ def ocr_solution_images(
             "confidence": 0.0,
             "low_confidence": True,
             "parts": len(images),
+            "review_pages": review_pages,
             "normalized": any_normalized,
             "warning": "; ".join(warnings) if warnings else None,
         }
 
-    # Итоговая уверенность — минимум по частям (грубая оценка)
-    # OCR_PRIMARY_V1: deepseek_vision — основной движок, уверенность 0.9.
-    if "none" in engines_used:
-        confidence = 0.3
-    elif engines_used and engines_used[0] in (
-        "deepseek_vision", "openrouter_gemini", "gemini_vision",
-    ):
-        confidence = 0.9
-    elif "deepseek_vision" in engines_used and "tesseract" in engines_used:
-        confidence = 0.7
-    elif engines_used and engines_used[0] == "tesseract":
-        confidence = 0.85
-    else:
-        confidence = 0.7
+    confidence = min(confidences, default=0.0)
 
     # Приоритет имени движка для аудита: deepseek (основной) > gemini
     # (openrouter/odirouter) > tesseract > novita.
@@ -478,6 +486,7 @@ def ocr_solution_images(
         "confidence": round(confidence, 2),
         "low_confidence": any_low,
         "parts": len(images),
+        "review_pages": review_pages,
         "normalized": any_normalized,
         "warning": "; ".join(warnings) if warnings else None,
     }

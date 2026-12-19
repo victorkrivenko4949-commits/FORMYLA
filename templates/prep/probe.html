@@ -32,6 +32,10 @@ textarea.answer-input { resize: vertical; min-height: 100px; font-family: inheri
 .photo-upload-area { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; border: 2px dashed rgba(255,255,255,0.15); border-radius: 10px; cursor: pointer; transition: border-color 0.2s; background: rgba(0,0,0,0.15); }
 .photo-upload-area:hover { border-color: rgba(99,102,241,0.5); }
 .photo-upload-area.has-photo { border-style: solid; border-color: rgba(56,239,125,0.3); background: rgba(56,239,125,0.05); }
+#probeOcrReview[hidden] { display: none !important; }
+#probeOcrReview { margin-top: 16px; }
+#probeOcrHelp { font-size: 14px; line-height: 1.5; }
+#probeOcrUse { width: 100%; padding: 12px; }
 .photo-upload-icon { font-size: 32px; margin-bottom: 8px; }
 .photo-upload-text { font-size: 14px; color: rgba(255,255,255,0.5); }
 .photo-preview { max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 8px; }
@@ -234,6 +238,12 @@ html[data-theme="light"] #probeNotice { color: #9a3412; }
             <button type="button" class="photo-remove-btn" id="photoRemoveBtn" style="display:none;" onclick="event.preventDefault();event.stopPropagation();removePhoto()"> Удалить фото</button>
           </label>
           <input type="file" id="photoInput" accept="image/*,.heic,.heif" style="display:none;" onchange="handlePhotoSelect(this)">
+          <div id="probeOcrReview" hidden>
+            <label class="answer-label" for="probeOcrDraft">Сверь текст с фото и исправь неточности. Попытка не засчитана.</label>
+            <textarea class="solution-textarea" id="probeOcrDraft" aria-describedby="probeOcrHelp"></textarea>
+            <p id="probeOcrHelp">Кнопка добавит текст к твоему решению. Затем проверь его и отправь ещё раз.</p>
+            <button type="button" class="submit-btn" id="probeOcrUse">Перенести в решение</button>
+          </div>
         </div>
       </div>
 
@@ -263,6 +273,32 @@ if (explanation) {
   reportLength();
 }
 let selectedPhotoFile = null;
+const ocrReview = document.getElementById('probeOcrReview');
+const ocrDraft = document.getElementById('probeOcrDraft');
+function hideOcrReview() {
+  if (!ocrReview) return;
+  ocrReview.hidden = true;
+  ocrDraft.value = '';
+}
+if (ocrReview) {
+  document.getElementById('probeOcrUse').addEventListener('click', function () {
+    const draft = ocrDraft.value.trim();
+    if (!draft) {
+      ocrDraft.focus();
+      return;
+    }
+    const previous = explanation.value;
+    if (!previous.trim().endsWith(draft)) {
+      explanation.value = previous.trim() ? previous + '\n\n' + draft : draft;
+    }
+    explanation.dispatchEvent(new Event('input'));
+    switchSolutionMethod('text');
+    hideOcrReview();
+    probeNotice('Проверь решение в поле текста. Попытка пока не засчитана.');
+    explanation.focus();
+  });
+}
+
 
 function switchSolutionMethod(method) {
   currentMethod = method;
@@ -330,6 +366,7 @@ function handlePhotoFile(file) {
     alert('Неподдерживаемый формат. Принимаются jpg, png, heic.');
     return;
   }
+  hideOcrReview();
   selectedPhotoFile = file;
   // Show preview
   const reader = new FileReader();
@@ -365,6 +402,7 @@ document.addEventListener('paste', function (e) {
 });
 
 function removePhoto() {
+  hideOcrReview();
   selectedPhotoFile = null;
   document.getElementById('photoInput').value = '';
   document.getElementById('photoPreviewImg').style.display = 'none';
@@ -443,6 +481,12 @@ async function submitAnswer() {
     }
   }
 
+  const submittedPhoto = currentMethod === 'photo' ? selectedPhotoFile : null;
+  if (submittedPhoto && !ocrReview.hidden) {
+    probeNotice('Перенеси исправленный текст в решение или замени фотографию.');
+    ocrDraft.focus();
+    return;
+  }
   submitBtn.disabled = true;
   submitBtn.textContent = 'Проверяем...';
   const waitHintEl = document.getElementById('photoWaitHint');
@@ -485,6 +529,11 @@ async function submitAnswer() {
     const ai = data && data.ai_feedback;
     if (!resp.ok || !data || data.error || !ai ||
         !['correct', 'partial', 'wrong'].includes(ai.verdict)) {
+      if (data && data.ocr_failed && data.ocr_text && submittedPhoto && selectedPhotoFile === submittedPhoto) {
+        ocrDraft.value = data.ocr_text;
+        ocrReview.hidden = false;
+        if (currentMethod === 'photo') ocrDraft.focus();
+      }
       probeNotice((data && data.error) || 'Нет результата проверки. Повтори отправку.');
       submitBtn.disabled = false;
       submitBtn.textContent = 'Отправить ещё раз';

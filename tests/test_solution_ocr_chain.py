@@ -163,3 +163,44 @@ def test_engines_skip_without_keys(monkeypatch):
     monkeypatch.setattr(requests, "post", _boom)
     assert so._ocr_deepseek_vision(_PNG, "") is None
     assert so._ocr_gemini_vision(_PNG, "") is None
+
+
+@pytest.mark.parametrize("kind", ["regular", "daily_task", "srez"])
+@pytest.mark.parametrize("failure", ["partial", "offline", "local", "gap", "garbage"])
+def test_uncertain_photo_never_grades_incomplete_work(engines, monkeypatch, kind, failure):
+    from services.solution_check_pipeline import check_solution
+    from services import ai_tutor_review
+    monkeypatch.setattr(ai_tutor_review, "review_attempt", lambda **kw: pytest.fail("unread page sent for grading"))
+    _, answers = engines
+    if failure == "partial":
+        parts = iter([_TEXT, " UNREADABLE\n"])
+        monkeypatch.setattr(so, "_ocr_deepseek_vision", lambda *args: next(parts))
+    if failure == "offline":
+        def offline(*a):
+            raise RuntimeError("PRIVATE_DETAIL")
+        monkeypatch.setattr(so, "ocr_solution_images", offline)
+    if failure == "local":
+        answers["tesseract"] = _TEXT
+    if failure == "garbage":
+        answers["deepseek"] = "???"
+    if failure == "gap":
+        answers["deepseek"] = _TEXT + " [неразборчиво]"
+    result = check_solution(entity_type=kind, task_text="Условие", correct_answer="HIDDEN",
+                            solution_ref="PRIVATE_SOLUTION", user_solution="Черновик",
+                            images_b64=[_PNG, _PNG])
+    assert result["ocr_failed"] and result["ai_failure"]
+    assert not result.get("solution") and not result.get("correct_answer")
+    assert "PRIVATE" not in repr(result)
+    if failure == "partial":
+        assert "x = 2" in result["ocr"]["text"]
+        assert result["ocr"]["review_pages"] == [2] and "№ 2" in result["feedback"]
+
+
+def test_confidence_uses_worst_page_in_both_orders(engines, monkeypatch):
+    engines[1]["tesseract"] = _TEXT
+    for pages, expected in [([_TEXT, None], [2]), ([None, _TEXT], [1])]:
+        parts = iter(pages)
+        monkeypatch.setattr(so, "_ocr_deepseek_vision", lambda *args: next(parts))
+        result = so.ocr_solution_images([_PNG, _PNG])
+        assert result["low_confidence"] and result["confidence"] <= 0.3
+        assert result["review_pages"] == expected

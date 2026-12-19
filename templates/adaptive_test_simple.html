@@ -307,6 +307,16 @@
                 </p>
             </div>
 
+            <div id="adaptiveOcrRetry" hidden tabindex="-1" style="margin: 16px 0; overflow-wrap: anywhere">
+                <p id="adaptiveOcrMessage" role="alert"></p>
+                <div id="adaptiveOcrDraft" hidden>
+                    <label for="adaptiveOcrText">Сверьте с оригиналом и допишите пропущенные шаги</label>
+                    <textarea id="adaptiveOcrText" rows="5" spellcheck="false"
+                              style="width: 100%; margin: 8px 0; box-sizing: border-box; padding: 10px; font-size: 16px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-mid); border-radius: var(--radius-sm)"></textarea>
+                    <button id="adaptiveOcrApply" type="button" style="padding: 12px; color: var(--text-main); background: var(--bg-card); border: 1px solid var(--border-mid); border-radius: var(--radius-sm); cursor: pointer">Добавить текст к решению и убрать фото</button>
+                </div>
+            </div>
+
             <input type="hidden" name="task_id" value="{{ task.id }}">
             <input type="hidden" name="slot" id="currentSlotInput" value="{{ current_slot or current_index }}">
 
@@ -988,7 +998,34 @@ async function reportTask(taskId) {
 const PHOTO_BUFFER = [];   // массив File
 const MAX_PHOTOS = 8;
 
+function clearOcrRetry() {
+    document.getElementById('adaptiveOcrRetry').hidden = true;
+    document.getElementById('adaptiveOcrText').value = '';
+}
+
+function showOcrRetry(result) {
+    const panel = document.getElementById('adaptiveOcrRetry');
+    const text = document.getElementById('adaptiveOcrText');
+    text.value = typeof result.ocr_text === 'string' ? result.ocr_text : '';
+    document.getElementById('adaptiveOcrMessage').textContent = result.message;
+    document.getElementById('adaptiveOcrDraft').hidden = !text.value.trim();
+    panel.hidden = false;
+    panel.focus();
+}
+
+document.getElementById('adaptiveOcrApply').addEventListener('click', () => {
+    const text = document.getElementById('adaptiveOcrText').value.trim();
+    const solution = document.getElementById('solution_text');
+    if (!text || !solution) return;
+    solution.value += (solution.value.trim() ? '\n\n' : '') + text;
+    solution.dispatchEvent(new Event('input', {bubbles: true}));
+    PHOTO_BUFFER.length = 0;
+    renderPhotoBuffer();
+    solution.focus();
+});
+
 function renderPhotoBuffer() {
+    clearOcrRetry();
     const list = document.getElementById('photoPreviewList');
     const nameEl = document.getElementById('photoFileName');
     const fileNameSpan = document.getElementById('fileName');
@@ -1195,6 +1232,7 @@ document.getElementById('answerForm').addEventListener('submit', async function(
             console.log(`[adaptive] ${solutionImagesB64.length} photo(s) attached, total b64 len =`,
                 solutionImagesB64.reduce((s, x) => s + x.length, 0));
         } catch (err) {
+            hideLoader();
             console.error('Photo encoding failed:', err);
             alert('Не удалось прочитать одно из фото. Попробуйте другой файл.');
             return;
@@ -1240,8 +1278,11 @@ document.getElementById('answerForm').addEventListener('submit', async function(
         hideLoader();
         
         if (result.status === 'success') {
-            // Показываем результат
+            clearOcrRetry();
             showResult(result);
+        } else if (result.ocr_failed) {
+            document.getElementById('answerForm').style.display = 'block';
+            showOcrRetry(result);
         } else {
             // Показываем ошибку
             alert('Ошибка: ' + (result.message || 'Неизвестная ошибка'));

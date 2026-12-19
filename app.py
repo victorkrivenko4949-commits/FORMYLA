@@ -5998,7 +5998,6 @@ def send_auth_email(recipient_email, code):
     Gmail SMTP больше не используется (после 2026-05 Google отклоняет
     App Passwords для этой учётки — см. инцидент SMTPAuthenticationError 535).
     """
-    import traceback
     html = f"""
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; background: #ffffff; border-radius: 10px;">
         <div style="text-align: center; margin-bottom: 30px;">
@@ -6019,7 +6018,7 @@ def send_auth_email(recipient_email, code):
         </div>
         
         <p style="color: #666; font-size: 14px; line-height: 1.6; margin-top: 30px;">
-            Код действителен в течение 10 минут. Введите его на странице входа для доступа к вашему аккаунту.
+            Код действует 10 минут с момента создания. Повторное письмо может содержать тот же код. Никому его не сообщайте.
         </p>
         
         <p style="color: #999; font-size: 13px; line-height: 1.6; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
@@ -6039,20 +6038,15 @@ def send_auth_email(recipient_email, code):
     from utils.mail import send_email as resend_send, is_configured as resend_ready
     if resend_ready():
         try:
-            app.logger.warning(f"[EMAIL] Sending via Resend HTTP API to {recipient_email}")
             result = resend_send(recipient_email, subject, html)
             # ``utils.mail.send_email`` now guarantees that a returned dict
             # contains ``id`` (it raises otherwise). Still gate explicitly so
             # this function never returns truthy on a hidden failure.
             if isinstance(result, dict) and result.get("id"):
-                app.logger.warning(f"[EMAIL] [OK] Resend accepted (id={result['id']}) for {recipient_email}")
                 return True
-            # Defensive: treat anything else as a failure and fall back.
-            app.logger.warning(f"[EMAIL] Resend returned unexpected payload {result!r}; falling back to SMTP")
-        except Exception as e:
-            app.logger.error(f"[EMAIL] Resend API failed ({e}); falling back to SMTP")
-            app.logger.error(traceback.format_exc())
-            # fall through to SMTP
+            app.logger.warning("Почта не подтвердила приём письма. Пробуем SMTP.")
+        except Exception as exc:
+            app.logger.warning("Сбой почтового API (%s). Пробуем SMTP.", type(exc).__name__)
 
     # ─── Path 2: SMTP fallback ─────────────────────────────────────────
     import smtplib
@@ -6069,30 +6063,20 @@ def send_auth_email(recipient_email, code):
     smtp_pass = app.config.get('MAIL_PASSWORD', '')
     sender = app.config.get('MAIL_DEFAULT_SENDER') or 'onboarding@resend.dev'
 
-    app.logger.warning(f"[EMAIL] Connecting via SMTP ({smtp_host}:{smtp_port}, SSL={use_ssl}, TLS={use_tls})")
-
+    if not smtp_user or not smtp_pass:
+        raise RuntimeError("Почта временно недоступна")
+    context = ssl.create_default_context()
+    if use_ssl and smtp_port != 587:
+        server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15, context=context)
+    else:
+        if not use_tls and smtp_port != 587:
+            raise RuntimeError("Для отправки письма требуется защищённое соединение")
+        server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
     try:
-        if use_ssl and smtp_port == 465:
-            # Resend recommends SMTPS (implicit TLS) on 465.
-            context = ssl.create_default_context()
-            server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15, context=context)
-            server.set_debuglevel(1)
+        server.ehlo()
+        if not use_ssl or smtp_port == 587:
+            server.starttls(context=context)
             server.ehlo()
-        else:
-            # STARTTLS on 587 (also supported by Resend).
-            server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
-            server.set_debuglevel(1)
-            server.ehlo()
-            if use_tls:
-                try:
-                    context = ssl.create_default_context()
-                    server.starttls(context=context)
-                except Exception:
-                    app.logger.warning("[EMAIL] default context failed, retrying with unverified context...")
-                    context = ssl._create_unverified_context()
-                    server.starttls(context=context)
-                server.ehlo()
-
         server.login(smtp_user, smtp_pass)
 
         # Формируем письмо
@@ -6103,14 +6087,9 @@ def send_auth_email(recipient_email, code):
         msg.attach(MIMEText(html, 'html', 'utf-8'))
 
         server.sendmail(sender, [recipient_email], msg.as_bytes())
-        server.quit()
-
-        app.logger.warning(f"[EMAIL] [OK] Successfully sent to {recipient_email}")
         return True
-    except Exception as e:
-        app.logger.error(f"[EMAIL ERROR] Failed to send: {e}")
-        app.logger.error(traceback.format_exc())
-        raise Exception(f"Ошибка отправки email: {str(e)}")
+    finally:
+        server.close()
 
 
 @app.route("/dev_login")
@@ -6166,6 +6145,15 @@ def _auth_rate_ok(ip: str, bucket: str) -> bool:
         return True
 
 
+def _record_login_step(step, uid):
+    """Записываем только этап. Сбой статистики не мешает входу."""
+    try:
+        from services.funnel import track
+        track(f"login_code_{step}_v1", user_id=uid)
+    except Exception:
+        app.logger.warning("Не удалось записать этап входа %s", step)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     """Passwordless вход - шаг 1: ввод email.
@@ -6174,8 +6162,6 @@ def login():
     под другим аккаунтом) — сначала разлогиниваемся, затем логиним Лаврика.
     """
     if request.method == "POST":
-        app.logger.warning("LOGIN POST ВЫЗВАН")
-
         email = request.form.get('email', '').strip().lower()
 
         if not email:
@@ -6216,6 +6202,7 @@ def login():
                 user.onboarded_at = datetime.utcnow()
                 db.session.commit()
             session.permanent = True
+            session.pop('login_delivery', None)
             session['verify_email'] = YOOKASSA_TEST_EMAIL
             flash('Введите постоянный тестовый пароль (код) для входа в личный кабинет.', 'success')
             return redirect(url_for('verify_code'))
@@ -6312,7 +6299,7 @@ def login():
             user = User(email=email)
             db.session.add(user)
             db.session.commit()
-            app.logger.warning(f"НОВЫЙ ПОЛЬЗОВАТЕЛЬ СОЗДАН ПРИ ВХОДЕ: {email}")
+
         
         # Генерируем код. Если действующий код уже существует и не истёк,
         # переиспользуем его: повторный запрос не должен ломать код из
@@ -6337,63 +6324,38 @@ def login():
             user.failed_code_attempts = 0
             db.session.commit()
         
-        # SECURITY: сам код в логи не пишем (утечка через доступ к логам = вход
-        # в аккаунт). Пишем только факт генерации. Для локальной отладки код
-        # виден в консоли генератора — DEBUG-режим.
-        app.logger.warning(f"КОД СГЕНЕРИРОВАН для {email}")
-        
-        # Отправляем код на email.
-        # Резолюция настроек: либо Resend (API key), либо классический SMTP.
+        from datetime import timezone
         from utils.mail import is_configured as resend_ready
-        smtp_ready = bool(app.config.get('MAIL_USERNAME') and app.config.get('MAIL_PASSWORD'))
-        mail_configured = resend_ready() or smtp_ready
 
-        app.logger.warning(f"MAIL_USERNAME = {app.config.get('MAIL_USERNAME')}")
-        mail_pass = app.config.get('MAIL_PASSWORD') or ''
-        app.logger.warning(f"MAIL_PASSWORD = {'*' * len(mail_pass)} ({len(mail_pass)} символов)")
-        app.logger.warning(f"Resend API key set = {resend_ready()}")
-        app.logger.warning(f"Mail configured = {mail_configured}")
-        
-        if mail_configured:
-            # SECURITY: per-email cooldown 60с на ОТПРАВКУ письма. Раньше каждый
-            # POST /login слал письмо (даже с тем же кодом) — мошенник мог
-            # заспамить ящик жертвы запросами кода. Теперь повторная отправка
-            # живого кода не чаще раза в минуту.
-            _sent_at = getattr(user, 'code_sent_at', None)
-            _in_cooldown = (_reused and _sent_at
-                            and (_dt.utcnow() - _sent_at).total_seconds() < 60)
-            if _in_cooldown:
-                flash('Код уже отправлен на почту и ещё действует — проверьте письма (включая папку «Спам»). Повторная отправка возможна через минуту.', 'info')
-            else:
-                try:
-                    send_auth_email(email, code)
-                    user.code_sent_at = _dt.utcnow()
-                    db.session.commit()
-
-                    # Дублируем в консоль для отладки (без самого кода — см. SECURITY выше)
-                    app.logger.warning(f"EMAIL ОТПРАВЛЕН: {email}")
-
-                    flash(f'Код отправлен на {email}. Проверьте почту!', 'success')
-
-                except Exception as e:
-                    error_message = str(e)
-                    app.logger.error(f"ОШИБКА EMAIL: {error_message}")
-
-                    # Fallback - выводим код в консоль
-
-                    # Показываем понятное сообщение пользователю
-                    if "аутентификации" in error_message.lower() or "authentication" in error_message.lower():
-                        flash(f'Ошибка настройки email-сервера. Обратитесь к администратору.', 'error')
-                    elif "подключиться" in error_message.lower() or "connect" in error_message.lower():
-                        flash(f'Не удалось подключиться к почтовому серверу. Попробуйте позже.', 'error')
-                    else:
-                        flash(f'Ошибка отправки email: {error_message}', 'error')
+        uid = user.id
+        _record_login_step('request', uid)
+        sent_at = user.code_sent_at
+        expires = user.code_expires
+        ready = resend_ready() or (app.config.get('MAIL_USERNAME') and app.config.get('MAIL_PASSWORD'))
+        if _reused and sent_at and (_dt.utcnow() - sent_at).total_seconds() < 60:
+            outcome = 'cooldown'
+        elif not ready:
+            outcome = 'unavailable'
         else:
-            # Email не настроен
-            app.logger.warning("EMAIL НЕ НАСТРОЕН — код не отправлен")
-            
-            flash(f'Код отправлен на {email}', 'success')
-        
+            try:
+                if send_auth_email(email, code) is False:
+                    raise RuntimeError("Письмо не принято")
+            except Exception as exc:
+                app.logger.warning("Не удалось отправить код (%s)", type(exc).__name__)
+                outcome = 'failed'
+            else:
+                sent_at = user.code_sent_at = _dt.utcnow()
+                db.session.commit()
+                outcome = 'accepted'
+        _record_login_step(outcome, uid)
+        # Только сведения для интерфейса. Проверка кода и лимитов остаётся на сервере.
+        session['login_delivery'] = {
+            'uid': uid, 'state': outcome,
+            'resend_at': (int(sent_at.replace(tzinfo=timezone.utc).timestamp()) + 61
+                          if sent_at and outcome in ('accepted', 'cooldown') else 0),
+            'until': int(expires.replace(tzinfo=timezone.utc).timestamp()) if expires else 0,
+        }
+
         # Сохраняем email в сессию для следующего шага
         session.permanent = True  # Делаем сессию постоянной (30 дней)
         session['verify_email'] = email
@@ -6415,12 +6377,22 @@ def verify_code():
         flash('Сначала введите email', 'error')
         return redirect(url_for('login'))
     
+    def verification_form():
+        from time import time
+        return render_template('verify_code.html', email=email,
+                               server_time=int(time()))
+
+    delivery = session.get('login_delivery') or {}
+    uid = delivery.get('uid')
+    if request.method == 'GET' and uid:
+        _record_login_step('view', uid)
+
     if request.method == "POST":
         code = request.form.get('code', '').strip()
 
         if not code:
             flash('Введите код', 'error')
-            return render_template('verify_code.html', email=email)
+            return verification_form()
 
         # SECURITY: per-IP лимит на POST /verify-code — дополнительный слой
         # поверх per-email лимита (см. failed_code_attempts): не даёт
@@ -6429,7 +6401,7 @@ def verify_code():
             app.logger.warning(
                 f"[RATE LIMIT] POST /verify-code отклонён для IP {request.remote_addr}")
             flash('Слишком много попыток. Подождите немного.', 'error')
-            return render_template('verify_code.html', email=email), 429
+            return verification_form(), 429
 
         # SECURITY FIX: серверный лимит попыток ввода кода (per-email, в БД) —
         # защита от перебора 6-значного кода. Раньше счётчик был в session
@@ -6481,11 +6453,14 @@ def verify_code():
             session.permanent = True  # Делаем сессию постоянной (30 дней)
             login_user(user, remember=True, duration=None)
             session.pop('verify_email', None)
+            session.pop('login_delivery', None)
             session.pop('code_attempts', None)
             # Успешный вход — сбрасываем серверный счётчик попыток
             user.failed_code_attempts = 0
             db.session.commit()
 
+            if not is_yookassa_test:
+                _record_login_step('success', user.id)
             flash('Добро пожаловать!', 'success')
 
             # Редирект:
@@ -6506,15 +6481,16 @@ def verify_code():
         # (в БД, per-email). Новая сессия больше не даёт новых попыток.
         user.failed_code_attempts = _server_attempts + 1
         db.session.commit()
+        _record_login_step('rejected', user.id)
         _left = max(0, 5 - (_server_attempts + 1))
         if _left > 0:
             flash(f'Неверный или просроченный код. Осталось попыток: {_left}', 'error')
         else:
             flash('Слишком много неверных попыток. Запросите новый код.', 'error')
             return redirect(url_for('login'))
-        return render_template('verify_code.html', email=email)
+        return verification_form()
     
-    return render_template('verify_code.html', email=email)
+    return verification_form()
 
 
 @app.route("/logout")
@@ -10006,6 +9982,20 @@ def check_adaptive_answer():
             difficulty_level=current_task.difficulty_level or 5,
             max_tokens=4096,
         )
+
+        # A failed transcription must not consume a slot or reveal its answer.
+        if result.get("ocr_failed"):
+            ocr = result.get("ocr") or {}
+            draft = ocr.get("text") if isinstance(ocr, dict) else None
+            retry = {
+                "status": "error", "ocr_failed": True, "retryable": True,
+                "message": result.get("feedback") or "Не удалось прочитать фото. Попробуйте ещё раз.",
+            }
+            if images_b64 and isinstance(draft, str) and draft.strip():
+                retry["ocr_text"] = draft.strip()
+            response = jsonify(retry)
+            response.cache_control.no_store = True
+            return response, 422
 
         float_score = float(result.get("score", 0.0))
         feedback = str(result.get("feedback") or "")

@@ -1,89 +1,84 @@
 {% extends "base.html" %}
-
-{% block title %}Введите код - FORMYLA.net{% endblock %}
-
+{% block title %}Вход по коду · Формула{% endblock %}
 {% block content %}
-<div class="container" style="max-width: 500px; margin: 80px auto; padding: 0 20px;">
-    
-    <div style="text-align: center; margin-bottom: 40px;">
-        <h1 style="font-size: 2.5em; color: var(--text-main); margin-bottom: 10px;">
-            🔢 Введите код
-        </h1>
-        <p style="font-size: 1.1em; color: var(--text-soft);">
-            Код отправлен на <strong style="color: var(--accent-2);">{{ email }}</strong>
-        </p>
-    </div>
-
-    <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: 40px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);">
-        
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div style="padding: 12px 15px; margin-bottom: 20px; border-radius: var(--radius-sm); {% if category == 'error' %}background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; color: #fca5a5;{% else %}background: rgba(34, 197, 94, 0.1); border-left: 4px solid #22c55e; color: #86efac;{% endif %}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <form method="POST" action="{{ url_for('verify_code') }}">
-            
-            <div style="margin-bottom: 30px;">
-                <label for="code" style="display: block; color: var(--text-soft); margin-bottom: 12px; font-weight: 500; font-size: 1.1em; text-align: center;">
-                    Введите 6-значный код
-                </label>
-                <input 
-                    type="text" 
-                    id="code" 
-                    name="code" 
-                    required
-                    maxlength="6"
-                    pattern="[0-9]{6}"
-                    placeholder="000000"
-                    autofocus
-                    style="width: 100%; padding: 20px; background: rgba(15, 23, 42, 0.6); border: 2px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 32px; color: var(--text-main); caret-color: var(--accent-2); transition: all 0.3s; text-align: center; letter-spacing: 8px; font-weight: 600;"
-                    onfocus="this.style.borderColor='var(--accent-2)'; this.style.boxShadow='0 0 0 4px rgba(56, 189, 248, 0.15)'"
-                    onblur="this.style.borderColor='var(--border-mid)'; this.style.boxShadow='none'"
-                    oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
-                >
-            </div>
-
-            <div style="background: rgba(139, 92, 246, 0.1); padding: 12px; border-radius: var(--radius-sm); margin-bottom: 25px; text-align: center;">
-                <p style="margin: 0; color: var(--text-muted); font-size: 0.9em;">
-                    ⏱️ Код действителен 10 минут
-                </p>
-            </div>
-
-            <button 
-                type="submit"
-                style="width: 100%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent-1) 100%); color: white; border: none; padding: 16px; font-size: 18px; border-radius: var(--radius-sm); cursor: pointer; transition: all 0.3s; font-weight: 600; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);"
-                onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(56, 189, 248, 0.4)'"
-                onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(56, 189, 248, 0.3)'"
-            >
-                ✓ Подтвердить
-            </button>
-
-        </form>
-
-        <div style="text-align: center; margin-top: 25px; padding-top: 25px; border-top: 1px solid var(--border-soft);">
-            <a href="{{ url_for('login') }}" style="color: var(--text-muted); text-decoration: none; font-size: 0.95em; transition: color 0.3s;" onmouseover="this.style.color='var(--accent-2)'" onmouseout="this.style.color='var(--text-muted)'">
-                ← Ввести другой email
-            </a>
-        </div>
-
-    </div>
-
-</div>
-
+{% set delivery = session.get('login_delivery') or {} %}
+{% set failed = delivery.state in ['failed', 'unavailable'] %}
 <style>
-input::placeholder {
-    color: var(--text-muted);
-    opacity: 0.4;
-}
-
-input[type="text"] {
-    font-family: 'Courier New', monospace;
-}
+.code-shell { max-width: 460px; margin: clamp(24px, 7vh, 68px) auto; padding: 0 16px; }
+.code-card { padding: clamp(18px, 5vw, 36px); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--bg-card); text-align: center; }
+.code-card * { box-sizing: border-box; }
+.code-card h1 { font-size: clamp(24px, 6vw, 32px); line-height: 1.18; margin: 0 0 14px; color: var(--text-main); }
+.code-card p { color: var(--text-soft); margin: 10px 0; line-height: 1.5; overflow-wrap: anywhere; }
+.code-card strong { color: var(--text-main); }
+.code-card input[type=text] { padding: 12px 4px; background: transparent; border: 2px solid var(--border-mid); border-radius: 12px; font: 600 clamp(22px,6vw,30px) monospace; color: var(--text-main); text-align: center; letter-spacing: .24em; width: 100%; margin: 10px 0 14px; }
+.code-card input:focus { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.code-card button { font: inherit; font-weight: 600; cursor: pointer; min-height: 46px; padding: 10px; border-radius: 12px; border: 1px solid var(--border-mid); width: 100%; color: var(--text-main); background: transparent; }
+.code-card button.primary { color: #fff; background: #5046cd; border-color: #5046cd; }
+.code-card button:disabled { opacity: .7; cursor: default; }
+.code-card a { color: var(--text-soft); display: inline-block; padding: 14px 6px 0; text-decoration: underline; }
+.code-card .error { border-left: 3px solid #e34f54; text-align: left; padding: 10px; background: rgba(224,74,87,.09); }
+.code-card .help { font-size: .92em; margin: 14px 0; }
 </style>
-
+<div class="code-shell">
+  <div class="code-card">
+    <h1>{{ 'Не удалось отправить письмо' if failed else 'Введите код' }}</h1>
+    <p>{% if failed %}Проверьте адрес и повторите отправку чуть позже.{% elif delivery %}Проверьте почту{% endif %}
+      <br><strong>{{ email }}</strong></p>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    {% if failed %}
+      <form method="post" action="{{ url_for('login') }}">
+        <input type="hidden" name="email" value="{{ email }}">
+        <button class="primary" type="submit">Повторить отправку</button>
+      </form>
+      <details style="margin-top:20px"><summary>Письмо уже пришло</summary>
+    {% endif %}
+    <form method="post" action="{{ url_for('verify_code') }}">
+      <label for="code">6 цифр из письма</label>
+      <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+             required pattern="[0-9]{6}" maxlength="6" placeholder="000000" {% if not failed %}autofocus{% endif %}>
+      <button class="primary" type="submit">Войти</button>
+    </form>
+    {% if failed %}</details>{% elif delivery %}
+      <p class="help" id="code-help">Проверьте папку «Спам». Код действует 10 минут с момента создания. Повторное письмо может содержать тот же код.</p>
+      <form method="post" action="{{ url_for('login') }}">
+        <input type="hidden" name="email" value="{{ email }}">
+        <button id="send-again" type="submit">Отправить код ещё раз</button>
+      </form>
+    {% endif %}
+    <a href="{{ url_for('login') }}">Указать другую почту</a>
+  </div>
+</div>
+<script>
+(() => {
+  const box = document.getElementById('code');
+  box.addEventListener('paste', e => {
+    const raw = e.clipboardData?.getData('text') || '';
+    if (/^\s*\d(?:[\s-]*\d){5}\s*$/.test(raw)) {
+      e.preventDefault();
+      box.value = raw.replace(/\D/g, '');
+    }
+  });
+  box.addEventListener('input', () => { box.value = box.value.replace(/\D/g, '').slice(0,6); });
+  const button = document.getElementById('send-again');
+  if (!button) return;
+  const wait = {{ delivery.get('resend_at', 0)|int }};
+  const until = {{ delivery.get('until', 0)|int }};
+  const started = Date.now();
+  const serverTime = {{ server_time|int }};
+  const update = () => {
+    const now = serverTime + Math.floor((Date.now() - started)/1000);
+    const left = until && now >= until ? 0 : Math.min(60, wait-now);
+    button.disabled = left > 0;
+    button.textContent = left > 0 ? 'Отправить ещё раз через ' + left + ' с' : 'Отправить код ещё раз';
+    if (until && now >= until) {
+      document.getElementById('code-help').textContent = 'Срок действия кода истёк. Запросите новый код.';
+      clearInterval(timer);
+    }
+  };
+  const timer = setInterval(update, 1000);
+  update();
+})();
+</script>
 {% endblock %}

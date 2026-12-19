@@ -11,6 +11,15 @@
 .coach-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: 16px; padding: 18px; }
 .coach-card h2 { margin: 0 0 14px; font-size: 16px; color: #E6EBF7; }
 
+#curatorFactsCard, #topicComparison { margin: 0 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
+#curatorFactsCard .goal-links { display: flex; flex-wrap: wrap; column-gap: 22px; }
+#curatorFactsCard a, #topicComparison summary { color: var(--text-accent, #f4b942); padding: 10px 0; cursor: pointer; }
+#topicComparison .topic-pair { display: flex; flex-wrap: wrap; gap: 12px; }
+#topicComparison .topic-pair > div { flex: 1 1 190px; min-width: 0; border: 1px solid rgba(146,163,199,.35); border-radius: 12px; padding: 12px; }
+#topicComparison .topic-pair strong, #topicComparison progress { display: block; margin-top: 6px; }
+#topicComparison .topic-pair time, #topicComparison .topic-pair span, #topicComparison details p { font-size: 14px; }
+#topicComparison progress { width: 100%; max-width: 100%; accent-color: #3ecf8e; height: 10px; }
+#topicComparison p:last-child { margin-bottom: 0; }
 .stats-top { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; margin-bottom: 24px; }
 @media (max-width: 1080px) { .stats-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
@@ -188,8 +197,44 @@
     <p>В сегодняшнем наборе проверено {{ facts.today_solved }} из {{ facts.today_total }}.
       Верных ответов — {{ facts.today_correct }}.</p>
   {% endif %}
-  <a href="/curator" style="color:#f4b942">Обсудить цель с куратором</a>
+  {% if learning_goal %}
+    <p><strong>Моя цель · {{ learning_goal.title }}</strong><br>{{ learning_goal.step }}</p>
+  {% endif %}
+  <div class="goal-links">
+    <a href="/curator">Обсудить цель с куратором</a>
+    <a href="/curator#personal-goal">{{ 'Изменить личную цель' if learning_goal else 'Указать личную цель' }}</a>
+  </div>
 </section>
+{% if topic_pair is defined %}
+<section class="coach-card" id="topicComparison" aria-label="Сравнение двух занятий">
+  <h2>Как меняется результат по теме</h2>
+  {% if topic_pair %}
+    <p><strong>{{ topic_pair.title }}</strong> · {{ topic_pair.grade }} класс · сложность {{ topic_pair.level }} из 4</p>
+    <div class="topic-pair">
+      {% for row in [topic_pair.earlier, topic_pair.later] %}
+      <div>
+        <time datetime="{{ row.date.isoformat() }}">{{ row.date.strftime('%d.%m') }}</time>
+        <strong>Верно {{ row.correct }} из {{ row.answered }}</strong>
+        <progress value="{{ row.correct }}" max="{{ row.answered }}" aria-label="Доля верных ответов за {{ row.date.strftime('%d.%m') }}"></progress>
+        {% if row.helped %}
+          <span>После открытия помощи верно {{ row.helped_correct }} из {{ row.helped }}.</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <p>На последнем занятии по этой теме доля верных ответов {{ topic_pair.trend }}.</p>
+    <details>
+      <summary>Как сравниваем</summary>
+      <p>Сравниваем два последних дня за 28 дней, когда ты отвечал на разные тренировочные задачи одной темы и сложности. Даты считаем по ответам, по Москве.</p>
+      <p>Помощь — открытая на сайте подсказка или разбор до ответа. Данные могут быть неполными. По этим двум занятиям нельзя точно оценить самостоятельность или освоение темы.</p>
+    </details>
+  {% elif comparison_error %}
+    <p>Не удалось загрузить сравнение. Попробуй обновить страницу позже.</p>
+  {% else %}
+    <p>Когда тема повторится, реши другую задачу той же сложности. Для сравнения нужны ответы в два разных дня за последние 28 дней.</p>
+  {% endif %}
+</section>
+{% endif %}
 {% endif %}
 
 <div class="stats-top">

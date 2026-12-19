@@ -136,7 +136,7 @@ def _review(task):
     }
 
 
-def exercise_review(user_id, token):
+def _completed_exercise(user_id, token):
     """Resolve the same exercise for this user, date and goal. Read-only."""
     from daily_tasks.services import today_in_user_tz
 
@@ -160,5 +160,24 @@ def exercise_review(user_id, token):
                 if (task["num"] == ticket["number"]
                         and str(task["grade"]) == str(context["grade"])
                         and _digest(task["text"]) == ticket["statement"]):
-                    return _review(task)
+                    return ticket, task
     return None
+
+
+def exercise_review(user_id, token):
+    completed = _completed_exercise(user_id, token)
+    return _review(completed[1]) if completed else None
+
+
+def exercise_props(user_id, token):
+    """Only verified metadata. Do not retain ticket, statement or student work."""
+    completed = _completed_exercise(user_id, token)
+    if not completed:
+        return None
+    ticket, _ = completed
+    return {
+        "source": "set" if ticket["set"] is not None else "bank",
+        "task_ids": ticket["items"], "issued_date": ticket["day"],
+        "slug": ticket["focus"][0], "grade": ticket["focus"][1],
+        "code": ticket["code"], "number": ticket["number"],
+    }

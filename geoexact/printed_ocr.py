@@ -16,7 +16,7 @@ _LATIN = str.maketrans("АВЕКМНОРСТХ", "ABEKMHOPCTX")
 _LABEL = r"[A-ZАВЕКМНОРСТХ]{1,4}"
 _GEOMETRY_LABEL = re.compile(
     r"(?P<prefix>\b(?i:треугольник|четыр[её]хугольник|квадрат|ромб|трапеци|прямоугольник|"
-    r"параллелограмм|сторон|отрез(?:ок|к)|высот|медиан|биссектрис|радиус|диаметр|хорд|"
+    r"параллелограмм|р[её]бер|сторон|отрез(?:ок|к)|высот|медиан|биссектрис|радиус|диаметр|хорд|"
     r"точк|вершин|угол|угл|основани|прям[аоу])[а-яёА-ЯЁ]*\s+|[∠△Δ=⊥∥]\s*)"
     rf"(?P<label>{_LABEL}\b(?:(?:,\s*|\s+и\s+)[A-ZАВЕКМНОРСТХ]{{2,4}}\b)*)"
 )
@@ -26,6 +26,9 @@ _BEFORE_RELATION = re.compile(rf"\b{_LABEL}(?=\s*[=⊥∥])")
 def _point_labels(text):
     text = _GEOMETRY_LABEL.sub(lambda m: m["prefix"] + m["label"].translate(_LATIN), text)
     text = _BEFORE_RELATION.sub(lambda m: m[0].translate(_LATIN), text)
+    text = re.sub(r"(треугольника\s+)([A-Z]) ([A-Z]Y)\b", r"\1\2\3", text)
+    text = re.sub(r"(?<=₁)[ОO](?=[A-Z]₁)", "O", text)
+    text = re.sub(r"(\bотрезков\s+[A-Z]{2}) u (?=[A-Z]{2}\b)", r"\1 и ", text)
     return re.sub(r"\b(Пусть|Точки) ([A-Z]) u ([A-Z])(?=\s+[—–-])", r"\1 \2 и \3", text)
 
 
@@ -116,6 +119,49 @@ def _index_one_shape(image, letter, box):
                 and max(map(len, rows[-2:])) >= w * 0.7)
 
 
+def _joined_index_box(image, letter, box):
+    """A subscript touching a punctuation box may have two ink groups."""
+    if not letter or not box or not (box[0] < letter[2] < box[2]):
+        return None
+    x, top, end, baseline = letter
+    height = baseline - top
+    if not 14 <= height <= 120:
+        return None
+    # Look only just after the baseline letter. Require blank columns on both sides.
+    pixels = image.load()
+    start = end
+    stop = min(image.width, start + height)
+    bottom = min(image.height, baseline + height // 2)
+    if start < 0 or top < 0 or end <= x or bottom <= top:
+        return None
+    ink = []
+    for col in range(start, stop):
+        rows = [y for y in range(top, bottom) if max(pixels[col, y]) < 160]
+        if rows:
+            if col == start:
+                return None
+            ink.extend(rows)
+            if len(ink) == len(rows):
+                left = col
+        elif ink:
+            return left, min(ink), col, max(ink) + 1
+    return None
+
+
+def _same_printed_letter(image, box, reference):
+    """Require a near-identical printed glyph in the very same scan."""
+    from PIL import ImageChops
+    if not box or not reference:
+        return False
+    w, h = box[2] - box[0], box[3] - box[1]
+    if not (10 <= w <= 100 and 12 <= h <= 120):
+        return False
+    if reference[2] - reference[0] != w or reference[3] - reference[1] != h:
+        return False
+    diff = ImageChops.difference(image.crop(box), image.crop(reference)).convert('L')
+    return sum(i * n for i, n in enumerate(diff.histogram())) <= 3 * w * h
+
+
 def _symbol_corrections(api, image, text):
     if image.width * image.height > 3_000_000:
         return {}
@@ -131,6 +177,8 @@ def _symbol_corrections(api, image, text):
     ones = {}
     it = api.GetIterator()
     previous = None
+    boxes = {}
+    printed_d = []
     for pos, char in enumerate(text):
         if char.isspace():
             continue
@@ -138,8 +186,13 @@ def _symbol_corrections(api, image, text):
             return {}  # Не переносим исправления при расхождении позиций.
         if pos in angles and _angle_shape(image, it.BoundingBox(RIL.SYMBOL)):
             corrections[pos] = "∠"
+        boxes[pos] = it.BoundingBox(RIL.SYMBOL)
+        if char == "D" and it.Confidence(RIL.SYMBOL) >= 95 and len(printed_d) < 12:
+            printed_d.append(boxes[pos])
         if pos in indices:
-            box = it.BoundingBox(RIL.SYMBOL)
+            box = boxes[pos]
+            if char == "," and text[pos + 1:pos + 2] == ".":
+                box = _joined_index_box(image, previous, box) or box
             if _index_one_shape(image, previous, box):
                 ones[pos] = box[3] - box[1]
         previous = it.BoundingBox(RIL.SYMBOL) if pos + 1 in indices else None
@@ -155,6 +208,18 @@ def _symbol_corrections(api, image, text):
         if references.intersection((height - 1, height, height + 1)):
             corrections[pos - 1] = text[pos - 1].translate(_LATIN)
             corrections[pos] = "₁"
+            if text[pos - 1] == "Р" and any(
+                    _same_printed_letter(image, boxes[pos - 1], ref) for ref in printed_d):
+                corrections[pos - 1] = "D"
+    # A spurious apostrophe sometimes overlaps both adjacent letters.
+    # Preserve genuine primes with ink of their own.
+    for match in re.finditer(r"(?<=[A-Z])'(?=[A-Z])", text):
+        pos = match.start()
+        left, tick, right = (boxes.get(i) for i in (pos - 1, pos, pos + 1))
+        if (left and tick and right and tick[0] < left[2] < right[0] < tick[2]
+                and 0 < right[0] - left[2] <= 4 and tick[1] >= min(left[1], right[1])
+                and min(image.crop((left[2], tick[1], right[0], tick[3])).convert("L").getdata()) > 185):
+            corrections[pos] = ""
     return corrections
 
 
@@ -179,10 +244,39 @@ def _word_boxes(api):
             break
 
 
+def _segment_corrections(text, tokens, original, proposals):
+    """Only trust a second reading of the very same box with geometric context."""
+    out = list(text)
+    candidates = []
+    for token, (word, box, _) in zip(tokens, original):
+        other, confidence = proposals.get(box, ("", 0))
+        if not box or confidence < 85 or len(other) != len(word):
+            continue
+        before = text[max(0, token.start() - 34):token.start()]
+        if re.search(r"\|\|\s*$", before) and re.fullmatch(r"[A-ZАВЕКМНОРСТХ]М[.,;]?", word):
+            if other == word[0].translate(_LATIN) + 'N' + word[2:]:
+                candidates.append((token.start(), other[:2], box))
+        if re.search(r"точки\s+[A-ZАВЕКМНОРСТХ]\s+и\s+$", before) and word == 'У' and other == 'Y':
+            out[token.start()] = 'Y'
+        if re.search(r"треугольника\s+[A-Z]\s+$", before) and word.endswith('У') and (
+                len(word) == 2 and other == word[0].translate(_LATIN) + 'Y'):
+            out[token.start():token.end()] = other
+        if re.search(r"р[её]бер\s+[A-ZАВЕКМНОРСТХ]{2}\s+и\s+$", before) and (
+                word.endswith(('Р.', 'Р')) and other == word.translate(_LATIN).replace('P', 'D')
+                and len(re.findall(r"Z[A-Z]{0,2}D[A-Z]{0,2}\b", text)) >= 2
+                and not re.search(r"\bZ[A-Z]{0,2}P[A-Z]{0,2}\b", text)):
+            out[token.start():token.end()] = other
+    # A lone AM can genuinely refer to M. Require an explicit point N and
+    # two different parallel segments ending at N, without a named M.
+    if (re.search(r"\bточк[аеу]\s+N\b", text) and not re.search(r"\b[MМ]\b", text)
+            and len({c[1] for c in candidates}) >= 2 and len({c[2] for c in candidates}) >= 2):
+        for pos, name, _ in candidates:
+            out[pos:pos + 2] = name
+    return "".join(out)
+
+
 def _confirmed_points(text, original, english):
     marks = {m.start("mark") for m in _SUSPECT_POINT.finditer(text)}
-    if not marks:
-        return text
     # Сопоставляем позиции только при точном соответствии строк и токенов.
     tokens = list(re.finditer(r"\S+", text))
     if len(tokens) != len(original) or any(t[0] != row[0] for t, row in zip(tokens, original)):
@@ -210,11 +304,47 @@ def _confirmed_points(text, original, english):
     if len(q_boxes) >= 2 and any(conf >= 65 for _, conf in q_boxes.values()):
         for offset, _ in q_boxes.values():
             result[offset] = "Q"
-    return "".join(result)
+    return _segment_corrections("".join(result), tokens, original, proposals)
 
 
-def _check_points(api, image, text):
-    if not _SUSPECT_POINT.search(text) or image.width * image.height > 3_000_000:
+def _tetrahedron_label(text, original, english, image):
+    """Recover a merged pair of letters only with four ink groups and matching angles."""
+    match = re.search(r"\bтетраэдр[аеу]?\s+([A-ZАВЕКМНОРСТХ]{3})\b", text, re.I)
+    if not match:
+        return None
+    pos = match.start(1)
+    token_index = len(text[:pos].split())
+    if token_index >= len(original):
+        return None
+    word, box, _ = original[token_index]
+    if not box or word != match[1]:
+        return None
+    name = word.translate(_LATIN)
+    proposal = next((w for w, rect, conf in english if rect == box and conf >= 60), "")
+    proposal = re.sub(r"(?<=[A-Z])'(?=[A-Z])", "", proposal)
+    if not (re.fullmatch("[A-Z]{4}", proposal) and proposal.startswith(name) and len(set(proposal)) == 4):
+        return None
+    angles = re.findall(r"(?<!\S)Z([A-Z]{3})\b", text)
+    if (set("".join(angles)) != set(proposal)
+            or sum(proposal[-1] in angle for angle in set(angles)) < 2):
+        return None
+    x, y, right, bottom = box
+    if not (0 <= x < right <= image.width and 0 <= y < bottom <= image.height
+            and 12 <= bottom-y <= 120 and right-x < 640):
+        return None
+    from itertools import groupby
+    pix = image.load()
+    widths = [sum(1 for _ in cols) for dark, cols in groupby(
+        range(x, right), key=lambda col: any(max(pix[col, row]) < 160 for row in range(y, bottom))
+    ) if dark]
+    if len(widths) == 4 and min(widths) >= max(widths) * 0.6:
+        return pos, proposal
+    return None
+
+
+def _check_points(api, image, text, replacements=None):
+    if image.width * image.height > 3_000_000 or not (
+            _SUSPECT_POINT.search(text) or re.search(r"тетраэдр|р[её]бер\s+|\|\|\s*[A-ZАВЕКМНОРСТХ]М\b", text)):
         return text
     from tesserocr import OEM, PSM, PyTessBaseAPI
 
@@ -224,7 +354,12 @@ def _check_points(api, image, text):
                            psm=PSM.AUTO) as english:
             english.SetImage(image)
             english.Recognize()
-            return _confirmed_points(text, original, _word_boxes(english))
+            proposals = list(_word_boxes(english))
+            if replacements is not None:
+                extra = _tetrahedron_label(text, original, proposals, image)
+                if extra:
+                    replacements.append(extra)
+            return _confirmed_points(text, original, proposals)
     except RuntimeError:
         # Сбой дополнительной сверки не отменяет основной результат.
         return text
@@ -242,17 +377,21 @@ def _read_stdin():
             raise ValueError("Image too large")
         with PyTessBaseAPI(path=str(_DATA), lang="eng+rus", oem=OEM.LSTM_ONLY,
                            psm=PSM.AUTO) as api:
-            rgb = image.convert("RGB")
+            from PIL import ImageOps
+            rgb = ImageOps.exif_transpose(image).convert("RGB")
             api.SetImage(rgb)
             text = api.GetUTF8Text()
             if api.MeanTextConf() >= 45:
                 text = text or ""
-                result = list(_check_points(api, rgb, text))
+                replacements = []
+                result = list(_check_points(api, rgb, text, replacements))
                 try:
                     for offset, symbol in _symbol_corrections(api, rgb, text).items():
                         result[offset] = symbol
                 except RuntimeError:
                     pass  # Даже при ошибке чтения рамок сохраняем текст.
+                for pos, label in replacements:
+                    result[pos:pos + 3] = label
                 sys.stdout.write("".join(result))
 
 

@@ -842,8 +842,17 @@ def _evaluate_solution(task, user_answer, user_solution, images_b64=None):
     if failed or not math.isfinite(score):
         message = ("Не удалось прочитать фото. Прикрепи другое фото или напиши решение."
                    if ocr_failed else "Не удалось проверить решение. Повтори отправку.")
-        return False, {"verdict": "partial", "message": message, "ai_checked": False,
-                       "retryable": True, "ocr_failed": bool(ocr_failed)}
+        failure = {"verdict": "partial", "message": message, "ai_checked": False,
+                   "retryable": True, "ocr_failed": bool(ocr_failed)}
+        if ocr_failed and images_b64:
+            # Передаём только текст, полученный с фото. Отзыв о проверке,
+            # эталонное решение и метаданные распознавания здесь не нужны.
+            ocr = verdict.get("ocr")
+            draft = ocr.get("text") if isinstance(ocr, dict) else None
+            if isinstance(draft, str) and draft.strip():
+                failure["ocr_text"] = draft.strip()
+                failure["message"] = "Не всё удалось прочитать. Проверь текст под фото или замени снимок."
+        return False, failure
 
     is_correct = verdict["is_correct"] or score >= 1.0
     category = verdict.get("category", "")
@@ -1608,16 +1617,27 @@ def coach():
         import json as _json_coach
         section_radars_json = _json_coach.dumps(section_radars, ensure_ascii=False)
 
-        daily_goal = None
+        daily_goal = learning_goal = topic_pair = None
+        comparison_error = False
         if current_user.role == 'student':
             try:
                 from services.daily_olympiad import daily_context
                 daily_goal = daily_context(current_user.id)
             except Exception:
                 current_app.logger.exception('coach: could not load daily goal')
+            try:
+                from services.curator_goals import personal_goal
+                from services.daily_activity import topic_progress
+                from services.daily_olympiad import user_cycle_grade
+                learning_goal = personal_goal(current_user.id)
+                topic_pair = topic_progress(current_user.id, user_cycle_grade(current_user.id))
+            except Exception:
+                current_app.logger.exception('coach: could not load topic comparison')
+                comparison_error = True
 
         return render_template('prep/coach.html',
-                               daily_goal=daily_goal,
+                               daily_goal=daily_goal, learning_goal=learning_goal,
+                               topic_pair=topic_pair, comparison_error=comparison_error,
                                radar=ctx['radar'],
                                topic_names=ctx['topic_names'],
                                test_done=ctx['test_done'],
@@ -1664,7 +1684,8 @@ def _check_probe_step(task, answer, solution, photos=None):
             correct, feedback = _evaluate_solution(task, answer, solution, photos)
         if feedback.get('retryable') or feedback.get('verdict') not in ('correct', 'partial', 'wrong'):
             if feedback.get('ocr_failed'):
-                return None, (jsonify(error=feedback['message'], retryable=True), 400)
+                return None, (jsonify(error=feedback['message'], retryable=True, ocr_failed=True,
+                                      ocr_text=feedback.get('ocr_text', '')), 400)
             return None, _probe_retry()
         return (correct, feedback), None
     except Exception:
@@ -2190,7 +2211,7 @@ def _prep_answer_impl():
             import base64 as _b64
             images_b64 = [_b64.b64encode(photo_bytes).decode("utf-8")]
         except Exception:
-            images_b64 = []
+            return _probe_retry()
 
     if solution_method == 'text' and not _probe_task_is_current(task_id):
         return _probe_task_status()

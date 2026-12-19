@@ -1259,9 +1259,10 @@
   "garbled": false,
   "qa": {
    "conflict": "официальный PDF (kurchatov-8-final-23-24.pdf, задача 8кл№5): строка ответа «40°» противоречит решению того же PDF (EK = 6)",
-   "evidence": "независимое вычисление (координаты C=(6,6), E=(3,0), K=(9,6)) даёт EK = 6.0; ответ «40°» не согласуется с размерностью (EK — длина)",
+   "evidence": "Пусть A=(0,0), B=(3,0), D=(0,4), C=(6,6). Тогда углы BAC, DAC и BCD равны 45°. Проекции A на прямые BC и CD равны E=(12/5,−6/5) и K=(−6/5,18/5). Вектор EK равен (6/5)·BD, откуда EK=6. Это согласуется с решением на странице 6. Напечатанный ответ на странице 5 противоречит решению.",
    "resolution": "требует решения владельца каталога; автоматический выбор ответа запрещён контрактом"
-  }
+  },
+  "source_url": "https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-sol-math-8-final-23-24.pdf#page=5"
  },
  {
   "uid": "6c76ee46343af59f110f770be94e2d0b61ae13561d2f8a444e4c1e06f8b376e6",
@@ -3470,7 +3471,8 @@
   "geo": false,
   "fig_statement": [],
   "fig_solution": [],
-  "statement_image": "v6/26a3465c942afe49838fe12c.png"
+  "statement_image": "v6/26a3465c942afe49838fe12c.png",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/389/2020/18808024-sol-math-11-final-20-21.pdf#page=1"
  },
  {
   "uid": "e041407a070bded4a31f404c4abe249be4cdcc72db77bae12d3fa76be1c38e5d",

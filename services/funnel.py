@@ -200,12 +200,15 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
         rf = ref or acq.get('ref')
         path = (request.path if request else '')[:200]
         referrer = ((request.referrer if request else '') or '')[:300]
+        # Auth events may arrive with sensitive input or referral links.
+        if event.startswith("login_code_"):
+            props, referrer, rf = {}, None, None
         payload = json.dumps(props or {}, ensure_ascii=False)
         # Ответы сохраняются в UTC с микросекундами. SQLite обрезает
         # CURRENT_TIMESTAMP до секунды, а PostgreSQL NOW() берёт начало
         # транзакции. Для этапов занятия используем одни часы с ответами.
         stamp = None
-        if event.startswith("daily_") or event in ("intake_done", "first_task_solved"):
+        if event.startswith(("daily_", "login_code_")) or event in ("intake_done", "first_task_solved"):
             stamp = datetime.utcnow().isoformat(" ", timespec="microseconds")
         if _is_pg():
             stamp_sql = 'CAST(:stamp AS TIMESTAMP)' if stamp else 'DEFAULT'

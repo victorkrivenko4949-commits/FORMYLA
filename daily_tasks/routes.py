@@ -175,6 +175,25 @@ def _retry_daily_check(*, saving=False):
     }), 503
 
 
+def _daily_ocr_retry(verdict):
+    """Offer the partial transcription, never a verdict or the reference solution."""
+    ocr = verdict.get("ocr")
+    draft = ocr.get("text") if isinstance(ocr, dict) else None
+    data = {
+        "status": "error",
+        "ocr_failed": True,
+        "message": verdict.get("feedback") or (
+            "Не удалось разобрать, что написано на фото. "
+            "Сфотографируй решение чётче или опиши шаги текстом."
+        ),
+    }
+    if isinstance(draft, str) and draft.strip():
+        data["ocr_text"] = draft.strip()
+    response = jsonify(data)
+    response.cache_control.no_store = True
+    return response, 422
+
+
 def _submit_bank_answer(task_id: int, issue):
     """AI-проверка и сохранение ответа на задачу из банка (DailyTaskBank).
 
@@ -246,14 +265,7 @@ def _submit_bank_answer(task_id: int, issue):
     # 2026-09-15: фото не распозналось — не пишем «неверно», просим
     # переслать. Ответ не сохраняем, чтобы можно было попробовать ещё раз.
     if _verdict and _verdict.get("ocr_failed"):
-        return jsonify({
-            "status": "error",
-            "ocr_failed": True,
-            "message": _verdict.get("feedback") or (
-                "Не удалось разобрать, что написано на фото. "
-                "Сфотографируй решение чётче или опиши шаги текстом."
-            ),
-        }), 422
+        return _daily_ocr_retry(_verdict)
 
     is_correct = _verdict['is_correct']
     score = _verdict['score']
@@ -464,6 +476,31 @@ def open_focus_variant():
     return redirect(url_for('olympiad.probnik', code=code), code=303)
 
 
+@daily_tasks_bp.route("/activity", methods=["POST"])
+@login_required
+def record_daily_activity():
+    """Only store facts reconstructed from the signed exercise or owned assignment."""
+    from services.daily_help import ARCHIVE_EVENTS, TASK_EVENTS, task_props
+    from services.free_access import free_access_for
+    from services.funnel import track
+    from services.security import validate_csrf
+
+    if current_user.role != "student" or not validate_csrf(request.form.get("csrf_token")):
+        return jsonify(ok=False), 403
+    event = request.form.get("event")
+    if event in TASK_EVENTS:
+        props = task_props(current_user.id, event, request.form.get("source"),
+                           request.form.get("task_id", type=int))
+    elif event in ARCHIVE_EVENTS and free_access_for(current_user):
+        from services.daily_archive import exercise_props
+        props = exercise_props(current_user.id, request.form.get("ticket"))
+    else:
+        return jsonify(ok=False), 400
+    if props is None:
+        return jsonify(ok=False), 409
+    return jsonify(ok=track(event, props, user_id=current_user.id))
+
+
 @daily_tasks_bp.route("/focus/review", methods=["POST"])
 @login_required
 def review_focus_exercise():
@@ -500,9 +537,15 @@ def choose_focus():
 
 def _hide_unanswered_solutions(data):
     """Do not put the reference answer in the initial dashboard or its JSON."""
+    from services.daily_help import practice_hint
+
     def protect(row):
+        hints = row.pop("hints", None)
         if row.get("is_answered"):
             return
+        hint = practice_hint(row.get("task_text") or row.get("text"), hints)
+        if hint:
+            row["practice_hint"] = hint
         for key in ("correct_answer", "solution", "ai_feedback", "solution_figures",
                     "aux_reason", "aux_svg_path"):
             row.pop(key, None)
@@ -2132,14 +2175,7 @@ def submit_answer_ai(item_id: int):
         # 2026-09-15: фото не распозналось — НЕ считаем «неверно», просто
         # просим перефотографировать. Ответ в БД не пишем, чтобы можно было
         # попробовать ещё раз.
-        return jsonify({
-            "status": "error",
-            "ocr_failed": True,
-            "message": _verdict.get("feedback") or (
-                "Не удалось разобрать, что написано на фото. "
-                "Сфотографируй решение чётче или опиши шаги текстом."
-            ),
-        }), 422
+        return _daily_ocr_retry(_verdict)
     else:
         score = float(_verdict.get("score", 0.0))
         feedback = str(md_render(wrap_bare_math(_verdict.get("feedback") or "")))

@@ -29,6 +29,9 @@
   border-bottom: 1px solid #334155; font-size: 14px; line-height: 1.4;
 }
 .cur-goal label { font-weight: 700; }
+.cur-personal { padding-block: 0; }
+.cur-personal summary { cursor: pointer; padding: 12px 0; overflow-wrap: anywhere; }
+.cur-personal form { padding-bottom: 12px; }
 .cur-goal-row { display: flex; gap: 8px; margin: 7px 0; }
 .cur-goal select, .cur-goal button {
   min-height: 44px; border-radius: 10px; padding: 6px 12px; font: inherit;
@@ -42,7 +45,8 @@
   .cur-goal { padding: 10px; }
   .cur-goal-row { flex-direction: column; }
   .cur-goal select { width: 100%; font-size: 16px; }
-  .cur-card .cur-goal ~ .cur-msgs { height: calc(100dvh - 482px); min-height: 190px; }
+  .cur-goal.cur-personal { padding-block: 0; }
+  .cur-card .cur-goal ~ .cur-msgs { height: calc(100dvh - 532px); min-height: 190px; }
 }
 .cur-msgs { height: 46vh; min-height: 320px; overflow-y: auto; padding: 18px 16px 8px; }
 .cur-msg { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -165,6 +169,25 @@
     {% elif daily_goal %}
     <div class="cur-goal"><a href="/intake/">Укажи класс в анкете</a>, чтобы выбрать олимпиаду для задач дня.</div>
     {% endif %}
+    {% if learning_goals %}
+    <details class="cur-goal cur-personal" id="personal-goal">
+      <summary>Личная цель · <span id="personal-title">{{ learning_goal.title if learning_goal else 'Указать по желанию' }}</span></summary>
+      <form method="post" action="{{ url_for('curator_chat.choose_personal_goal') }}">
+        <input type="hidden" name="csrf_token" value="{{ learning_token }}">
+        <label for="personal-choice">Зачем ты готовишься?</label>
+        <div class="cur-goal-row">
+          <select id="personal-choice" name="goal" aria-describedby="personal-note">
+            <option value="">Пока не указывать</option>
+            {% for key, goal in learning_goals.items() %}
+            <option value="{{ key }}" data-step="{{ goal.step }}"{% if learning_goal and learning_goal.key == key %} selected{% endif %}>{{ goal.title }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">Сохранить цель</button>
+        </div>
+        <p id="personal-note" aria-live="polite">{{ learning_goal.step if learning_goal else 'Куратор учтёт цель в советах. Выбор олимпиады останется прежним.' }}</p>
+      </form>
+    </details>
+    {% endif %}
     <div class="cur-msgs" id="msgs"></div>
     <div class="cur-typing" id="typing">
       <div class="cur-t-ava">🎓</div>
@@ -217,6 +240,35 @@
         event.preventDefault();
         window.location.assign("{{ url_for('daily_tasks.get_daily_tasks') }}");
       }
+    });
+  }
+
+  var personal = document.getElementById('personal-goal');
+  if (personal) {
+    if (location.hash === '#personal-goal') personal.open = true;
+    var personalChoice = document.getElementById('personal-choice');
+    var personalNote = document.getElementById('personal-note');
+    var personalSave = personalChoice.form.querySelector('button');
+    function personalStep() {
+      return personalChoice.selectedOptions[0].dataset.step || 'Выбор олимпиады останется прежним.';
+    }
+    personalChoice.addEventListener('change', function () { personalNote.textContent = personalStep(); });
+    personalChoice.form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var form = personalChoice.form;
+      var data = new FormData(form);
+      personalChoice.disabled = personalSave.disabled = true;
+      personalNote.textContent = 'Сохраняю…';
+      fetch(form.action, {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json'}, body: data})
+        .then(function (response) { return response.json(); })
+        .then(function (d) {
+          if (!d.ok) throw new Error();
+          document.getElementById('personal-title').textContent =
+            personalChoice.value ? personalChoice.selectedOptions[0].textContent : 'Указать по желанию';
+          personalNote.textContent = (personalChoice.value ? 'Цель сохранена. ' : 'Цель убрана. ') + personalStep();
+        })
+        .catch(function () { personalNote.textContent = 'Не удалось подтвердить сохранение. Попробуй ещё раз.'; })
+        .finally(function () { personalChoice.disabled = personalSave.disabled = false; });
     });
   }
 

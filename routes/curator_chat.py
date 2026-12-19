@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 
-from flask import (Blueprint, jsonify, render_template, request)
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from models import db
@@ -47,7 +47,37 @@ def _daily_goal():
 @curator_chat_bp.route('/curator')
 @login_required
 def curator_page():
-    return render_template('curator_chat.html', daily_goal=_daily_goal())
+    from services.curator_goals import GOALS, personal_goal
+    from services.security import get_csrf_token
+
+    student = current_user.role == 'student'
+    return render_template('curator_chat.html', daily_goal=_daily_goal(),
+                           learning_goals=GOALS if student else None,
+                           learning_goal=personal_goal(current_user.id) if student else None,
+                           learning_token=get_csrf_token() if student else None)
+
+
+@curator_chat_bp.route('/curator/goal', methods=['POST'])
+@login_required
+def choose_personal_goal():
+    from services.curator_goals import GOALS, save_personal_goal
+    from services.security import validate_csrf
+
+    if current_user.role != 'student' or not validate_csrf(request.form.get('csrf_token')):
+        abort(403)
+    key = request.form.get('goal')
+    if key != '' and key not in GOALS:
+        abort(400)
+    try:
+        save_personal_goal(current_user.id, key)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception('curator_chat: failed to update personal goal')
+        abort(503)
+    if request.accept_mimetypes.best == 'application/json':
+        return jsonify(ok=True)
+    return redirect(url_for('curator_chat.curator_page', _anchor='personal-goal'), code=303)
 
 
 @curator_chat_bp.route('/api/curator/chat/history')

@@ -3,23 +3,23 @@
 {% block title %}Вход - FORMYLA.net{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width: 500px; margin: 80px auto; padding: 0 20px;">
+<div class="container" style="max-width: 500px; margin: clamp(24px, 6vh, 70px) auto; padding: 0 16px;">
     
     <div style="text-align: center; margin-bottom: 40px;">
-        <h1 style="font-size: 2.5em; color: var(--text-main); margin-bottom: 10px;">
-            🔐 Вход в FORMYLA.net
+        <h1 style="font-size: clamp(24px,6vw,34px); color: var(--text-main); margin-bottom: 10px;">
+            Вход в Формулу
         </h1>
         <p style="font-size: 1.1em; color: var(--text-soft);">
-            Введите email - мы отправим вам код
+            Получите код на почту, чтобы сохранить свой прогресс.
         </p>
     </div>
 
-    <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: 40px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);">
+    <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: clamp(18px, 5vw, 36px); border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);">
         
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div style="padding: 12px 15px; margin-bottom: 20px; border-radius: var(--radius-sm); {% if category == 'error' %}background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; color: #fca5a5;{% else %}background: rgba(34, 197, 94, 0.1); border-left: 4px solid #22c55e; color: #86efac;{% endif %}">
+                    <div style="padding: 12px 15px; margin-bottom: 20px; border-radius: var(--radius-sm); {% if category == 'error' %}background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; color: var(--text-main);{% else %}background: rgba(34, 197, 94, 0.1); border-left: 4px solid #22c55e; color: var(--text-main);{% endif %}">
                         {{ message }}
                     </div>
                 {% endfor %}
@@ -30,26 +30,20 @@
             
             <div style="margin-bottom: 30px;">
                 <label for="email" style="display: block; color: var(--text-soft); margin-bottom: 8px; font-weight: 500; font-size: 1.1em;">
-                    📧 Ваш Email
+                    Электронная почта
                 </label>
                 <input
                     type="text"
-                    inputmode="email"
+                    inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="email"
                     id="email"
                     name="email"
                     required
                     placeholder="your@email.com"
                     autofocus
-                    style="width: 100%; padding: 15px; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 18px; color: var(--text-main); caret-color: var(--accent-2); transition: all 0.3s;"
+                    style="width: 100%; box-sizing: border-box; padding: 15px; background: transparent; border: 1px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 18px; color: var(--text-main); caret-color: var(--accent-2); transition: all 0.3s;"
                     onfocus="this.style.borderColor='var(--accent-2)'; this.style.boxShadow='0 0 0 3px rgba(56, 189, 248, 0.1)'"
                     onblur="this.style.borderColor='var(--border-mid)'; this.style.boxShadow='none'"
                 >
-            </div>
-
-            <div style="background: rgba(56, 189, 248, 0.1); padding: 15px; border-radius: var(--radius-sm); margin-bottom: 25px; border-left: 3px solid var(--accent-2);">
-                <p style="margin: 0; color: var(--text-soft); font-size: 0.95em;">
-                     <strong>Без пароля!</strong> Мы отправим вам 6-значный код для входа
-                </p>
             </div>
 
             <button
@@ -65,7 +59,7 @@
 
         </form>
 
-        <!-- Разделитель -->
+        {% if config.YANDEX_CLIENT_ID %}
         <div style="text-align: center; margin: 25px 0; color: var(--text-muted);">или</div>
 
         <!-- Индикатор загрузки для Яндекс кнопки -->
@@ -77,6 +71,7 @@
         <!-- Кнопка Яндекса (SDK виджет) -->
         <div id="yandex-button-container" style="width: 100%; display: none; justify-content: center;"></div>
 
+        {% endif %}
         {% if config.TELEGRAM_BOT_USERNAME %}
         <!-- Telegram Login Widget -->
         <div style="text-align: center; margin: 20px 0 10px; color: var(--text-muted);">или через Telegram</div>
@@ -108,7 +103,9 @@ input::placeholder {
 }
 </style>
 
-<script src="https://yastatic.net/s3/passport-sdk/autofill/v1/sdk-suggest-with-polyfills-latest.js"></script>
+{% if config.YANDEX_CLIENT_ID %}
+<script defer src="https://yastatic.net/s3/passport-sdk/autofill/v1/sdk-suggest-with-polyfills-latest.js"></script>
+{% endif %}
 <script>
 // Защита от двойного клика на кнопке "Получить код"
 let isSubmitting = false;
@@ -133,7 +130,25 @@ function handleLoginSubmit(event) {
     return true;
 }
 
-window.onload = function() {
+window.addEventListener('pageshow', () => {
+    isSubmitting = false;
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+    document.getElementById('btn-text').textContent = 'Получить код';
+    document.getElementById('btn-spinner').style.display = 'none';
+});
+{% if config.YANDEX_CLIENT_ID %}
+window.addEventListener('DOMContentLoaded', () => {
+    const loading = document.getElementById('yandex-loading');
+    const unavailable = () => {
+        loading.textContent = 'Яндекс ID сейчас недоступен. Можно войти по почте.';
+        loading.setAttribute('role','status');
+    };
+    if (!window.YaAuthSuggest) { unavailable(); return; }
+    const timer = setTimeout(unavailable, 8000);
+    Promise.resolve().then(() =>
     window.YaAuthSuggest.init(
         {
             client_id: "{{ config.YANDEX_CLIENT_ID if config.YANDEX_CLIENT_ID else '' }}",
@@ -150,14 +165,15 @@ window.onload = function() {
             buttonBorderRadius: 8
         }
     )
-    .then(result => {
+    ).then(result => {
+        clearTimeout(timer);
         // Скрываем индикатор загрузки, показываем кнопку
         document.getElementById('yandex-loading').style.display = 'none';
         document.getElementById('yandex-button-container').style.display = 'flex';
         return result.handler();
     })
     .then(data => {
-        fetch('/auth/yandex/login', {
+        return fetch('/auth/yandex/login', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({access_token: data.access_token})
@@ -171,13 +187,12 @@ window.onload = function() {
             }
         });
     })
-    .catch(err => {
-        console.log('OAuth отменен:', err);
-        // В случае ошибки тоже показываем кнопку
-        document.getElementById('yandex-loading').style.display = 'none';
-        document.getElementById('yandex-button-container').style.display = 'flex';
+    .catch(() => {
+        clearTimeout(timer);
+        if (loading.style.display !== 'none') unavailable();
     });
-};
+});
+{% endif %}
 </script>
 
 {% endblock %}

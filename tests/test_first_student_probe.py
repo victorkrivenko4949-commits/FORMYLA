@@ -185,3 +185,48 @@ def test_checker_failure_has_no_credit_or_answer_leak(probe_session, monkeypatch
     res = _submit(client, first)
     assert res.status_code == 200 and res.json["ai_feedback"]["verdict"] == "wrong"
     assert _get_probe_state(state)["current_index"] == 1
+
+
+def test_uncertain_photo_returns_only_transcription_and_accepts_corrected_text(
+        probe_session, test_user, monkeypatch):
+    from io import BytesIO
+
+    from routes import prep
+    from services.theme_probe import _get_probe_state
+
+    client, state, _ = probe_session
+    first = _page(client).json["task"]["id"]
+    points = test_user.experience_points or 0
+    monkeypatch.setattr(prep, "_evaluate_solution", prep._probe_original_grader)
+    monkeypatch.setattr("services.photo_upload.prepare_photo", lambda *args: (b"png", "image/png"))
+    monkeypatch.setattr("services.storage.upload_photo", lambda *a, **k: pytest.fail("saved rejected photo"))
+    preview = 'На фото: х < 5, <script>текст</script>'
+
+    def fail_ocr(**kw):
+        assert kw['images_b64']
+        return dict(ocr_failed=True, is_correct=False, feedback='SECRET REFERENCE',
+                    correct_answer='SECRET ANSWER', solution='SECRET SOLUTION',
+                    ocr={'text': preview, 'warning': 'SECRET DETAILS'})
+
+    monkeypatch.setattr('services.solution_check_pipeline.check_solution', fail_ocr)
+    response = client.post('/prep/answer', data={
+        'task_id': str(first), 'answer': '2', 'solution_method': 'photo',
+        'solution_photo': (BytesIO(b'png'), 'exercise.png'),
+    })
+    assert response.status_code == 400
+    assert response.json['retryable'] and response.json['ocr_failed']
+    assert response.json['ocr_text'] == preview
+    assert set(response.json) == {'retryable', 'error', 'ocr_failed', 'ocr_text'}
+    assert 'SECRET' not in response.get_data(as_text=True)
+    assert _get_probe_state(state)['current_index'] == 0
+    assert (test_user.experience_points or 0) == points
+    assert _page(client).json['task']['id'] == first
+
+    def corrected(**kw):
+        assert kw['user_solution'] == 'Прибавляем единицу и получаем следующий элемент.'
+        assert not kw['images_b64']
+        return dict(is_correct=True, score=1, feedback='Верно')
+
+    monkeypatch.setattr('services.solution_check_pipeline.check_solution', corrected)
+    assert _submit(client, first).status_code == 200
+    assert _get_probe_state(state)['current_index'] == 1

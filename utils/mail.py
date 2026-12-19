@@ -68,30 +68,6 @@ def _get_default_sender() -> str:
     return sender
 
 
-def _log_verification_code_for_dev(to_email: str, subject: str, html: str) -> None:
-    """Log the 6-digit verification code to stdout for development visibility.
-
-    Triggered only for auth/verification emails (heuristic on subject).
-    Resend's sandbox sender ``onboarding@resend.dev`` is often filtered by
-    Gmail; printing the code to Render logs lets us complete login flows
-    even when delivery is delayed/blocked.
-
-    NEVER logs the code in production with a verified custom sender —
-    enable by checking the sender domain.
-    """
-    s = (subject or "").lower()
-    if not ("код" in s or "verification" in s or "verify" in s):
-        return
-    import re
-    m = re.search(r"\b\d{6}\b", html or "")
-    if not m:
-        return
-    print(
-        "[EMAIL DEV] verification code for " + to_email + ": " + m.group(),
-        flush=True,
-    )
-
-
 def send_email(
     to: Union[str, Iterable[str]],
     subject: str,
@@ -162,18 +138,11 @@ def send_email(
             RESEND_API_URL, json=payload, headers=headers, timeout=timeout
         )
     except requests.RequestException as exc:
-        logger.error("Resend network error: %s", exc)
+        logger.error("Resend network error: %s", type(exc).__name__)
         raise
 
     if resp.status_code >= 400:
-        # Log full body — invaluable for diagnosing 403 (domain not verified),
-        # 401 (bad API key), 422 (invalid From), rate limits, etc.
-        logger.error(
-            "Resend API error %s for %s: %s",
-            resp.status_code,
-            recipients,
-            resp.text[:500],
-        )
+        logger.error("Resend API returned HTTP %s", resp.status_code)
         resp.raise_for_status()
 
     try:
@@ -185,19 +154,7 @@ def send_email(
     # message. Without it we treat the call as failed even on HTTP 2xx so
     # callers don't see the "everything is fine" branch wrongly.
     if not isinstance(body, dict) or not body.get("id"):
-        logger.error(
-            "Resend returned 2xx without id for %s; body=%r", recipients, body
-        )
-        raise RuntimeError(
-            "Resend response missing id (delivery not confirmed): " + str(body)[:200]
-        )
-
-    # Dev visibility: print 6-digit code from auth emails so we can complete
-    # the login flow from Render logs even if Gmail filters the message.
-    try:
-        _log_verification_code_for_dev(recipients[0], subject, html or "")
-    except Exception:
-        pass  # never let logging break delivery
+        raise RuntimeError("Resend response missing id (delivery not confirmed)")
 
     return body
 

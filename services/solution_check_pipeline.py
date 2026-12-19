@@ -102,70 +102,27 @@ def check_solution(
             from services.solution_ocr import ocr_solution_images
             ocr_meta = ocr_solution_images(images, task_text or "")
             ocr_text = (ocr_meta.get("text") or "").strip()
-            # 2026-09-15: строгий пропуск — если фото шли, OCR пуст и
-            # текстового решения тоже нет, проверять НЕЧЕГО. Раньше
-            # фото попадало в checker напрямую и случайная картинка
-            # могла получить «верно».
-            if not ocr_text and not user_solution:
-                verdict_fail: Dict[str, Any] = {
-                    "status": "failed",
-                    "entity_type": entity_type,
-                    "is_correct": False,
-                    "score": 0.0,
-                    "answer_correct": None,
-                    "method_correct": None,
-                    "category": "ocr_failed",
-                    "confidence": 0.0,
-                    "feedback": (
-                        "Не удалось разобрать, что написано на фото. "
-                        "Сфотографируй решение чётче (при хорошем свете, "
-                        "по центру, без тени) или опиши шаги текстом — тогда "
-                        "проверю ещё раз."
-                    ),
-                    "solution": solution_ref or "",
-                    "correct_answer": correct_answer or "",
-                    "error_location": None,
-                    "needs_escalation": False,
-                    "ocr": ocr_meta,
-                    "ai_failure": True,
-                    "ocr_failed": True,
-                }
-                logger.warning(
-                    "[pipeline] %s OCR empty for %d image(s) and no solution text — refused to judge",
-                    entity_type, len(images),
-                )
-                return verdict_fail
+        except Exception as exc:
+            logger.warning("[pipeline] OCR failed for %s (%s)", entity_type, type(exc).__name__)
+            ocr_text = ""
+            ocr_meta = {"engine": "none", "text": "", "low_confidence": True,
+                        "parts": len(images), "confidence": 0.0}
 
-            if ocr_text:
-                # 2026-09-15: дальше проверяет DeepSeek ТОЛЬКО по распознанному
-                # тексту — фото в checker не уходит (раньше vision-fallback мог
-                # выдать «верно» за случайное фото).
-                images = []
-                header = (
-                    "[Распознанное фото-решение]"
-                    if ocr_meta.get("parts", 0) > 1
-                    else "[Распознанное фото-решение]"
-                )
-                if user_solution:
-                    user_solution = f"{user_solution}\n\n{header}\n{ocr_text}"
-                else:
-                    user_solution = f"{header}\n{ocr_text}"
-            if ocr_meta.get("warning"):
-                logger.info(
-                    "[pipeline] %s OCR warning: %s",
-                    entity_type, ocr_meta.get("warning"),
-                )
-        except Exception as e:
-            logger.exception("[pipeline] OCR failed for %s: %s", entity_type, e)
-            ocr_meta = {
-                "text": "",
-                "engine": "none",
-                "confidence": 0.0,
-                "low_confidence": True,
-                "parts": len(images),
-                "normalized": False,
-                "warning": str(e),
+        review = ocr_meta.get("review_pages") or []
+        if not ocr_text or review or ocr_meta.get("engine") == "tesseract":
+            # Never grade a partial solution or expose the reference on a retry.
+            affected = ", ".join(str(i) for i in review) if review else ""
+            message = (f"Проверь фото № {affected}. " if affected else "Не удалось прочитать фото. ")
+            return {
+                "status": "failed", "entity_type": entity_type, "is_correct": False,
+                "score": 0.0, "answer_correct": None, "method_correct": None,
+                "category": "ocr_failed", "confidence": 0.0,
+                "feedback": message + "Попытка не засчитана. Пришли более чёткое фото или введи решение текстом.",
+                "error_location": None, "needs_escalation": False, "ocr": ocr_meta,
+                "ai_failure": True, "ocr_failed": True,
             }
+        images = []
+        user_solution = (user_solution + "\n\n[Распознанное фото-решение]\n" + ocr_text).strip()
 
     # ── Шаг 2: единый checker ──────────────────────────────────────────
     deepseek_cls, deepseek_avail = _pick_deepseek()
