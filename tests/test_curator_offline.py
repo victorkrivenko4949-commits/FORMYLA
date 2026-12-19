@@ -228,6 +228,28 @@ def test_coach_html_contains_facts_card():
     )
 
 
+def test_progress_distinguishes_future_goal_from_current_results():
+    from pathlib import Path
+    from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader
+
+    env = Environment(autoescape=True, loader=ChoiceLoader([
+        DictLoader({'base.html': '{% block content %}{% endblock %}'}),
+        FileSystemLoader(Path(__file__).resolve().parents[1] / 'templates'),
+    ]))
+    template = env.get_template('prep/coach.html')
+    data = dict(current_user={'role': 'student'}, url_for=lambda *a, **k: '/',
+                daily_goal={'status': 'stale_set', 'grade': 9, 'name': 'Росатом'},
+                curator_card={'facts': {'today_total': 5, 'today_solved': 2, 'today_correct': 1}})
+    page = template.render(**data)
+    assert 'Росатом · 9 класс' in page and 'со следующей выдачи' in page
+    assert 'проверено 2 из 5' in page and 'Верных ответов — 1' in page
+    assert 'href="/curator"' in page
+    data['curator_card'] = None
+    assert 'В сегодняшнем наборе проверено' not in template.render(**data)
+    data['current_user'] = {'role': 'teacher'}
+    assert 'curatorFactsCard' not in template.render(**data)
+
+
 def test_coach_py_has_curator_card_logic():
     """Verify routes/prep.py coach() builds curator_card."""
     routes_path = os.path.join(

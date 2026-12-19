@@ -1608,7 +1608,16 @@ def coach():
         import json as _json_coach
         section_radars_json = _json_coach.dumps(section_radars, ensure_ascii=False)
 
+        daily_goal = None
+        if current_user.role == 'student':
+            try:
+                from services.daily_olympiad import daily_context
+                daily_goal = daily_context(current_user.id)
+            except Exception:
+                current_app.logger.exception('coach: could not load daily goal')
+
         return render_template('prep/coach.html',
+                               daily_goal=daily_goal,
                                radar=ctx['radar'],
                                topic_names=ctx['topic_names'],
                                test_done=ctx['test_done'],

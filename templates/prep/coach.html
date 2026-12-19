@@ -171,6 +171,27 @@
   {% endif %}
 </p>
 
+{% if current_user.role == 'student' and daily_goal %}
+<section class="coach-card" id="curatorFactsCard" aria-label="Цель и результаты задач дня">
+  {% if daily_goal.status in ('applied', 'stale_set', 'pending') %}
+    <h2>Цель для задач дня · {{ daily_goal.name }} · {{ daily_goal.grade }} класс</h2>
+    {% if daily_goal.status == 'stale_set' %}
+      <p>Сегодня остаются прежние задачи. Новая цель действует со следующей выдачи.</p>
+    {% elif daily_goal.status == 'pending' %}
+      <p>Открой задачи дня, чтобы обновить темы под эту цель.</p>
+    {% endif %}
+  {% else %}
+    <h2>Задачи дня · Общая подготовка</h2>
+  {% endif %}
+  {% if curator_card and curator_card.facts and curator_card.facts.today_total %}
+    {% set facts = curator_card.facts %}
+    <p>В сегодняшнем наборе проверено {{ facts.today_solved }} из {{ facts.today_total }}.
+      Верных ответов — {{ facts.today_correct }}.</p>
+  {% endif %}
+  <a href="/curator" style="color:#f4b942">Обсудить цель с куратором</a>
+</section>
+{% endif %}
+
 <div class="stats-top">
   <div>
     <div class="stats-kpis">
