@@ -1142,10 +1142,11 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     assert result.json["source"].startswith("https://")
 
 
-@pytest.mark.parametrize("grade,slug", [
-    (9, "kurchatov"), (10, "kurchatov"), (11, "kurchatov"), (10, "rosatom"),
+@pytest.mark.parametrize("grade,slug,weak", [
+    (9, "kurchatov", None), (10, "kurchatov", None), (11, "kurchatov", None),
+    (10, "rosatom", None), (9, "kurchatov", "G9_T07"), (9, "kurchatov", "G9_T05"),
 ])
-def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, grade, slug):
+def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, grade, slug, weak):
     """Use actual bank rows and persisted history through two turns of the weekly cycle."""
     from curator import monthly_cycle
     from daily_tasks.models import DailyTaskItem, DailyTaskSet
@@ -1168,8 +1169,19 @@ def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, 
     monkeypatch.setenv("FORMYLA_FREE_ACCESS", "1")
     uid = _mk_user(app, "two-weeks@test.local", grade=grade)
     _mk_plan(app, uid, _mk_olympiad(app, slug, slug))
+    if weak:
+        from models_curator import CuratorState
+        # The two pupils swap strengths in inequalities and polynomials.
+        state = CuratorState.query.filter_by(user_id=uid).one()
+        state.level_by_theme = json.dumps({
+            theme: {"mu": 1.0 if theme == weak else 4.0}
+            for theme in ("G9_T07", "G9_T05")
+        })
+        db.session.commit()
     cycle = monthly_cycle.build_or_get_cycle(uid, grade)
     themes = cycle["themes"]
+    if weak:
+        assert themes[0] == weak
     assert len(set(themes)) == len(themes) == 7
     assert set(themes) <= set(profile_for(slug, grade)["themes"])
 

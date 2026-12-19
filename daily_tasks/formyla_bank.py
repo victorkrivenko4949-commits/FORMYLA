@@ -30,7 +30,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from services.daily_bank_keys import prefer_different_patterns, statement_key as _statement_key
+from services.daily_bank_keys import assignment_keys, prefer_different_patterns
 
 logger = logging.getLogger(__name__)
 _BANK_PATH: Path = Path(__file__).resolve().parents[1] / "FORMYLA_BANK.jsonl"
@@ -161,8 +161,8 @@ def _collect(grade: int, topic: str, levels: List[int],
     out: Dict[int, List[Dict[str, Any]]] = {lv: [] for lv in levels}
     for lv in levels:
         for task in _index.get((grade, topic, lv), ()):
-            text = _statement_key(_task_text(task))
-            if not text or text in seen_texts:
+            keys = assignment_keys(_task_text(task))
+            if "" in keys or not seen_texts.isdisjoint(keys):
                 continue
             try:
                 position = int(task.get("position"))
@@ -175,7 +175,7 @@ def _collect(grade: int, topic: str, levels: List[int],
                 continue
             if key is not None:
                 seen_positions.add(key)
-            seen_texts.add(text)
+            seen_texts.update(keys)
             out[lv].append(task)
     return out
 
@@ -289,19 +289,19 @@ def get_tasks(grade: int, topic: str, level: int,
     levels = [level] + [lv for lv in (level - 1, level + 1, level - 2, level + 2)
                         if 1 <= lv <= 4 and lv != level]
     day_part = int(day_seed) if day_seed else 0
-    excluded = {_statement_key(text) for text in (exclude_texts or set())}
-    current_texts = {_statement_key(_task_text(t)) for t in from_table}
+    excluded = {key for text in (exclude_texts or ()) for key in assignment_keys(text)}
+    current_texts = {key for t in from_table for key in assignment_keys(_task_text(t))}
     # Запасные повторы из JSONL не дублируют задачи, уже выданные из таблицы.
-    current_texts.update(_statement_key(text) for text in history_texts)
+    current_texts.update(key for text in history_texts for key in assignment_keys(text))
     by_level = _collect(grade, topic, levels, exclude_positions)
     fresh: Dict[int, List[Dict[str, Any]]] = {}
     repeats: Dict[int, List[Dict[str, Any]]] = {}
     for lv in levels:
         f, r = [], []
         for task in by_level[lv]:
-            key = _statement_key(_task_text(task))
-            if key not in current_texts:
-                (r if key in excluded else f).append(task)
+            keys = assignment_keys(_task_text(task))
+            if current_texts.isdisjoint(keys):
+                (f if excluded.isdisjoint(keys) else r).append(task)
         fresh[lv] = prefer_different_patterns(
             _shuffle(f, lv, user_id, day_part), _task_text, previous=excluded, assigned=current_texts,
         )

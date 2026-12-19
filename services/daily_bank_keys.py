@@ -118,6 +118,17 @@ def statement_key(text: str) -> str:
     return ' '.join((text or '').replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
 
 
+@lru_cache(maxsize=4096)
+def assignment_keys(text: str):
+    """Match both the source and the math formatting saved by DailyTaskItem.
+
+    Keep statement_key unchanged for reviewed methods and catalogue hashes.
+    """
+    from services.daily_math_normalize import normalize_math_full
+
+    return frozenset((statement_key(text), statement_key(normalize_math_full(text))))
+
+
 @lru_cache(maxsize=1)
 def _reviewed_families():
     """Only group exact, reviewed statements. Never infer a method from a keyword."""
@@ -185,14 +196,14 @@ def unique_fresh_tasks(tasks, issued, exclude_texts=()):
     """Исключить дубли до записи BankIssue, сохраняя порядок отбора."""
     from services.daily_bank_hold import is_deferred
 
-    seen = {statement_key(text) for text in exclude_texts}
-    seen.update(statement_key(t.statement) for t in tasks if t.id in issued)
+    seen = {key for text in exclude_texts for key in assignment_keys(text)}
+    seen.update(key for t in tasks if t.id in issued for key in assignment_keys(t.statement))
     history = seen.copy()
     result = []
     for task in tasks:
-        key = statement_key(task.statement)
+        keys = assignment_keys(task.statement)
         grade = grade_of_theme(getattr(task, 'subtopic', None))
-        if key and key not in seen and not is_deferred(grade, task.statement):
-            seen.add(key)
+        if "" not in keys and seen.isdisjoint(keys) and not is_deferred(grade, task.statement):
+            seen.update(keys)
             result.append(task)
     return prefer_different_patterns(result, lambda t: t.statement, previous=history)
