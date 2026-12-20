@@ -317,9 +317,13 @@ def _segment_corrections(text, tokens, original, proposals):
                 and len(re.findall(r"Z[A-Z]{0,2}D[A-Z]{0,2}\b", text)) >= 2
                 and not re.search(r"\bZ[A-Z]{0,2}P[A-Z]{0,2}\b", text)):
             out[token.start():token.end()] = other
-    # A lone AM can genuinely refer to M. Require an explicit point N and
-    # two different parallel segments ending at N, without a named M.
-    if (re.search(r"\bточк[аеу]\s+N\b", text) and not re.search(r"\b[MМ]\b", text)
+    # M may already occur in another label (CM, MB, ∠AMB or M₁),
+    # even if no standalone "M" occurs. Exempt only the suspect glyphs
+    # themselves. Repeated references to the same segment are ambiguous.
+    suspect_m = {pos + 1 for pos, _ in candidates}
+    other_m = any(m.start() not in suspect_m for m in re.finditer(r"[MМ](?![a-zа-яё])", text))
+    if (candidates and not other_m and re.search(r"\bточк[аеу]\s+N\b", text)
+            and len({name for _, name in candidates}) == len(candidates)
             and len({name for name, _ in confirmed_segments}) >= 2
             and len({box for _, box in confirmed_segments}) >= 2):
         for pos, name in candidates:

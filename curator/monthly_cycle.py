@@ -573,6 +573,12 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
                     new_mc['covered_themes'] = sorted(set(mc.get('covered_themes') or [])
                                                       | set(mc.get('themes') or []))
                     themes = res[0]
+                elif prof['source'] == 'catalog_frequency' and MONTH_DAYS - day_idx + 1 < len(themes):
+                    # Новая цель должна успеть показать каждую тему хотя бы раз
+                    # до смены окна. Уже пройденные срезы остаются в текущем цикле.
+                    new_mc['started_at'] = datetime.now(timezone.utc).isoformat()
+                    new_mc['day_index'] = 1
+                    themes = res[0]
                 new_mc['themes'] = themes
                 new_mc.update(res_mark)
                 new_mc.pop('olympiad_unsupported', None)

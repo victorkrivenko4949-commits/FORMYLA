@@ -28,8 +28,8 @@
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
   // Распознанное фото: {plain, raw}. Если пользователь не редактировал текст,
-  // в конвейер уходит raw-версия (полная, с LaTeX-формулами), а пользователь
-  // видит её же в читаемом виде без LaTeX.
+  // в конвейер уходит исходное условие. После правок используем содержимое
+  // поля, поэтому оно должно сохранять группировку и все операции.
   let recognized = null;
   const status = text => { el("status").textContent = text; };
   // Обновление страницы не должно терять условие, режим и готовый чертёж: текст и
@@ -338,8 +338,7 @@
     el("result").hidden = true; clearUrls(); status("Отправляем запрос…");
     try {
       const userText = el("problem").value;
-      // Текст после распознавания не меняли — конвейер получает полную
-      // (LaTeX) версию условия, пользователь видел её без LaTeX.
+      // Отправляем правки дословно. Нетронутую запись сохраняем в исходном виде.
       const problem = recognized && userText === recognized.plain ? recognized.raw : userText;
       const data = await jsonResponse(await fetch(api, {
         method: "POST", credentials: "same-origin",
@@ -368,18 +367,18 @@
     t = t.replace(/\$\$([\s\S]*?)\$\$/g, "$1").replace(/\$([^$\n]*)\$/g, "$1");
     t = t.replace(/\\\[([\s\S]*?)\\\]/g, "$1").replace(/\\\((.*?)\\\)/g, "$1");
     t = t.replace(/\\%/g, "%");
-    // Дроби: \frac{a}{b} -> a/b (простые аргументы) или (a)/(b)
-    const frac = (m, a, b) =>
-      (/^[\wА-Яа-яёЁ]+$/.test(a) && /^[\wА-Яа-яёЁ]+$/.test(b)) ? a + "/" + b : "(" + a + ")/(" + b + ")";
-    for (let i = 0; i < 3; i++) t = t.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, frac);
-    // Корни и текстовые команды с одним аргументом
-    t = t.replace(/\\sqrt\s*\{([^{}]*)\}/g, "√($1)");
-    t = t.replace(/\\(?:text|mbox)\s*\{([^{}]*)\}/g, "$1");
+    // Keep an isolated numeric fraction readable, but don't flatten a
+    // compound denominator, a product or a power into ambiguous plain text.
+    t = t.replace(/(^|[=(+\-−≤≥<>≈])([ \t]*)\\frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}(?=[ \t]*(?:$|[=),;+\-−≤≥<>≈]|[.!?](?:\s|$)))/g,
+                  "$1$2$3/$4");
     t = t.replace(/\\(?:operatorname|mathrm)\s*\{\s*(cos|sin|tan|cot|arccos|arcsin|arctan|ln|log)\s*\}/gi, "$1");
-    t = t.replace(/\\(?:overline|vec)\s*\{([^{}]*)\}/g, "$1");
+    t = t.replace(/\^(?:\{\\circ\}|\\circ(?![a-zA-Z]))/g, "°");
+    // Editing any word sends this entire field. Keep the original LaTeX
+    // whenever conversion would discard grouping, a vector/bar or an index.
+    if (/[{}]/.test(t)) return String(src);
     // Частые команды -> символы
     const map = {
-      "\\angle": "∠", "\\triangle": "△", "\\circ": "°", "\\degree": "°",
+      "\\angle": "∠", "\\triangle": "△", "\\degree": "°",
       "\\cdot": "·", "\\times": "×", "\\div": ":", "\\perp": "⊥",
       "\\parallel": "∥", "\\cong": "≅", "\\sim": "∼", "\\approx": "≈",
       "\\arccos": "arccos", "\\arcsin": "arcsin", "\\arctan": "arctan",
@@ -388,15 +387,13 @@
       "\\alpha": "α", "\\beta": "β", "\\gamma": "γ", "\\delta": "δ",
       "\\varepsilon": "ε", "\\epsilon": "ε", "\\theta": "θ", "\\varphi": "φ",
       "\\phi": "φ", "\\omega": "ω", "\\lambda": "λ", "\\mu": "μ", "\\pi": "π",
-      "\\Rightarrow": "⇒", "\\rightarrow": "→", "\\left": "", "\\right": "",
+      "\\Rightarrow": "⇒", "\\rightarrow": "→",
       "\\quad": " ", "\\qquad": " ", "\\;": " ", "\\,": " ", "\\ ": " "
     };
-    for (const k of Object.keys(map)) t = t.split(k).join(map[k]);
-    t = t.replace(/\^\{?\\?circ\}?/g, "°");
-    t = t.replace(/\^°/g, "°");   // 60^\circ -> 60° после замены \\circ
-    // Неизвестные команды оставляем видимыми: молчаливое удаление \cos
-    // превращало осмысленное условие в невозможное «(2∠CAN) = -1/4».
-    t = t.replace(/[{}]/g, "");
+    // Match a whole command. Partial matches such as \sin inside \sinh
+    // or \angle inside \measuredangle must never drop the leading slash.
+    t = t.replace(/\\(?:[a-zA-Z]+|[^\n])/g, cmd => map[cmd] ?? cmd);
+    if (t.includes("\\")) return String(src);
     t = t.replace(/[ \t]{2,}/g, " ");
     return t.trim();
   }
@@ -506,7 +503,9 @@
     if (proposal || el("compare").hidden || !recognized) return;
     const hint = el("compare-hint"), field = el("problem");
     if (recognized.engine !== "tesseract") {
-      hint.textContent = compareHint;
+      hint.textContent = recognized.plain === recognized.raw && /[{}\\]/.test(recognized.raw)
+        ? "Формулы оставлены в записи LaTeX. Сверьте с фото числа, скобки и обозначения."
+        : compareHint;
       return;
     }
     const spans = reviewSpans(field.value);
@@ -640,7 +639,14 @@
   const saved = loadState();
   if (typeof saved.problem === "string" && !el("problem").value) {
     el("problem").value = saved.problem;
-    if (saved.recognized && saved.recognized.plain && saved.recognized.raw) recognized = saved.recognized;
+    const old = saved.recognized;
+    if (old && typeof old.plain === "string" && typeof old.raw === "string" && old.raw) {
+      // Refresh an untouched draft produced by the old lossy formatter.
+      // Never replace a draft that the student has edited.
+      const plain = old.engine === "tesseract" ? old.raw : latexToPlain(old.raw);
+      recognized = {...old, plain};
+      if (saved.problem === old.plain) el("problem").value = plain;
+    }
     const radio = root.querySelector('input[name="gx-mode"][value="' + saved.mode + '"]');
     if (radio) radio.checked = true;
     if (typeof saved.ticks === "boolean") el("ticks").checked = saved.ticks;

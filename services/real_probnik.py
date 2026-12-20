@@ -625,7 +625,8 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 
         year, rnd, grade = variant['year'], variant['round'], variant['grade']
         vt = variant['tasks']
-        if vt and _ticket(slug, vt[0]) and code != _variant_code(slug, variant):
+        if (vt and (_ticket(slug, vt[0]) or any(t.get('paper_revision') for t in vt))
+                and code != _variant_code(slug, variant)):
             # Сохранённое назначение выше не меняем. Под чужим или старым
             # кодом создавать новую редакцию билета нельзя.
             return None
@@ -684,6 +685,8 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
             db.session.add(p)
             db.session.flush()
 
+            from services.olymp_solution_origin import source_link
+
             for i, (num, t) in enumerate(_variant_task_numbers(vt), start=1):
                 text = (t.get('text') or '').strip()
                 if not text:
@@ -700,7 +703,7 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
                     idea_md=_idea_from_solution(solution),
                     solution_md=solution,
                     answer=str(t.get('answer') or '').strip()[:500] or None,
-                    source_prototype=str(t.get('source') or '').strip()[:200] or None,
+                    source_prototype=str(source_link(t) or t.get('source') or '').strip()[:200] or None,
                     estimated_minutes=None,
                     max_score=7,
                     year=year,

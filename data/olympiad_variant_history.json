@@ -106,5 +106,25 @@
       "4": "3aeb8870cd32361f641900a3232bb90c21f9b1ab2c64ac3230f16e500355a594",
       "5": "db4b0a2b64d2415abeda23d9273b9477b15c1fe66e7c9d57c990eef6c8940908"
     }
+  },
+  "real-vysshaya-proba-2017-finalpg909s-g8": {
+    "current": "real-vysshaya-proba-2017-finalpg9945-g8",
+    "tasks": {
+      "1": "545238ea09d78ae99410d856bd41b63ae9372bed23618689020b4bcafaa8d20b",
+      "2": "1124594599abbaf0f6bafbbcccaee716d939bfd8d3f3db3368021c91c458e525",
+      "3": "fcf459511b80090ff07d9a174805054a069a46a33cdbb39049db1df41ab5aaa4",
+      "4": "fa7f7f8ce0ffcddb1dbf0ac016342875c58195628a590a9666c89224d9b71a6c",
+      "5": "88b36e266d3e154514b5aedef733b269c27c80c043ef1b41c91ec9b3c06d56c0"
+    }
+  },
+  "real-vysshaya-proba-2014-finalpg9epl-g10": {
+    "current": "real-vysshaya-proba-2014-finalpg9uml-g10",
+    "tasks": {
+      "1": "242322e05b17a2dfa5a5f4e5118c874df45f9822da4a964d0afe0a073a48bc02",
+      "2": "0d249547b877b65cf668c5eedf8e4ea99d2a90143a41a360d0e75b26edec9128",
+      "3": "579ee3c36a0d255d0cc88dd5e396e9ae69fcb6f4b72918a7273667e53e1f2704",
+      "4": "3f089b2c071949bd053b39c206138e12f7c5f2c288f2360da46344133b12b64f",
+      "5": "4b946b5d731334354f86fcd0c20f27a94cc47c7902bb63cd8751e2ae014fdc1e"
+    }
   }
 }

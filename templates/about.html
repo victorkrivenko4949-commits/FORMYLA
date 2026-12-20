@@ -96,6 +96,14 @@
 .a2btn--ghost{border:1px solid var(--hair-strong);color:var(--muted)}
 .a2btn--ghost:hover{border-color:var(--gold);color:var(--gold)}
 .hero__cta-note{font-size:var(--text-xs);color:var(--muted);max-width:34ch}
+.about2 .hero__cta-row .a2btn--primary{background:linear-gradient(120deg,#145cb8,#5341be);color:#fff;text-align:center;border-radius:10px}
+@media (max-width:640px){
+  .about2 .hero{padding-top:24px}
+  .about2 .hero__eyebrow{display:none}
+  .about2 .hero__cta-row{margin-top:20px;gap:12px}
+  .about2 .hero__cta-row .a2btn{width:100%;box-sizing:border-box}
+  .about2 .hero__cta-note{margin:0 auto;text-align:center}
+}
 
 /* geometric construction */
 .hero__figure{position:relative}
@@ -555,20 +563,20 @@
         <p class="hero__eyebrow">О сайте</p>
         <h1 class="hero__title">FORMYLA<span class="tld">.net</span></h1>
         <p class="hero__subtitle">Персональная подготовка к олимпиадам по математике.</p>
-        <p class="hero__desc">Это не школьный курс и не подготовка к экзаменам. Здесь только олимпиадные задачи: всероссийская олимпиада, Эйлер, Физтех, Курчатов, Матпраздник и другие.</p>
+        <p class="hero__desc">Выбери олимпиаду вместе с куратором. Задачи дня подстроятся под твой класс, цель и результаты.</p>
+        {% if not current_user.is_authenticated %}
+        <div class="hero__cta-row">
+          <a class="a2btn a2btn--primary" href="/login">Начать подготовку</a>
+          <p class="hero__cta-note">Войди по коду из письма, чтобы сохранить свой прогресс.</p>
+        </div>
+        {% endif %}
         <ul class="hero__proof">
-          <li><b>Персональный план</b> под твой класс и цель</li>
-          <li>ИИ проверяет не только ответ, но и <b>решение</b></li>
-          <li><b>10 новых задач</b> каждый день — серия не прерывается</li>
+          <li><b>До 10 задач в день</b> с подсказками и разборами</li>
+          <li><b>Задачи прошлых лет</b> из олимпиадного архива</li>
+          <li><b>Проверка решения</b> с помощью ИИ</li>
           <li><b>102 олимпиадных метода</b> с разборами</li>
           <li><b>Без установки</b> — всё в браузере</li>
         </ul>
-        {% if not current_user.is_authenticated %}
-        <div class="hero__cta-row">
-          <a class="a2btn a2btn--primary" href="/login">Зарегистрироваться</a>
-          <p class="hero__cta-note">Без регистрации дальше никуда: анкета, задачи дня и персональный план открываются только после входа.</p>
-        </div>
-        {% endif %}
       </div>
 
       <figure class="hero__figure" aria-hidden="true">

@@ -169,6 +169,23 @@ def test_parallel_segments_still_need_two_distinct_boxes_and_no_m():
     assert ocr._confirmed_points(repeated, _words(repeated), second) == repeated
 
 
+@pytest.mark.parametrize("context", [
+    "На отрезке CM взята точка B.", "Дан отрезок СМ.", "Дан угол ∠AMB.",
+    "Отрезок МВ равен 2.", "Дана точка M₁.", "Дан треугольник МВС.",
+])
+def test_parallel_segments_keep_m_when_used_in_another_label(context):
+    # The English pass disagrees only about the final segment.
+    source = f"В точке N. {context} OX || AN и OY || СМ."
+    alternate = source[:-3] + "CN."
+    assert ocr._confirmed_points(source, _words(source), _words(alternate)) == source
+
+
+def test_repeated_parallel_label_is_ambiguous():
+    source = "В точке N. OX || AN и OY || СМ. Также OZ || СМ."
+    alternate = source.replace("СМ", "CN")
+    assert ocr._confirmed_points(source, _words(source), _words(alternate)) == source
+
+
 def test_blank_gap_keeps_real_prime_and_rejects_out_of_scan_boxes():
     from PIL import Image
 

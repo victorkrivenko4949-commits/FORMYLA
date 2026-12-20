@@ -159,6 +159,46 @@ def check(browser, width):
     page.reload()
     expect(problem).to_have_value(changed)
     expect(preview).to_be_hidden()
+    # A model's LaTeX must survive changing prose, editing a formula,
+    # saving a draft and submitting again. Never flatten vector notation.
+    raw = (r"Даны \(AB=\frac{1}{2a}\), \(BC=x^{2n+1}\) и "
+           r"\(\vec{AB}=\frac{\sqrt{a+b}}{c^2}\vec{CD}\).")
+    problem.fill("")
+    start_photo().fulfill(json={"text": raw, "engine": "deepseek_vision"})
+    expect(problem).to_have_value(raw)
+    expect(page.locator("#gx-compare-hint")).to_contain_text("LaTeX")
+    for edit in (raw + " Найдите угол.", raw.replace("2a", "3a").replace("2n+1", "2n-1")):
+        problem.fill(edit)
+        with page.expect_request("**/submit"):
+            submit.click()
+        expect(submit).to_be_enabled()
+        assert submissions[-1] == edit
+    page.reload()
+    expect(problem).to_have_value(edit)
+    expect(submit).to_be_enabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # A stale display can be regenerated only when its saved text is untouched.
+    legacy = "Даны AB=1/2a, BC=x^2n+1."
+    for prior in (legacy, legacy + " Моя правка."):
+        page.evaluate("""([raw, plain, prior]) => {
+          const key = 'gx-state:' + document.getElementById('geoexact').dataset.user;
+          localStorage.setItem(key, JSON.stringify({
+              problem:prior, recognized:{raw, plain, engine:'gemini_vision'}, mode:'base'
+          }));
+        }""", [raw, legacy, prior])
+        page.reload()
+        expect(problem).to_have_value(raw if prior == legacy else prior)
+        expect(submit).to_be_enabled()
+    problem.fill("")
+    simple = r"В треугольнике \(\angle ABC=60^\circ\), \(AB=\frac{1}{4}\)."
+    start_photo().fulfill(json={"text": simple, "engine": "gemini_vision"})
+    expect(problem).to_have_value("В треугольнике ∠ ABC=60°, AB=1/4.")
+    with page.expect_request("**/submit"):
+        submit.click()
+    expect(submit).to_be_enabled()
+    assert submissions[-1] == simple
+
     assert not errors, errors
     page.close()
     print("Photo comparison OK", width)

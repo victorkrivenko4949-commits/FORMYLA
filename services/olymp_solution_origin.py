@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 # Адреса организаторов и издателей, используемые в пилоте.
 _PUBLISHERS = {
     "olimpiadakurchatov.ru", "old.olimpiadakurchatov.ru",
-    "tasks.olimpiada.ru", "rsr-olymp.ru", "olymp.mephi.ru", "mephi.ru",
+    "tasks.olimpiada.ru", "rsr-olymp.ru", "olymp.mephi.ru", "mephi.ru", "olymp.hse.ru",
 }
 
 

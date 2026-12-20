@@ -117,3 +117,14 @@ def test_direct_post_has_one_anonymous_marker_through_entry(login, monkeypatch):
             "SELECT anon_id FROM funnel_events WHERE user_id=:uid AND event LIKE 'login_code_%'"
         ), {"uid": uid}))
         assert len(rows) == 4 and rows[0][0] and len({row[0] for row in rows}) == 1
+
+
+def test_guest_entry_point_is_before_the_feature_list(login):
+    response = login.get("/", follow_redirects=True)
+    assert response.status_code == 200 and response.request.path == "/about"
+    body = response.get_data(as_text=True)
+    hero = body.split('class="hero__in"', 1)[1].split('class="hero__figure"', 1)[0]
+    assert hero.index('href="/login"') < hero.index('class="hero__proof"')
+    assert "Начать подготовку" in hero and "по коду из письма" in hero
+    assert "10 новых задач" not in hero and "серия не прерывается" not in hero
+    assert login.get("/login").status_code == 200

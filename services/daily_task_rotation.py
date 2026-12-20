@@ -526,15 +526,18 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
     today = datetime.now(MSK_TZ).date()
 
     # Сначала возвращаем начатое, даже если в новом плане требуется тест.
-    if not force_regenerate:
-        saved = _saved_daily_set(user_id, today)
-        if saved is not None:
-            return saved
+    if force_regenerate:
+        from services.daily_bank_link import lock_daily_issuance
+        lock_daily_issuance(user_id)
+    saved = _saved_daily_set(user_id, today)
+    if saved is not None:
+        return saved
 
     # Этим путём пользуется и планировщик без входа на страницу задач.
+    from curator.monthly_cycle import apply_olympiad_cycle
     from services.daily_olympiad import daily_context
-    if daily_context(user_id)['status'] == 'pending':
-        from curator.monthly_cycle import apply_olympiad_cycle
+    status = daily_context(user_id)['status']
+    if status == 'pending':
         if not apply_olympiad_cycle(user_id).get('applied'):
             return {'tasks': [], 'subject': 'math', 'count': 0,
                     'shown_date': today.isoformat(), 'empty_reason': 'profile_pending'}
@@ -546,6 +549,11 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
     try:
         from curator.monthly_cycle import get_cycle_info
         cycle = get_cycle_info(user_id)
+        if cycle.get('active') and status in ('no_olympiad', 'no_profile'):
+            # У общей подготовки нет статуса pending даже после смены класса.
+            # Сверяем уже начатый цикл, не запускаем срез до прохождения анкеты.
+            if apply_olympiad_cycle(user_id).get('restored_generic'):
+                cycle = get_cycle_info(user_id)
         if cycle.get('active') and cycle.get('blocked'):
             day_idx = cycle.get('day_index', 1)
             current_theme = cycle.get('current_theme')

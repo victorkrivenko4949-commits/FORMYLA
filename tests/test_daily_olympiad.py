@@ -1269,6 +1269,86 @@ def test_generic_rollover_honours_active_target_grade(app):
     assert set(rolled["themes"]) <= set(themes_of_grade(10))
 
 
+def _year_end_clock(monkeypatch):
+    from curator import monthly_cycle
+    from services import daily_task_rotation as rotation
+
+    class Clock(datetime):
+        instant = datetime(2026, 12, 31, 20, 59, 59, tzinfo=timezone.utc)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.instant.astimezone(tz) if tz else cls.instant.replace(tzinfo=None)
+
+    monkeypatch.setattr(monthly_cycle, "datetime", Clock)
+    monkeypatch.setattr(rotation, "datetime", Clock)
+    monkeypatch.setattr("daily_tasks.services.today_in_user_tz",
+                        lambda: (Clock.instant + timedelta(hours=3)).date())
+    return Clock
+
+
+@pytest.mark.parametrize("remaining", [1, 6, 7])
+def test_new_goal_gets_a_full_first_rotation_before_rollover(app, monkeypatch, remaining):
+    from curator import monthly_cycle
+    from models import db
+    from models_curator import CuratorState
+    from services.daily_olympiad import configure_daily_focus
+
+    clock = _year_end_clock(monkeypatch)
+    uid = _mk_user(app, "late-switch@test.local", grade=10)
+    _mk_olympiad(app, "kurchatov", "Курчатов")
+    _mk_olympiad(app, "rosatom", "Росатом")
+    configure_daily_focus(uid, "kurchatov")
+    state = CuratorState.query.filter_by(user_id=uid).one()
+    cycle = monthly_cycle._get_monthly_cycle(state)
+    elapsed = monthly_cycle.MONTH_DAYS - remaining
+    cycle["started_at"] = (clock.instant - timedelta(days=elapsed)).isoformat()
+    monthly_cycle._save_monthly_cycle(state, cycle)
+    db.session.commit()
+    monthly_cycle.advance_day(uid)
+    previous = monthly_cycle.get_cycle_info(uid)
+    assert configure_daily_focus(uid, "kurchatov")["reason"] == "already"
+    assert monthly_cycle.get_cycle_info(uid) == previous
+
+    configure_daily_focus(uid, "rosatom")
+    expected = monthly_cycle._olympiad_cycle_themes(uid, 10, set())[0]
+    first = monthly_cycle.get_cycle_info(uid)
+    assert first["day_index"] == (1 if remaining < len(expected) else elapsed + 1)
+    assert first["done_themes"] == previous["done_themes"]
+    assert first["last_probe_date"] == previous["last_probe_date"] == "2026-12-31"
+    for index, theme in enumerate(expected):
+        assert monthly_cycle.get_cycle_info(uid)["current_theme"] == theme
+        clock.instant += timedelta(seconds=1) if index == 0 else timedelta(days=1)
+
+
+def test_scheduler_refreshes_changed_grade_without_replacing_open_set(app, monkeypatch):
+    from curator import monthly_cycle
+    from models import db
+    from models_curator import CuratorState
+    from services import daily_task_rotation as rotation
+    from services.theme_registry import themes_of_grade
+
+    clock = _year_end_clock(monkeypatch)
+    monkeypatch.setattr("services.pilot.can_take_theme_test", lambda *_: True)
+    uid = _mk_user(app, "scheduler-grade@test.local", grade=9)
+    monthly_cycle.build_or_get_cycle(uid, 9)
+    monthly_cycle.advance_day(uid)
+    original = rotation.pick_daily_set(uid)["tasks"]
+    assert original
+    state = CuratorState.query.filter_by(user_id=uid).one()
+    state.grade = 10
+    db.session.commit()
+    assert rotation.pick_daily_set(uid)["tasks"] == original
+    assert rotation.pick_daily_set(uid, force_regenerate=True)["tasks"] == original
+
+    clock.instant += timedelta(seconds=1)
+    probe = rotation.pick_daily_set(uid)
+    assert probe["probe_required"] and probe["grade"] == 10
+    assert probe["theme_id"] in themes_of_grade(10)
+    assert probe["shown_date"] == "2027-01-01"
+    assert set(monthly_cycle.get_cycle_info(uid)["themes"]) <= set(themes_of_grade(10))
+
+
 def test_new_profile_at_month_boundary_starts_with_first_window(app):
     from curator import monthly_cycle
     from models import db

@@ -173,7 +173,7 @@ def candidate_variants(slug: str, grade: Optional[int],
             label.append(f'вариант {var}')
         label += [x for x in tags]
         vkey = f'{slug}|{y}|{rnd}|{g}|{var}|{"/".join(tags)}'
-        if ticket:
+        if ticket or any(t.get('paper_revision') for t in vt):
             # Ответы и фото привязаны к ключу и позиции внутри комплекта.
             vkey += '|' + _ticket_revision(vt)
         out.append({
