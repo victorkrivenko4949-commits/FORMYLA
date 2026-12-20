@@ -320,8 +320,14 @@ def test_overnight_probe_pauses_on_rest_day_and_resumes_with_real_bank(course, c
         assert answer(step["task"]).status_code == 200
     assert len(calls) == 5
     assert client.get("/daily_tasks/").status_code == 200
-    issued = DailyTaskSet.query.filter_by(user_id=uid).one()
-    assert issued.target_date == clock.instant.date()
+    today = clock.instant.date()
+    issued = DailyTaskSet.query.filter_by(user_id=uid, target_date=today).one()
+    assert issued.triggered_by == "formyla_bank"
+    # Monday's unfinished lesson can produce a separate, backdated debt.
+    # Tuesday was a rest day. Neither can replace or advance Wednesday.
+    for past in DailyTaskSet.query.filter_by(user_id=uid).filter(DailyTaskSet.id != issued.id):
+        assert past.target_date == today - timedelta(days=2)
+        assert past.triggered_by == "debt_skipped"
     assert DailyTaskItem.query.filter_by(daily_set_id=issued.id).count() == 5
     clock.instant += timedelta(days=2)
     assert question()["theme_id"] == themes[1]
