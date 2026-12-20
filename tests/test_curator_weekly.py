@@ -94,6 +94,19 @@ def test_weekly_fallback_when_llm_fails(sub_user, monkeypatch):
     msgs = _system_msgs(uid)
     assert len(msgs) == 1
     assert msgs[0].content.strip()  # непустое сообщение-фолбэк
+    assert "Итоги недели № 1" in msgs[0].content and "завтра" not in msgs[0].content
+
+
+def test_summary_uses_real_week_without_prescribing_work_on_days_off():
+    ctx = dict(tasks_data_ok=True, attempted_7d=11, correct_7d=7,
+               day_description="Сегодня выходной по расписанию. Новых задач нет.")
+    message = curator_chat._weekly_summary(ctx, 3)
+    assert "недели № 3" in message
+    assert "Попыток решения — 11" in message and "Верных ответов — 7" in message
+    assert "Сегодня выходной" in message and "завтра" not in message
+    ctx.update(tasks_data_ok=False)
+    message = curator_chat._weekly_summary(ctx, 3)
+    assert "недоступна" in message and "Попыток" not in message
 
 
 def test_build_context_window_counts_only_that_week(sub_user):

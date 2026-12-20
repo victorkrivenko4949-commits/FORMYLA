@@ -42,26 +42,21 @@ FALLBACK_MESSAGE = (
     "Для выбора олимпиады можно воспользоваться списком над чатом."
 )
 
-WEEK1_SYSTEM_MESSAGE_TEMPLATE = (
-    "Привет! Я твой куратор на FORMYLA. Посмотрел твою первую неделю.\n"
-    "{activity_line}\n"
-    "Расскажи, как тебе формат — и если что-то тяжело, скажи честно: "
-    "подстроим график под тебя. Я рядом на протяжении всей подготовки."
-)
 
-WEEK1_ACTIVITY_OK = (
-    "Видно, что ты занималсяся — {solved} попыток решения за неделю. Так держать: "
-    "регулярность важнее рывков."
-)
-WEEK1_ACTIVITY_LOW = (
-    "Занятий пока почти не видно — {solved} попыток решения за неделю. Бывает: старт "
-    "всегда самый сложный. Давай без давления: попробуем завтра один блок "
-    "задач дня — 20–30 минут. Пойдёт?"
-)
-WEEK1_ACTIVITY_ZERO = (
-    "Решённых задач за неделю пока не видно. Это нормально перед стартом. "
-    "Предлагаю просто: завтра один заход, 5 задач дня. Начнём с этого?"
-)
+def _weekly_summary(ctx, week):
+    """Report only the measured interval and today's real plan."""
+    parts = [f"Итоги недели № {week}."]
+    if not ctx.get('tasks_data_ok'):
+        parts.append('Статистика занятий за эту неделю пока недоступна.')
+    elif ctx.get('attempted_7d'):
+        parts.append(f"Попыток решения — {ctx['attempted_7d']}. "
+                     f"Верных ответов — {ctx['correct_7d']}.")
+    else:
+        parts.append('За эту неделю сохранённых ответов пока нет.')
+    if ctx.get('day_description'):
+        parts.append(ctx['day_description'])
+    parts.append('Тебе удобно заниматься в таком темпе?')
+    return ' '.join(parts)
 
 # ── Системный промпт куратора ───────────────────────────────────────────────
 
@@ -99,6 +94,7 @@ ADMIN_PROMPT_EXTRA = """Дополнительные правила:
 - Что делать сегодня, сколько задач решать и какие темы — бери ТОЛЬКО из строк «ПЛАН:» в «Данных ученика».
 - ЗАПРЕЩЕНО придумывать своё количество задач («по 20 задач», «43 задачи в день»), своё расписание, свои разделы («реши геометрию, алгебру и комбинаторику») и темы, которых нет в строках «ПЛАН:». Задач дня — ровно столько, сколько написано в плане.
 - Если сегодня выходной по плану — так и скажи: отдых, новых задач нет.
+- Если занятие завершено, не выдавай ещё одно. В открытом наборе советуй решить только оставшиеся задачи.
 - Если строк «ПЛАН:» нет — не сочиняй план: предложи открыть «Задачи дня» и решить то, что там выдано.
 - Хочет больше, сложнее или другое — предложи то, что умеешь сам (ниже), а остальное — через поддержку.
 
@@ -335,31 +331,36 @@ def build_context(user_id: int, since: Optional[datetime] = None,
     ctx['correct_7d'] = correct
     ctx['tasks_data_ok'] = data_ok
 
-    # Прогресс ротации занятий 1-из-6 (для пилотов; остальным не активна)
+    # session_info can describe the NEXT slot when today is a day off or
+    # already finished. Resolve today's workload once for every chat prompt.
+    day = context = None
     try:
-        from curator.session_plan import session_info
+        from curator.session_plan import session_info, probnik_in_rotation, upcoming_probnik_preview
+        from services.curator_day import student_day
+        from services.daily_olympiad import daily_context
+        context = daily_context(user_id)
         s = session_info(user_id)
+        day = student_day(user_id, s, context)
+        ctx['day_kind'] = day.kind
+        ctx['day_description'] = day.description
+        ctx['daily_count'] = day.quota
+        if day.has_set and day.quota is not None:
+            ctx['daily_remaining'] = max(0, day.quota - day.answered)
         if s.get('active'):
-            ctx['rotation'] = {
+            rot = ctx['rotation'] = {
                 'completed': s.get('completed_lessons', 0),
-                'position': s.get('position_in_block'),
-                'current_type': s.get('lesson_label'),
-                'theme': s.get('theme'),
-                'theme_title': s.get('theme_title'),
-                'method_name': s.get('method_name'),
-                'probnik_title': s.get('probnik_title'),
                 'debts_count': s.get('debts_count', 0),
             }
-            # ближайший реальный пробник (вариант олимпиады из каталога):
-            # куратор видит заранее, что ждёт ученика на занятии-пробнике,
-            # даже если само занятие ещё не создано
-            try:
-                from curator.session_plan import upcoming_probnik_preview
+            if (not s.get('today_rest') and not s.get('today_done')
+                    and day.kind in ('probe', 'practice', 'method')
+                    and s.get('lesson_type') == ('method' if day.kind == 'method' else 'practice')):
+                rot.update(position=s.get('position_in_block'), current_type=s.get('lesson_label'))
+            if day.kind == 'mock' and s.get('lesson_type') == 'probnik' and not s.get('today_rest'):
+                rot['probnik_title'] = s.get('probnik_title')
+            elif day.kind in ('practice', 'probe') and probnik_in_rotation(user_id):
                 nxt = upcoming_probnik_preview(user_id)
                 if nxt:
-                    ctx['rotation']['next_probnik_title'] = nxt.get('title')
-            except Exception as e:  # noqa: BLE001
-                logger.warning('[curator_chat] probnik preview failed: %r', e)
+                    rot['next_probnik_title'] = nxt.get('title')
     except Exception as e:  # noqa: BLE001
         logger.warning('[curator_chat] rotation ctx failed: %r', e)
 
@@ -394,17 +395,19 @@ def build_context(user_id: int, since: Optional[datetime] = None,
     # curator_actions.daily_task_count: бесплатнику куратор говорит
     # ровно про его 1 задачу, а не про норму 10).
     try:
-        from services.curator_actions import state_lines, daily_task_count
+        from services.curator_actions import state_lines
         ctx['admin_features'] = True
-        ctx['state_lines'] = state_lines(user_id, grade)
-        ctx['daily_count'] = daily_task_count(user_id)
+        ctx['state_lines'] = state_lines(user_id, grade, day=day, context=context)
     except Exception as e:  # noqa: BLE001
         logger.warning('[curator_chat] state lines failed: %r', e)
 
-    if ctx.get('learning_goal'):
+    if ctx.get('learning_goal') or (context or {}).get('strategy'):
         from services.practice_strategy import practice_strategy
-        ctx['practice_strategy'] = practice_strategy(user_id)
-
+        live = practice_strategy(user_id)
+        ctx['practice_strategy'] = live
+        if day and day.has_set and context.get('status') == 'applied':
+            saved = context.get('strategy') or {}
+            ctx['goal_changed'] = any(saved.get(k) != live.get(k) for k in ('goal', 'deadline'))
     return ctx
 
 
@@ -424,15 +427,27 @@ def _context_block(ctx: Dict[str, Any]) -> str:
     if ctx.get('learning_goal'):
         goal = ctx['learning_goal']
         strategy = ctx.get('practice_strategy') or {}
-        tip = '' if strategy.get('phase') == 'review' else goal['step']
+        give_tip = ctx.get('day_kind') in (None, 'practice', 'probe') and not ctx.get('goal_changed')
+        tip = ''
+        if goal.get('key') == 'admission':
+            tip = goal['step']
+        elif give_tip and strategy.get('phase') not in ('review', 'expired'):
+            tip = goal['step']
+            if goal.get('key') in ('win', 'diploma'):
+                if 'daily_remaining' in ctx:
+                    tip = 'В открытой подборке проверь полноту доказательства.'
+                elif strategy.get('challenge_count') == 1 or ctx.get('daily_count') == 1:
+                    tip = 'Попробуй одну задачу повышенной сложности, если она есть в подборке.'
         lines.append(f"- Личная цель ученика — {goal['title']}. {tip} "
                      'Учитывай цель в совете. Её можно поменять в форме над чатом.')
         if strategy.get('deadline'):
             lines.append(f"- Ученик выбрал срок подготовки {strategy['deadline']}. "
                          f"Дней до него по Москве — {strategy['days_left']}. "
                          "Официальную дату олимпиады уточняй отдельно.")
-        if strategy.get('advice'):
-            lines.append(f"- Совет по темпу. {strategy['advice']} Пробник всегда по желанию.")
+        if strategy.get('advice') and (give_tip or strategy.get('phase') in ('review', 'expired')):
+            lines.append(f"- Совет по темпу. {strategy['advice']}")
+    if ctx.get('goal_changed'):
+        lines.append('- ПЛАН: изменение цели или срока учтём со следующей выдачи. Открытый набор сохранён.')
     if ctx.get('progress_detail'):
         lines.append(ctx['progress_detail'])
     if ctx.get('olympiads'):
@@ -457,17 +472,9 @@ def _context_block(ctx: Dict[str, Any]) -> str:
         lines.append("- данных о заходах нет")
     rot = ctx.get('rotation')
     if rot:
-        lines.append(
-            f"- ротация занятий: завершено {rot.get('completed', 0)}; "
-            f"сейчас занятие {rot.get('position')} из 6 — {rot.get('current_type')}")
-        if rot.get('theme'):
-            # ИИ-куратору нужна человекочитаемая тема («Многочлены и
-            # алгебраические тождества»), а не слаг G9_T05 — иначе слаг
-            # попадает в сообщения ученику.
-            _theme_display = rot.get('theme_title') or rot['theme']
-            lines.append(f"- тема текущей практики: {_theme_display}")
-        if rot.get('method_name'):
-            lines.append(f"- текущий метод: {rot['method_name']}")
+        lines.append(f"- завершено занятий — {rot.get('completed', 0)}")
+        if rot.get('current_type') and rot.get('position'):
+            lines.append(f"- сейчас занятие {rot['position']} из 6 — {rot['current_type']}")
         if rot.get('probnik_title'):
             lines.append(f"- назначенный пробник: {rot['probnik_title']}")
         elif rot.get('next_probnik_title'):
@@ -479,8 +486,8 @@ def _context_block(ctx: Dict[str, Any]) -> str:
                 f"упомяни мягко, без давления и без требований закрыть: план уже идёт дальше")
     if ctx.get('week_number'):
         lines.append(f"- сейчас идёт неделя {ctx['week_number']} занятий")
-    if ctx.get('inactive'):
-        lines.append("- ВАЖНО: ученик был малоактивен (заходил 1–2 раза) — не обвиняй, мягко предложи маленький первый шаг.")
+    if ctx.get('inactive') and ctx.get('day_kind') not in ('rest', 'done'):
+        lines.append("- Заходов было мало. Учитывай ответы ученика и план на сегодня, избегай давления.")
     lines.extend(ctx.get('state_lines') or [])
     return '\n'.join(lines)
 
@@ -616,7 +623,7 @@ def _enforce_plan(messages: List[Dict[str, str]], text: str,
         from services.curator_actions import off_plan_numbers, drop_off_plan_sentences
     except Exception:  # noqa: BLE001
         return text
-    n = ctx.get('daily_count')
+    n = ctx.get('daily_remaining', ctx.get('daily_count'))
     bad = off_plan_numbers(text, n)
     if not bad:
         return text
@@ -625,7 +632,7 @@ def _enforce_plan(messages: List[Dict[str, str]], text: str,
         {'role': 'assistant', 'content': text},
         {'role': 'system', 'content': (
             f'Ты написал число задач {", ".join(map(str, bad))} — этого НЕТ в плане. '
-            f'Задач дня по плану: {n or "столько, сколько выдано в «Задачах дня»"}. '
+            f'Осталось по плану — {n if n is not None else "столько, сколько указано в «Задачах дня»"}. '
             'Перепиши ответ ученику строго по строкам «ПЛАН:», без своих цифр, '
             'разделов и расписания. Дай только новый ответ.')},
     ]
@@ -647,10 +654,11 @@ def _offline_reply(user_id: int) -> Dict[str, Any]:
         if goal.get('status') in ('applied', 'pending', 'stale_set'):
             message = (f'Сейчас не удалось получить ответ куратора. '
                        f'Твоя цель — {goal["name"]}, {goal["grade"]} класс. ')
-            if goal['status'] == 'stale_set':
-                message += 'Продолжай начатый набор. Новая цель действует со следующей выдачи.'
-            else:
-                message += 'Открой «Задачи дня», чтобы продолжить подготовку.'
+            from services.curator_day import student_day
+            day = student_day(user_id, {}, goal, read_only=True)
+            message += day.description
+            if goal['status'] == 'stale_set' and day.has_set:
+                message += ' Новая цель действует со следующей выдачи.'
             message += ' Сменить цель можно над чатом.'
     except Exception:
         logger.warning('[curator_chat] daily focus unavailable for fallback')
@@ -735,69 +743,28 @@ def generate_reply(user_id: int, user_text: str,
 WELCOME_PROMPT_INSTRUCTION = (
     "Напиши ученику ПЕРВОЕ приветственное сообщение от куратора. Представься "
     "в одной фразе (куратор FORMYLA, веду тебя к олимпиадам). Поздоровься тепло. "
-    "Если в данных есть план на сегодня — сразу дай его (что сделать, сколько "
-    "времени займёт). Если цель не выбрана, предложи до двух вариантов из доступного списка "
+    "Если в данных есть план на сегодня, опиши его. Не придумывай длительность занятия. "
+    "Если цель не выбрана, предложи до двух вариантов из доступного списка "
     "и подскажи, как выбрать олимпиаду над чатом. Если список пуст, предложи общую подготовку. "
-    "Заканчивай конкретным шагом на сегодня. До 100 слов."
+    "В выходной или после завершения занятия никаких новых заданий. До 100 слов."
 )
 
 WELCOME_FALLBACK = (
-    "Привет! Я твой куратор на FORMYLA — веду тебя к олимпиадам и баллам.\n"
-    "\n"
-    "План на сегодня простой: зайди в «Задачи дня» и реши один блок — "
-    "это 15–30 минут. Этого достаточно для первого шага.\n"
-    "\n"
-    "Если что-то не получается или нужны советы по выбору олимпиад — "
-    "просто напиши мне здесь. Поехали!"
+    "Привет! Я твой куратор на FORMYLA. Расписание можно посмотреть в разделе "
+    "«Задачи дня». Если нужна помощь с выбором олимпиады, напиши мне здесь."
 )
 
 
 def daily_plan_block(user_id: int) -> str:
-    """План на день для контекста куратора (из пилотного расписания).
-
-    SESSION_PLAN_V1 (26.10.2026): приоритет — ротация занятий 1-из-6
-    (метод → 4 практики → пробник, прогресс по завершённым занятиям).
-    Если она неактивна — старый календарный план pilot_session_today.
-    """
+    """Описание того же занятия, которое открывается на странице задач."""
     try:
         from curator.session_plan import session_info
-        s = session_info(user_id)
-        if s.get('active'):
-            if s.get('week_one'):
-                plan = 'диагностическая неделя: тест (5 задач, ~15 мин) + задачи дня по уровню'
-            elif s['lesson_type'] == 'method':
-                plan = ('изучение метода'
-                        + (f" «{s['method_name']}»" if s.get('method_name') else '')
-                        + ': 70% разбор метода + 3 задачи на закрепление (~45 мин)')
-            elif s['lesson_type'] == 'probnik':
-                plan = ('пробник — реальный вариант прошлых лет по регламенту'
-                        + (f" ({s['probnik_title']})" if s.get('probnik_title') else ''))
-            else:
-                plan = 'задачи дня по теме, назначенной куратором'
-            if s.get('week_one'):
-                return f"- план на сегодня (неделя 1): {plan}"
-            return (f"- план на сегодня (занятие {s['position_in_block']} из "
-                    f"{s['block_size']}): {plan}")
-    except Exception as e:  # noqa: BLE001
-        logger.warning('[curator_chat] session plan failed: %s', e)
-    try:
-        from services.pilot import pilot_session_today
-        s = pilot_session_today(user_id)
-        if not s.get('enabled'):
-            return ''
-        plan_map = {
-            'diagnostic': 'тест (5 задач, ~15 мин) + задачи дня по уровню',
-            'tasks': 'блок задач дня (5 задач, ~30 мин)',
-            'method': 'изучение метода: 70% разбор метода + 3 задачи на закрепление (~45 мин)',
-            'mock': 'пробник — реальный вариант прошлых лет по регламенту олимпиады',
-            'rest': 'выходной — отдых, можно по желанию повторить одну тему',
-        }
-        plan = plan_map.get(s.get('session_type'))
-        if not plan:
-            return ''
-        return f"- план на сегодня (неделя {s.get('week')}): {plan}"
-    except Exception as e:  # noqa: BLE001
-        logger.warning('[curator_chat] daily plan failed: %s', e)
+        from services.curator_day import student_day
+        from services.daily_olympiad import daily_context
+        day = student_day(user_id, session_info(user_id), daily_context(user_id))
+        return f"- план на сегодня — {day.description}"
+    except Exception as e:
+        logger.warning('[curator_chat] daily plan failed: %r', e)
         return ''
 
 
@@ -817,7 +784,7 @@ def send_welcome_message(user_id: int) -> bool:
             return False  # куратор уже писал — не дублируем
 
         ctx = build_context(user_id)
-        plan_line = daily_plan_block(user_id)
+        plan_line = ctx.get('day_description', '')
 
         text = None
         try:
@@ -830,7 +797,8 @@ def send_welcome_message(user_id: int) -> bool:
             logger.warning('[curator_chat] welcome generation failed: %s', e)
 
         if not text:
-            text = WELCOME_FALLBACK
+            text = ('Привет! Я твой куратор на FORMYLA. ' + plan_line
+                    if plan_line else WELCOME_FALLBACK)
         text = _admin_hint(text, ctx)
 
         add_message(user_id, 'system', text, meta={'kind': 'welcome'})
@@ -905,12 +873,11 @@ WEEKLY_PROMPT_INSTRUCTION = (
     "(1) короткая оценка — что на этой неделе получилось хорошо "
     "(конкретно: сколько решено верно, прогресс ротации занятий), "
     "(2) что просело или отстаёт — мягко, без обвинений, "
-    "(3) конкретный следующий шаг на завтра (одно действие). "
+    "(3) один следующий шаг по текущему плану. Не предсказывай расписание на завтра. "
     "Если в данных указан назначенный или ближайший пробник — ровно одним "
     "предложением скажи, какой реальный вариант олимпиады его ждёт "
     "(олимпиада, год, этап) и почему полезно сдать его целиком. "
-    "Если активности мало или её нет — предложи маленький первый шаг "
-    "(например, завтра один блок задач дня, 20–30 минут). "
+    "Если сегодня выходной или занятие завершено, новых заданий не предлагай. "
     "Если данных нет — напиши, что статистика пока не видна. "
     "В конце — короткий вопрос. До 100 слов. На «ты», живо, без списков "
     "и заголовков — как сообщение в чате."
@@ -976,19 +943,7 @@ def _send_weekly_message_locked(user_id: int) -> bool:
             logger.warning('[curator_chat] weekly generation failed: %s', e)
 
         if not text:
-            # Шаблонный фолбэк по уровню активности
-            if not ctx.get('tasks_data_ok'):
-                activity = ("Статистика занятий пока не видна с моей стороны — "
-                            "начнём с простого: завтра один блок задач дня.")
-            else:
-                attempted = ctx.get('attempted_7d', 0)
-                if attempted >= 5:
-                    activity = WEEK1_ACTIVITY_OK.format(solved=attempted)
-                elif attempted >= 1:
-                    activity = WEEK1_ACTIVITY_LOW.format(solved=attempted)
-                else:
-                    activity = WEEK1_ACTIVITY_ZERO.format(solved=0)
-            text = WEEK1_SYSTEM_MESSAGE_TEMPLATE.format(activity_line=activity)
+            text = _weekly_summary(ctx, week_n)
         text = _admin_hint(text, ctx)
 
         add_message(user_id, 'system', text,

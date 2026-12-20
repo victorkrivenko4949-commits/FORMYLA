@@ -312,12 +312,32 @@ def test_student_gets_missing_profiles_and_keeps_editorial_plans(app):
     ('Сегодня реши 30 задач по алгебре.', [30]),
     ('Сделай 25 задач сегодня.', [25]),
     ('Нужно 15-20 задач в день.', [15]),
+    ('Нужно 5–15 задач в день.', [15]),
     ('За неделю ты решил 43 задачи — отлично!', []),          # статистика — можно
     ('Реши 10 задач дня, это ~40 минут.', []),                 # норма плана
     ('Метод: разбор + 3 задачи на закрепление.', []),
 ])
 def test_off_plan_numbers(text, bad):
     assert ca.off_plan_numbers(text, 10) == bad
+
+
+def test_curator_respects_the_actual_small_quota():
+    assert ca.off_plan_numbers("Реши 5 задач.", 5) == []
+    assert ca.off_plan_numbers("Реши 10 задач.", 5) == [10]
+    assert ca.off_plan_numbers("Сделай 1 задачу сегодня.", 0) == [1]
+    assert ca.off_plan_numbers("За неделю ты решил 10 задач.", 0) == []
+    assert ca.off_plan_numbers("Реши 2–10 задач.", 5) == [10]
+
+
+def test_coach_goal_advice_respects_time_and_remaining_work():
+    from services.curator_goals import goal_from_state
+    ctx = dict(day_kind="practice", learning_goal=goal_from_state({"learning_goal": "win"}),
+               practice_strategy={"phase": "rehearsal", "challenge_count": 1})
+    assert "одну задачу повышенной сложности" in curator_chat._context_block(ctx)
+    ctx.update(daily_count=1, practice_strategy={"phase": "regular", "challenge_count": 2})
+    assert "двух задач" not in curator_chat._context_block(ctx)
+    ctx.update(daily_count=5, daily_remaining=2)
+    assert "повышенной сложности" not in curator_chat._context_block(ctx)
 
 
 def _fake_seq(monkeypatch, replies):

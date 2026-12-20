@@ -295,49 +295,41 @@ def daily_task_count(user_id: int) -> Optional[int]:
         return None
 
 
-def plan_lines(user_id: int, *, focus_status: str = "") -> List[str]:
+def plan_lines(user_id: int, *, focus_status: str = "", day=None) -> List[str]:
     """CURATOR_PLAN_GUARD_V1: реальный план ученика для «Данных ученика».
 
     Куратор советует ТОЛЬКО по этим строкам: занятие сегодня, сколько
     задач дня, тема дня и темы месяца. Своих цифр и разделов не придумывает.
     """
-    lines: List[str] = []
-    try:
-        from curator.session_plan import _is_rest_day
-        if _is_rest_day(user_id):
-            lines.append('- ПЛАН: сегодня ВЫХОДНОЙ по расписанию ученика — новых задач нет, отдых')
-    except Exception:
-        pass
-    try:
-        from services.curator_chat import daily_plan_block
-        p = daily_plan_block(user_id)
-        if p:
-            lines.append('- ПЛАН: ' + p.lstrip('- '))
-    except Exception:
-        pass
-    n = daily_task_count(user_id)
-    if n:
-        lines.append(f'- ПЛАН: задач дня сегодня — {n} (это фиксированная норма, '
-                     f'больше задач в день не выдаётся)')
-    if focus_status == 'pending':
-        return lines
+    if day is None:
+        from services.curator_day import student_day
+        from curator.session_plan import session_info
+        from services.daily_olympiad import daily_context
+        context = daily_context(user_id)
+        focus_status = focus_status or context.get('status')
+        day = student_day(user_id, session_info(user_id), context)
+    lines = ['- ПЛАН: ' + day.description]
+    if day.quota:
+        lines.append(f'- ПЛАН: задач дня сегодня — {day.quota} всего, включая уже отвеченные.')
     if focus_status == 'stale_set':
-        lines.append('- ПЛАН: сегодня продолжить уже выданные задачи. Новая цель действует со следующей выдачи.')
+        lines.append('- ПЛАН: новая цель действует со следующей выдачи. Текущий набор сохранён.')
+        return lines
+    if day.kind not in ('practice', 'probe') or focus_status == 'pending':
         return lines
     try:
         from curator.monthly_cycle import get_cycle_info
         from services.theme_registry import theme_title
         cyc = get_cycle_info(user_id) or {}
         if cyc.get('active'):
-            cur = cyc.get('current_theme')
-            if cur:
-                lines.append(f'- ПЛАН: тема задач дня сегодня — «{theme_title(cur)}»')
             themes = [theme_title(t) for t in (cyc.get('themes') or [])]
             if themes:
                 lines.append('- ПЛАН: темы задач дня в этом месяце (по очереди): '
                              + '; '.join(f'«{t}»' for t in themes))
     except Exception:
         pass
+    if day.theme:
+        from services.theme_registry import theme_title
+        lines.append(f'- ПЛАН: тема задач дня сегодня — «{theme_title(day.theme)}»')
     return lines
 
 
@@ -349,7 +341,7 @@ CAPABILITIES_HINT = ('💡 Могу сам: поднять или снизить
 # Предписания «сколько решать»: «по 20 задач», «43 задачи в день»,
 # «реши 30 задач», «15 задач сегодня». Статистику прошлого («за неделю
 # 43 попытки», «решил 25 задач») не трогаем.
-_N = r'(\d+)(?:\s*[-–]\s*\d+)?\s*задач\w*'
+_N = r'(\d+)(?:\s*[-–]\s*(\d+))?\s*задач\w*'
 _TASK_NUM_RES = [
     re.compile(r'\bпо\s+' + _N, re.I),
     re.compile(_N + r'(?:\s+\S+){0,3}?\s+(?:в|за)\s+(?:день|сутки)', re.I),
@@ -361,12 +353,14 @@ _TASK_NUM_RES = [
 
 def off_plan_numbers(text: str, daily_count: Optional[int]) -> List[int]:
     """Числа задач «на день» в ответе сверх нормы плана задач дня."""
-    limit = max(10, int(daily_count or 0))
+    limit = 10 if daily_count is None else max(0, int(daily_count))
     bad: List[int] = []
     for rx in _TASK_NUM_RES:
         for m in rx.finditer(text or ''):
             try:
                 n = int(m.group(1))
+                if n <= limit and m.group(2):
+                    n = int(m.group(2))
             except ValueError:
                 continue
             if n > limit and n not in bad:
@@ -387,17 +381,24 @@ def with_capabilities_hint(text: str) -> str:
     return text.rstrip() + '\n\n' + CAPABILITIES_HINT
 
 
-def state_lines(user_id: int, grade: Optional[int]) -> List[str]:
+def state_lines(user_id: int, grade: Optional[int], *, day=None, context=None) -> List[str]:
     """Строки «Данных ученика»: реальный план, уровень, дни и олимпиада."""
     from services.daily_olympiad import daily_context, focus_choices, user_cycle_grade
 
     grade = user_cycle_grade(user_id) or grade
-    context = daily_context(user_id)
+    context = context or daily_context(user_id)
     status = context['status']
-    lines = plan_lines(user_id, focus_status=status)
+    if day is None:
+        from services.curator_day import student_day
+        from curator.session_plan import session_info
+        day = student_day(user_id, session_info(user_id), context)
+    lines = plan_lines(user_id, focus_status=status, day=day)
     try:
         from services.level_engine import get_state
-        lines.append(f"- уровень задач дня: {get_state(user_id)['level']} из 4")
+        if day.base_level:
+            lines.append(f"- базовый уровень открытой тренировки — {day.base_level} из 4")
+        else:
+            lines.append(f"- общий уровень задач дня: {get_state(user_id)['level']} из 4")
     except Exception:
         pass
     try:
@@ -422,7 +423,7 @@ def state_lines(user_id: int, grade: Optional[int]) -> List[str]:
         lines.append('- Для этой олимпиады в текущем классе нет профиля, действует общая подготовка.')
     else:
         lines.append('- олимпиада для задач дня не выбрана')
-    if grade:
+    if grade and day.kind in ('practice', 'probe'):
         from curator.monthly_cycle import _measured_themes_for_user
         from services.theme_registry import theme_title, themes_of_grade
         levels = _measured_themes_for_user(user_id)

@@ -343,6 +343,134 @@ def test_mix_never_borrows_a_repeat_or_wrong_level(monkeypatch):
                           user_id=1, olympiad_slug='kurchatov', exclude_texts={'old'}, day_seed=1) == original
 
 
+def test_coach_uses_saved_set_when_student_changes_days_and_goal(course, monkeypatch):
+    from curator import monthly_cycle
+    from daily_tasks.models import DailyTaskItem, DailyTaskSet
+    from models import db
+    from services.curator_chat import _context_block, _enforce_plan, _offline_reply, build_context
+    from services.curator_goals import save_personal_goal
+    from services.daily_task_rotation import pick_daily_set
+    from services.schedule_days import save_user_days
+
+    uid, clock = course
+    assert save_user_days(uid, [0, 2, 4], "free")
+    assert build_context(uid)["day_kind"] == "probe"
+    monthly_cycle.advance_day(uid)
+    prompt = _context_block(build_context(uid))
+    assert "Сначала тест" not in prompt
+    save_personal_goal(uid, "win")
+    db.session.commit()
+    initial = pick_daily_set(uid)
+    assert len(initial["tasks"]) == 5
+    assert not pick_daily_set(uid)["stale_context"]
+    lesson = DailyTaskSet.query.filter_by(user_id=uid).one()
+    items = DailyTaskItem.query.filter_by(daily_set_id=lesson.id).order_by(DailyTaskItem.position).all()
+    items[0].user_answer = "private answer"
+    items[0].answered_at = clock.instant.replace(tzinfo=None)
+    items[0].is_correct = False
+    db.session.commit()
+    assert save_user_days(uid, [1, 3], "free")
+    save_personal_goal(uid, "score")
+    db.session.commit()
+    ctx = build_context(uid)
+    prompt = _context_block(ctx)
+    assert ctx["day_kind"] == "practice" and ctx["daily_count"] == 5
+    assert ctx["daily_remaining"] == 4
+    assert "Осталось — 4" in _offline_reply(uid)["content"]
+    monkeypatch.setattr("services.curator_chat._call_deepseek", lambda *a, **k: "Реши ещё 5 задач.")
+    assert "5 задач" not in _enforce_plan([], "Реши 5 задач.", ctx)
+    assert _enforce_plan([], "Реши 4 задачи.", ctx) == "Реши 4 задачи."
+    assert "Осталось — 4" in prompt and "открытой тренировки" in prompt
+    assert "со следующей выдачи" in prompt
+    assert "выходной" not in prompt and "упражнения на закрепление" not in prompt
+    assert "private answer" not in prompt and items[0].task_text not in prompt
+    assert pick_daily_set(uid)["stale_context"]
+    for row in items[1:]:
+        row.user_answer = "1"
+        row.answered_at = clock.instant.replace(tzinfo=None)
+        row.is_correct = False
+    db.session.commit()
+    ctx = build_context(uid)
+    assert ctx["day_kind"] == "done" and ctx["daily_count"] == 0
+    assert "практика завершена" in _offline_reply(uid)["content"]
+    prompt = _context_block(ctx)
+    assert "практика завершена" in prompt and "сейчас занятие" not in prompt
+    assert "задач дня сегодня" not in prompt
+
+
+def test_coach_counts_direct_bank_answers_and_excludes_mock_questions(course):
+    from curator import monthly_cycle
+    from daily_tasks.models import DailyTaskSet
+    from daily_tasks.services import today_in_user_tz
+    from models import BankIssue, DailyTaskBank, db
+    from services.curator_chat import _context_block, _offline_reply, build_context
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+
+    uid, clock = course
+    theme = monthly_cycle.get_cycle_info(uid)['current_theme']
+    issues = []
+    for i, subtopic in enumerate((theme, theme, PROBNIK_BANK_PREFIX + 'mock')):
+        task = DailyTaskBank(subtopic=subtopic, section='algebra', level=2,
+                             statement=f'Private statement {i}', answer='4', solution='2+2')
+        db.session.add(task)
+        db.session.flush()
+        issue = BankIssue(user_id=uid, task_id=task.id, issued_date=today_in_user_tz(),
+                          subtopic=subtopic, level=2)
+        db.session.add(issue)
+        issues.append(issue)
+    issues[0].user_answer = 'Private attempt'
+    db.session.commit()
+    ctx = build_context(uid)
+    assert ctx['day_kind'] == 'practice' and ctx['daily_count'] == 2
+    assert ctx['daily_remaining'] == 1
+    assert 'Private' not in _context_block(ctx)
+    assert 'Осталось — 1' in _offline_reply(uid)['content']
+    issues[1].user_answer = '4'
+    db.session.commit()
+    assert build_context(uid)['day_kind'] == 'done'
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 0
+
+
+def test_coach_does_not_assign_tasks_on_a_rest_or_method_day(course, monkeypatch):
+    from types import SimpleNamespace
+    from services.curator_chat import _context_block, _offline_reply, build_context
+    from services.curator_goals import save_personal_goal
+    from services.schedule_days import save_user_days
+    from models import db
+    from daily_tasks.models import DailyTaskSet
+    from curator import session_plan as plan
+
+    uid, clock = course
+    save_personal_goal(uid, "win")
+    db.session.commit()
+    assert save_user_days(uid, [0, 2, 4], "free")
+    plan.current_lesson(uid)
+    clock.instant += timedelta(days=1)
+    ctx = build_context(uid)
+    prompt = _context_block(ctx)
+    assert ctx["day_kind"] == "rest" and ctx["daily_count"] == 0
+    assert "Сегодня выходной" in prompt and "сейчас занятие" not in prompt
+    assert "двух задач повышенной сложности" not in prompt and "задач дня сегодня" not in prompt
+    assert "выходной" in _offline_reply(uid)["content"]
+    with monkeypatch.context() as m:
+        paper = SimpleNamespace(status="assigned")
+        m.setattr("services.probnik_assign.for_date", lambda *args: paper)
+        ctx = build_context(uid)
+        assert ctx["day_kind"] == "mock" and "выходной" not in _context_block(ctx)
+        paper.status = "grading"
+        assert "на проверку" in build_context(uid)["day_description"]
+        paper.status = "reviewed"
+        assert build_context(uid)["day_kind"] == "done"
+    clock.instant += timedelta(days=6)
+    ctx = build_context(uid)
+    prompt = _context_block(ctx)
+    assert ctx["day_kind"] == "method"
+    assert "изучение метода" in prompt and "задач дня сегодня" not in prompt
+    assert "ближайший пробник" not in prompt and "тема задач дня сегодня" not in prompt
+    assert "день метода" in _offline_reply(uid)["content"]
+    assert not DailyTaskSet.query.filter_by(user_id=uid, target_date=clock.instant.date()).count()
+
+
 def test_daily_reason_and_real_progress_on_mobile_and_desktop(course, client):
     from pathlib import Path
     from urllib.parse import urlsplit

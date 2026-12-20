@@ -492,7 +492,10 @@ def _saved_daily_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
             stored = json.loads(existing.olympiad_context) if existing.olympiad_context else None
         except (json.JSONDecodeError, TypeError):
             stored = None
-        stale = stored != ctx
+        # An issuance has extra facts (theme, base level) which do not
+        # identify the student's chosen plan. Reloading it must stay fresh.
+        fields = ('olympiad_slug', 'grade', 'profile_version', 'strategy', 'preferred_round')
+        stale = not isinstance(stored, dict) or any(stored.get(k) != ctx.get(k) for k in fields)
     if stale:
         logger.info("daily_rotation: прежняя цель в наборе #%s, user=%d", existing.id, user_id)
     items = (DailyTaskItem.query.filter_by(daily_set_id=existing.id)
