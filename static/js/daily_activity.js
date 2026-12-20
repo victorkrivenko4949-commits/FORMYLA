@@ -3,6 +3,7 @@
   'use strict';
   const seen = new Set();
   let archiveShown = false;
+  let archiveQueue = Promise.resolve();
   const opened = new Set();
 
   function emit(action, type) {
@@ -19,21 +20,27 @@
 
   // Detailed observations use a separate authenticated endpoint. Never send
   // answers, rendered text or draft values. Reopening a panel is a new event.
-  function record(event, fields) {
+  function record(event, fields, ordered = false) {
     const root = document.querySelector('[data-activity-csrf]');
     if (!root || !root.dataset.activityCsrf || document.visibilityState !== 'visible') return;
-    try {
-      fetch('/daily_tasks/activity', {
-        method: 'POST', credentials: 'same-origin', keepalive: true,
-        body: new URLSearchParams({event, csrf_token: root.dataset.activityCsrf, ...fields})
-      }).catch(() => {});
-    } catch (_) {}
+    const body = new URLSearchParams({event, csrf_token: root.dataset.activityCsrf, ...fields});
+    const send = async () => {
+      try {
+        await fetch('/daily_tasks/activity', {
+          method: 'POST', credentials: 'same-origin', keepalive: true, body
+        });
+      } catch (_) {}
+    };
+    // A quick tap can otherwise reach the server before the impression.
+    // Order only events for this example. Never delay the exercise or its review.
+    if (ordered) archiveQueue = archiveQueue.then(send);
+    else send();
   }
 
   function archiveEvent(stage) {
     const button = document.getElementById('dt-archive-compare');
     if (button && button.dataset.ticket) {
-      record('daily_example_' + stage + '_v1', {ticket: button.dataset.ticket});
+      record('daily_example_' + stage + '_v1', {ticket: button.dataset.ticket}, true);
     }
   }
 
@@ -45,7 +52,7 @@
         record(panel.dataset.helpEvent, {
           source: panel.dataset.taskSource, task_id: panel.dataset.taskId
         });
-      } else if (panel.parentElement.id === 'dt-archive-example') {
+      } else if (panel.parentElement?.id === 'dt-archive-example') {
         archiveEvent('open');
       }
     }, true);

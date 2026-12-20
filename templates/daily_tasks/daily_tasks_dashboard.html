@@ -1949,6 +1949,22 @@
   bindPaperYear();
   bindArchiveReview();
 
+  // Keep the pupil's second attempt in this page only. A solution review
+  // is a reading action, not an additional graded answer.
+  var reworkNotes = new Map();
+  var reviewedHere = new Set();
+
+  function goToArchive() {
+    var section = $('dt-archive-example');
+    if (!section || section.classList.contains('dt-hidden')) return;
+    if (dtModalEl && dtModalEl.style.display !== 'none') closeModal();
+    var details = section.querySelector('details');
+    var summary = details.querySelector('summary');
+    summary.scrollIntoView({block:'center', behavior:'instant'});
+    summary.focus({preventScroll:true});
+    if (!details.open) summary.click();
+  }
+
   function renderNextStep(data, items) {
     var next = $('dt-next');
     if (!next) return;
@@ -1987,11 +2003,19 @@
         next.textContent = (answered.length || index > 0) ? 'Продолжить с задачи №' + (index + 1) : 'Решить первую задачу';
       }
     } else {
-      index = items.findIndex(function(it) { return it.is_correct === false; });
+      index = items.findIndex(function(it) {
+        return it.is_correct === false && !reviewedHere.has(checkKey(it, source));
+      });
       if (index < 0) {
         if (brief) brief.textContent = example
           ? 'На сегодня всё. Если хочешь, попробуй задачу прошлого тура.'
           : 'На сегодня всё. Завтра загляни сюда за планом занятия.';
+        if (example) {
+          next.textContent = 'К задаче олимпиады';
+          next.dataset.dailyAction = 'archive';
+          next.onclick = goToArchive;
+          next.classList.remove('dt-hidden');
+        }
         return;
       }
       next.dataset.dailyAction = 'review';
@@ -2388,7 +2412,7 @@
         '<textarea id="dt-rework" placeholder="Что стоит изменить в решении?" rows="2" autocomplete="off" ' +
         'style="display:block;margin:6px 0;width:100%;font-size:16px;box-sizing:border-box;padding:10px;border-radius:8px;' +
         'border:1px solid var(--border);background:var(--bg);color:var(--text);"></textarea></label>' +
-        '<small style="color:var(--muted);">Этот черновик исчезнет при закрытии задачи.</small>';
+        '<small style="color:var(--muted);">Черновик останется до обновления страницы. Он не отправляется на проверку.</small>';
     } else if (!ok) {
       summary += '<p>Перечитай условие и проверь первый шаг. Если сомневаешься в проверке, сообщи об ошибке по ссылке ниже.</p>';
     }
@@ -2403,10 +2427,39 @@
       else if (typeof renderMath === 'function') renderMath(part);
     }
     typeset(res);
+    var rework = res.querySelector('#dt-rework');
+    var feedbackKey = checkKey(it);
+    if (rework) {
+      rework.value = reworkNotes.get(feedbackKey) || '';
+      rework.addEventListener('input', function() {
+        if (rework.value) reworkNotes.set(feedbackKey, rework.value);
+        else reworkNotes.delete(feedbackKey);
+      });
+    }
     var reveal = res.querySelector('#dt-reveal');
     if (reveal) {
       markHelp(reveal, it, 'daily_solution_open_v1');
-      reveal.addEventListener('toggle', function() { if (reveal.open) typeset(reveal); });
+      reveal.addEventListener('toggle', function() {
+        if (!reveal.open) return;
+        typeset(reveal);
+        if (!ok && reveal.getClientRects().length) {
+          reviewedHere.add(feedbackKey);
+          var data = parseInitData();
+          if (data) renderNextStep(data, data.items || []);
+        }
+      });
+    }
+
+    var section = $('dt-archive-example');
+    if (section && !section.classList.contains('dt-hidden')) {
+      var toExample = document.createElement('button');
+      toExample.id = 'dt-result-archive';
+      toExample.className = 'dt-btn-secondary';
+      toExample.style.marginTop = '12px';
+      toExample.type = 'button';
+      toExample.textContent = 'К задаче олимпиады';
+      toExample.addEventListener('click', goToArchive);
+      res.appendChild(toExample);
     }
   }
 

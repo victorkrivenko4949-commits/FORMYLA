@@ -82,3 +82,38 @@ def test_no_mail_body_in_diagnostics(monkeypatch, capsys, caplog):
     assert mail.send_email("student@example.test", "Код входа", "432100")["id"]
     captured = capsys.readouterr()
     assert "432100" not in captured.out + captured.err + caplog.text
+
+
+def test_new_code_after_login_cannot_inherit_a_previous_cooldown(login, monkeypatch):
+    address = "retry-after-login@example.test"
+    monkeypatch.setattr(mail, "is_configured", lambda: True)
+    monkeypatch.setattr('services.email_service.send_welcome_email', lambda *_: None)
+    sent = []
+    monkeypatch.setattr(main, "send_auth_email", lambda recipient, code: sent.append(code))
+    assert login.post("/login", data={"email": address}, follow_redirects=True).status_code == 200
+    assert login.post("/verify-code", data={"code": sent[0]}).status_code == 302
+    # Second device, same minute. Delivery of a freshly created code fails.
+    second = main.app.test_client()
+    monkeypatch.setattr(main, "send_auth_email", lambda *args: False)
+    first = second.post("/login", data={"email": address}, follow_redirects=True)
+    assert "Не удалось отправить письмо" in first.get_data(as_text=True)
+    monkeypatch.setattr(main, "send_auth_email", lambda recipient, code: sent.append(code))
+    retry = second.post("/login", data={"email": address}, follow_redirects=True)
+    assert len(sent) == 2 and "Проверьте почту" in retry.get_data(as_text=True)
+    assert steps(address)[-2:] == ["login_code_accepted_v1", "login_code_view_v1"]
+
+
+def test_direct_post_has_one_anonymous_marker_through_entry(login, monkeypatch):
+    address = "cached-form@example.test"
+    monkeypatch.setattr(mail, "is_configured", lambda: True)
+    monkeypatch.setattr('services.email_service.send_welcome_email', lambda *_: None)
+    sent = []
+    monkeypatch.setattr(main, "send_auth_email", lambda recipient, code: sent.append(code))
+    login.post("/login", data={"email": address}, follow_redirects=True)
+    assert login.post("/verify-code", data={"code": sent[0]}).status_code == 302
+    with main.app.app_context():
+        uid = User.query.filter_by(email=address).one().id
+        rows = list(db.session.execute(text(
+            "SELECT anon_id FROM funnel_events WHERE user_id=:uid AND event LIKE 'login_code_%'"
+        ), {"uid": uid}))
+        assert len(rows) == 4 and rows[0][0] and len({row[0] for row in rows}) == 1

@@ -654,10 +654,11 @@ def generate_reply(user_id: int, user_text: str,
     Посторонняя тема (не математика и не сайт FORMYLA) — вежливый отказ
     без генерации развёрнутого ответа.
     """
-    from services.curator_actions import explicit_goal_slug, set_olympiad
-    slug = explicit_goal_slug(user_text)
-    if slug:
-        result = set_olympiad(user_id, slug)
+    from services.curator_actions import explicit_goal_request, set_olympiad
+    goal = explicit_goal_request(user_text)
+    if goal:
+        slug, requested_grade = goal
+        result = set_olympiad(user_id, slug, requested_grade=requested_grade)
         return {'content': result['message'], 'fallback': False, 'off_topic': False,
                 'actions': [dict(result, type='set_olympiad')]}
 

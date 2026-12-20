@@ -203,6 +203,10 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
         # Auth events may arrive with sensitive input or referral links.
         if event.startswith("login_code_"):
             props, referrer, rf = {}, None, None
+            # Autofill or a cached login form may submit before the first
+            # tracked GET. Give that request and its redirect one marker.
+            if event == "login_code_request_v1" and request and not session.get("anon_id"):
+                session["anon_id"] = str(uuid.uuid4())
         payload = json.dumps(props or {}, ensure_ascii=False)
         # Ответы сохраняются в UTC с микросекундами. SQLite обрезает
         # CURRENT_TIMESTAMP до секунды, а PostgreSQL NOW() берёт начало

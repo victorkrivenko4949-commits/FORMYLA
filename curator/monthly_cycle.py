@@ -23,7 +23,7 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from models import db, User
+from models import db
 from models_curator import CuratorState
 
 logger = logging.getLogger(__name__)
@@ -375,8 +375,17 @@ def _olympiad_cycle_themes(user_id: int, grade: int, covered: set, mc: Optional[
         # своей секции — пропускаем и берём следующую по порядку (окно
         # растёт). Так хвост профиля ротируется между месяцами и
         # «залипшей» семёрки не бывает, а лимит секций не ослабляется.
+        # A rollover can happen before the dashboard applies a changed plan.
+        # Only the previous window of the same profile supplies a cursor.
+        previous = mc or {}
+        if previous.get('olympiad_slug') and (
+            previous['olympiad_slug'] != prof['slug']
+            or previous.get('olympiad_grade') != grade
+            or previous.get('olympiad_profile_version') != prof['version']
+        ):
+            previous = {}
         try:
-            offset = int((mc or {}).get('olympiad_offset') or 0)
+            offset = int(previous.get('olympiad_offset') or 0)
         except (TypeError, ValueError):
             offset = 0
         # OLYMPIAD_FREQ_V1: самые частые темы олимпиады (pinned) идут в
@@ -556,6 +565,14 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
                 if cur:
                     themes = _rotate_themes_to_day(themes, cur, day_idx)
                 new_mc = dict(mc)
+                # Replacing an expired plan and then rolling it forward would
+                # skip the first week of the newly selected olympiad entirely.
+                if day_idx > MONTH_DAYS or mc.get('finished_at'):
+                    new_mc = _default_monthly_cycle()
+                    new_mc['started_at'] = datetime.now(timezone.utc).isoformat()
+                    new_mc['covered_themes'] = sorted(set(mc.get('covered_themes') or [])
+                                                      | set(mc.get('themes') or []))
+                    themes = res[0]
                 new_mc['themes'] = themes
                 new_mc.update(res_mark)
                 new_mc.pop('olympiad_unsupported', None)
@@ -568,7 +585,7 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
             mc.get(k) is not None
             for k in ('olympiad_slug', 'olympiad_profile_version', 'olympiad_grade', 'olympiad_offset')
         )
-        if had_profile:
+        if had_profile or _different_grade(mc, grade):
             # цикл был профильным, а профиль больше не действует —
             # восстанавливаем общий цикл (как и обещает UI)
             generic = None
@@ -615,7 +632,15 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
         return {'applied': False, 'reason': 'error'}
 
 
+def _different_grade(mc: Dict[str, Any], grade: int) -> bool:
+    # Theme ids include the class. Leave legacy free-form names untouched.
+    return any(isinstance(t, str) and t.startswith('G') and '_T' in t
+               and not t.startswith(f'G{grade}_T') for t in mc.get('themes') or [])
+
+
 def build_or_get_cycle(user_id: int, grade: int, force_new: bool = False) -> Dict[str, Any]:
+    from services.daily_olympiad import user_cycle_grade
+    grade = user_cycle_grade(user_id) or grade
     cs = CuratorState.query.filter_by(user_id=user_id).first()
     if not cs:
         cs = CuratorState(user_id=user_id)
@@ -623,6 +648,11 @@ def build_or_get_cycle(user_id: int, grade: int, force_new: bool = False) -> Dic
         db.session.commit()
 
     mc = _get_monthly_cycle(cs)
+    if _different_grade(mc, grade):
+        from services.daily_olympiad import _today_set_exists
+        if _today_set_exists(user_id):
+            return mc
+        force_new = True
     covered = set(mc.get('covered_themes') or [])
 
     if mc.get('themes') and mc.get('finished_at') and not force_new:
@@ -702,32 +732,6 @@ def _compute_day_index(started_at_iso: Optional[str], themes_count: int = 0) -> 
         return 1
 
 
-def _grade_for_user(user_id: int, cs: CuratorState) -> Optional[int]:
-    g = getattr(cs, 'grade', None)
-    if g:
-        try:
-            return int(g)
-        except (TypeError, ValueError):
-            pass
-    try:
-        user = User.query.get(user_id)
-        if user:
-            g = getattr(user, 'preferred_grade', None) or getattr(user, 'class_level', None)
-            if g:
-                return int(g)
-    except Exception:
-        pass
-    try:
-        ps = _prep_state_dict(cs)
-        intake = ps.get('intake') or ps.get('onboarding') or {}
-        g = intake.get('class_level') or intake.get('grade') if isinstance(intake, dict) else None
-        if g:
-            return int(g)
-    except Exception:
-        pass
-    return None
-
-
 def _order_themes_worst_first(user_id: int, themes: List[str]) -> List[str]:
     from services.level_engine import get_level_by_theme
 
@@ -791,7 +795,8 @@ def get_cycle_info(user_id: int) -> Dict[str, Any]:
     day_idx = _compute_day_index(mc.get('started_at'))
 
     if day_idx > MONTH_DAYS:
-        grade = _grade_for_user(user_id, cs)
+        from services.daily_olympiad import user_cycle_grade
+        grade = user_cycle_grade(user_id)
         covered = set(mc.get('covered_themes') or []) | set(themes)
         olympiad = _olympiad_cycle_themes(user_id, grade, covered, mc=mc) if grade else None
         next_themes = (olympiad[0] if olympiad else

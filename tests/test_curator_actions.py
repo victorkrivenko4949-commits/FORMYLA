@@ -601,6 +601,9 @@ def test_student_can_set_focus_during_outage_and_failed_reply_is_not_duplicated(
     ('Я выбираю Курчатова или Росатом', None),
     ('Хочу готовиться к Курчатову, но цель пока не меняй', None),
     ('Выбираю Курчатова?', None),
+    ('Хочу готовиться к Росатому за 10 класс?', None),
+    ('Выбираю Курчатова или Росатом за 9 класс', None),
+    ('Выбираю Курчатова за 9 класс, но пока не меняй', None),
     ('«Выбираю Курчатова»', None),
     ('да', None),
 ])
@@ -627,3 +630,39 @@ def test_key_rejection_shows_current_plan_without_retry_or_mutation(app, monkeyp
     assert 'Курчатов' in reply['content'] and '9 класс' in reply['content']
     assert 'sensitive' not in reply['content']
     assert user_olympiad(uid)['slug'] == 'kurchatov'
+
+
+@pytest.mark.parametrize("grade,slug,message", [
+    (9, "kurchatov", "Выбираю «Курчатов» за 9 класс."),
+    (9, "kurchatov", "Начни подготовку к олимпиаде Курчатова, 9-й класс"),
+    (10, "rosatom", "Я хочу готовиться к Росатому в 10 классе!"),
+    (10, "rosatom", "Переключи задачи дня на «Росатом» для 10-го класса, пожалуйста."),
+])
+def test_explicit_chat_selection_honours_preparation_grade(app, monkeypatch, grade, slug, message):
+    from services.daily_olympiad import daily_context
+
+    uid = _user("goal-grade@test.local", grade=8, plan=None)
+    other = "rosatom" if slug == "kurchatov" else "kurchatov"
+    _olymp(slug, slug)
+    _active_goal(uid, _olymp(other, other), grade=grade)
+    monkeypatch.setattr(curator_chat, "classify_topic",
+                        lambda *_: pytest.fail("explicit selection must not call a model"))
+    reply = curator_chat.generate_reply(uid, message)
+    assert reply["actions"][0]["ok"]
+    assert daily_context(uid)["slug"] == slug
+    assert daily_context(uid)["grade"] == grade
+
+
+def test_grade_mismatch_does_not_change_goal_or_plan(app, monkeypatch):
+    from services.daily_olympiad import daily_context
+
+    uid = _user("goal-mismatch@test.local", grade=10, plan=None)
+    _olymp("rosatom", "Росатом")
+    _active_goal(uid, _olymp("kurchatov", "Курчатов"), grade=9)
+    monkeypatch.setattr(curator_chat, "classify_topic",
+                        lambda *_: pytest.fail("grade conflict must not call a model"))
+    reply = curator_chat.generate_reply(uid, "Выбираю Росатом за 10 класс")
+    assert not reply["actions"][0]["ok"]
+    assert "9 класс" in reply["content"] and "10 класс" in reply["content"]
+    assert daily_context(uid)["slug"] == "kurchatov"
+    assert daily_context(uid)["grade"] == 9

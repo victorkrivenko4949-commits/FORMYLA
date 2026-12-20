@@ -93,7 +93,7 @@ def _angle_shape(image, box):
     return any(len(ink(row)) >= w * 0.7 for row in range(h - h // 5, h))
 
 
-_MAYBE_INDEX = re.compile(r"(?<=[A-ZАВЕКМНОРСТХ])[1y,;)]")
+_MAYBE_INDEX = re.compile(r"(?<=[A-ZАВЕКМНОРСТХ])[1y,;)\\]")
 
 
 def _index_one_shape(image, letter, box):
@@ -162,7 +162,20 @@ def _same_printed_letter(image, box, reference):
     return sum(i * n for i, n in enumerate(diff.histogram())) <= 3 * w * h
 
 
-def _symbol_corrections(api, image, text):
+def _clear_gap(image, left, right, top, bottom):
+    """Allow a faint antialiased edge, never a separate dark prime or stroke."""
+    if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
+        return False
+    gap = image.crop((left, top, right, bottom)).convert("L")
+    if gap.getextrema()[0] > 185:
+        return True
+    if gap.width < 3 or gap.getextrema()[0] < 128:
+        return False
+    return (gap.crop((1, 0, gap.width - 1, gap.height)).getextrema()[0] > 185
+            and sum(gap.histogram()[:186]) == 1)
+
+
+def _symbol_corrections(api, image, text, alternate_angles=None):
     if image.width * image.height > 3_000_000:
         return {}
     angles = {m.start() for m in _ANGLE.finditer(text)}
@@ -191,7 +204,7 @@ def _symbol_corrections(api, image, text):
             printed_d.append(boxes[pos])
         if pos in indices:
             box = boxes[pos]
-            if char == "," and text[pos + 1:pos + 2] == ".":
+            if (char == "," and text[pos + 1:pos + 2] == ".") or char == "\\":
                 box = _joined_index_box(image, previous, box) or box
             if _index_one_shape(image, previous, box):
                 ones[pos] = box[3] - box[1]
@@ -211,6 +224,39 @@ def _symbol_corrections(api, image, text):
             if text[pos - 1] == "Р" and any(
                     _same_printed_letter(image, boxes[pos - 1], ref) for ref in printed_d):
                 corrections[pos - 1] = "D"
+    # A second language can see an angle where the primary pass read
+    # a four-letter name. Check the mark, and require an independent
+    # matching printed D on this page if the letters disagree.
+    if alternate_angles and sum(mark == "∠" for mark in corrections.values()) >= 2:
+        for pos, labels in alternate_angles.items():
+            if not _angle_shape(image, boxes.get(pos)):
+                continue
+            seen = text[pos + 1:pos + 4].translate(_LATIN)
+            if all(a == b or (a == "O" and b == "D" and any(
+                    _same_printed_letter(image, boxes.get(pos + j), ref) for ref in printed_d))
+                   for j, (a, b) in enumerate(zip(seen, labels), 1)):
+                corrections[pos] = "∠"
+                corrections.update((pos + j, c) for j, c in enumerate(labels, 1))
+
+    # Require two printed words separated by a blank space. A misread
+    # apostrophe which overlaps a genuine prime must not disappear.
+    for match in re.finditer(r"\b(?P<kind>[Тт]очки|отрезков)\s+"
+                             r"(?P<label>[A-ZАВЕКМНОРСТХ]{1,2})'?(?P<and>и)\s+"
+                             r"(?P<second>[A-ZАВЕКМНОРСТХ©№]{1,2})(?=\s|[.,;:]|$)", text):
+        label = match["label"]
+        length = 2 if match["kind"] == "отрезков" else 1
+        if not len(label) == len(match["second"]) == length:
+            continue
+        left, right = boxes.get(match.end("label") - 1), boxes.get(match.start("and"))
+        if not left or not right or not 12 <= left[3] - left[1] <= 120:
+            continue
+        gap = right[0] - left[2]
+        if ((left[3] - left[1]) / 3 <= gap <= left[3] - left[1]
+                and _clear_gap(image, left[2], right[0], left[1], max(left[3], right[3]))):
+            corrections[match.end("label")] = " и"
+            if match.start("and") != match.end("label"):
+                corrections[match.start("and")] = ""
+
     # A spurious apostrophe sometimes overlaps both adjacent letters.
     # Preserve genuine primes with ink of their own.
     for match in re.finditer(r"(?<=[A-Z])'(?=[A-Z])", text):
@@ -218,7 +264,7 @@ def _symbol_corrections(api, image, text):
         left, tick, right = (boxes.get(i) for i in (pos - 1, pos, pos + 1))
         if (left and tick and right and tick[0] < left[2] < right[0] < tick[2]
                 and 0 < right[0] - left[2] <= 4 and tick[1] >= min(left[1], right[1])
-                and min(image.crop((left[2], tick[1], right[0], tick[3])).convert("L").getdata()) > 185):
+                and _clear_gap(image, left[2], right[0], tick[1], tick[3])):
             corrections[pos] = ""
     return corrections
 
@@ -248,17 +294,22 @@ def _segment_corrections(text, tokens, original, proposals):
     """Only trust a second reading of the very same box with geometric context."""
     out = list(text)
     candidates = []
+    confirmed_segments = set()
     for token, (word, box, _) in zip(tokens, original):
         other, confidence = proposals.get(box, ("", 0))
         if not box or confidence < 85 or len(other) != len(word):
             continue
         before = text[max(0, token.start() - 34):token.start()]
-        if re.search(r"\|\|\s*$", before) and re.fullmatch(r"[A-ZАВЕКМНОРСТХ]М[.,;]?", word):
+        if re.search(r"\|\|\s*$", before) and re.fullmatch(r"[A-ZАВЕКМНОРСТХ][МN][.,;]?", word):
+            # A correctly read neighbour ending in N supplies the same
+            # independent evidence as a second misread, e.g. AN and СМ.
             if other == word[0].translate(_LATIN) + 'N' + word[2:]:
-                candidates.append((token.start(), other[:2], box))
+                confirmed_segments.add((other[:2], box))
+                if word[1] == "М":
+                    candidates.append((token.start(), other[:2]))
         if re.search(r"точки\s+[A-ZАВЕКМНОРСТХ]\s+и\s+$", before) and word == 'У' and other == 'Y':
             out[token.start()] = 'Y'
-        if re.search(r"треугольника\s+[A-Z]\s+$", before) and word.endswith('У') and (
+        if re.search(r"треугольника\s+[A-ZАВЕКМНОРСТХ]\s+$", before) and word.endswith('У') and (
                 len(word) == 2 and other == word[0].translate(_LATIN) + 'Y'):
             out[token.start():token.end()] = other
         if re.search(r"р[её]бер\s+[A-ZАВЕКМНОРСТХ]{2}\s+и\s+$", before) and (
@@ -269,8 +320,9 @@ def _segment_corrections(text, tokens, original, proposals):
     # A lone AM can genuinely refer to M. Require an explicit point N and
     # two different parallel segments ending at N, without a named M.
     if (re.search(r"\bточк[аеу]\s+N\b", text) and not re.search(r"\b[MМ]\b", text)
-            and len({c[1] for c in candidates}) >= 2 and len({c[2] for c in candidates}) >= 2):
-        for pos, name, _ in candidates:
+            and len({name for name, _ in confirmed_segments}) >= 2
+            and len({box for _, box in confirmed_segments}) >= 2):
+        for pos, name in candidates:
             out[pos:pos + 2] = name
     return "".join(out)
 
@@ -320,7 +372,17 @@ def _tetrahedron_label(text, original, english, image):
     if not box or word != match[1]:
         return None
     name = word.translate(_LATIN)
-    proposal = next((w for w, rect, conf in english if rect == box and conf >= 60), "")
+    # The bilingual pass can drop the last glyph altogether. Accept a
+    # wider English box only if it shares three edges and adds precisely
+    # one group of ink before the following word.
+    x, y, right, bottom = box
+    next_box = original[token_index + 1][1] if token_index + 1 < len(original) else None
+    proposal, wide = next(((w, rect) for w, rect, conf in english if conf >= 60 and rect
+                           and rect[:2] == (x, y) and rect[3] == bottom
+                           and (rect == box or (next_box and next_box[1] < bottom
+                                and right < rect[2] < next_box[0]))), ("", None))
+    if not wide:
+        return None
     proposal = re.sub(r"(?<=[A-Z])'(?=[A-Z])", "", proposal)
     if not (re.fullmatch("[A-Z]{4}", proposal) and proposal.startswith(name) and len(set(proposal)) == 4):
         return None
@@ -328,21 +390,24 @@ def _tetrahedron_label(text, original, english, image):
     if (set("".join(angles)) != set(proposal)
             or sum(proposal[-1] in angle for angle in set(angles)) < 2):
         return None
-    x, y, right, bottom = box
+    x, y, right, bottom = wide
     if not (0 <= x < right <= image.width and 0 <= y < bottom <= image.height
             and 12 <= bottom-y <= 120 and right-x < 640):
         return None
     from itertools import groupby
     pix = image.load()
-    widths = [sum(1 for _ in cols) for dark, cols in groupby(
+    groups = [list(cols) for dark, cols in groupby(
         range(x, right), key=lambda col: any(max(pix[col, row]) < 160 for row in range(y, bottom))
     ) if dark]
-    if len(widths) == 4 and min(widths) >= max(widths) * 0.6:
+    widths = list(map(len, groups))
+    if len(widths) != 4 or (wide != box and groups[2][-1] + 1 != box[2]):
+        return None
+    if min(widths) >= max(widths) * 0.6:
         return pos, proposal
     return None
 
 
-def _check_points(api, image, text, replacements=None):
+def _check_points(api, image, text, replacements=None, alternate_angles=None):
     if image.width * image.height > 3_000_000 or not (
             _SUSPECT_POINT.search(text) or re.search(r"тетраэдр|р[её]бер\s+|\|\|\s*[A-ZАВЕКМНОРСТХ]М\b", text)):
         return text
@@ -359,6 +424,13 @@ def _check_points(api, image, text, replacements=None):
                 extra = _tetrahedron_label(text, original, proposals, image)
                 if extra:
                     replacements.append(extra)
+            if alternate_angles is not None:
+                by_box = {box: w for w, box, conf in proposals if box and conf >= 50
+                          and re.fullmatch(r"Z[A-Z]{3}", w)}
+                for match, (word, box, _) in zip(re.finditer(r"\S+", text), original):
+                    if (word == match[0] and re.fullmatch(r"[A-ZАВЕКМНОРСТХ]{4}", word)
+                            and box in by_box):
+                        alternate_angles[match.start()] = by_box[box][1:]
             return _confirmed_points(text, original, proposals)
     except RuntimeError:
         # Сбой дополнительной сверки не отменяет основной результат.
@@ -384,9 +456,10 @@ def _read_stdin():
             if api.MeanTextConf() >= 45:
                 text = text or ""
                 replacements = []
-                result = list(_check_points(api, rgb, text, replacements))
+                alternate_angles = {}
+                result = list(_check_points(api, rgb, text, replacements, alternate_angles))
                 try:
-                    for offset, symbol in _symbol_corrections(api, rgb, text).items():
+                    for offset, symbol in _symbol_corrections(api, rgb, text, alternate_angles).items():
                         result[offset] = symbol
                 except RuntimeError:
                     pass  # Даже при ошибке чтения рамок сохраняем текст.

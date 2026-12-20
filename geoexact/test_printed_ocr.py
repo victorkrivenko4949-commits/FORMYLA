@@ -128,3 +128,73 @@ def test_tetrahedron_requires_matching_ink_and_references():
     second = [("ABC'D", box, 80)]
     assert ocr._tetrahedron_label(text, original, second, image) is None
     assert ocr._tetrahedron_label(text, original, [("ABCE", box, 95)], image) is None
+
+
+@pytest.mark.parametrize("filename,required", [
+    ("3418800db3bf78460b9ab361.png", ("тетраэдре ABCD", "∠BCD", "ребер AB и CD")),
+    ("357d8d955e0b6a54decf2c50.png", ("OX || AN и OY || CN.", "XBY", "точке Z.")),
+    ("3c457ecdc10c65469856b5ac.png", ("четырехугольника ABCD", "P и Q", "отрезков AC и BD",
+                                     "A₁, B₁, C₁, D₁", "BB₁ = DD₁.", "C₁OD₁")),
+])
+def test_rotated_jpeg_geometry_labels(filename, required):
+    """Simulate camera orientation and compression using only public catalog scans."""
+    from io import BytesIO
+
+    pytest.importorskip("tesserocr")
+    from PIL import Image
+
+    encoded = BytesIO()
+    with Image.open(SCANS / filename) as scan:
+        exif = Image.Exif()
+        exif[274] = 6
+        rotated = scan.convert("RGB").transpose(Image.Transpose.ROTATE_90)
+        rotated.save(encoded, format="JPEG", quality=88, exif=exif)
+    text, error = ocr.recognize(encoded.getvalue(), timeout=30)
+    assert error is None
+    actual = " ".join(text.split())
+    for label in required:
+        assert label in actual
+
+
+def test_parallel_segments_still_need_two_distinct_boxes_and_no_m():
+    source = "В точке N. OX || AN и OY || СМ."
+    second = _words(source.replace("СМ", "CN"))
+    assert ocr._confirmed_points(source, _words(source), second).endswith("OY || CN.")
+    for extra in (" Точка M.", " Точка М."):
+        text = source + extra
+        assert ocr._confirmed_points(text, _words(text), second) == text
+    assert ocr._confirmed_points(source, _words(source), second[:-1]) == source
+    repeated = source.replace("AN", "CN")
+    second = _words(repeated.replace("СМ", "CN"))
+    assert ocr._confirmed_points(repeated, _words(repeated), second) == repeated
+
+
+def test_blank_gap_keeps_real_prime_and_rejects_out_of_scan_boxes():
+    from PIL import Image
+
+    im = Image.new("RGB", (22, 24), "white")
+    im.putpixel((8, 11), (155, 155, 155))
+    assert ocr._clear_gap(im, 8, 12, 1, 21)
+    assert not ocr._clear_gap(im, -1, 5, 1, 21)
+    for y in range(2, 6):
+        im.putpixel((10, y), (0, 0, 0))
+    assert not ocr._clear_gap(im, 8, 12, 1, 21)
+
+
+def test_tetrahedron_extra_letter_must_have_separate_ink_before_next_word():
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (140, 30), "white")
+    text = "В тетраэдре АВС выполнены равенства ZBAD = ZACD."
+    original = _words(text)
+    original[2] = ("АВС", (10, 0, 69, 25), 90)
+    original[3] = ("выполнены", (82, 5, 130, 25), 90)
+    second = [("ABCD", (10, 0, 89, 25), 80)]
+    draw = ImageDraw.Draw(image)
+    for left in (10, 30, 50, 70):
+        draw.rectangle((left, 2, left + 18, 24), fill="black")
+    assert ocr._tetrahedron_label(text, original, second, image) is None
+    original[3] = ("выполнены", (98, 5, 130, 25), 90)
+    assert ocr._tetrahedron_label(text, original, second, image) == (text.index("АВС"), "ABCD")
+    draw.rectangle((70, 0, 88, 25), fill="white")
+    assert ocr._tetrahedron_label(text, original, second, image) is None

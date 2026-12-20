@@ -1,0 +1,111 @@
+{
+  "source": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf",
+  "source_sha256": "d96df1bec28bd62f1bc3c94aabebc76370729172ac7d7cc8763356887062e35f",
+  "render_dpi": 216,
+  "entries": [
+    {
+      "uid": "e17f532e74a6af5016b95be726ad47e0f8495672c8ac748d338a6583a76d0c3f",
+      "num": "4 (вар. 2) [компл. Балаково и др.]",
+      "page": 13,
+      "xywh": [
+        1385,
+        831,
+        1050,
+        124
+      ],
+      "png_sha256": "82bd74a3a00f0177a068e486bf7d008b542f0096e5e994040395375824c64f15",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=13"
+    },
+    {
+      "uid": "185d657dadd5d3d498e45ed7e9c949c4fbff420efd46f1ba76335b87382f56e2",
+      "num": "1 (вар. 4) [компл. Волгодонск]",
+      "page": 18,
+      "xywh": [
+        1385,
+        627,
+        710,
+        102
+      ],
+      "png_sha256": "c70575098d185225a2aa2a2b23fe51b7fb6f3b8fdb51e9f65d0d8c0fbcb2be9e",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=18"
+    },
+    {
+      "uid": "1100bc62fa258541b3a0e821df92f2ea2234c18a14f4496b14bcbe376025c9a7",
+      "num": "4 (вар. 2) [компл. Мирный]",
+      "page": 23,
+      "xywh": [
+        1385,
+        846,
+        1050,
+        125
+      ],
+      "png_sha256": "5d658ccdec65c555d5e507563c6e9f162cf34c87ac18cdda551e2a43b9ecb944",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=23"
+    },
+    {
+      "uid": "0228bdb6465e7fc19b64c5e943a3e1943c445bdb9a8b93eaaad2c7e6074699b6",
+      "num": "4 (вар. 1) [компл. Саров и др.]",
+      "page": 25,
+      "xywh": [
+        151,
+        912,
+        1052,
+        188
+      ],
+      "png_sha256": "b18518ce45276fca4750a352c7aa189468e3949ec4da262494c0a729a2a13be4",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=25"
+    },
+    {
+      "uid": "35a138b334b184b37c76f187a3cbbfbb4a9cdcd38a39fee426d2cc082d436c90",
+      "num": "2 (вар. 1) [компл. Электрогорск]",
+      "page": 29,
+      "xywh": [
+        154,
+        814,
+        994,
+        70
+      ],
+      "png_sha256": "0374b817ebafb4164f09bf7169bbbc5ef9fcc3492e7f920d21ec6a56dc0eecaf",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=29"
+    },
+    {
+      "uid": "99e2843ab5b3238ff7a85e451d622511ddf634e17d27f5e0ab9d0af21970bc5a",
+      "num": "2 (вар. 2) [компл. Электрогорск]",
+      "page": 29,
+      "xywh": [
+        1385,
+        832,
+        989,
+        92
+      ],
+      "png_sha256": "8058f74dfe68585053925ca0de59a6259829c6fe91f5594626deafbdd70d6d3b",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=29"
+    },
+    {
+      "uid": "fd96475ec65fef9b0f2dd925d071f7ba1fabf8129b86d28c441c8d66c54e5612",
+      "num": "2 (вар. 3) [компл. Электрогорск]",
+      "page": 30,
+      "xywh": [
+        154,
+        814,
+        960,
+        70
+      ],
+      "png_sha256": "2351a4e3b1d11200ba39fb95214b5387278625ca859d02153644200b7841c92c",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=30"
+    },
+    {
+      "uid": "438bd44826f1e7709c54a4acfc0f52a676cdfeb04b6bdaaf405819a359212aae",
+      "num": "2 (вар. 4) [компл. Электрогорск]",
+      "page": 30,
+      "xywh": [
+        1385,
+        835,
+        980,
+        94
+      ],
+      "png_sha256": "4e95aef7d7854d87f1be014d9aedc8e466d640d29f0ceec0277f8eb38b201ea5",
+      "source_url": "https://rsr-olymp.ru/upload/files/tasks/411/2010/5_8272-tasks-math-11-final-10.pdf#page=30"
+    }
+  ]
+}

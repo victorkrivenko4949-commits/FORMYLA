@@ -140,10 +140,11 @@ def set_days(user_id: int, days: Any) -> Dict[str, Any]:
 # остаются сообщениями для обсуждения. Отсутствие модели не мешает выбору.
 _GOAL_COMMAND = re.compile(
     r'(?:пожалуйста,? )?(?:я )?'
-    r'(?:выбираю|хочу готовиться к|давай готовиться к|'
+    r'(?:выбираю|хочу готовиться к|давай готовиться к|начни подготовку к|'
     r'(?:переключи|поменяй|смени|настрой|поставь|выбери)'
     r'(?: мне)?(?: цель| задачи дня| подготовку)?(?: на| под)?) '
     r'(?:олимпиад[уае] )?(?P<name>[^?!,]+?)'
+    r'(?:,? (?:(?:за|для|в) )?(?P<grade>1[01]|[5-9])(?:-?(?:й|го|м))? класс[ае]?)?'
     r'(?:,? (?:переключи задачи дня|пожалуйста))?[!.]*'
 )
 _GOAL_NAMES = {
@@ -163,16 +164,25 @@ _GOAL_NAMES = {
 }
 
 
-def explicit_goal_slug(user_text: str) -> Optional[str]:
+def explicit_goal_request(user_text: str) -> Optional[Tuple[str, Optional[int]]]:
+    """Only parse an explicit request. A stated grade constrains the plan, never changes it."""
     value = ' '.join(user_text.casefold().replace('ё', 'е').split())
     match = _GOAL_COMMAND.fullmatch(value)
     if not match:
         return None
     name = match['name'].strip('«»"“” ')
-    return next((slug for slug, names in _GOAL_NAMES.items() if name == slug or name in names), None)
+    for slug, names in _GOAL_NAMES.items():
+        if name == slug or name in names:
+            return slug, int(match['grade']) if match['grade'] else None
+    return None
 
 
-def set_olympiad(user_id: int, slug: str) -> Dict[str, Any]:
+def explicit_goal_slug(user_text: str) -> Optional[str]:
+    goal = explicit_goal_request(user_text)
+    return goal[0] if goal else None
+
+
+def set_olympiad(user_id: int, slug: str, *, requested_grade: Optional[int] = None) -> Dict[str, Any]:
     """Настроить только задачи дня, как при выборе в анкете."""
     from services.daily_olympiad import (
         catalog_slug, configure_daily_focus, daily_context, focus_choices, user_cycle_grade,
@@ -188,6 +198,11 @@ def set_olympiad(user_id: int, slug: str) -> Dict[str, Any]:
         grade = user_cycle_grade(user_id)
         if not grade:
             return {'ok': False, 'message': 'Сначала укажи класс в анкете. Затем выберем олимпиаду.'}
+        if requested_grade is not None and requested_grade != grade:
+            return {'ok': False, 'message': (
+                f'В запросе указан {requested_grade} класс, а в плане подготовки — {grade} класс. '
+                'Я сохранил прежнюю цель. Сначала проверь класс в плане подготовки.'
+            )}
         key = catalog_slug(slug.strip().lower())
         goal = next((o for o in focus_choices(grade, user_id)
                      if catalog_slug(o['slug']) == key), None)

@@ -6320,6 +6320,9 @@ def login():
             _reused = True
         else:
             code = user.generate_auth_code()
+            # An earlier delivery time belongs to the old code. Otherwise a
+            # failed send followed by an immediate retry can look successful.
+            user.code_sent_at = None
             # SECURITY: новый код — сброс серверного счётчика неверных попыток.
             user.failed_code_attempts = 0
             db.session.commit()

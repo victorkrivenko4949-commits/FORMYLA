@@ -1223,3 +1223,94 @@ def test_two_weeks_return_to_the_same_themes_with_fresh_tasks(app, monkeypatch, 
     assert DailyTaskSet.query.filter_by(user_id=uid).count() == 14
     assert len(seen) == 105
     assert len(seen_archive) == 14
+
+
+def test_general_cycle_tracks_grade_change_even_without_an_olympiad(app):
+    from curator import monthly_cycle
+    from models import db
+    from models_curator import CuratorState
+    from services.theme_registry import themes_of_grade
+
+    uid = _mk_user(app, "general-grade@test.local", grade=9)
+    old = monthly_cycle.build_or_get_cycle(uid, 9)
+    assert set(old["themes"]) <= set(themes_of_grade(9))
+    state = CuratorState.query.filter_by(user_id=uid).one()
+    state.grade = 10
+    db.session.commit()
+    monthly_cycle.apply_olympiad_cycle(uid)
+    current = monthly_cycle.get_cycle_info(uid)
+    assert current["current_theme"] in themes_of_grade(10)
+    assert set(current["themes"]) <= set(themes_of_grade(10))
+    assert monthly_cycle.build_or_get_cycle(uid, 10)["themes"] == current["themes"]
+
+
+def test_generic_rollover_honours_active_target_grade(app):
+    from curator import monthly_cycle
+    from models import db, PrepPlan
+    from models_curator import CuratorState
+    from services.daily_olympiad import configure_daily_focus
+    from services.theme_registry import themes_of_grade
+
+    uid = _mk_user(app, "general-rollover@test.local", grade=9)
+    oid = _mk_olympiad(app, "rosatom", "Росатом")
+    pid = _mk_plan(app, uid, oid)
+    db.session.get(PrepPlan, pid).target_grade = 10
+    db.session.commit()
+    # Choosing general training leaves the underlying grade-10 plan in place.
+    configure_daily_focus(uid, "")
+    state = CuratorState.query.filter_by(user_id=uid).one()
+    mc = monthly_cycle._get_monthly_cycle(state)
+    assert set(mc["themes"]) <= set(themes_of_grade(10))
+    mc["started_at"] = (datetime.now(timezone.utc) - timedelta(days=32)).isoformat()
+    monthly_cycle._save_monthly_cycle(state, mc)
+    db.session.commit()
+    rolled = monthly_cycle.get_cycle_info(uid)
+    assert rolled["day_index"] == 1
+    assert set(rolled["themes"]) <= set(themes_of_grade(10))
+
+
+def test_new_profile_at_month_boundary_starts_with_first_window(app):
+    from curator import monthly_cycle
+    from models import db
+    from models_curator import CuratorState
+    from services.daily_olympiad import configure_daily_focus, daily_context
+
+    uid = _mk_user(app, "switch-at-rollover@test.local", grade=10)
+    _mk_olympiad(app, "kurchatov", "Курчатов")
+    _mk_olympiad(app, "rosatom", "Росатом")
+    configure_daily_focus(uid, "kurchatov")
+    state = CuratorState.query.filter_by(user_id=uid).one()
+    mc = monthly_cycle._get_monthly_cycle(state)
+    mc["started_at"] = (datetime.now(timezone.utc) - timedelta(days=32)).isoformat()
+    monthly_cycle._save_monthly_cycle(state, mc)
+    db.session.commit()
+    configure_daily_focus(uid, "rosatom")
+    current = monthly_cycle.get_cycle_info(uid)
+    assert daily_context(uid)["slug"] == "rosatom"
+    assert current["day_index"] == 1
+    assert current["current_theme"] == "G10_T07"
+    assert current["themes"] == monthly_cycle._olympiad_cycle_themes(uid, 10, set())[0]
+
+
+def test_active_probe_does_not_issue_the_set_early(app, monkeypatch):
+    from curator import monthly_cycle
+    from daily_tasks.models import DailyTaskSet
+    from services import theme_probe
+    from services.daily_task_rotation import pick_daily_set
+    from services.theme_registry import theme_title
+
+    uid = _mk_user(app, "active-probe@test.local", grade=9)
+    _mk_plan(app, uid, _mk_olympiad(app, "kurchatov", "Курчатов"))
+    cycle = monthly_cycle.build_or_get_cycle(uid, 9)
+    theme = cycle["themes"][0]
+    monkeypatch.setattr("services.pilot.can_take_theme_test", lambda *_: True)
+    monkeypatch.setattr(theme_probe, "has_active_probe", lambda *_: True)
+    monkeypatch.setattr(theme_probe, "get_active_probe_theme", lambda *_: theme)
+
+    pending = pick_daily_set(uid)
+    assert pending.get("probe_required") and pending["theme_id"] == theme
+    assert DailyTaskSet.query.filter_by(user_id=uid).count() == 0
+    monthly_cycle.advance_day(uid)
+    ready = pick_daily_set(uid)
+    assert len(ready["tasks"]) == 5
+    assert {t["topic"] for t in ready["tasks"]} == {theme_title(theme)}

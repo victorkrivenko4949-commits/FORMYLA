@@ -44,7 +44,7 @@ import re
 import time
 from collections import OrderedDict
 
-from flask import (Blueprint, Response, abort, jsonify, render_template, request,
+from flask import (Blueprint, Response, abort, has_request_context, jsonify, render_template, request,
                    send_from_directory, url_for)
 from flask_login import current_user
 
@@ -176,6 +176,23 @@ def _load(name: str):
     return data
 
 
+def _reader_view():
+    # Keep the editorial catalogue intact in the shared cache and offline audits.
+    return has_request_context() and not getattr(current_user, "is_admin", False)
+
+
+def _for_review(task):
+    return (task.get("status") == "needs_review" or task.get("needs_review")
+            or task.get("garbled") or task.get("quality_issues"))
+
+
+def _reader_tasks(slug):
+    tasks = _load(slug)
+    if tasks is None or not _reader_view():
+        return tasks
+    return [task for task in tasks if not _for_review(task)]
+
+
 def _visible_index():
     return [m for m in (_load("_index") or []) if m.get("slug") not in _HIDDEN_SLUGS]
 
@@ -232,6 +249,10 @@ def _find_task(slug: str, uid: str):
                 # Неоднозначная короткая ссылка не должна открывать чужую карточку.
                 return None
             match = task
+    # Resolve ambiguous prefixes against the full file first. Hiding a record
+    # must not make its old short link point to a different question.
+    if match is not None and _reader_view() and _for_review(match):
+        return None
     return match
 
 
@@ -264,6 +285,7 @@ def index():
     total = sum(m["count"] for m in meta)
     with_figs = sum(m["with_figs"] for m in meta)
     return render_template("olymp_catalog/index.html", meta=meta, total=total, with_figs=with_figs,
+                           reader_view=_reader_view(),
                            tutor_model=TUTOR_MODEL)
 
 
@@ -272,10 +294,14 @@ def index():
 def olympiad(slug):
     if not _slug_ok(slug):
         abort(404)
-    all_tasks = _load(slug)
+    all_tasks = _reader_tasks(slug)
     if all_tasks is None:
         abort(404)
     meta = next((m for m in _visible_index() if m["slug"] == slug), None)
+    if meta and _reader_view():
+        meta = dict(meta, count=len(all_tasks),
+                    with_figs=sum(bool(t.get("fig_statement") or t.get("fig_solution"))
+                                  for t in all_tasks))
     q = (request.args.get("q") or "").strip()
     year = (request.args.get("year") or "").strip()
     grade = (request.args.get("grade") or "").strip()
@@ -298,7 +324,7 @@ def task(slug, uid):
     t = _find_task(slug, uid)
     if not t:
         abort(404)
-    tasks = _load(slug) or []
+    tasks = _reader_tasks(slug) or []
     idx = next((i for i, x in enumerate(tasks) if x["uid"] == t["uid"]), 0)
     prev_t = tasks[idx - 1] if idx > 0 else None
     next_t = tasks[idx + 1] if idx + 1 < len(tasks) else None
@@ -363,7 +389,7 @@ def export_task(slug, uid, fmt):
 def export_olympiad(slug, fmt):
     if not _slug_ok(slug):
         abort(404)
-    all_tasks = _load(slug)
+    all_tasks = _reader_tasks(slug)
     if all_tasks is None:
         abort(404)
     meta = next((m for m in _visible_index() if m["slug"] == slug), None)
