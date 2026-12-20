@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="656" height="256" viewBox="0 24 656 256"
+     role="img" aria-labelledby="heading explanation">
+  <title id="heading">Четырёхугольник ABCD и серединные перпендикуляры</title>
+  <desc id="explanation">Точки P, Q и R делят AD на четыре равные части. Голубым выделены треугольники PBQ и RCQ.</desc>
+  <rect y="24" width="656" height="256" rx="14" fill="#101b2c"/>
+  <path d="M188 208 104 96 328 208Z M468 208 552 96 328 208Z" fill="#1c405b"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 208 104 96H552L608 208Z" stroke="#edf4ff" stroke-width="3"/>
+    <path d="M188 208 104 96 328 208 552 96 468 208" stroke="#70d4fc" stroke-width="2.6"/>
+    <path d="M76 152 188 208 M328 96V208 M580 152 468 208" stroke="#ffc87c" stroke-width="2.4" stroke-dasharray="6 5"/>
+    <path d="M81 142l10 5-5 10 M328 108h12V96 M575 142l-10 5 5 10" stroke="#ffc87c" stroke-width="2"/>
+    <path d="M118 201v14 M258 201v14 M398 201v14 M538 201v14" stroke="#edf4ff" stroke-width="2.2"/>
+  </g>
+  <g fill="#ffc87c">
+    <circle cx="188" cy="208" r="4.5"/><circle cx="328" cy="208" r="4.5"/><circle cx="468" cy="208" r="4.5"/>
+  </g>
+  <g font-family="Georgia, serif" font-style="italic" font-size="26" text-anchor="middle" fill="#edf4ff">
+    <text x="43" y="243">A</text><text x="100" y="78">B</text>
+    <text x="556" y="78">C</text><text x="613" y="243">D</text>
+    <g fill="#ffc87c">
+      <text x="188" y="243">P</text><text x="328" y="243">Q</text><text x="468" y="243">R</text>
+    </g>
+  </g>
+</svg>

@@ -96,5 +96,15 @@
       "4": "3e2ccb4f239268fdd3afe21e216e11c39866edaddff1276b09d7c34c81377169",
       "5": "ecc947e9683a73497513fcd2caa81add7fa83bb611fe9afc66a8cb97b4929e56"
     }
+  },
+  "real-kurchatov-2015-qual9x7vf1-g8": {
+    "current": "real-kurchatov-2015-finalpg9vf1-g8",
+    "tasks": {
+      "1": "c27c8560aa4ab05478b15f9ad23e92c5e331d512d702d7a6004c0a49dab81f6a",
+      "2": "64e769f4a8b63914a1fe887d9fec70629c91fdf1333928eb06c512a5cb45b8d4",
+      "3": "c4425546a29f0f5b55ce4a0c5690b21862bf730766ad63f35897b3ce3397b209",
+      "4": "3aeb8870cd32361f641900a3232bb90c21f9b1ab2c64ac3230f16e500355a594",
+      "5": "db4b0a2b64d2415abeda23d9273b9477b15c1fe66e7c9d57c990eef6c8940908"
+    }
   }
 }
