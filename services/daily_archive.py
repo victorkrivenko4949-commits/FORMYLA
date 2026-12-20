@@ -2,7 +2,6 @@
 from hashlib import sha256
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
 
 from flask import current_app
 from itsdangerous import BadData, URLSafeSerializer
@@ -48,7 +47,8 @@ def _context_key(context):
 
 
 def _eligible(context):
-    return context.get("status") == "applied" and context.get("reviewed_tasks")
+    return context.get("status") == "applied" and (
+        context.get("reviewed_tasks") or context.get("practice_examples"))
 
 
 def sign_exercise(user_id, dashboard, example):
@@ -92,17 +92,8 @@ def _answered(user_id, today, ticket):
 
 
 def _source(value):
-    """Only provide external links to the organizers and the publishers in this pilot."""
-    try:
-        parts = urlsplit(value)
-        if parts.scheme == "https" and parts.hostname in {
-            "olimpiadakurchatov.ru", "old.olimpiadakurchatov.ru",
-            "tasks.olimpiada.ru", "rsr-olymp.ru", "olymp.mephi.ru", "mephi.ru",
-        } and not parts.username and not parts.password:
-            return value
-    except ValueError:
-        pass
-    return None
+    from services.olymp_solution_origin import source_link
+    return source_link({'source': value})
 
 
 def _review(task):
@@ -154,7 +145,7 @@ def _completed_exercise(user_id, token):
         return None
     if not _answered(user_id, today, ticket):
         return None
-    for option in practice_variants(context["slug"], context["grade"]):
+    for option in practice_variants(context["slug"], context["grade"], include_individual=True):
         if option["code"] == ticket["code"]:
             for task in option["variant"]["tasks"]:
                 if (task["num"] == ticket["number"]

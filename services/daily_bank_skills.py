@@ -1,4 +1,4 @@
-"""Reviewed methods and first exercises for the olympiad inequalities pilots."""
+"""Rank fresh exercises with a reviewed method in the selected olympiad."""
 import hashlib
 import json
 import logging
@@ -8,6 +8,24 @@ from pathlib import Path
 from services.daily_bank_keys import PILOT_THEME, reviewed_pilot_skills, statement_key
 
 SKILLS = Path(__file__).resolve().parents[1] / "data/daily_bank_skills.json"
+
+
+@lru_cache(maxsize=1)
+def method_links():
+    """Same statement index for bank priority and the optional archive card."""
+    try:
+        return json.loads(SKILLS.with_name("daily_archive_links.json").read_bytes())
+    except (OSError, ValueError):
+        logging.getLogger(__name__).exception("Reviewed exercise links unavailable")
+        return {}
+
+
+@lru_cache(maxsize=32)
+def _linked_exercises(slug, grade, level):
+    return {
+        key: row["theme_id"] for key, row in method_links().get(slug, {}).items()
+        if row.get("level") == level and row["theme_id"].startswith(f"G{grade}_T")
+    }
 
 
 @lru_cache(maxsize=2)
@@ -31,17 +49,23 @@ def archive_method(slug, grade, topic, text):
 
 
 def applies_to(olympiad_slug, grade, topic, level):
-    if level not in (1, 2, 3):
+    if level not in (1, 2, 3, 4):
+        return False
+    if olympiad_slug not in ("kurchatov", "rosatom"):
         return False
     from services.daily_bank_source import theme_id_for
-    if grade in (10, 11) and olympiad_slug in ("kurchatov", "rosatom"):
-        theme = theme_id_for(grade, topic)
+    theme = theme_id_for(grade, topic)
+    if theme in _linked_exercises(olympiad_slug, grade, level).values():
+        return True
+    if level == 4:
+        return False
+    if grade in (10, 11):
         if theme == "G10_T07":
             return True
         return any(note["theme_id"] == theme and note["level"] == level
                    and any(ref["slug"] == olympiad_slug for ref in note["archive"])
                    for note in _grade_methods(grade).values())
-    return grade == 9 and olympiad_slug == "kurchatov" and theme_id_for(grade, topic) == PILOT_THEME
+    return grade == 9 and olympiad_slug == "kurchatov" and theme == PILOT_THEME
 
 
 @lru_cache(maxsize=1)
@@ -71,26 +95,52 @@ def _entry(row):
 def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
     """Only rank fresh candidates at the requested level. Keep all reserves.
 
-    Prepare for the two-circle problem in the 2024 final: estimate an upper
-    bound and construct a case of equality. Do not promise that every bank
-    contains both skills.
+    Keep the dedicated grade 9 two-circle sequence and the grade 10–11
+    sequences. Elsewhere, promote one reviewed match per selection.
     """
-    if grade in (10, 11):
+    from services.daily_bank_source import theme_id_for
+    if not fresh:
+        return []
+    first = fresh[0]
+    if isinstance(first, dict):
+        theme = (theme_id_for(grade, first.get("subtopic"))
+                 or theme_id_for(grade, first.get("topic")))
+    else:
+        theme = theme_id_for(grade, first.subtopic)
+    if grade != 9 or theme != PILOT_THEME:
         # Only rank the already filtered, fresh rows. A different paper, class
         # or level cannot become a priority through a substring match.
-        target = _grade_ten_first().get((olympiad_slug, level)) if grade == 10 else None
+        target = (_grade_ten_first().get((olympiad_slug, level))
+                  if theme == "G10_T07" else None)
         priority = {
             key for key, note in _grade_methods(grade).items()
-            if note["level"] == level and any(ref["slug"] == olympiad_slug for ref in note["archive"])
+            if note["theme_id"] == theme and note["level"] == level
+            and any(ref["slug"] == olympiad_slug for ref in note["archive"])
         }
+
+        linked = _linked_exercises(olympiad_slug, grade, level)
 
         def rank(task):
             text = _statement(task)
             if text == target:
                 return 0
-            return 1 if hashlib.sha256(text.encode("utf-8")).hexdigest() in priority else 2
+            key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            if key in priority:
+                return 1
+            if linked.get(key) == theme and theme:
+                return 2
+            return 3
 
-        return sorted(fresh, key=rank)
+        # Promote one new link, leaving the rest of the shuffled exercise
+        # families in place. Do not spend all examples of one technique at once.
+        ranks = [rank(task) for task in fresh]
+        best = min(ranks)
+        if best < 2:
+            return [task for _, task in sorted(zip(ranks, fresh), key=lambda pair: pair[0])]
+        if best == 2:
+            i = ranks.index(2)
+            return [fresh[i]] + fresh[:i] + fresh[i + 1:]
+        return fresh
 
     used = set()
     covered = set()

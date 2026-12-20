@@ -6,6 +6,9 @@ from urllib.parse import urlsplit
 _PUBLISHERS = {
     "olimpiadakurchatov.ru", "old.olimpiadakurchatov.ru",
     "tasks.olimpiada.ru", "rsr-olymp.ru", "olymp.mephi.ru", "mephi.ru", "olymp.hse.ru",
+    "olympiada.ru", "mos.olimpiada.ru", "mmo.mccme.ru", "old.mccme.ru",
+    "olympiads.mccme.ru", "www.euler.ru", "www.matol.ru", "www.formulo.org",
+    "olymp.mipt.ru", "problems.ru", "www.problems.ru",
 }
 
 

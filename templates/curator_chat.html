@@ -32,6 +32,18 @@
 .cur-personal { padding-block: 0; }
 .cur-personal summary { cursor: pointer; padding: 12px 0; overflow-wrap: anywhere; }
 .cur-personal form { padding-bottom: 12px; }
+.cur-personal .cur-date-group { margin: 12px 0; }
+.cur-personal .cur-date-group input[type="date"] {
+  box-sizing: border-box; min-height: 44px; min-width: 0; max-width: 100%; padding: 6px 12px;
+  background: #1c2a43; color: #f1f5f9; color-scheme: dark; border: 1px solid #526580;
+  border-radius: 10px; font-size: 16px;
+}
+.cur-personal .cur-date-group button { background: #283956; color: #f1f5f9; }
+.cur-personal .cur-date-group .cur-goal-row { flex-wrap: wrap; }
+.cur-personal button[type="submit"] { margin-top: 10px; }
+.cur-personal #personal-note { margin-top: 8px; }
+.cur-personal #personal-context { font-weight: 400; }
+.cur-personal :disabled { opacity: .7; }
 .cur-goal-row { display: flex; gap: 8px; margin: 7px 0; }
 .cur-goal select, .cur-goal button {
   min-height: 44px; border-radius: 10px; padding: 6px 12px; font: inherit;
@@ -171,7 +183,7 @@
     {% endif %}
     {% if learning_goals %}
     <details class="cur-goal cur-personal" id="personal-goal">
-      <summary>Личная цель · <span id="personal-title">{{ learning_goal.title if learning_goal else 'Указать по желанию' }}</span></summary>
+      <summary>Личная цель · <span id="personal-title">{{ learning_goal.title if learning_goal else 'Указать по желанию' }}</span><span id="personal-until">{% if deadline_fields and deadline_fields.date %} · до {{ deadline_fields.date.split('-')|reverse|join('.') }}{% endif %}</span></summary>
       <form method="post" action="{{ url_for('curator_chat.choose_personal_goal') }}">
         <input type="hidden" name="csrf_token" value="{{ learning_token }}">
         <label for="personal-choice">Зачем ты готовишься?</label>
@@ -182,9 +194,22 @@
             <option value="{{ key }}" data-step="{{ goal.step }}"{% if learning_goal and learning_goal.key == key %} selected{% endif %}>{{ goal.title }}</option>
             {% endfor %}
           </select>
-          <button type="submit">Сохранить цель</button>
         </div>
-        <p id="personal-note" aria-live="polite">{{ learning_goal.step if learning_goal else 'Куратор учтёт цель в советах. Выбор олимпиады останется прежним.' }}</p>
+        <div class="cur-date-group" id="personal-dates"{% if not deadline_fields %} hidden{% endif %}>
+          <label for="personal-date">К какому дню подготовиться? <span id="personal-context">{% if deadline_fields %}{{ deadline_fields.name }} · {{ deadline_fields.grade }} класс{% endif %}</span></label>
+          <input type="hidden" name="deadline_scope" id="personal-scope" value="{{ deadline_fields.scope if deadline_fields else '' }}">
+          <input type="hidden" name="date_source" id="personal-source" value="{{ deadline_fields.source or 'personal' if deadline_fields else 'personal' }}">
+          <div class="cur-goal-row">
+            <input id="personal-date" type="date" name="deadline" aria-describedby="personal-date-hint"
+                   value="{{ deadline_fields.date or '' if deadline_fields else '' }}" min="{{ deadline_fields.today if deadline_fields else '' }}"{% if not deadline_fields %} disabled{% endif %}>
+            <button type="button" id="personal-plan" data-date="{{ deadline_fields.plan_date or '' if deadline_fields else '' }}"{% if not deadline_fields or not deadline_fields.plan_date %} hidden{% endif %}>Взять срок из плана{% if deadline_fields and deadline_fields.plan_date %} · {{ deadline_fields.plan_date.split('-')|reverse|join('.') }}{% endif %}</button>
+            <button type="button" id="personal-clear"{% if not deadline_fields or not deadline_fields.date %} hidden{% endif %}>Убрать дату</button>
+          </div>
+          <p id="personal-date-hint">Дата по желанию. За две недели до неё предложим пробник, а последние три дня оставим на повторение. Официальную дату уточни у организаторов.</p>
+        </div>
+        <p id="personal-date-info"{% if deadline_fields %} hidden{% endif %}>Для подготовки к конкретной дате сначала выбери олимпиаду для задач дня.</p>
+        <button type="submit">Сохранить цель</button>
+        <p id="personal-note" aria-live="polite">{% if deadline_fields and deadline_fields.advice %}{{ deadline_fields.advice }}{% elif learning_goal %}{{ learning_goal.step }}{% else %}Выбор повлияет на следующие тренировки. Выданные задачи сохранятся.{% endif %}</p>
       </form>
     </details>
     {% endif %}
@@ -232,6 +257,7 @@
     focusNote.textContent = changed
       ? 'Выданные задачи и ответы сохранятся. Новая цель повлияет на следующую выдачу.'
       : savedNote;
+    if (personal) refreshDeadline();
   }
   if (focusSelect) {
     focusSelect.addEventListener('change', refreshFocus);
@@ -248,27 +274,93 @@
     if (location.hash === '#personal-goal') personal.open = true;
     var personalChoice = document.getElementById('personal-choice');
     var personalNote = document.getElementById('personal-note');
-    var personalSave = personalChoice.form.querySelector('button');
+    var personalSave = personalChoice.form.querySelector('button[type="submit"]');
+    var goalDate = document.getElementById('personal-date');
+    var goalScope = document.getElementById('personal-scope');
+    var goalSource = document.getElementById('personal-source');
+    var goalPlan = document.getElementById('personal-plan');
+    var goalClear = document.getElementById('personal-clear');
+    var dateInfo = document.getElementById('personal-date-info');
+    var savingGoal = false;
+    function formatDay(day) { return day ? day.split('-').reverse().join('.') : ''; }
+    function refreshDeadline() {
+      var pending = focusSelect && focusSelect.value !== savedFocus;
+      var show = goalScope.value && personalChoice.value && !pending;
+      document.getElementById('personal-dates').hidden = !show;
+      dateInfo.hidden = !personalChoice.value || !!show;
+      dateInfo.textContent = pending
+        ? 'Сначала сохрани выбранную олимпиаду и вернись к куратору.'
+        : 'Для подготовки к конкретной дате сначала выбери олимпиаду для задач дня.';
+      goalDate.disabled = !show || savingGoal;
+      goalPlan.disabled = goalClear.disabled = savingGoal;
+      goalClear.hidden = !goalDate.value;
+      goalPlan.hidden = !goalPlan.dataset.date;
+      personalSave.disabled = !!pending || savingGoal;
+    }
+    function loadDeadline(fields) {
+      fields = fields || {};
+      goalScope.value = fields.scope || '';
+      goalDate.value = fields.date || '';
+      goalDate.min = fields.today || '';
+      goalSource.value = fields.source || 'personal';
+      goalPlan.dataset.date = fields.plan_date || '';
+      goalPlan.textContent = 'Взять срок из плана · ' + formatDay(fields.plan_date);
+      document.getElementById('personal-context').textContent =
+        fields.name ? fields.name + ' · ' + fields.grade + ' класс' : '';
+      document.getElementById('personal-until').textContent =
+        fields.date ? ' · до ' + formatDay(fields.date) : '';
+      refreshDeadline();
+    }
+    goalDate.addEventListener('input', function () {
+      goalSource.value = 'personal';
+      refreshDeadline();
+    });
+    goalPlan.addEventListener('click', function () {
+      goalDate.value = goalPlan.dataset.date;
+      goalSource.value = 'plan';
+      refreshDeadline();
+    });
+    goalClear.addEventListener('click', function () {
+      goalDate.value = '';
+      goalSource.value = 'personal';
+      refreshDeadline();
+      goalDate.focus();
+    });
+    refreshDeadline();
     function personalStep() {
       return personalChoice.selectedOptions[0].dataset.step || 'Выбор олимпиады останется прежним.';
     }
-    personalChoice.addEventListener('change', function () { personalNote.textContent = personalStep(); });
+    personalChoice.addEventListener('change', function () {
+      refreshDeadline();
+      personalNote.textContent = personalChoice.value ? personalStep() : 'Цель и срок будут убраны. Выбор олимпиады сохранится.';
+    });
     personalChoice.form.addEventListener('submit', function (event) {
       event.preventDefault();
       var form = personalChoice.form;
       var data = new FormData(form);
-      personalChoice.disabled = personalSave.disabled = true;
+      personalChoice.disabled = savingGoal = true;
+      refreshDeadline();
       personalNote.textContent = 'Сохраняю…';
       fetch(form.action, {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json'}, body: data})
         .then(function (response) { return response.json(); })
         .then(function (d) {
-          if (!d.ok) throw new Error();
+          if (!d.ok) { personalNote.textContent = d.error || 'Не удалось сохранить цель.'; return; }
           document.getElementById('personal-title').textContent =
             personalChoice.value ? personalChoice.selectedOptions[0].textContent : 'Указать по желанию';
-          personalNote.textContent = (personalChoice.value ? 'Цель сохранена. ' : 'Цель убрана. ') + personalStep();
+          if (goalScope.value === data.get('deadline_scope')) {
+            if ('deadline_fields' in d) loadDeadline(d.deadline_fields);
+            else if (!personalChoice.value) {
+              goalDate.value = '';
+              goalSource.value = 'personal';
+              document.getElementById('personal-until').textContent = '';
+            }
+          }
+          personalNote.textContent = personalChoice.value
+            ? 'Цель сохранена. ' + ((d.deadline_fields && d.deadline_fields.advice) || personalStep()) + ' Учтём её со следующей выдачи.'
+            : 'Цель и срок убраны. Выбор олимпиады сохранён.';
         })
         .catch(function () { personalNote.textContent = 'Не удалось подтвердить сохранение. Попробуй ещё раз.'; })
-        .finally(function () { personalChoice.disabled = personalSave.disabled = false; });
+        .finally(function () { personalChoice.disabled = savingGoal = false; refreshDeadline(); });
     });
   }
 
@@ -359,6 +451,10 @@
         if (d.daily_goal && focusSelect) {
           if (focusSelect.value === savedFocus) focusSelect.value = d.daily_goal.selected;
           savedFocus = d.daily_goal.selected;
+          if (personal && 'deadline_fields' in d) {
+            loadDeadline(d.deadline_fields);
+            personalNote.textContent = (d.deadline_fields && d.deadline_fields.advice) || personalStep();
+          }
           savedNote = d.daily_goal.stale
             ? 'Текущие задачи и ответы сохранены. Новая цель действует со следующей выдачи.'
             : 'Цель сохранена. Открой задачи дня, чтобы продолжить.';

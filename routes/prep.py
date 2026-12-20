@@ -1722,6 +1722,9 @@ def _probe_task_is_current(task_id):
     probe = _get_probe_state(cs) if cs else None
     if _current_probe_task_id(probe) != str(task_id):
         return False
+    from curator.session_plan import scheduled_alternative
+    if scheduled_alternative(current_user.id):
+        return False
     from curator.monthly_cycle import get_cycle_info
     cycle = get_cycle_info(current_user.id)
     return cycle.get("blocked") and cycle.get("current_theme") == probe.get("theme_id")
@@ -1768,6 +1771,15 @@ def _morning_probe_impl():
         if _wants_json():
             return jsonify(redirect='/intake', message='Сначала пройди анкету.')
         return redirect('/intake')
+
+    # A bookmarked diagnostic must not use a practice turn on a rest day.
+    from curator.session_plan import scheduled_alternative
+    alternative = scheduled_alternative(user_id)
+    if alternative:
+        if _wants_json():
+            return jsonify(redirect='/daily_tasks/', status=alternative,
+                           message='Открой расписание на сегодня.')
+        return redirect('/daily_tasks/')
 
     # 2. Ensure monthly cycle exists
     cycle = get_cycle_info(user_id)

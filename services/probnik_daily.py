@@ -55,20 +55,21 @@ def _current_probnik_lesson(user_id: int) -> Optional[Dict[str, Any]]:
     except Exception:  # noqa: BLE001
         return None
     try:
-        from curator.session_plan import TABLE_NAME
+        from curator.session_plan import TABLE_NAME, _today
         from models import db
-        # База дат занятия — серверная date.today(), как в session_plan
-        # (_insert_lesson пишет assigned_date = date.today()): часовой
-        # пояс ученика здесь не участвует, чтобы не разъезжаться с
-        # планом занятий.
-        from datetime import date as _date
+        from sqlalchemy import inspect
+        # A direct answer can arrive before the first lesson has created
+        # this optional table. A failing SELECT aborts the PostgreSQL
+        # transaction used to record the answer even if we catch it here.
+        if not inspect(db.session.connection()).has_table(TABLE_NAME):
+            return None
         row = db.session.execute(
             db.text(
                 f'SELECT probnik_code, probnik_title FROM {TABLE_NAME} '
                 'WHERE user_id = :uid AND lesson_type = \'probnik\' '
                 'AND assigned_date = :d AND probnik_code IS NOT NULL '
                 'ORDER BY id DESC LIMIT 1'),
-            {'uid': user_id, 'd': _date.today().isoformat()},
+            {'uid': user_id, 'd': _today()},
         ).fetchone()
         if not row:
             return None

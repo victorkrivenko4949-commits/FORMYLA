@@ -57,7 +57,7 @@
   {% endif %}
   {% if practice_variants %}
     <details>
-      <summary><span>Решить вариант прошлых лет</span></summary>
+      <summary><span>Решить вариант прошлых лет</span>{% if recommend_mock %} · Пора потренироваться на время{% endif %}</summary>
       <p>Пробник откроется отдельно. Задачи дня и твои ответы сохранятся. После решения ты сам оценишь свою работу по разбору.</p>
       <form method="post" action="{{ url_for('daily_tasks.open_focus_variant') }}">
         <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">

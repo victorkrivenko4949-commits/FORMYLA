@@ -12168,6 +12168,15 @@ def api_daily_task():
     """
     from services.daily_task_rotation import pick_daily_set
 
+    if current_user.role != 'student':
+        return jsonify(error='Задачи дня доступны ученикам.'), 403
+    from curator.session_plan import scheduled_alternative
+    alternative = scheduled_alternative(current_user.id)
+    if alternative:
+        from daily_tasks.services import today_in_user_tz
+        return jsonify(tasks=[], count=0, subject='math', shown_date=today_in_user_tz().isoformat(),
+                       status=alternative, redirect='/daily_tasks/')
+
     force_regenerate = request.args.get("regenerate", "").strip() in ("1", "true", "yes")
     result = pick_daily_set(current_user.id, force_regenerate=force_regenerate)
     if result.get("error"):
@@ -13907,13 +13916,6 @@ def _inject_user_helpers():
                 pass
             if _is_pilot:
                 _probe_active = bool(has_active_probe(_uid, min_answered=1))
-                if _probe_active:
-                    try:
-                        from curator.session_plan import is_method_day
-                        if is_method_day(_uid):
-                            _probe_active = False
-                    except Exception:
-                        pass
             else:
                 # 2026-11-01 (владелец): тест — функция Premium. Не-пилотам
                 # без активной Premium-подписки/пробного дня баннер
@@ -13921,10 +13923,13 @@ def _inject_user_helpers():
                 _probe_active = False
                 try:
                     from services.pilot import can_take_theme_test
-                    if can_take_theme_test(_uid):
+                    if can_take_theme_test(_cu):
                         _probe_active = bool(has_active_probe(_uid))
                 except Exception:
                     pass
+            if _probe_active:
+                from curator.session_plan import scheduled_alternative
+                _probe_active = not scheduled_alternative(_uid, create_lesson=False)
             helpers['has_active_probe'] = _probe_active
         else:
             helpers['has_active_probe'] = False

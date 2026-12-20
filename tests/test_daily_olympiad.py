@@ -426,8 +426,11 @@ def test_rollover_continues_olympiad(app):
     assert mc_now.get('olympiad_slug') == 'vsosh'
 
 
-def test_apply_idempotent_preserves_current_day(app):
+def test_apply_idempotent_preserves_current_day(app, monkeypatch):
     """Смена олимпиады: цикл пересобран, тема дня сохранена; идемпотентно."""
+    # Calendar-based plans advance without attendance. Lesson plans have
+    # a separate cursor covered by test_scheduled_practice.
+    monkeypatch.setattr("curator.session_plan._pilot", lambda uid: False)
     from curator.monthly_cycle import apply_olympiad_cycle, build_or_get_cycle
     from services.daily_olympiad import profile_for
     uid = _mk_user(app, 'odo8@test.local', grade=9)
@@ -1289,6 +1292,7 @@ def _year_end_clock(monkeypatch):
 
 @pytest.mark.parametrize("remaining", [1, 6, 7])
 def test_new_goal_gets_a_full_first_rotation_before_rollover(app, monkeypatch, remaining):
+    monkeypatch.setattr("curator.session_plan._pilot", lambda uid: False)
     from curator import monthly_cycle
     from models import db
     from models_curator import CuratorState

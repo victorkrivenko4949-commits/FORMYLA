@@ -401,6 +401,10 @@ def build_context(user_id: int, since: Optional[datetime] = None,
     except Exception as e:  # noqa: BLE001
         logger.warning('[curator_chat] state lines failed: %r', e)
 
+    if ctx.get('learning_goal'):
+        from services.practice_strategy import practice_strategy
+        ctx['practice_strategy'] = practice_strategy(user_id)
+
     return ctx
 
 
@@ -419,8 +423,16 @@ def _context_block(ctx: Dict[str, Any]) -> str:
         lines.append(f"- доступ: {ctx['plan_display']}")
     if ctx.get('learning_goal'):
         goal = ctx['learning_goal']
-        lines.append(f"- Личная цель ученика — {goal['title']}. {goal['step']} "
-                     'Используй это в совете, не меняя расписание и олимпиаду.')
+        strategy = ctx.get('practice_strategy') or {}
+        tip = '' if strategy.get('phase') == 'review' else goal['step']
+        lines.append(f"- Личная цель ученика — {goal['title']}. {tip} "
+                     'Учитывай цель в совете. Её можно поменять в форме над чатом.')
+        if strategy.get('deadline'):
+            lines.append(f"- Ученик выбрал срок подготовки {strategy['deadline']}. "
+                         f"Дней до него по Москве — {strategy['days_left']}. "
+                         "Официальную дату олимпиады уточняй отдельно.")
+        if strategy.get('advice'):
+            lines.append(f"- Совет по темпу. {strategy['advice']} Пробник всегда по желанию.")
     if ctx.get('progress_detail'):
         lines.append(ctx['progress_detail'])
     if ctx.get('olympiads'):

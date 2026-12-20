@@ -44,6 +44,21 @@ def _daily_goal():
                 stale=context['status'] == 'stale_set')
 
 
+def _deadline_fields():
+    from daily_tasks.services import today_in_user_tz
+    from services.practice_strategy import deadline_context, practice_strategy
+
+    today = today_in_user_tz()
+    context = deadline_context(current_user.id)
+    if not context:
+        return None
+    strategy = practice_strategy(current_user.id, today, context=context)
+    if (context.get('plan_date') or '') < today.isoformat():
+        context['plan_date'] = None
+    return dict(**context, today=today.isoformat(), date=strategy['deadline'],
+                source=strategy['date_source'], advice=strategy['advice'])
+
+
 @curator_chat_bp.route('/curator')
 @login_required
 def curator_page():
@@ -54,6 +69,7 @@ def curator_page():
     return render_template('curator_chat.html', daily_goal=_daily_goal(),
                            learning_goals=GOALS if student else None,
                            learning_goal=personal_goal(current_user.id) if student else None,
+                           deadline_fields=_deadline_fields() if student else None,
                            learning_token=get_csrf_token() if student else None)
 
 
@@ -61,6 +77,7 @@ def curator_page():
 @login_required
 def choose_personal_goal():
     from services.curator_goals import GOALS, save_personal_goal
+    from services.practice_strategy import InvalidDeadline
     from services.security import validate_csrf
 
     if current_user.role != 'student' or not validate_csrf(request.form.get('csrf_token')):
@@ -68,14 +85,24 @@ def choose_personal_goal():
     key = request.form.get('goal')
     if key != '' and key not in GOALS:
         abort(400)
+    as_json = request.accept_mimetypes.best == 'application/json'
     try:
-        save_personal_goal(current_user.id, key)
+        save_personal_goal(current_user.id, key, deadline=request.form.get('deadline'),
+                           scope=request.form.get('deadline_scope'),
+                           source=request.form.get('date_source', 'personal'))
         db.session.commit()
+    except InvalidDeadline as exc:
+        db.session.rollback()
+        if as_json:
+            return jsonify(ok=False, error=str(exc)), 400
+        abort(400, description=str(exc))
     except Exception:
         db.session.rollback()
         logger.exception('curator_chat: failed to update personal goal')
         abort(503)
-    if request.accept_mimetypes.best == 'application/json':
+    if as_json:
+        if 'deadline' in request.form:
+            return jsonify(ok=True, deadline_fields=_deadline_fields())
         return jsonify(ok=True)
     return redirect(url_for('curator_chat.curator_page', _anchor='personal-goal'), code=303)
 
@@ -134,6 +161,7 @@ def chat_send():
             goal = _daily_goal()
             if goal and goal.get('grade'):
                 response['daily_goal'] = {'selected': goal['selected'], 'stale': goal['stale']}
+                response['deadline_fields'] = _deadline_fields()
                 try:
                     from services.funnel import track
                     track('daily_olympiad_saved_v1')

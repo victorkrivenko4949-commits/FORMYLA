@@ -313,6 +313,20 @@ def _submit_bank_answer(task_id: int, issue):
     if not _saved_ok:
         return _retry_daily_check(saving=True)
 
+    # После commit ответа и XP, только для первой проверенной попытки.
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+    practice = not any((t or '').startswith(PROBNIK_BANK_PREFIX)
+                       for t in (issue.subtopic, task.subtopic))
+    if practice:
+        try:
+            from services.level_engine import record_result
+            from services.daily_bank_keys import section_of_theme
+            section = section_of_theme(issue.subtopic) or task.section
+            record_result(current_user.id, section, issue.level, is_correct, daily=True)
+        except Exception:
+            db.session.rollback()
+            logger.exception('Bank answer level update failed')
+
     # STREAK_V2: верный ответ на задачу из банка тоже засчитывает день —
     # только если ответ реально сохранён (не после rollback).
     try:
@@ -323,16 +337,18 @@ def _submit_bank_answer(task_id: int, issue):
         db.session.rollback()
         logger.exception("streak credit failed (bank answer)")
 
-    # P4 DEBT: если отвечена задача из вчерашнего/пропущенного дня —
-    # проверяем, не закрыт ли весь пропущенный урок-практика.
+    # Текущая практика и старый долг закрывают только занятие своей даты.
     try:
-        if _saved_ok and getattr(issue, "issued_date", None):
-            from datetime import date as _date_cls
-            if issue.issued_date < _date_cls.today():
-                from curator.session_plan import resolve_skipped_practice_for_date
-                resolve_skipped_practice_for_date(current_user.id, issue.issued_date)
+        if practice and issue.issued_date:
+            from curator import session_plan
+            today = session_plan._today()
+            if issue.issued_date == today:
+                session_plan.maybe_complete_bank_practice(current_user.id, issue.id)
+            elif issue.issued_date < today:
+                session_plan.resolve_skipped_practice_for_date(current_user.id, issue.issued_date)
     except Exception:
-        logger.exception("resolve_skipped_practice failed (bank answer)")
+        db.session.rollback()
+        logger.exception("session_plan practice/debt completion failed (bank answer)")
 
     # LATEX_FIX_V2: сырой текст решения (без md_render) — фронт экранирует
     # и рендерит LaTeX через KaTeX сам, как для сгенерированных задач.
@@ -602,12 +618,20 @@ def get_daily_tasks():
             if _d.get('status') in ('ready', 'partial'):
                 from services.daily_activity import recent_daily_activity
                 kw['daily_activity'] = recent_daily_activity(user_id)
+                # The set may have been created during this request. Use the
+                # stored goal, stage and level even on the first rendering.
+                from services.daily_olympiad import daily_context as issued_context
+                _d['daily_context'] = issued_context(user_id)
             kw['focus_choices'] = focus_choices(grade, user_id)
             from services.daily_olympiad import practice_options
             from services.free_access import free_access_for
             slug = (_d.get('daily_context') or {}).get('slug')
             if slug and free_access_for(current_user):
-                kw['practice_variants'] = practice_options(slug, grade)
+                from services.practice_strategy import practice_strategy, prefer_stage
+                from services.practice_reason import describe_practice
+                strategy = practice_strategy(user_id, today)
+                kw['practice_variants'] = prefer_stage(practice_options(slug, grade), strategy['stage'])
+                kw['recommend_mock'] = strategy['recommend_mock']
                 if _d.get('status') in ('ready', 'partial') and _d.get('items') and not _d.get('assignment') and not _d.get('parent_children'):
                     try:
                         from services.daily_olympiad import archive_example
@@ -618,6 +642,8 @@ def get_daily_tasks():
                         kw['archive_ticket'] = sign_exercise(user_id, _d, kw['archive_example'])
                     except (OSError, ValueError, KeyError, TypeError):
                         logger.exception('Could not match an optional archive example')
+                if not _d.get('parent_children'):
+                    kw['practice_reason'] = describe_practice(_d, strategy, kw.get('archive_example'))
         if tpl == "daily_tasks/daily_tasks_dashboard.html" and isinstance(_d, dict):
             _hide_unanswered_solutions(_d)
         return _flask_render(tpl, **kw)
@@ -835,7 +861,9 @@ def get_daily_tasks():
     # задачи дня тестом НЕ блокируем — выдаём задачи как обычно.
     _test_required = can_take_theme_test(current_user)
     from services.free_access import free_access_enabled
-    if (free_access_enabled() or _daily_ctx.get('status') == 'stale_set') and (_test_required or _method_day):
+    keep_practice = False
+    if (free_access_enabled() or _daily_ctx.get('status') == 'stale_set') and (
+            _test_required or _method_day or _session_ctx.get('today_rest')):
         # При переходе на новый план не прячем уже выданный набор за тестом.
         from models import BankIssue
         if (DailyTaskSet.query.filter_by(user_id=user_id, target_date=today)
@@ -843,6 +871,7 @@ def get_daily_tasks():
                 or BankIssue.query.filter_by(user_id=user_id, issued_date=today).first()):
             _test_required = False
             _method_day = False
+            keep_practice = True
     cycle_info = {}
     blocked = False
     blocked_theme_title = None
@@ -939,7 +968,7 @@ def get_daily_tasks():
     # дня. Баннер плана сверху сам показывает «Сегодня выходной — отдыхай».
     # Пробник выше по коду приоритетнее расписания: назначение куратора
     # не прячется за выходным.
-    if _session_ctx.get('today_rest'):
+    if _session_ctx.get('today_rest') and not keep_practice:
         data = {
             "status": "rest_day",
             "daily_set_id": None,
@@ -2233,7 +2262,8 @@ def submit_answer_ai(item_id: int):
                 current_user.id, item.id, is_correct,
             )
         except Exception as _le_err:
-            logger.warning("submit_answer_ai: level_engine update failed: %s", _le_err)
+            db.session.rollback()
+            logger.exception("submit_answer_ai: level_engine update failed: %s", _le_err)
     except Exception as e:  # pragma: no cover
         db.session.rollback()
         logger.exception("submit_answer_ai: db commit failed: %s", e)
@@ -2256,11 +2286,11 @@ def submit_answer_ai(item_id: int):
     # пропущенный урок-практику в плане куратора, когда все задачи сета отвечены.
     try:
         if _saved_ok and daily_set is not None:
-            from datetime import date as _date_cls
-            if daily_set.target_date == _date_cls.today():
+            today = today_in_user_tz()
+            if daily_set.target_date == today:
                 from curator.session_plan import maybe_complete_practice
                 maybe_complete_practice(current_user.id, daily_set.id)
-            elif daily_set.target_date and daily_set.target_date < _date_cls.today():
+            elif daily_set.target_date and daily_set.target_date < today:
                 from curator.session_plan import resolve_skipped_practice_for_date
                 resolve_skipped_practice_for_date(current_user.id, daily_set.target_date)
     except Exception:

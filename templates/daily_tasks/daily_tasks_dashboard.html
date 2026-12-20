@@ -883,6 +883,12 @@
     .dt-debt-item-open { margin-left: auto; }
   }
 </style>
+  <style>
+    .dt-why {margin:0 0 16px; max-width:76ch; font-size:15px; line-height:1.55; color:var(--text); overflow-wrap:anywhere}
+    .dt-why summary {font-weight:600; color:var(--accent-hi); cursor:pointer; padding:10px 0}
+    .dt-why p {margin:0 0 6px}
+    .dt-why summary:focus-visible {outline:3px solid var(--accent-hi); outline-offset:3px}
+  </style>
 {% endblock %}
 
 {% block content %}
@@ -908,6 +914,29 @@
 
   {% endif %}
 
+  {% if practice_reason %}
+    {% set why = practice_reason %}
+    <aside class="dt-why" aria-label="Почему выбрано это занятие">
+      {% if why.goal or why.level %}
+        <p>{% if why.goal %}<strong>{{ why.goal }}</strong>{% endif %}{% if why.days_left is not none %} · {% if why.days_left == 0 %}Целевая дата сегодня{% else %}Дней до цели — {{ why.days_left }}{% endif %}{% endif %}
+        {% if why.level %}{% if why.goal %} · {% endif %}Уровень тренировки {{ why.level }} из 4{% endif %}</p>
+      {% endif %}
+      {% if why.changed %}<p>Новая цель или дата будет учтена в следующем наборе. Сегодняшние задачи сохранены.</p>{% endif %}
+      {% if why.skill %}<p>Сегодня тренируем приём «{{ why.skill|trim('.') }}».</p>{% endif %}
+      <details id="dt-why-detail">
+        <summary>Почему эта тема</summary>
+        <p>{{ why.name }} · {{ why.grade }} класс. {% if why.count %}В архиве тема «{{ why.topic }}» встречается в {{ why.count }} из {{ why.total }} заданий с определённой темой.{% else %}Тема «{{ why.topic }}» входит в твой план подготовки.{% endif %}</p>
+        {% if why.last_step %}<p>{{ why.last_step }}</p>{% endif %}
+        {% if data.status == 'blocked' %}
+        <p>Пять вопросов помогут выбрать сложность сегодняшней практики.</p>
+        {% else %}
+        <p id="dt-theme-progress" data-theme-id="{{ why.theme_id }}" aria-live="polite">После каждых 10 проверенных ответов по этой теме пересчитаем уровень.</p>
+        {% endif %}
+        {% if why.advice %}<p>{{ why.advice }}</p>{% endif %}
+        {% if why.has_archive %}<p>Когда ответишь на все задачи, сможешь попробовать задание прошлого тура и свериться с разбором.</p>{% endif %}
+      </details>
+    </aside>
+  {% endif %}
   <!-- Blocked state: сначала тест по теме дня, потом задачи дня -->
   <div id="dt-blocked-state" class="{{ 'dt-hidden' if not (data and data.status == 'blocked') }}">
     <div class="dt-empty-card" style="border-color: rgba(99,102,241,0.35);">
@@ -961,6 +990,9 @@
           {{ diagram_caption(archive_example.diagram) }}
         {% endif %}
         <p>{% if archive_example.skill %}Здесь пригодится тот же приём, что и в тренировке — «{{ archive_example.skill }}».{% else %}Это задание прошлого тура по сегодняшней теме.{% endif %} Реши его на бумаге или набросай идею здесь. За самопроверку баллы не начисляются.</p>
+        {% if archive_example.hint %}
+        <details><summary>С чего начать</summary><p>{{ archive_example.hint }}</p></details>
+        {% endif %}
         {% if archive_ticket %}
           <div class="dt-compare">
             <label for="dt-archive-notes">Моя идея</label>
@@ -983,11 +1015,13 @@
             </section>
           </div>
         {% endif %}
+        {% if not archive_example.individual %}
         <form method="post" action="{{ url_for('daily_tasks.open_focus_variant') }}">
           <input type="hidden" name="csrf_token" value="{{ focus_csrf }}">
           <input type="hidden" name="code" value="{{ archive_example.code }}">
           <button type="submit">Открыть весь вариант</button>
         </form>
+        {% endif %}
       </details>
     </section>
   {% endif %}
@@ -1479,6 +1513,29 @@
   'use strict';
 
   function $(id) { return document.getElementById(id); }
+
+  var whyDetail = document.getElementById('dt-why-detail');
+  var themeProgress = document.getElementById('dt-theme-progress');
+  var progressRequest = 0;
+  function refreshThemeProgress() {
+    if (!whyDetail || !whyDetail.open || !themeProgress) return;
+    var requestId = ++progressRequest;
+    fetch('/api/stats/theme-eval', {credentials:'same-origin', cache:'no-store'})
+      .then(function(r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function(stats) {
+        if (requestId !== progressRequest || !Array.isArray(stats.themes)) return;
+        var row = stats.themes.find(function(t) { return t.theme_id === themeProgress.dataset.themeId; });
+        if (!row || !row.to_next || !stats.block) return;
+        var last = row.last10_correct == null ? '' :
+          'В последней десятке верно ' + row.last10_correct + ' из ' + stats.block + '. ';
+        themeProgress.textContent = last + 'До следующего пересчёта уровня по теме осталось ответить на ' +
+          row.to_next + (row.to_next === 1 ? ' задачу.' : row.to_next <= 4 ? ' задачи.' : ' задач.');
+      }).catch(function() {
+        if (requestId === progressRequest) themeProgress.textContent =
+          'После каждых 10 проверенных ответов по этой теме пересчитаем уровень.';
+      });
+  }
+  if (whyDetail && themeProgress) whyDetail.addEventListener('toggle', refreshThemeProgress);
 
   function parseInitData() {
     try {
@@ -2624,6 +2681,7 @@
       if (title) title.textContent = remaining ? 'Осталось задач · ' + remaining : 'На все задачи даны ответы';
     }
     $('dt-init-data').textContent = JSON.stringify(data);
+    refreshThemeProgress();
     renderTasks();
   }
 

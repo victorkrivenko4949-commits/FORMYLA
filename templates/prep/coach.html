@@ -451,8 +451,7 @@
         }
         var block = d.block || 10;
         teBody.innerHTML = d.themes.map(function (t) {
-          var inBlock = t.answered % block;
-          var prog = t.level == null ? Math.round(100 * t.answered / block) : Math.round(100 * inBlock / block);
+          var prog = Math.round(100 * (block - t.to_next) / block);
           var lvl = t.level == null
             ? '<span class="te-wait">—</span>'
             : '<span class="te-lvl l' + t.level + '">' + t.level + '</span>';

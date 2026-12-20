@@ -195,7 +195,7 @@ def get_state(user_id: int) -> Dict[str, Any]:
         }
     """
     cs = CuratorState.query.filter_by(user_id=user_id).first()
-    if not cs or cs.level_mu is None:
+    if not cs:
         return {
             "mu": DEFAULT_MU,
             "sigma": DEFAULT_SIGMA,
@@ -211,12 +211,12 @@ def get_state(user_id: int) -> Dict[str, Any]:
         except (json.JSONDecodeError, TypeError):
             by_section = {}
 
-    mu = float(cs.level_mu)
+    mu = float(cs.level_mu or DEFAULT_MU)
     level = max(1, min(4, int(round(mu))))
 
     return {
         "mu": mu,
-        "sigma": float(cs.level_sigma),
+        "sigma": float(cs.level_sigma or DEFAULT_SIGMA),
         "level": level,
         "by_section": by_section,
         "updated_at": cs.level_updated_at,
@@ -261,8 +261,17 @@ def set_prior(user_id: int, mu: float, sigma: float,
     return get_state(user_id)
 
 
+def lock_level_state(user_id: int) -> Optional[CuratorState]:
+    """Сериализуем запись профиля со срезом и перечитываем даже кэшированный объект."""
+    if db.session.get_bind().dialect.name == 'sqlite':
+        from services.daily_bank_link import lock_daily_issuance
+        lock_daily_issuance(user_id)
+    return (CuratorState.query.filter_by(user_id=user_id)
+            .populate_existing().with_for_update().first())
+
+
 def record_result(user_id: int, section: Optional[str], level_shown: int,
-                  correct: bool) -> Dict[str, Any]:
+                  correct: bool, *, daily: bool = False) -> Dict[str, Any]:
     """Записать результат решения одной задачи.
 
     Обновляет mu/sigma глобально и по разделу по формулам:
@@ -283,14 +292,16 @@ def record_result(user_id: int, section: Optional[str], level_shown: int,
     Возвращает:
         Результат get_state() после обновления.
     """
-    cs = CuratorState.query.filter_by(user_id=user_id).first()
-    if cs is None or cs.level_mu is None:
-        # Авто-инициализация дефолтными значениями
-        set_prior(user_id, DEFAULT_MU, DEFAULT_SIGMA, "auto")
-        cs = CuratorState.query.filter_by(user_id=user_id).first()
-
-    mu = float(cs.level_mu)
-    sigma_old = float(cs.level_sigma)
+    cs = lock_level_state(user_id)
+    if cs is None:
+        cs = CuratorState(user_id=user_id)
+        db.session.add(cs)
+    if cs.level_mu is None:
+        cs.onboarding_done = True
+    # Срез мог измерить тему и заполнить mu, не задав sigma. Сохраняем
+    # остальную диагностику и не делаем промежуточный commit.
+    mu = float(cs.level_mu or DEFAULT_MU)
+    sigma_old = float(cs.level_sigma or DEFAULT_SIGMA)
 
     # ── Обновление глобального mu/sigma ──
     delta = (sigma_old + SIGMA_OFFSET)
@@ -316,11 +327,12 @@ def record_result(user_id: int, section: Optional[str], level_shown: int,
                 by_section = {}
 
         section = _normalize_section(str(section))
-        sec = by_section.get(section, {"mu": DEFAULT_MU, "sigma": DEFAULT_SIGMA, "n": 0})
-
-        sec["n"] = int(sec.get("n", 0)) + 1
-        sec_mu = float(sec.get("mu", mu))
-        sec_sigma = float(sec.get("sigma", sigma_new))
+        sec = by_section.get(section)
+        if not isinstance(sec, dict):
+            sec = {}
+        sec["n"] = int(sec.get("n") or 0) + 1
+        sec_mu = float(sec.get("mu") or DEFAULT_MU)
+        sec_sigma = float(sec.get("sigma") or DEFAULT_SIGMA)
 
         sec_delta = (sec_sigma + SIGMA_OFFSET)
         if correct:
@@ -336,6 +348,9 @@ def record_result(user_id: int, section: Optional[str], level_shown: int,
         by_section[section] = sec
         cs.level_by_section = json.dumps(by_section, ensure_ascii=False)
 
+    if daily:
+        from services.theme_level_eval import update_from_answers
+        update_from_answers(cs)
     db.session.commit()
 
     return get_state(user_id)

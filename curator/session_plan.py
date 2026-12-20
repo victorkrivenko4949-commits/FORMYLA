@@ -48,6 +48,12 @@ logger = logging.getLogger(__name__)
 BLOCK_SIZE = 6
 
 
+def _today() -> date:
+    """The lesson and its daily set must roll over at the same instant."""
+    from daily_tasks.services import today_in_user_tz
+    return today_in_user_tz()
+
+
 def probnik_in_rotation(user_id: Optional[int] = None) -> bool:
     """OLYMPIAD_LADDER_V1: пробник на 6-й позиции блока.
 
@@ -233,7 +239,7 @@ def _is_rest_day(user_id: int) -> bool:
     chosen = _chosen_days(user_id, variant)
     if not chosen:
         return False
-    return date.today().weekday() not in chosen
+    return _today().weekday() not in chosen
 
 
 # ── Выбор олимпиады и класса пользователя ────────────────────────────────
@@ -374,7 +380,7 @@ def _premium_started_at(user_id: int):
         first = db.session.execute(text(
             f"SELECT MIN(assigned_date) FROM {TABLE_NAME} WHERE user_id = :uid"
         ), {'uid': int(user_id)}).scalar()
-        cache[user_id] = _parse_dt(first) or datetime.utcnow()
+        cache[user_id] = _parse_dt(first) or datetime.combine(_today(), datetime.min.time())
         return cache[user_id]
     try:
         rows = db.session.execute(text(
@@ -406,7 +412,7 @@ def _in_week_one(user_id: int) -> bool:
     # Календарное правило (ревью 28.10.2026): «неделя 1» — 7 календарных
     # дней от ДАТЫ начала premium; время суток не влияет. Единый критерий
     # для типа занятия, долгов и отображения (см. _is_diag_date).
-    return _is_diag_date(user_id, date.today())
+    return _is_diag_date(user_id, _today())
 
 
 def _week1_end_date(user_id: int) -> Optional[date]:
@@ -485,7 +491,7 @@ def _lesson_type_for_position(user_id: int, completed: int,
     дату карточки: иначе на неделе 1 все будущие дни, включая дни ПОСЛЕ
     диагностики, показывались практикой без метода (05.11.2026).
     """
-    if _is_diag_date(user_id, on_date or date.today()):
+    if _is_diag_date(user_id, on_date or _today()):
         return 'practice'
     pos = (completed % BLOCK_SIZE) + 1
     if pos == 1:
@@ -522,7 +528,7 @@ def _insert_lesson(user_id: int, seq: int, lesson_type: str,
         'theme': theme,
         'mc': method_code, 'mn': method_name, 'pc': probnik_code,
         'pt': probnik_title, 'os': olympiad_slug,
-        'ad': assigned or date.today(),
+        'ad': assigned or _today(),
     })
     db.session.commit()
     logger.info('[session_plan] inserted lesson #%s type=%s status=%s user=%s',
@@ -578,7 +584,7 @@ def _ensure_today_lesson(user_id: int) -> None:
         if not _pilot(user_id):
             return
         lessons = _lessons(user_id)
-        if lessons and _to_date(lessons[-1].get('assigned_date')) == date.today():
+        if lessons and _to_date(lessons[-1].get('assigned_date')) == _today():
             return  # сегодняшний урок уже создан (или день уже закрыт)
         # PILOT_SCHEDULE_DAYS_V1: в выходной (не выбранный день) новое
         # занятие не создаём — оно появится в следующий день занятий
@@ -626,9 +632,9 @@ def _advance_stale(user_id: int) -> None:
         return
     last = lessons[-1]
     assigned = _to_date(last.get('assigned_date'))
-    if assigned is None or assigned >= date.today():
+    if assigned is None or assigned >= _today():
         return  # урок назначен на сегодня (или дата битая) — синхронизировать нечего
-    today = date.today()
+    today = _today()
     missed = (today - assigned).days  # сколько дней прошло с последнего урока
     # 1) незакрытый урок прошлого дня — сам становится долгом
     db.session.execute(text(
@@ -727,7 +733,7 @@ def method_lesson_today(user_id: int) -> Optional[Dict[str, Any]]:
         lessons = _lessons(user_id)
         if lessons:
             lesson = lessons[-1]
-            if (_to_date(lesson.get('assigned_date')) == date.today()
+            if (_to_date(lesson.get('assigned_date')) == _today()
                     and lesson.get('lesson_type') == 'method'):
                 return lesson
     except Exception as e:  # noqa: BLE001
@@ -737,6 +743,44 @@ def method_lesson_today(user_id: int) -> Optional[Dict[str, Any]]:
 
 def is_method_day(user_id: int) -> bool:
     return method_lesson_today(user_id) is not None
+
+
+def scheduled_alternative(user_id: int, *, create_lesson=True) -> Optional[str]:
+    """Direct links to a diagnostic or the JSON feed follow the same timetable.
+
+    An existing practice stays accessible if the student edits weekdays. The
+    dashboard itself handles assignments and methods before starting a set.
+    """
+    from services.daily_olympiad import _today_set_exists
+    from services.probnik_assign import for_date
+
+    if not _pilot(user_id):
+        return None
+    if for_date(user_id, _today()) is not None:
+        return 'probnik_assignment'
+    if _today_set_exists(user_id):
+        return None
+    if _is_rest_day(user_id):
+        return 'rest_day'
+    if not create_lesson:
+        # A banner on another page must not start a lesson, migrate tables
+        # or commit an unrelated transaction. Read today's last row only.
+        from sqlalchemy import inspect
+        if not inspect(db.session.connection()).has_table(TABLE_NAME):
+            return None
+        row = db.session.execute(text(
+            f"SELECT lesson_type, probnik_code FROM {TABLE_NAME} "
+            "WHERE user_id = :uid AND assigned_date = :day ORDER BY seq DESC LIMIT 1"
+        ), {"uid": user_id, "day": _today()}).first()
+        if row and row[0] == 'method':
+            return 'method_day'
+        return 'probnik' if row and row[0] == 'probnik' and row[1] else None
+    lesson = current_lesson(user_id)
+    if lesson and lesson.get('lesson_type') == 'probnik' and lesson.get('probnik_code'):
+        return 'probnik'
+    if is_method_day(user_id):
+        return 'method_day'
+    return None
 
 
 def current_lesson(user_id: int) -> Optional[Dict[str, Any]]:
@@ -760,7 +804,7 @@ def current_lesson(user_id: int) -> Optional[Dict[str, Any]]:
     if assigned:
         return assigned[0]
     # сегодняшний урок уже создан (завершён/пропущен) — нового не создаём
-    if lessons and _to_date(lessons[-1].get('assigned_date')) == date.today():
+    if lessons and _to_date(lessons[-1].get('assigned_date')) == _today():
         return None
     # PILOT_SCHEDULE_DAYS_V1: в выходной занятие не создаём — оно будет
     # создано в следующий день занятий
@@ -828,7 +872,7 @@ def maybe_complete_practice(user_id: int, daily_set_id: int) -> bool:
         s = DailyTaskSet.query.get(daily_set_id)
         if not s or s.user_id != user_id:
             return False
-        if s.target_date != date.today():
+        if s.target_date != _today():
             return False
         items = DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).all()
         if not items:
@@ -854,6 +898,45 @@ def maybe_complete_practice(user_id: int, daily_set_id: int) -> bool:
     return False
 
 
+def maybe_complete_bank_practice(user_id: int, issue_id: int) -> bool:
+    """Закрыть сегодняшнюю практику из прямой выдачи, без фиктивного DailyTaskSet."""
+    from daily_tasks.models import DailyTaskSet
+    from services.bank_daily import bank_issues_for_day
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+
+    if not _pilot(user_id):
+        return False
+    today = _today()
+    rows = bank_issues_for_day(user_id, today)
+    if not any(issue.id == issue_id for issue, _ in rows):
+        return False  # чужая выдача или долг за предыдущую дату
+    for issue, task in rows:
+        if (task is None or issue.user_answer is None or issue.is_correct is None
+                or (issue.subtopic or '').startswith(PROBNIK_BANK_PREFIX)
+                or (task.subtopic or '').startswith(PROBNIK_BANK_PREFIX)):
+            return False
+    # В старых данных встречалась зеркальная выдача. Если есть набор,
+    # завершить занятие может только сам набор, как на странице задач.
+    if DailyTaskSet.query.filter_by(user_id=user_id, target_date=today).first():
+        return False
+    _sync(user_id)
+    _ensure_today_lesson(user_id)
+    lesson = _current_assigned(user_id)
+    if (not lesson or lesson['lesson_type'] != 'practice'
+            or _to_date(lesson['assigned_date']) != today):
+        return False
+    # Оба последних ответа могут сохраниться до выполнения первого хука.
+    # Условный UPDATE засчитывает практику ровно один раз. Идентификаторы
+    # BankIssue и DailyTaskSet пересекаются, completed_set_id оставляем NULL.
+    result = db.session.execute(text(
+        f"UPDATE {TABLE_NAME} SET status = 'completed', completed_at = :now "
+        f"WHERE id = :lid AND user_id = :uid AND assigned_date = :day "
+        f"AND status = 'assigned' AND lesson_type = 'practice'"
+    ), {'lid': lesson['id'], 'uid': user_id, 'day': today, 'now': datetime.utcnow()})
+    db.session.commit()
+    return result.rowcount == 1
+
+
 def resolve_skipped_practice_for_date(user_id: int, target_date: date) -> bool:
     """Закрыть пропущенное занятие-практику (status='skipped'), если все
     долговые задачи за эту дату (DailyTaskSet или BankIssue) отвечены."""
@@ -862,7 +945,7 @@ def resolve_skipped_practice_for_date(user_id: int, target_date: date) -> bool:
             return False
         if isinstance(target_date, str):
             target_date = _to_date(target_date)
-        if not target_date or target_date >= date.today():
+        if not target_date or target_date >= _today():
             return False
         skipped = [
             l for l in _lessons(user_id)
@@ -975,7 +1058,7 @@ def maybe_complete_method(user_id: int) -> bool:
         if lesson['method_code'] and set_method and lesson['method_code'] != set_method:
             # сет ДРУГОЙ недели не закрывает текущее занятие (прошлая неделя и т.п.),
             # но может закрывать одноимённый пропущенный урок в долгах
-            _ws = date.today() - timedelta(days=date.today().weekday())
+            _ws = _today() - timedelta(days=_today().weekday())
             if not s.week_start or s.week_start != _ws:
                 return _resolve_skipped_method_for_set(user_id, s)
             # Неделя пересекла границу месяца после создания сета: кнопка и
@@ -1095,7 +1178,7 @@ def session_info(user_id: int) -> Dict[str, Any]:
         # /schedule день) — занятие не создаём и не ищем
         variant = _pilot_variant(user_id)
         chosen = _chosen_days(user_id, variant)
-        today_rest = bool(chosen) and date.today().weekday() not in chosen
+        today_rest = bool(chosen) and _today().weekday() not in chosen
         lesson = None if today_rest else current_lesson(user_id)
         lessons = _lessons(user_id)
         today_done = False
@@ -1107,10 +1190,10 @@ def session_info(user_id: int) -> Dict[str, Any]:
                 return {'active': False}
             if lessons:
                 last = lessons[-1]
-                if (_to_date(last.get('assigned_date')) != date.today()
+                if (_to_date(last.get('assigned_date')) != _today()
                         and not today_rest):
                     return {'active': False}  # битое состояние — не показываем
-                today_done = (_to_date(last.get('assigned_date')) == date.today())
+                today_done = (_to_date(last.get('assigned_date')) == _today())
                 # «текущий» слот для превью — СЛЕДУЮЮЩИЙ (за завершённым или
                 # после последнего созданного занятия, если сегодня выходной)
                 next_seq = last['seq'] + 1
@@ -1118,10 +1201,10 @@ def session_info(user_id: int) -> Dict[str, Any]:
                 next_seq = 1  # истории нет, сегодня выходной
             cur_slot = _eff_slot(user_id, lessons, next_seq)
             # тип превью — по дате СЛЕДУЮЩЕГО дня занятий, а не сегодняшней
-            next_day = date.today() + timedelta(days=1)
+            next_day = _today() + timedelta(days=1)
             if chosen:
                 for _i in range(1, 8):
-                    _d = date.today() + timedelta(days=_i)
+                    _d = _today() + timedelta(days=_i)
                     if _d.weekday() in chosen:
                         next_day = _d
                         break
@@ -1168,9 +1251,9 @@ def session_info(user_id: int) -> Dict[str, Any]:
             # Неделя 1 (диагностика) не занимает слоты блока: первый урок
             # после неё — слот 1 (метод). Пока сегодня диагностика, _eff_slot
             # даёт для сегодняшнего урока артефакт «6 из 6» — начинаем с 1.
-            slot_cursor = 1 if _is_diag_date(user_id, date.today()) else cur_slot
+            slot_cursor = 1 if _is_diag_date(user_id, _today()) else cur_slot
             for i in range(7):
-                day = date.today() + timedelta(days=i)
+                day = _today() + timedelta(days=i)
                 wd = day.weekday()
                 if wd not in chosen:
                     plan.append({
@@ -1206,7 +1289,7 @@ def session_info(user_id: int) -> Dict[str, Any]:
                     slot_cursor = (slot_cursor % BLOCK_SIZE) + 1
             # ближайший следующий день занятий (для баннера в выходной)
             for i in range(1, 8):
-                d = date.today() + timedelta(days=i)
+                d = _today() + timedelta(days=i)
                 if d.weekday() in chosen:
                     next_lesson_day = WEEKDAY_SHORT[d.weekday()]
                     break
@@ -1251,7 +1334,7 @@ def session_info(user_id: int) -> Dict[str, Any]:
         } for l in lessons if l['status'] == 'skipped']
         _w1e_diag = _week1_end_date(user_id) if week_one else None
         _diag_day_num = (
-            max(1, min(7, (date.today() - (_w1e_diag - timedelta(days=7))).days + 1))
+            max(1, min(7, (_today() - (_w1e_diag - timedelta(days=7))).days + 1))
             if (week_one and _w1e_diag) else None
         )
         return {

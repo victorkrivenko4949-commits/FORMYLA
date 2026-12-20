@@ -47,7 +47,7 @@ def test_mixed_set_preserves_first_table_task(monkeypatch):
 
 
 def test_no_priority_for_other_topics_or_levels():
-    for topic, level in [('G9_T16', 3), ('G9_T07', 4)]:
+    for topic, level in [('G9_T08', 3), ('G9_T07', 4)]:
         def pick(slug):
             return bank.get_tasks(9, theme_title(topic), level, count=5, user_id=14,
                                   day_seed=1, use_plan_grade=True, olympiad_slug=slug)

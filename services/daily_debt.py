@@ -24,6 +24,11 @@ logger = logging.getLogger(__name__)
 DEBT_TTL_DAYS = 7
 
 
+def _today():
+    from daily_tasks.services import today_in_user_tz
+    return today_in_user_tz()
+
+
 def migrate_to_debt(user_id: int, before_date: date) -> int:
     """Перенести все нерешённые задачи пользователя в долг.
 
@@ -75,7 +80,7 @@ def burn_stale_debt(user_id: int = None) -> int:
     Args:
         user_id: если указан — только для этого ученика, иначе для всех.
     """
-    today = date.today()
+    today = _today()
 
     q = DailyTaskItem.query.filter(
         DailyTaskItem.debt_status == 'active',
@@ -111,7 +116,7 @@ def refresh_debt_for_user(user_id: int) -> Dict[str, int]:
 
     Безопасен при повторном вызове.
     """
-    today = date.today()
+    today = _today()
     migrated = migrate_to_debt(user_id, today)
     burned = burn_stale_debt(user_id)
     return {'migrated': migrated, 'burned': burned}
@@ -305,7 +310,7 @@ def issue_tasks_for_skipped_lessons(user_id: int) -> int:
     from models import BankIssue
     from services.bank_daily import build_daily_set
 
-    today = date.today()
+    today = _today()
     floor = today - timedelta(days=DEBT_TTL_DAYS)
     issued = 0
     for lesson in _lessons(user_id):
@@ -354,7 +359,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
 
     Возвращает список dict, сгруппированных по дате выдачи (свежие сверху).
     """
-    today = date.today()
+    today = _today()
 
     # JOIN daily_task_sets для получения target_date
     items = (

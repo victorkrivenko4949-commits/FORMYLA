@@ -304,9 +304,10 @@ def test_practice_day_cycle_blocked_keeps_test(pilot_client, monkeypatch):
     assert 'probeResumeBanner' in html
 
 
-def test_non_pilot_banner_unchanged():
-    """Не-пилот: прежнее поведение баннера — даже срез с 0 отвеченных
-    (просто открыли) напоминает о себе."""
+@pytest.mark.parametrize("eligible", [False, True])
+def test_non_pilot_banner_respects_access(monkeypatch, eligible):
+    """Напоминание о срезе доступно только ученику с доступом к тесту."""
+    monkeypatch.setattr("services.pilot.can_take_theme_test", lambda user: eligible)
     from app import app
     from models import db, User
     from models_curator import CuratorState
@@ -336,7 +337,7 @@ def test_non_pilot_banner_unchanged():
         c.get(f'/dev_login?uid={_uid2}')
         rv = c.get('/daily_tasks')
         html = rv.get_data(as_text=True)
-        assert 'probeResumeBanner' in html  # прежнее поведение: баннер есть
+        assert ('probeResumeBanner' in html) is eligible
 
 
 def test_no_active_probe_blocked_cycle_method_day(pilot_client, monkeypatch):
@@ -584,7 +585,7 @@ def test_method_day_cta_leads_to_method_page(pilot_client):
     assert 'atlas' in html2  # обёртка атласа с передачей hash в iframe
 
 
-def test_method_cta_pilot_gate(pilot_client):
+def test_method_cta_pilot_gate(pilot_client, monkeypatch):
     """Кнопка «Изучить метод» (и весь блок плана) — только пилотам
     (victor=1, Lavrik=5): session_info закрыт ВХОДНЫМ пилот-гейтом,
     не-пилот получает прежнее {'active': False} (ранний выход до _sync —
@@ -600,13 +601,21 @@ def test_method_cta_pilot_gate(pilot_client):
     assert sp.session_info(999) == {'active': False}
 
     added = []
+    # Other route tests for account 5 can leave an assigned practice.
+    # Only expose lessons of this scenario to the plan, without deleting history.
+    original = sp._lessons
+    starts = {}
+    def isolated_lessons(uid):
+        return [row for row in original(uid) if row['seq'] >= starts.get(uid, 1)]
+    monkeypatch.setattr(sp, '_lessons', isolated_lessons)
     try:
         with app.app_context():
             for uid in (1, 5):
                 lessons = sp._lessons(uid)
                 seq = max([l['seq'] for l in lessons], default=0) + 1
+                starts[uid] = seq
                 sp._insert_lesson(uid, seq, 'method',
-                                  assigned=_dt.date.today())
+                                  assigned=sp._today())
                 added.append((uid, seq))
             s1 = sp.session_info(1)
             s5 = sp.session_info(5)

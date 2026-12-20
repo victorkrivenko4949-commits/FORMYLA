@@ -951,7 +951,8 @@ def submit_answer(
             except Exception as _we:
                 logger.warning("weekly_level_up check failed: %s", _we)
     except Exception as e:
-        logger.warning("submit_answer: level_engine update failed: %s", e)
+        db.session.rollback()
+        logger.exception("submit_answer: level_engine update failed: %s", e)
 
     return {
         "success": True,

@@ -1,4 +1,4 @@
-"""An optional personal objective, independent of the chosen olympiad and plan."""
+"""An optional objective, with a preparation date scoped to a specific profile."""
 from __future__ import annotations
 
 import json
@@ -8,11 +8,19 @@ import json
 GOALS = {
     'final': {
         'title': 'Выйти в финал',
-        'step': 'После тренировки попробуй задание отборочного тура своей олимпиады.',
+        'step': 'Начни с задания отборочного тура, если оно доступно для твоего класса.',
+    },
+    'diploma': {
+        'title': 'Стать призёром',
+        'step': 'Попробуй одну задачу на ступень сложнее. В заданиях финала проверь каждый шаг доказательства.',
+    },
+    'win': {
+        'title': 'Победить в олимпиаде',
+        'step': 'Попробуй до двух задач повышенной сложности. Проверь полноту доказательства в задаче финала.',
     },
     'score': {
         'title': 'Повысить результат',
-        'step': 'Разбери одну ошибку. Когда тема повторится, попробуй другую задачу того же уровня.',
+        'step': 'Разбери одну ошибку и закрепи приём на более простой задаче, если она есть в подборке.',
     },
     'admission': {
         'title': 'Подготовиться к поступлению',
@@ -37,8 +45,8 @@ def personal_goal(user_id):
     return goal_from_state(_prep_state_dict(cs)) if cs else None
 
 
-def save_personal_goal(user_id, key):
-    """Update just the goal. The caller must commit or roll back."""
+def save_personal_goal(user_id, key, *, deadline=None, scope=None, source='personal'):
+    """The caller commits or rolls back. Legacy clients omit the date field."""
     from models import db
     from models_curator import CuratorState
 
@@ -59,6 +67,12 @@ def save_personal_goal(user_id, key):
     state = dict(raw or {})
     if key:
         state['learning_goal'] = key
+        if deadline:
+            from services.practice_strategy import confirmed_deadline
+            state['learning_deadline'] = confirmed_deadline(user_id, deadline, scope, source)
+        elif deadline == '':
+            state.pop('learning_deadline', None)
     else:
         state.pop('learning_goal', None)
+        state.pop('learning_deadline', None)
     cs.prep_state = state

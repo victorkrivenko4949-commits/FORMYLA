@@ -678,9 +678,11 @@ def daily_context(user_id: int) -> Dict:
     }
     # Ревью раунда 5: сравниваем ПОЛНЫЙ ключ контекста (слаг+класс+версия),
     # а не только слаг. Выдача без контекста — тоже несовместима.
+    set_ctx = None
     if _today_set_exists(user_id):
         set_ctx = _today_set_context(user_id)
-        cur_key = context_key(user_id) or {}
+        cur_key = {'olympiad_slug': prof['slug'], 'grade': uo['grade'],
+                   'profile_version': prof['version']}
         if not set_ctx:
             # выдан до выбора олимпиады / до этого деплоя — не подписываем
             # новой олимпиадой, новый профиль действует со следующей выдачи
@@ -718,12 +720,23 @@ def daily_context(user_id: int) -> Dict:
     )
     if not marks_match:
         return {'status': 'pending', **base}
+    if set_ctx:
+        # A change made after opening a practice only affects future sets.
+        # Its archive, difficulty and reason remain tied to the original set.
+        for field in ('preferred_round', 'strategy', 'theme_id', 'base_level'):
+            if field in set_ctx:
+                base[field] = set_ctx[field]
     if prof['source'] == 'catalog_frequency':
         stats = topic_stats(uo['slug'], uo['grade'])
         base['sample_size'] = stats['n_classified']
         base['reviewed_tasks'] = stats.get('n_reviewed', 0)
         base['catalog_total'] = stats.get('n_tasks', 0)
         base['top_themes'] = [t['title'] for t in stats['themes'][:2]]
+    # Individual examples also apply to editorial plans. They don't imply
+    # a manual review of the frequencies for an entire grade.
+    examples = _extra_examples(catalog_slug(uo['slug']), uo['grade'])
+    if examples:
+        base['practice_examples'] = len(examples)
     return {'status': 'applied', **base}
 
 
@@ -738,16 +751,69 @@ def context_key(user_id: int) -> Optional[Dict]:
         if not uo:
             return None
         prof = profile_for(uo['slug'], uo['grade'], user_id=user_id)
-        return {
+        key = {
             'olympiad_slug': uo['slug'],
             'grade': uo['grade'],
             'profile_version': prof['version'] if prof else PROFILE_VERSION,
         }
+        from services.practice_strategy import practice_strategy
+        strategy = practice_strategy(user_id)
+        if strategy['goal']:
+            key['strategy'] = strategy
+            if strategy['stage']:
+                key['preferred_round'] = strategy['stage']
+        return key
     except Exception:
         return None
 
 
-def practice_variants(slug, grade):
+@lru_cache(maxsize=1)
+def _practice_data():
+    from pathlib import Path
+    data = {}
+    for path in sorted(Path(_FREQ_PATH).parent.glob('practice_examples_*.json')):
+        with path.open(encoding='utf-8') as stream:
+            for key, grades in json.load(stream).items():
+                for grade, cards in grades.items():
+                    data.setdefault((key, int(grade)), {}).update(cards)
+    return data
+
+
+def _extra_examples(key, grade):
+    return _practice_data().get((key, int(grade)), {}) if grade else {}
+
+
+# In addition to the original Kurchatov and Rosatom selection. Review each
+# paper separately: a valid source URL alone cannot catch a lost exponent.
+_EXTRA_PAPERS = frozenset({
+    'real-vysshaya-proba-2015-finalpg9wzo-g8', 'real-vysshaya-proba-2016-finalpg9y8n-g9',
+    'real-phystech-2021-final14xibrlv-g9', 'real-phystech-2021-final15zjosyy-g9',
+    'real-phystech-2021-final16gxxn05-g9', 'real-phystech-2016-finalpg9-v5-766cdd1d0c-g10',
+    'real-phystech-2016-finalpg9-v6-676690dc83-g10', 'real-phystech-2020-final5v5bw9t-g11',
+    'real-formula-unity-2024-qual9x7ayi-g7', 'real-formula-unity-2021-qual9x7hgn-g7',
+    'real-formula-unity-2023-qual9x7zn0-g8', 'real-formula-unity-2021-qual9x751f-g8',
+})
+
+
+def _complete_practice_paper(tasks, grade):
+    """New classes require a full paper with a source and legible solution for every task."""
+    from services.daily_archive import _review, statement_diagram
+    from services.real_probnik import statement_image_url
+    from services.olymp_solution_origin import source_link
+
+    if not tasks:
+        return False
+    for task in tasks:
+        if (str(task.get('grade')) != str(grade) or not task.get('text')
+                or not task.get('answer') or not task.get('solution')
+                or not source_link(task) or not _review(task)):
+            return False
+        if task.get('fig_statement') and not (statement_image_url(task) or statement_diagram(task)):
+            return False
+    return True
+
+
+def practice_variants(slug, grade, *, include_individual=False):
     """Самостоятельный пробник по выбранной цели, отдельно от занятия куратора.
 
     Полностью сверенные группы открываем и с текстовыми условиями.
@@ -756,7 +822,7 @@ def practice_variants(slug, grade):
     from services.real_probnik import variant_codes, statement_image_url
     from services.olymp_solution_origin import solution_status
     key = catalog_slug(slug)
-    if not grade or key not in ('kurchatov', 'rosatom'):
+    if not grade or not key or not profile_for(slug, grade):
         return []
     choices = []
     for code, variant in variant_codes(key, grade):
@@ -766,13 +832,25 @@ def practice_variants(slug, grade):
                    and all(t.get("text") and t.get("answer") and t.get("solution")
                            and t.get("source") and solution_status(t) in {"official", "official_found", "editorial"}
                            and str(t.get("grade")) == str(grade) for t in variant["tasks"]))
-        if not audited and not n and not (key == 'kurchatov' and variant['year'] == 2025):
-            continue
+        existing = key in ('kurchatov', 'rosatom') and (
+            audited or n or (key == 'kurchatov' and variant['year'] == 2025))
+        individual = not existing and not (
+            code in _EXTRA_PAPERS and _complete_practice_paper(variant['tasks'], grade))
+        if individual:
+            if not include_individual:
+                continue
+            mapping = _extra_examples(key, grade)
+            selected = [task for task in variant['tasks'] if task.get('uid') in mapping]
+            if not selected:
+                continue
+            variant = dict(variant, tasks=selected)
         label = f"{variant['year']} · {variant['round']}"
         if variant.get('label'):
             label += ' ' + variant['label']
         choices.append({'code': code, 'label': label, 'images': n, 'year': variant['year'],
                         'count': len(variant['tasks']), 'variant': variant})
+        if individual:
+            choices[-1]['individual'] = True
     return choices
 
 
@@ -785,7 +863,7 @@ def practice_options(slug, grade):
 
 @lru_cache(maxsize=32)
 def _reviewed_by_uid(slug, grade):
-    """Match only curated UIDs in variants available in the daily practice picker."""
+    """Only hand-selected UIDs, including standalone cards from partial papers."""
     from services.real_probnik import statement_image_url
     from services.daily_archive import _review, statement_diagram
     from services.theme_registry import theme_title
@@ -794,17 +872,19 @@ def _reviewed_by_uid(slug, grade):
     path = os.path.join(os.path.dirname(_FREQ_PATH), 'olympiad_topic_overrides.json')
     with open(path, encoding='utf-8') as stream:
         mapping = json.load(stream).get(key, {}).get(str(grade), {})
+    extra = _extra_examples(key, grade)
+    mapping = {**extra, **mapping}
     if not mapping:
         return {}
 
     examples = {}
-    for option in practice_variants(slug, grade):
+    for option in practice_variants(slug, grade, include_individual=True):
         for task in option['variant']['tasks']:
             reviewed = mapping.get(task.get('uid')) or {}
             theme = reviewed.get('theme_id')
             if not theme or str(task.get('grade')) != str(grade):
                 continue
-            if not task.get('source') or not task.get('num'):
+            if not (task.get('source') or task.get('source_url')) or not task.get('num'):
                 continue
             image = statement_image_url(task)
             diagram = statement_diagram(task) if not image else None
@@ -819,6 +899,10 @@ def _reviewed_by_uid(slug, grade):
             )
             if diagram:
                 example["diagram"] = diagram
+            if option.get('individual'):
+                example["individual"] = True
+            if task["uid"] in extra:
+                example["hint"] = extra[task["uid"]]["method"]
             examples[task["uid"]] = (theme, example)
     return examples
 
@@ -837,31 +921,37 @@ def _exercise_id(example):
     return example["code"], example["number"]
 
 
-def _reviewed_examples(slug, grade, week=0, exclude=()):
+def _preferred_example(example, preferred_round):
+    if preferred_round not in ("qualifying", "final"):
+        return True
+    from services.practice_strategy import stage_for
+    return stage_for(example["label"]) == preferred_round
+
+
+def _reviewed_examples(slug, grade, week=0, exclude=(), preferred_round=None):
     examples = {}
     for theme, choices in _examples_by_topic(slug, grade).items():
-        for offset in range(len(choices)):
-            card = choices[(week + offset) % len(choices)]
-            if _exercise_id(card) not in exclude:
-                examples[theme] = card
+        # Rotate within the desired stage, then within the other papers. Never
+        # mutate the cached lists or re-introduce a recently assigned exercise.
+        preferred = [card for card in choices if _preferred_example(card, preferred_round)]
+        for group in (preferred, choices):
+            for offset in range(len(group)):
+                card = group[(week + offset) % len(group)]
+                if _exercise_id(card) not in exclude:
+                    examples[theme] = card
+                    break
+            if theme in examples:
                 break
     return examples
 
 
-@lru_cache(maxsize=1)
-def _method_links():
-    path = os.path.join(os.path.dirname(_FREQ_PATH), "daily_archive_links.json")
-    with open(path, encoding="utf-8") as stream:
-        return json.load(stream)
-
-
-def _related_exercise(slug, grade, theme, text, exclude=()):
+def _related_exercise(slug, grade, theme, text, exclude=(), preferred_round=None):
     import hashlib
     from services.daily_bank_keys import statement_key
-    from services.daily_bank_skills import archive_method
+    from services.daily_bank_skills import archive_method, method_links
 
     key = hashlib.sha256(statement_key(text).encode()).hexdigest()
-    rule = _method_links().get(slug, {}).get(key)
+    rule = method_links().get(slug, {}).get(key)
     if rule and rule["theme_id"] == theme:
         options = rule["options"]
     else:
@@ -873,12 +963,16 @@ def _related_exercise(slug, grade, theme, text, exclude=()):
     pool = _reviewed_by_uid(slug, grade)
     # A technique can connect different topics. Keep both the class and goal
     # fixed and accept only explicit, reviewed links to tasks in full papers.
+    fallback = None
     for ref in options:
         if ref["uid"] in pool:
             _, exercise = pool[ref["uid"]]
             if _exercise_id(exercise) not in exclude:
-                return dict(exercise, skill=ref["skill"])
-    return None
+                if _preferred_example(exercise, preferred_round):
+                    return dict(exercise, skill=ref["skill"])
+                if fallback is None:
+                    fallback = dict(exercise, skill=ref["skill"])
+    return fallback
 
 
 def _recent_training(user_id, context, on_date):
@@ -915,18 +1009,22 @@ def _recent_training(user_id, context, on_date):
             if (isinstance(past, dict) and past.get("olympiad_slug") == context["slug"]
                     and past.get("grade") == context["grade"]
                     and past.get("profile_version") == context.get("profile_version")):
-                days.setdefault(day, []).append(dict(topic=topic, subtopic=subtopic, text=text))
+                # The goal may have changed since that assignment. Replaying all
+                # previous days with today's stage would suppress the wrong tasks.
+                _, items = days.setdefault(day, (past.get("preferred_round"), []))
+                items.append(dict(topic=topic, subtopic=subtopic, text=text))
     return days
 
 
 def archive_example(context, items, *, on_date=None, user_id=None):
     """Choose one optional follow-up using the topic actually taught today."""
-    if not context or context.get('status') != 'applied' or not context.get('reviewed_tasks'):
+    if not context or context.get('status') != 'applied' or not (
+            context.get('reviewed_tasks') or context.get('practice_examples')):
         return None
     recent = set()
     if user_id is not None and on_date:
-        for day, past in sorted(_recent_training(user_id, context, on_date).items()):
-            example = _pick_archive(context, past, day, recent)
+        for day, (stage, past) in sorted(_recent_training(user_id, context, on_date).items()):
+            example = _pick_archive(dict(context, preferred_round=stage), past, day, recent)
             if example:
                 recent.add(_exercise_id(example))
     return _pick_archive(context, items, on_date, recent)
@@ -937,21 +1035,39 @@ def _pick_archive(context, items, on_date, recent):
 
     grade = context['grade']
     slug = catalog_slug(context["slug"])
-    # A topic returns every seven days. Rotate only the topic fallback.
+    # Rotate only the topic fallback, even when practice days are irregular.
     # An unused match to the technique taught today always takes priority.
     week = (on_date.toordinal() - 1) // 7 if on_date else 0
-    examples = _reviewed_examples(slug, grade, week, recent)
-    fallback = None
+    preferred_round = context.get("preferred_round")
+    method = None
+    topics = {}
     for task in items:
         theme = (theme_id_for(grade, task.get('subtopic'))
                  or theme_id_for(grade, task.get('topic')))
+        if not theme:
+            continue
+        topics.setdefault(theme, task.get("id"))
         text = task.get("task_text") or task.get("text")
-        if theme and text:
-            related = _related_exercise(slug, grade, theme, text, recent)
+        if text:
+            related = _related_exercise(slug, grade, theme, text, recent, preferred_round)
             if related:
-                return dict(related, practice_id=task.get("id"))
-        if not fallback and theme and theme in examples:
-            fallback = dict(examples[theme])
-            if task.get("id"):
-                fallback["practice_id"] = task["id"]
+                if _preferred_example(related, preferred_round):
+                    return dict(related, practice_id=task.get("id"))
+                if method is None:
+                    method = dict(related, practice_id=task.get("id"))
+    if method or not topics:
+        return method
+
+    examples = _reviewed_examples(slug, grade, week, recent, preferred_round)
+    fallback = None
+    for theme, task_id in topics.items():
+        if theme not in examples:
+            continue
+        card = dict(examples[theme])
+        if task_id:
+            card["practice_id"] = task_id
+        if _preferred_example(card, preferred_round):
+            return card
+        if fallback is None:
+            fallback = card
     return fallback

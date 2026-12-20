@@ -8,6 +8,9 @@ import pytest
 from services import daily_olympiad as daily
 from services.daily_archive import _review
 from services.daily_bank_keys import statement_key
+from services.daily_bank_skills import applies_to
+from services.daily_bank_source import theme_id_for
+from services.practice_strategy import stage_for
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,10 +52,13 @@ def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper(
         for key, entry in methods.items():
             refs = [ref for ref in entry["archive"] if ref["slug"] == slug]
             if refs:
-                group[key] = dict(theme_id=entry["theme_id"], options=refs)
+                group[key] = dict(theme_id=entry["theme_id"], level=entry["level"], options=refs)
         for key, rule in group.items():
             task = by_key[key]
             grade = task["grade"]
+            assert rule["level"] == task["level"]
+            assert rule["theme_id"] == theme_id_for(grade, task["topic"])
+            assert applies_to(slug, grade, rule["theme_id"], task["level"])
             context = dict(status="applied", slug=slug, grade=grade, reviewed_tasks=1)
             item = dict(topic=task["topic"], id=454, text=wrap_bare_math(task["task_text"]))
             result = daily.archive_example(context, [dict(topic=task["topic"], id=3), item])
@@ -61,9 +67,15 @@ def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper(
             index = daily._reviewed_by_uid(slug, grade)
             for ref in rule["options"]:
                 assert ref["uid"] in index, (grade, slug, rule)
+                stage = stage_for(index[ref["uid"]][1]["label"])
+                if stage:
+                    same_stage = daily.archive_example(dict(context, preferred_round=stage), [item])
+                    assert same_stage["skill"] and stage_for(same_stage["label"]) == stage
             actual = index[rule["options"][0]["uid"]][1]
             assert all(result[field] == actual[field] for field in ("number", "text", "code", "image"))
             other_topic = "G%d_T03" % grade
+            if rule["theme_id"] == other_topic:
+                other_topic = "G%d_T02" % grade
             assert not (daily.archive_example(context, [dict(item, topic=other_topic)]) or {}).get("skill")
 
 

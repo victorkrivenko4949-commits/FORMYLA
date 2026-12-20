@@ -2,7 +2,8 @@
 """
 curator/monthly_cycle.py — Monthly preparation cycle (new version).
 
-Month = cycle. 7 themes per cycle, one theme per day in round-robin.
+The calendar measures the month. Pupils with a schedule advance through
+topics on practice dates only, independently of the six-lesson timetable.
 
 Key concepts:
   - 7 themes per cycle
@@ -532,7 +533,8 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
             }
 
         day_idx = _compute_day_index(mc.get('started_at'))
-        cur = mc['themes'][(day_idx - 1) % len(mc['themes'])] if mc.get('themes') else None
+        position = _practice_position(user_id, mc, day_idx)
+        cur = mc['themes'][position % len(mc['themes'])] if mc.get('themes') else None
 
         # ── олимпиада выбрана и профиль поддерживается ──────────
         if prof:
@@ -557,13 +559,13 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
                     # Все темы класса входят в частотный пул. Сохранение
                     # произвольной старой темы вытеснило бы приоритетную.
                     # Уже выданные задания хранятся отдельно, их не меняем.
-                    shift = (day_idx - 1) % len(themes)
+                    shift = 0 if _uses_lessons(user_id) else (day_idx - 1) % len(themes)
                     themes = themes[-shift:] + themes[:-shift]
                     cur = None
                 if cur and cur in prof['themes'] and cur not in themes:
                     themes = [cur] + themes[:len(themes) - 1]
                 if cur:
-                    themes = _rotate_themes_to_day(themes, cur, day_idx)
+                    themes = _rotate_themes_to_day(themes, cur, 1 if _uses_lessons(user_id) else day_idx)
                 new_mc = dict(mc)
                 # Replacing an expired plan and then rolling it forward would
                 # skip the first week of the newly selected olympiad entirely.
@@ -580,6 +582,7 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
                     new_mc['day_index'] = 1
                     themes = res[0]
                 new_mc['themes'] = themes
+                _restart_practice_order(new_mc)
                 new_mc.update(res_mark)
                 new_mc.pop('olympiad_unsupported', None)
                 _save_monthly_cycle(cs, new_mc)
@@ -607,9 +610,10 @@ def apply_olympiad_cycle(user_id: int) -> Dict[str, Any]:
             if generic:
                 themes = list(generic)
                 if cur and cur in themes:
-                    themes = _rotate_themes_to_day(themes, cur, day_idx)
+                    themes = _rotate_themes_to_day(themes, cur, 1 if _uses_lessons(user_id) else day_idx)
                 new_mc = dict(mc)
                 new_mc['themes'] = themes
+                _restart_practice_order(new_mc)
                 for k in ('olympiad_slug', 'olympiad_profile_version',
                           'olympiad_grade', 'olympiad_offset', 'olympiad_unsupported'):
                     new_mc.pop(k, None)
@@ -738,6 +742,59 @@ def _compute_day_index(started_at_iso: Optional[str], themes_count: int = 0) -> 
         return 1
 
 
+def _uses_lessons(user_id: int) -> bool:
+    from curator.session_plan import _pilot
+    return _pilot(user_id)
+
+
+def _restart_practice_order(mc):
+    from daily_tasks.services import today_in_user_tz
+    # A new goal has its own first practice. Earlier tests may still count
+    # towards mastery, but their dates don't advance the new rotation.
+    mc['practice_since'] = today_in_user_tz().isoformat()
+    mc.pop('probe_days', None)
+
+
+def _practice_position(user_id: int, mc: dict, calendar_day: int) -> int:
+    """Zero-based number of earlier practice dates, never GET requests.
+
+    An actual set and its probe count once. Synthetic debts for absences,
+    methods and assigned papers never consume a topic. For older cycles
+    recover practice from saved sets without a data migration. Don't
+    reconstruct the past from today's (possibly edited) weekday selection.
+    """
+    if calendar_day <= 1 or not _uses_lessons(user_id):
+        return calendar_day - 1
+    from daily_tasks.models import DailyTaskSet
+    from daily_tasks.services import today_in_user_tz
+
+    today = today_in_user_tz()
+    start = today - timedelta(days=calendar_day - 1)
+    if mc.get('practice_since'):
+        start = max(start, date.fromisoformat(mc['practice_since']))
+    if start >= today:
+        return 0
+    days = {day for day in mc.get('probe_days', ())
+            if start.isoformat() <= day < today.isoformat()}
+    # The scheduled olympiad path always saves a DailyTaskSet, including
+    # tasks taken from daily_task_bank. Other sets can be retroactive debt.
+    for (day,) in db.session.query(DailyTaskSet.target_date).filter(
+        DailyTaskSet.user_id == user_id,
+        DailyTaskSet.target_date >= start, DailyTaskSet.target_date < today,
+        DailyTaskSet.triggered_by == 'formyla_bank',
+        DailyTaskSet.status.in_(('ready', 'partial', 'expired')),
+    ):
+        days.add(day.isoformat())
+    return len(days)
+
+
+def _window_expired(mc, calendar_day, position):
+    """Keep partially studied windows until a first pass, even on a weekly plan."""
+    return calendar_day > MONTH_DAYS and (
+        bool(mc.get('finished_at')) or position == 0 or position >= len(mc.get('themes', ()))
+    )
+
+
 def _order_themes_worst_first(user_id: int, themes: List[str]) -> List[str]:
     from services.level_engine import get_level_by_theme
 
@@ -800,7 +857,10 @@ def get_cycle_info(user_id: int) -> Dict[str, Any]:
     done = list(mc.get('done_themes', []) or [])
     day_idx = _compute_day_index(mc.get('started_at'))
 
-    if day_idx > MONTH_DAYS:
+    position = _practice_position(user_id, mc, day_idx)
+    # One or two lessons per week can make the first pass longer than
+    # 31 days. Let the student reach every topic before replacing the list.
+    if _window_expired(mc, day_idx, position):
         from services.daily_olympiad import user_cycle_grade
         grade = user_cycle_grade(user_id)
         covered = set(mc.get('covered_themes') or []) | set(themes)
@@ -821,7 +881,7 @@ def get_cycle_info(user_id: int) -> Dict[str, Any]:
                     mc.update(olympiad[1])
                 _save_monthly_cycle(cs, mc)
                 db.session.commit()
-                themes, done, day_idx = next_themes, [], 1
+                themes, done, day_idx, position = next_themes, [], 1, 0
             except Exception as exc:
                 db.session.rollback()
                 logger.error("monthly_cycle: rollover save failed user=%s: %s — keep rotating", user_id, exc)
@@ -835,10 +895,10 @@ def get_cycle_info(user_id: int) -> Dict[str, Any]:
                     db.session.commit()
             except Exception:
                 db.session.rollback()
-            current_theme = themes[(day_idx - 1) % len(themes)]
+            current_theme = themes[position % len(themes)]
             return _cycle_payload(mc, themes, done, day_idx, True, current_theme)
 
-    current_theme = themes[(day_idx - 1) % len(themes)]
+    current_theme = themes[position % len(themes)]
     return _cycle_payload(mc, themes, done, day_idx, False, current_theme)
 
 
@@ -852,14 +912,15 @@ def advance_day(user_id: int) -> Dict[str, Any]:
     themes = mc.get('themes', [])
     done = list(mc.get('done_themes', []))
 
-    if day_idx > MONTH_DAYS:
+    position = _practice_position(user_id, mc, day_idx)
+    if _window_expired(mc, day_idx, position):
         return {'error': 'cycle_already_done'}
 
     # 2026-10-23: ограничение day_idx <= ACTIVE_DAYS убрано — тест
     # завершается пометкой темы в done в ЛЮБОЙ день цикла (раньше после
     # 7-го дня тема не помечалась, и тест мог требоваться бесконечно).
     if len(themes) > 0:
-        current_theme = themes[(day_idx - 1) % len(themes)]
+        current_theme = themes[position % len(themes)]
         if current_theme and current_theme not in done:
             done.append(current_theme)
 
@@ -867,6 +928,7 @@ def advance_day(user_id: int) -> Dict[str, Any]:
     # День, в который пройден тест (для нормы задач дня: 5 вместо 10).
     from daily_tasks.services import today_in_user_tz
     mc['last_probe_date'] = today_in_user_tz().isoformat()
+    mc['probe_days'] = sorted(set(mc.get('probe_days', ())) | {mc['last_probe_date']})
     _save_monthly_cycle(cs, mc)
     db.session.commit()
 

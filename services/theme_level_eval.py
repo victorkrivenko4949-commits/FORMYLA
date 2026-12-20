@@ -2,7 +2,7 @@
 """
 services/theme_level_eval.py — THEME_EVAL_V1 (18.10.2026).
 
-Итог по теме после каждых 10 решённых задач дня из банка (BankIssue).
+Итог по теме после каждых 10 решённых задач дня из банка.
 
 Правило (L — уровень задач в последней десятке, round(mean), 1..4;
 C — сколько из этих 10 решено верно):
@@ -13,24 +13,20 @@ C — сколько из этих 10 решено верно):
     C 0..1  -> 1
 Пример: задачи уровня 3, верно 0 -> итог 1.
 
-Итог пишется в CuratorState.level_by_theme[theme_id] = {mu, n, sigma, ...}
-(это и есть данные радаров по разделам), а по разделу — среднее итогов его
-тем -> CuratorState.level_by_section[section] (общий радар). Другие ключи в
-этих JSON не трогаем. Пересчёт только когда число отвеченных задач изменилось
-(кэш в prep_state['theme_eval']['answered_total']).
-
-Сопоставление темы банка (BankIssue.subtopic — человеческое название) с
-theme_id (G9_T05) — через data/theme_titles.json с учётом класса ученика.
+Десятка объединяет ответы BankIssue и DailyTaskItem. Статистика хранит
+всю историю, уровень учитывает полные десятки только после последнего
+среза конкретной темы. Раздел учитывает и другие измеренные темы класса.
 """
 from __future__ import annotations
 
 import json
 import logging
-from collections import defaultdict
-from datetime import datetime
+from collections import Counter, defaultdict
+from datetime import datetime, time, timezone
 from typing import Any, Dict, List, Optional
 
 from models import db
+from services.daily_bank_keys import grade_of_theme, is_known_theme, section_of_theme
 
 logger = logging.getLogger(__name__)
 
@@ -79,32 +75,17 @@ def _title_index() -> Dict[str, List[str]]:
 
 
 def theme_id_for(subtopic: str, grade: Optional[int]) -> Optional[str]:
-    cands = _title_index().get(_norm(subtopic)) or []
-    if not cands:
-        # вдруг в subtopic уже лежит theme_id
-        s = (subtopic or '').strip()
-        return s if s and s[0] == 'G' and '_T' in s else None
-    if grade:
-        pref = f'G{int(grade)}_'
-        for tid in cands:
-            if tid.startswith(pref):
-                return tid
-    return cands[0]
-
-
-def _user_grade(user_id: int) -> Optional[int]:
-    try:
-        from models import User
-        u = db.session.get(User, user_id)
-        g = getattr(u, 'preferred_grade', None) or getattr(u, 'class_level', None)
-        return int(g) if g else None
-    except Exception:  # noqa: BLE001
-        return None
+    """Распознать тему. Одноимённые темы разных классов не взаимозаменяемы."""
+    raw = subtopic.strip() if isinstance(subtopic, str) else ''
+    if is_known_theme(raw):
+        return raw if grade is None or grade_of_theme(raw) == grade else None
+    ids = _title_index().get(_norm(raw), [])
+    if grade is not None:
+        ids = [tid for tid in ids if grade_of_theme(tid) == grade]
+    return ids[0] if len(ids) == 1 else None
 
 
 def _load_json(raw) -> dict:
-    if not raw:
-        return {}
     if isinstance(raw, dict):
         return dict(raw)
     try:
@@ -114,127 +95,210 @@ def _load_json(raw) -> dict:
         return {}
 
 
-def collect(user_id: int) -> Dict[str, Any]:
-    """Сырые данные по темам (без записи): {theme_key: {...}}."""
-    from models import BankIssue, DailyTaskBank
-    rows = (
-        db.session.query(BankIssue, DailyTaskBank.section)
-        .outerjoin(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id)
-        .filter(BankIssue.user_id == user_id, BankIssue.user_answer.isnot(None))
-        .order_by(BankIssue.answered_at.asc(), BankIssue.id.asc())
-        .all()
-    )
-    grade = _user_grade(user_id)
-    groups: Dict[str, Dict[str, Any]] = {}
-    for issue, section in rows:
-        key = _norm(issue.subtopic)
-        if not key:
-            continue
-        g = groups.setdefault(key, {
-            'title': (issue.subtopic or '').strip(),
-            'theme_id': theme_id_for(issue.subtopic, grade),
-            'section': None,
-            'items': [],
-        })
-        if section and not g['section']:
-            g['section'] = section
-        g['items'].append((int(issue.level or 1), bool(issue.is_correct)))
+def _grade(*values):
+    for value in values:
+        try:
+            if 5 <= int(value) <= 11:
+                return int(value)
+        except (ValueError, TypeError):
+            pass
+    return None
 
-    out: Dict[str, Any] = {}
-    for key, g in groups.items():
-        items = g['items']
-        n = len(items)
-        blocks = n // BLOCK
+
+def _resolve_theme(topics, issued_grade, fallback_grade):
+    # Код выдачи содержит класс. У отсутствовавших в старых данных полей
+    # класс профиля служит последним резервом для русскоязычных названий.
+    for raw in topics:
+        if isinstance(raw, str) and is_known_theme(raw.strip()):
+            return theme_id_for(raw, issued_grade)
+    for raw in topics:
+        tid = theme_id_for(raw, issued_grade or fallback_grade)
+        if tid:
+            return tid
+    return None
+
+
+def item_theme(spec, subtopic, topic, class_level, context, fallback_grade):
+    grade = _grade(spec.get('grade'), class_level, _load_json(context).get('grade'))
+    return _resolve_theme((spec.get('topic'), subtopic, topic), grade, fallback_grade)
+
+
+def _answers(user_id, grade):
+    """Только проверенные ответы по математике, включая закрытые долги.
+
+    Личные ответы, решения и тексты не нужны для пересчёта. Идентификаторы
+    двух таблиц независимы. Только явная связь с банком означает дубль.
+    """
+    from daily_tasks.models import DailyTaskItem as Item, DailyTaskSet as Daily
+    from models import BankIssue as Issue, DailyTaskBank as Bank
+    from services.daily_bank_link import linked_task_id
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+
+    direct = (db.session.query(
+        Issue.id, Issue.task_id, Issue.subtopic, Issue.level, Issue.is_correct,
+        Issue.answered_at, Issue.issued_date, Issue.olympiad_context,
+        Bank.subtopic.label('bank_topic'), Bank.level.label('bank_level'))
+        .outerjoin(Bank, Bank.id == Issue.task_id)
+        .filter(Issue.user_id == user_id, Issue.user_answer.isnot(None),
+                Issue.is_correct.isnot(None)))
+    for row in direct:
+        if any((topic or '').startswith(PROBNIK_BANK_PREFIX)
+               for topic in (row.subtopic, row.bank_topic)):
+            continue
+        tid = _resolve_theme((row.subtopic, row.bank_topic),
+                             _grade(_load_json(row.olympiad_context).get('grade')), grade)
+        if tid:
+            yield (row.answered_at or datetime.combine(row.issued_date, time.min),
+                   0, row.id, row.task_id, tid, row.level or row.bank_level, row.is_correct)
+
+    saved = (db.session.query(
+        Item.id, Item.subtopic, Item.topic, Item.difficulty_level, Item.is_correct,
+        Item.answered_at, Item.gemini_spec_json, Daily.class_level,
+        Daily.target_date, Daily.olympiad_context)
+        .join(Daily, Daily.id == Item.daily_set_id)
+        .filter(Daily.user_id == user_id, Item.user_answer.isnot(None),
+                Item.is_correct.isnot(None), Item.is_calibration.isnot(True),
+                Item.is_flagged.isnot(True), Item.status.notin_(('flagged', 'skipped'))))
+    for row in saved:
+        spec = _load_json(row.gemini_spec_json)
+        tid = item_theme(spec, row.subtopic, row.topic, row.class_level, row.olympiad_context, grade)
+        if tid:
+            yield (row.answered_at or datetime.combine(row.target_date, time.min),
+                   1, row.id, linked_task_id(row.gemini_spec_json), tid,
+                   row.difficulty_level or spec.get('level'), row.is_correct)
+
+
+def _measurement(previous):
+    """answered_at хранится как наивное UTC. Срез пишет ISO с часовым поясом."""
+    try:
+        stamp = datetime.fromisoformat(previous.get('measured_at'))
+        return stamp.astimezone(timezone.utc).replace(tzinfo=None) if stamp.tzinfo else stamp
+    except (ValueError, TypeError, AttributeError):
+        return datetime.min
+
+
+def _collect(user_id, grade, measured):
+    from services.theme_registry import theme_title
+
+    groups = defaultdict(list)
+    seen = set()
+    for stamp, _, _, bank_id, tid, level, correct in sorted(_answers(user_id, grade)):
+        if bank_id is not None and bank_id in seen:
+            continue
+        try:
+            level = int(level)
+        except (TypeError, ValueError):
+            continue
+        if not 1 <= level <= 4:
+            continue
+        if bank_id is not None:
+            seen.add(bank_id)
+        groups[tid].append((stamp, level, correct))
+
+    title_counts = Counter(theme_title(tid) for tid in groups)
+    out = {}
+    for tid, history in groups.items():
+        # Новый срез задаёт точку отсчёта. Старые ответы остаются видны
+        # в статистике, но не могут изменить только что измеренный уровень.
+        cutoff = _measurement(measured.get(tid))
+        items = [item for item in history if item[0] > cutoff]
+        blocks, remainder = divmod(len(items), BLOCK)
+        title = theme_title(tid)
+        if title_counts[title] > 1:
+            title = f'{title} · {grade_of_theme(tid)} класс'
         res = {
-            'title': g['title'],
-            'theme_id': g['theme_id'],
-            'section': g['section'],
-            'answered': n,
-            'correct_total': sum(1 for _, c in items if c),
-            'blocks': blocks,
-            'to_next': (BLOCK - n % BLOCK) % BLOCK if blocks else BLOCK - n,
-            'level': None,
-            'last10_level': None,
-            'last10_correct': None,
+            'title': title, 'theme_id': tid, 'section': section_of_theme(tid),
+            'answered': len(history), 'correct_total': sum(int(c) for _, _, c in history),
+            'blocks': blocks, 'to_next': BLOCK - remainder, 'level': None,
+            'last10_level': None, 'last10_correct': None,
         }
         if blocks:
-            last = items[blocks * BLOCK - BLOCK: blocks * BLOCK]
-            lvl = round(sum(l for l, _ in last) / len(last))
-            cor = sum(1 for _, c in last if c)
-            res['last10_level'] = lvl
-            res['last10_correct'] = cor
-            res['level'] = verdict(lvl, cor)
-        out[key] = res
-    return {'answered_total': len(rows), 'themes': out}
+            end = blocks * BLOCK
+            last = items[end - BLOCK:end]
+            lvl = round(sum(level for _, level, _ in last) / BLOCK)
+            cor = sum(int(c) for _, _, c in last)
+            res.update(last10_level=lvl, last10_correct=cor, level=verdict(lvl, cor),
+                       block_end=last[-1][0].isoformat())
+        out[tid] = res
+    return {'answered_total': sum(t['answered'] for t in out.values()), 'themes': out}
+
+
+def collect(user_id: int) -> Dict[str, Any]:
+    """Сводка по обоим путям выдачи без записи в базу."""
+    from models_curator import CuratorState
+    from services.daily_olympiad import user_cycle_grade
+
+    cs = CuratorState.query.filter_by(user_id=user_id).first()
+    return _collect(user_id, user_cycle_grade(user_id), _load_json(cs.level_by_theme if cs else None))
+
+
+def update_from_answers(cs, force: bool = False) -> Dict[str, Any]:
+    """Вызов после захвата строки профиля. Транзакцией управляет вызывающая сторона."""
+    from services.daily_olympiad import user_cycle_grade
+
+    grade = user_cycle_grade(cs.user_id)
+    lbt = _load_json(cs.level_by_theme)
+    data = _collect(cs.user_id, grade, lbt)
+    now = datetime.utcnow().isoformat()
+    touched = set()
+    for tid, t in data['themes'].items():
+        if t['level'] is None:
+            continue
+        prev = lbt.get(tid) if isinstance(lbt.get(tid), dict) else {}
+        # 11-й ответ не должен повторно применять результат первой десятки.
+        # Не перезаписываем prep_state, где параллельно сохраняются цели и учебный цикл.
+        if not force and prev.get('block_end') == t['block_end'] and (
+                prev.get('last10_level'), prev.get('last10_correct')) == (
+                    t['last10_level'], t['last10_correct']):
+            continue
+        lbt[tid] = {
+            **prev, 'mu': float(t['level']), 'sigma': EVAL_SIGMA, 'n': t['answered'],
+            'source': 'bank10', 'last10_level': t['last10_level'],
+            'last10_correct': t['last10_correct'], 'block_end': t['block_end'], 'updated_at': now,
+        }
+        touched.add(tid)
+
+    if not touched:
+        return data
+
+    lbs = _load_json(cs.level_by_section)
+    sections = {section_of_theme(tid) for tid in touched
+                if grade is None or grade_of_theme(tid) == grade}
+    # Не выбрасываем другие темы, в том числе измеренные только срезом.
+    for section in sections:
+        levels = []
+        for tid, entry in lbt.items():
+            if section_of_theme(tid) != section or (grade and grade_of_theme(tid) != grade):
+                continue
+            try:
+                mu = float(entry['mu'])
+            except (TypeError, ValueError, KeyError):
+                continue
+            if 1 <= mu <= 4:
+                levels.append(mu)
+        if levels:
+            prev = lbs.get(section) if isinstance(lbs.get(section), dict) else {}
+            lbs[section] = {
+                **prev, 'mu': round(sum(levels) / len(levels), 3), 'sigma': EVAL_SIGMA,
+                'themes_evaluated': len(levels), 'source': 'bank10', 'updated_at': now,
+            }
+
+    cs.level_by_theme = json.dumps(lbt, ensure_ascii=False)
+    cs.level_by_section = json.dumps(lbs, ensure_ascii=False)
+    cs.level_updated_at = now
+    return data
 
 
 def evaluate_user(user_id: int, force: bool = False) -> Dict[str, Any]:
-    """Пересчитать итоги и записать в CuratorState. Возвращает collect()."""
-    from models_curator import CuratorState
-    from sqlalchemy.orm.attributes import flag_modified
-
-    data = collect(user_id)
-    cs = CuratorState.query.filter_by(user_id=user_id).first()
-    if cs is None:
-        return data
-    prep = _load_json(cs.prep_state)
-    cache = prep.get('theme_eval') or {}
-    if not force and cache.get('answered_total') == data['answered_total'] and cache.get('v') == 1:
-        return data
-
-    lbt = _load_json(cs.level_by_theme)
-    lbs = _load_json(cs.level_by_section)
-    now = datetime.utcnow().isoformat(timespec='seconds')
-    per_section: Dict[str, List[int]] = defaultdict(list)
-
-    for key, t in data['themes'].items():
-        if t['level'] is None:
-            continue
-        tid = t['theme_id'] or t['title']
-        prev = lbt.get(tid) if isinstance(lbt.get(tid), dict) else {}
-        lbt[tid] = {
-            **prev,
-            'mu': float(t['level']),
-            'sigma': EVAL_SIGMA,
-            'n': int(t['answered']),
-            'source': 'bank10',
-            'last10_level': t['last10_level'],
-            'last10_correct': t['last10_correct'],
-            'updated_at': now,
-        }
-        sec = t['section']
-        if not sec and t['theme_id']:
-            try:
-                from services.theme_registry import section_of_theme
-                sec = section_of_theme(t['theme_id'])
-            except Exception:  # noqa: BLE001
-                sec = None
-        if sec:
-            per_section[sec].append(int(t['level']))
-
-    for sec, levels in per_section.items():
-        prev = lbs.get(sec) if isinstance(lbs.get(sec), dict) else {}
-        lbs[sec] = {
-            **prev,
-            'mu': round(sum(levels) / len(levels), 2),
-            'sigma': EVAL_SIGMA,
-            'n': int(prev.get('n', 0)) if prev else 0,
-            'themes_evaluated': len(levels),
-            'source': 'bank10',
-            'updated_at': now,
-        }
+    """Пересчитать в статистике, в том числе для уже сохранённых исторических ответов."""
+    from services.level_engine import lock_level_state
 
     try:
-        cs.level_by_theme = json.dumps(lbt, ensure_ascii=False)
-        cs.level_by_section = json.dumps(lbs, ensure_ascii=False)
-        cs.level_updated_at = now
-        prep['theme_eval'] = {'v': 1, 'answered_total': data['answered_total'], 'updated_at': now}
-        cs.prep_state = prep
-        flag_modified(cs, 'prep_state')
+        cs = lock_level_state(user_id)
+        data = update_from_answers(cs, force=force) if cs else collect(user_id)
         db.session.commit()
-        logger.info('[theme_eval] user=%s themes=%d sections=%d', user_id,
-                    sum(1 for t in data['themes'].values() if t['level'] is not None), len(per_section))
-    except Exception as e:  # noqa: BLE001
+        return data
+    except Exception:
         db.session.rollback()
-        logger.warning('[theme_eval] save failed: %r', e)
-    return data
+        logger.exception('[theme_eval] save failed user=%s', user_id)
+        raise

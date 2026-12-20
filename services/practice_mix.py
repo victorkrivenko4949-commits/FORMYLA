@@ -1,0 +1,58 @@
+"""Adapt the end of today's practice to the student's objective."""
+from __future__ import annotations
+
+from services.daily_bank_keys import assignment_keys
+
+
+def _text(task):
+    return (task.get('task_text') or task.get('statement') or '').strip()
+
+
+def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_slug,
+                   exclude_texts, day_seed):
+    """Keep the first exercise and the quota. Only use fresh, exact neighbours.
+
+    The regular picker can return reserves at other levels or recycle exercises
+    once the bank is exhausted. Neither is an acceptable goal substitution.
+    No issues are inserted here. Only the final list becomes a DailyTaskSet.
+    """
+    from daily_tasks.formyla_bank import get_tasks
+
+    if not strategy or len(tasks) < 2:
+        return tasks
+    review = strategy.get('review_count') or 0
+    count = min(len(tasks) - 1, review or strategy.get('challenge_count') or 0)
+    target = level - 1 if review else level + 1
+    if not count or not 1 <= target <= 4:
+        return tasks
+    # A shortage in the original cell can already have covered the quota.
+    count -= sum(int(t.get('level', level)) == target for t in tasks)
+    if count <= 0:
+        return tasks
+    excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
+    seen = {key for text in excluded for key in assignment_keys(text)}
+    options = get_tasks(grade, topic, target, count=count, user_id=user_id,
+                        use_plan_grade=True, day_seed=day_seed,
+                        exclude_texts=excluded, olympiad_slug=olympiad_slug)
+    fresh = []
+    for candidate in options:
+        text = _text(candidate)
+        keys = assignment_keys(text)
+        if (not text or int(candidate.get('level') or 0) != target
+                or not seen.isdisjoint(keys)):
+            continue
+        fresh.append(candidate)
+        seen.update(keys)
+        if len(fresh) == count:
+            break
+    if not fresh:
+        return tasks
+    # Preserve the already chosen neighbour if the base set was mixed.
+    result = list(tasks)
+    for index in range(len(result) - 1, 0, -1):
+        if int(result[index].get('level', level)) == target:
+            continue
+        result[index] = fresh.pop()
+        if not fresh:
+            break
+    return result

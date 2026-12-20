@@ -726,6 +726,14 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                                    user_id=user_id, exclude_texts=exclude_texts,
                                    day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal)
                 if tasks and len(tasks) >= 1:
+                    if practice_context:
+                        from services.practice_mix import adapt_practice
+                        tasks = adapt_practice(
+                            tasks, practice_context.get('strategy'), grade=grade,
+                            topic=_bank_topic, level=_bank_level, user_id=user_id,
+                            olympiad_slug=goal, exclude_texts=exclude_texts, day_seed=day_idx,
+                        )
+                        practice_context.update(theme_id=current_theme, base_level=_bank_level)
                     daily_set = DailyTaskSet(
                         user_id=user_id, target_date=today, status='ready',
                         triggered_by='formyla_bank', generated_at=datetime.utcnow(),
@@ -853,19 +861,19 @@ def record_daily_answer(user_id: int, item_id: int, correct: bool) -> Dict[str, 
     if not item:
         return {'error': 'Задача не найдена'}
 
-    # PRIMARY: нормализовать topic (уже slug для новых слотов,
-    #           русское название для старых — _normalize_section обработает оба)
-    section = _normalize_section(item.topic or '')
+    # Снимок темы при выдаче точнее заголовка или устаревшего раздела.
+    from services.daily_bank_keys import section_of_theme
+    from services.theme_level_eval import item_theme, _load_json
+    daily = item.daily_set
+    if not daily or daily.user_id != user_id:
+        return {'error': 'Задача не найдена'}
+    tid = item_theme(_load_json(item.gemini_spec_json), item.subtopic, item.topic,
+                     daily.class_level, daily.olympiad_context, None)
+    section = section_of_theme(tid) or _normalize_section(item.topic or '')
 
     # FALLBACK: если topic не дал канонический раздел — смотрим gemini_spec_json
     if section not in CANONICAL_SECTIONS and item.gemini_spec_json:
-        try:
-            spec = json.loads(item.gemini_spec_json)
-            spec_section = str(spec.get('section', '')).strip()
-            if spec_section in CANONICAL_SECTIONS:
-                section = spec_section
-        except (json.JSONDecodeError, TypeError):
-            pass
+        section = _normalize_section(str(_load_json(item.gemini_spec_json).get('section', '')))
 
     # Last resort: если раздел определить не удалось — обновляем только глобальный mu
     if section not in CANONICAL_SECTIONS:
@@ -874,14 +882,12 @@ def record_daily_answer(user_id: int, item_id: int, correct: bool) -> Dict[str, 
             "topic=%r. Updating global mu only.",
             item_id, (item.topic or ''),
         )
-        level = item.difficulty_level or 1
-        from services.level_engine import record_result
-        return record_result(user_id, None, level, correct)
+        section = None
 
     level = item.difficulty_level or 1
 
     from services.level_engine import record_result
-    return record_result(user_id, section, level, correct)
+    return record_result(user_id, section, level, correct, daily=True)
 
 
 # ══════════════════════════════════════════════════════════════════════

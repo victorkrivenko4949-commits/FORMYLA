@@ -109,11 +109,23 @@ def _section_for_subtopic(subtopic: str) -> str:
 
 
 def user_level(user_id: int, subtopic: str) -> int:
-    """Уровень ученика по разделу подтемы: round(mu) зажатый в 1..4.
+    """Подтверждённая тема приоритетнее оценки раздела и общего уровня."""
+    from services.daily_bank_keys import is_known_theme
+    from services.daily_olympiad import user_cycle_grade
+    from services.level_engine import get_level_by_theme
+    from services.theme_level_eval import theme_id_for
 
-    Только читает механику mu. Профиля нет — уровень 3 (DEFAULT_MU).
-    """
-    section = _section_for_subtopic(subtopic)
+    topic = subtopic
+    try:
+        if not is_known_theme(topic):
+            topic = theme_id_for(subtopic, user_cycle_grade(user_id)) or subtopic
+        measured = get_level_by_theme(user_id) or {}
+        entry = measured.get(topic)
+        if isinstance(entry, dict) and entry.get('mu') is not None:
+            return max(1, min(4, round(float(entry['mu']))))
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        logger.warning('Invalid theme level for user=%s theme=%s', user_id, topic)
+    section = _section_for_subtopic(topic)
     try:
         from services.level_engine import get_state
         state = get_state(user_id)
