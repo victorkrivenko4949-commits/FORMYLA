@@ -110,7 +110,7 @@ def _entry(row):
 
 
 def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
-                   preferred_round=None):
+                   preferred_round=None, previous=()):
     from services.daily_bank_source import theme_id_for
     if not fresh:
         return []
@@ -120,7 +120,8 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
                  or theme_id_for(grade, first.get("topic")))
     else:
         theme = theme_id_for(grade, first.subtopic)
-    ranked = _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level)
+    ranked = _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
+                            preferred_round, previous)
     if preferred_round != "qualifying":
         return ranked
     # Keep the opening exercise (the pair in the two-circle lesson). Only
@@ -138,7 +139,40 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
     return ranked
 
 
-def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level):
+def _spread_links(fresh, ranks, assigned, slug, grade, preferred_round, previous):
+    """Keep the other reviewed exercises for a later lesson when the pool allows."""
+    from services.daily_bank_keys import prefer_different_patterns
+    from services.practice_strategy import stage_for
+
+    linked = [i for i, rank in enumerate(ranks) if rank == 2]
+    rules = method_links().get(slug, {})
+    if len(linked) == 1:
+        i = linked[0]
+        return [fresh[i]] + fresh[:i] + fresh[i + 1:]
+    pool = {}
+    if preferred_round in ("qualifying", "final"):
+        from services.daily_olympiad import _reviewed_by_uid
+        pool = _reviewed_by_uid(slug, grade)
+
+    def priority(index):
+        digest = hashlib.sha256(_statement(fresh[index]).encode()).hexdigest()
+        rule = rules[digest]
+        matches = not pool or any(
+            ref["uid"] in pool and stage_for(pool[ref["uid"]][1]["label"]) == preferred_round
+            for ref in rule["options"]
+        )
+        return not matches, bool(rule.get("follow_up"))
+
+    first = min(linked, key=priority)
+    ordinary = [row for row, rank in zip(fresh, ranks) if rank != 2]
+    ordered = [fresh[first]] + ordinary + [fresh[i] for i in linked if i != first]
+    # A thin topic may have fewer distinct patterns than the daily quota.
+    # Fill it with another reviewed method before repeating a diagram.
+    return prefer_different_patterns(ordered, _statement, previous=previous,
+                                     assigned=map(_statement, assigned))
+
+
+def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level, preferred_round, previous):
     """Only rank fresh candidates at the requested level. Keep all reserves.
 
     Keep the dedicated grade 9 two-circle sequence and the grade 10–11
@@ -177,8 +211,8 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level):
         if best < 2:
             return [task for _, task in sorted(zip(ranks, fresh), key=lambda pair: pair[0])]
         if best == 2:
-            i = ranks.index(2)
-            return [fresh[i]] + fresh[:i] + fresh[i + 1:]
+            return _spread_links(fresh, ranks, assigned, olympiad_slug, grade,
+                                 preferred_round, previous)
         return fresh
 
     used = set()

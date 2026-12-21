@@ -10,7 +10,7 @@ from daily_tasks import formyla_bank as bank
 from services import daily_olympiad as daily
 from services.daily_archive import _review
 from services.daily_bank_keys import reviewed_family, statement_key
-from services.daily_bank_source import _proof_corrections, table_solution
+from services.daily_bank_source import _proof_corrections, table_answer, table_solution
 from services.practice_mix import adapt_practice
 from services.practice_strategy import stage_for
 from services.theme_registry import theme_title
@@ -152,23 +152,33 @@ def test_proof_corrections_use_the_same_source_and_preserve_manual_edits(monkeyp
     seen = set()
     for raw in (ROOT / "FORMYLA_BANK.jsonl").read_bytes().splitlines():
         row = json.loads(raw)
-        if row["level"] != 4:
-            continue
         key = hashlib.sha256(statement_key(row["task_text"]).encode()).hexdigest()
         if key not in corrections:
             continue
         assert key not in seen
         seen.add(key)
         assert row["solution"] == corrections[key]["solution"]
-        record = SimpleNamespace(level=4, statement=row["task_text"], solution="old\r\nproof")
+        assert row["level"] == corrections[key]["level"]
+        record = SimpleNamespace(level=row["level"], statement=row["task_text"], solution="old\r\nproof",
+                                 answer=corrections[key].get("previous_answer", row["correct_answer"]))
         prev = hashlib.sha256(b"old\nproof").hexdigest()
         with monkeypatch.context() as m:
             m.setitem(corrections[key], "previous", prev)
             assert table_solution(record) == row["solution"]
+            assert table_answer(record) == row["correct_answer"]
+            if "previous_answer" in corrections[key]:
+                assert record.answer == "144" and table_answer(record) == "36 и 144"
+                record.answer = "teacher answer"
+                assert table_answer(record) == "teacher answer"
+                assert table_solution(record) == record.solution
+                record.answer = "144"
+            record.level = 1
+            assert table_solution(record) == record.solution
+            record.level = row["level"]
             assert record.solution == "old\r\nproof"
             record.statement += " changed"
             assert table_solution(record) == "old\r\nproof"
             record.statement = row["task_text"]
             record.solution = "teacher revision"
             assert table_solution(record) == "teacher revision"
-    assert len(seen) == 5 and seen == set(corrections)
+    assert len(seen) == 12 and seen == set(corrections)

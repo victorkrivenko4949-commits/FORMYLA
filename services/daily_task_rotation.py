@@ -454,7 +454,7 @@ def _student_task(item) -> Dict[str, Any]:
 def _saved_bank_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
     """Ученик уже получил задания напрямую из банка. Не создаём второй набор."""
     from services.bank_daily import bank_issues_for_day
-    from services.daily_bank_source import table_solution
+    from services.daily_bank_source import table_answer, table_solution
     from services.probnik_daily import PROBNIK_BANK_PREFIX
 
     rows = bank_issues_for_day(user_id, today)
@@ -475,7 +475,7 @@ def _saved_bank_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
             'difficulty_level': task.level,
         }
         if issue.user_answer is not None:
-            row.update(solution=table_solution(task), correct_answer=task.answer)
+            row.update(solution=table_solution(task), correct_answer=table_answer(task))
         result['tasks'].append(row)
     result['count'] = len(rows)
     return result

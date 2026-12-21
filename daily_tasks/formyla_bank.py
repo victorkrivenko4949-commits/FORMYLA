@@ -319,7 +319,7 @@ def get_tasks(grade: int, topic: str, level: int,
     if applies_to(olympiad_slug, grade, topic, level):
         fresh[level] = order_practice(
             fresh[level], from_table, olympiad_slug=olympiad_slug, grade=grade, level=level,
-            preferred_round=preferred_round,
+            preferred_round=preferred_round, previous=excluded.union(history_texts),
         )
 
     picked: List[Tuple[int, Dict[str, Any]]] = []

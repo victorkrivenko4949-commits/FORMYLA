@@ -786,6 +786,8 @@ def _extra_examples(key, grade):
 # In addition to the original Kurchatov and Rosatom selection. Review each
 # paper separately: a valid source URL alone cannot catch a lost exponent.
 _EXTRA_PAPERS = frozenset({
+    'real-kurchatov-2022-qual9x7sep-g8', 'real-kurchatov-2024-qual9x7rwd-g8',
+    'real-kurchatov-2025-qual9x7d3k-g8',
     'real-vysshaya-proba-2015-finalpg9wzo-g8', 'real-vysshaya-proba-2016-finalpg9y8n-g9',
     'real-phystech-2021-final14xibrlv-g9', 'real-phystech-2021-final15zjosyy-g9',
     'real-phystech-2021-final16gxxn05-g9', 'real-phystech-2016-finalpg9-v5-766cdd1d0c-g10',
@@ -832,7 +834,7 @@ def practice_variants(slug, grade, *, include_individual=False):
                    and all(t.get("text") and t.get("answer") and t.get("solution")
                            and t.get("source") and solution_status(t) in {"official", "official_found", "editorial"}
                            and str(t.get("grade")) == str(grade) for t in variant["tasks"]))
-        existing = key in ('kurchatov', 'rosatom') and (
+        existing = code not in _EXTRA_PAPERS and key in ('kurchatov', 'rosatom') and (
             audited or n or (key == 'kurchatov' and variant['year'] == 2025))
         individual = not existing and not (
             code in _EXTRA_PAPERS and _complete_practice_paper(variant['tasks'], grade))

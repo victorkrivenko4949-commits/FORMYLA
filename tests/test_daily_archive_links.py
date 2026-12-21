@@ -20,7 +20,7 @@ def read(path):
 
 
 @pytest.mark.parametrize("slug,grade,count", [
-    ("kurchatov", 9, 12), ("kurchatov", 10, 13), ("rosatom", 10, 62),
+    ("kurchatov", 9, 13), ("kurchatov", 10, 13), ("rosatom", 10, 62),
 ])
 def test_reviewed_papers_with_and_without_images(slug, grade, count):
     options = daily.practice_options(slug, grade)

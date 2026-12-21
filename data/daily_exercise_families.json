@@ -187,5 +187,21 @@
   "two_adjacent_products": [
     "18b5b53c04a0411cf272628a461ce7e65fc6d52b5424855ecdb6b1c202645f62",
     "4bd08915e6f8849000683a6a49ef5087af092ddfeb77deb26b4a2fffa619f55a"
+  ],
+  "two_area_fractions": [
+    "daacb7373265999936c384a0a807610c77655083747dd813b5e265f3baa354bb",
+    "754f0420a43bd2ff1f3efecd3e5e2f1459998b2cd0053b8e710bd3d9cc0ff9fb"
+  ],
+  "min_digits_sum_2026": [
+    "89bda5330676adc4b0946b48f3cfd431f46758923bc4fb455db457c98e018bc1",
+    "8722d65dba3048e0d4098a4af7112947b9ccecf70a8178f33aac2d7491eefdb6"
+  ],
+  "equal_factors_sum_ten": [
+    "5be83c9ddb39db75fbcd50761f7cb6e07251162da74a6cb7eb196c4610a8ef4a",
+    "0cb35d62756123d962a322ad5df68fb837587d5eaa9541a279de09fdc0c77853"
+  ],
+  "parallelogram_base_height": [
+    "d414ee6d657977255b98b03899dcb458c56ce1a93cf459c32f7f10e1a32eaabe",
+    "93d165aa7363b51fdaa505c0dcfcd079b5d563443d2fc1bf19fa0b8b0c71b636"
   ]
 }

@@ -46,19 +46,30 @@ def _proof_corrections():
         return {}
 
 
-def table_solution(task) -> str:
-    """Only supersede an exact old proof on its own statement, without writing to the DB."""
+def _reviewed_correction(task):
+    """Only supersede the original record. Preserve teacher edits and saved sets."""
     from services.daily_bank_keys import statement_key
     solution = task.solution or ""
-    if not solution or task.level != 4:
-        return solution
+    if not solution:
+        return None
     key = hashlib.sha256(statement_key(task.statement).encode()).hexdigest()
     correction = _proof_corrections().get(key)
-    if correction:
-        raw = solution.strip().replace("\r\n", "\n")
-        if hashlib.sha256(raw.encode()).hexdigest() == correction["previous"]:
-            return correction["solution"]
-    return solution
+    if not correction or task.level != correction["level"]:
+        return None
+    if "previous_answer" in correction and task.answer != correction["previous_answer"]:
+        return None
+    raw = solution.strip().replace("\r\n", "\n")
+    if hashlib.sha256(raw.encode()).hexdigest() == correction["previous"]:
+        return correction
+    return None
+
+
+def table_solution(task) -> str:
+    return (_reviewed_correction(task) or {}).get("solution", task.solution or "")
+
+
+def table_answer(task) -> str:
+    return (_reviewed_correction(task) or {}).get("answer", task.answer or "")
 
 
 @lru_cache(maxsize=1)
@@ -119,12 +130,12 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
             .all())
     from services.daily_bank_keys import unique_fresh_tasks
     rows.sort(key=lambda t: hashlib.md5(f"{user_id}:{t.id}".encode("utf-8")).hexdigest())
-    chosen = unique_fresh_tasks([t for t in rows if (t.answer or "").strip()],
-                                issued, prior_texts.union(exclude_texts or ()))
+    previous = prior_texts.union(exclude_texts or ())
+    chosen = unique_fresh_tasks([t for t in rows if (t.answer or "").strip()], issued, previous)
     from services.daily_bank_skills import applies_to, order_practice
     if applies_to(olympiad_slug, grade, theme_id, level):
         chosen = order_practice(chosen, (), olympiad_slug=olympiad_slug, grade=grade, level=level,
-                                preferred_round=preferred_round)
+                                preferred_round=preferred_round, previous=previous)
     chosen = chosen[:count]
     if not chosen:
         return []
@@ -141,7 +152,7 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
         out.append({
             "grade": int(grade),
             "task_text": t.statement,
-            "correct_answer": t.answer or "",
+            "correct_answer": table_answer(t),
             "solution": table_solution(t),
             "level": int(t.level),
             "position": t.position,

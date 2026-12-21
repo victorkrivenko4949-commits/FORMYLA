@@ -179,17 +179,21 @@ def prefer_different_patterns(tasks, text_of, previous=(), assigned=()):
     """
     past = {_number_pattern(text) for text in previous}
     seen = {_number_pattern(text) for text in assigned}
-    new, familiar, reserves = [], [], []
+    new, familiar, reserves, warmups = [], [], [], []
     for task in tasks:
         pattern = _number_pattern(text_of(task))
-        if pattern in seen:
+        # These two legacy level-three rows require only substituting the
+        # base and height. Keep them available when the full problems run out.
+        if pattern == "reviewed:parallelogram_base_height":
+            warmups.append(task)
+        elif pattern in seen:
             reserves.append(task)
         elif pattern in past:
             familiar.append(task)
         else:
             new.append(task)
         seen.add(pattern)
-    return new + familiar + reserves
+    return new + familiar + reserves + warmups
 
 
 def unique_fresh_tasks(tasks, issued, exclude_texts=()):

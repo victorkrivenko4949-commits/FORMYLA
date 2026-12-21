@@ -24,7 +24,7 @@ from flask import jsonify, render_template, request, current_app, abort, redirec
 from flask_login import current_user, login_required
 from models import db
 from models_curator import CuratorState
-from services.daily_bank_source import table_solution
+from services.daily_bank_source import table_answer, table_solution
 from . import daily_tasks_bp
 from .models import DailyTaskSet, DailyTaskItem, DailyGenerationJob, TaskPool
 from . import services
@@ -219,7 +219,7 @@ def _submit_bank_answer(task_id: int, issue):
             "is_correct": bool(issue.is_correct),
             "user_answer": issue.user_answer or "",
             "feedback": issue.ai_feedback or "",
-            "correct_answer": task.answer or "",
+            "correct_answer": table_answer(task),
             # LATEX_FIX_V2: сырой текст решения (без md_render) — фронт
             # экранирует HTML и рендерит LaTeX через KaTeX. Раньше отдавали
             # готовый HTML, который экранировался фронтом и показывался
@@ -255,7 +255,7 @@ def _submit_bank_answer(task_id: int, issue):
         }), 400
 
     _verdict = _daily_check(
-        task_text=task.statement or "", correct_answer=task.answer or "",
+        task_text=task.statement or "", correct_answer=table_answer(task),
         solution_ref=table_solution(task), user_answer=user_answer,
         user_solution=user_solution, images_b64=images_b64,
         difficulty_level=task.level or 1,
@@ -358,7 +358,7 @@ def _submit_bank_answer(task_id: int, issue):
         "score": score,
         "feedback": feedback,
         "is_correct": is_correct,
-        "correct_answer": task.answer or "",
+        "correct_answer": table_answer(task),
         "user_answer": issue.user_answer or "",
         "solution": wrap_bare_math(table_solution(task)),
         **bank_task_media(task, answered=True),
@@ -400,7 +400,7 @@ def _serialize_bank_items(user_id: int, bank_items) -> list:
             "position": getattr(t, "position", None) or (i + 1),
             "task_text": wrap_bare_math(t.statement or ""),
             "text": wrap_bare_math(t.statement or ""),
-            "correct_answer": t.answer or "",
+            "correct_answer": table_answer(t),
             "solution": wrap_bare_math(table_solution(t)),
             "subtopic": t.subtopic or "",
             "topic": t.section or "",
