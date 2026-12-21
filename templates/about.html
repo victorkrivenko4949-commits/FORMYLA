@@ -683,7 +683,7 @@
       <h2 class="section__title">Что есть на сайте</h2>
     </div>
     <div class="toc">
-      <a class="toc__row reveal" href="/daily">
+      <a class="toc__row reveal" href="{{ url_for('daily_tasks.get_daily_tasks') }}">
         <span class="toc__num">01</span><span class="toc__head"><h3>Задачи дня</h3><span class="toc__leader"></span></span>
         <p>На тренировке решаешь задачи по теме дня. В календаре видно, сколько задач получил и сколько решил верно.</p>
       </a>
@@ -695,9 +695,9 @@
         <span class="toc__num">03</span><span class="toc__head"><h3>Куратор подготовки</h3><span class="toc__leader"></span></span>
         <p>Помогает выбрать цель и показывает, что решать дальше с учётом твоих результатов.</p>
       </a>
-      <a class="toc__row reveal" href="/ask">
+      <a class="toc__row reveal" href="{{ url_for('misc_page', _anchor='tutor-entry') if current_user.is_authenticated else '/login' }}">
         <span class="toc__num">04</span><span class="toc__head"><h3>ИИ-тьютор</h3><span class="toc__leader"></span></span>
-        <p>Отправь условие или свой ход решения и попроси объяснить сложный шаг.</p>
+        <p>{% if not current_user.is_authenticated %}Войди и открой «Прочее» → «AI Тьютор». {% endif %}Отправь условие или свою попытку и попроси объяснить сложный шаг.</p>
       </a>
       <a class="toc__row reveal" href="/leaderboard">
         <span class="toc__num">05</span><span class="toc__head"><h3>Сообщество</h3><span class="toc__leader"></span></span>

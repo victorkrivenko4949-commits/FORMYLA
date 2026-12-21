@@ -32,6 +32,34 @@ def test_daily_statement_lower_bound():
     assert '30 000' not in about and 'больше 80%' not in about
 
 
+def test_feature_links_resolve_for_guests_and_students(monkeypatch):
+    import re
+    import app as main
+    from flask import render_template
+    from flask_login import login_user
+    from models import User
+
+    monkeypatch.setitem(main.app.config, 'TESTING', True)
+    routes = main.app.url_map.bind('formyla.invalid')
+    for authenticated in (False, True):
+        with main.app.test_request_context('/about'):
+            if authenticated:
+                login_user(User(id=424242, role='student', nickname='student-example'))
+            html = render_template('about.html')
+            links = re.findall(r'class="toc__row reveal" href="([^"]+)"', html)
+            assert len(links) == 7
+            for link in links:
+                routes.match(urlsplit(link).path, method='GET')
+            assert routes.match(links[0])[0] == 'daily_tasks.get_daily_tasks'
+            if authenticated:
+                assert links[3] == '/misc#tutor-entry'
+                misc = render_template('misc.html')
+                assert misc.count('id="tutor-entry"') == 1
+                assert 'id="tutorBtn"' in misc
+            else:
+                assert links[3] == '/login'
+
+
 def test_practice_as_guest(monkeypatch):
     import app as main
 

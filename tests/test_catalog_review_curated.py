@@ -36,6 +36,34 @@ def check_verified(task):
         assert value.count("{") == value.count("}")
 
 
+def test_spbgu_2024_final_powers_and_both_grade_answers():
+    from math import isqrt
+    from services.olymp_solution_origin import source_link
+
+    # For n < 0 the RHS is non-integral. For n >= 2 both squares must be
+    # multiples of 49, but the RHS equals 77 modulo 49.
+    residues = {x * x % 7 for x in range(7)}
+    assert {(a, b) for a, b in product(residues, repeat=2) if (a+b) % 7 == 0} == {(0, 0)}
+    assert 2023 % 7 == 0 and 77 % 49 != 0
+    solutions = set()
+    for n in (0, 1):
+        target = 5 * 2023**n + 77
+        bound = isqrt(target)
+        for k in range(-bound, bound + 1):
+            m = isqrt(target - k*k)
+            if k*k + m*m == target:
+                solutions.update(((k, m, n), (k, -m, n)))
+    assert len(solutions) == 16
+    for grade, prefix in [('10', '42472a3985'), ('11', 'bf2b8c9b62')]:
+        task = find('spbgu', prefix)
+        assert task['grade'] == grade and task['year'] == 2024
+        assert r'\(k^2+m^2=5\cdot 2023^n+77\)' in task['text']
+        assert source_link(task).endswith('443-sol-math-10-11-final-23-24.pdf#page=3')
+        answers = re.findall(r'\(±(\d+), ±(\d+), ([01])\)', task['answer'])
+        assert {(s*int(k), t*int(m), int(n)) for k, m, n in answers
+                for s, t in product((-1, 1), repeat=2)} == solutions
+
+
 def test_kurchatov_equations_sign_and_first_negative_term():
     task = find("kurchatov", "d4fd301c")
     assert r"\frac94,-1,\frac14,3" in task["answer"]
