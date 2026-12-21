@@ -41,21 +41,25 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
     if count <= 0:
         return tasks
     # Check only the part that will remain after the substitutions. When
-    # there is already a matching exercise, keep the normal neighbour order.
+    # there is already a matching exercise, save another match for a return
+    # to this topic when an equally suitable neighbour is available.
     slots = [i for i in range(len(tasks) - 1, 0, -1)
              if int(tasks[i].get('level', level)) != target][:count]
     if not slots:
         return tasks
     stage = strategy.get('stage')
+    covered = None
     from services.daily_bank_skills import method_links
     from services.daily_olympiad import catalog_slug
     olympiad_slug = catalog_slug(olympiad_slug)
     if stage in ("qualifying", "final") and olympiad_slug in method_links():
         from services.daily_bank_source import theme_id_for
         theme = theme_id_for(grade, topic)
-        if not theme or any(_stage_match(t, olympiad_slug, grade, theme, stage)
-                            for i, t in enumerate(tasks) if i not in slots):
+        if not theme:
             stage = None
+        elif any(_stage_match(t, olympiad_slug, grade, theme, stage)
+                 for i, t in enumerate(tasks) if i not in slots):
+            covered, stage = stage, None
     else:
         stage = None
     excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
@@ -65,7 +69,7 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
     families = {f for t in tasks if (f := reviewed_family(_text(t)))}
     # Dedicated openings can occupy the first two positions. Request spare
     # candidates without assigning them, then take only the original quota.
-    reserve = 2 if stage else int(bool(families))
+    reserve = 2 if stage or covered else int(bool(families))
     options = get_tasks(grade, topic, target, count=count + reserve, user_id=user_id,
                         use_plan_grade=True, day_seed=day_seed,
                         exclude_texts=excluded, olympiad_slug=olympiad_slug,
@@ -73,6 +77,9 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
     if stage:
         options = sorted(options, key=lambda row: not _stage_match(
             row, olympiad_slug, grade, theme, stage))
+    elif covered:
+        options = sorted(options, key=lambda row: _stage_match(
+            row, olympiad_slug, grade, theme, covered))
     if families:
         options = sorted(options, key=lambda row: reviewed_family(_text(row)) in families)
     fresh = []

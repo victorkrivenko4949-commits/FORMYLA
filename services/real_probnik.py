@@ -67,14 +67,12 @@ _SLUG_ALIASES = {
     'fiztekh': 'phystech',  # одна олимпиада, разные исторические слаги
 }
 
-# Олимпиады, чей каталог НЕДОСТОВЕРЕН как источник пробников — выдача
-# приостановлена (ревью 28.10.2026). «Ломоносов»: каталог приписывает
-# задачи 9 класса к чужим PDF (7-8/10 классов) и теряет задачи — по
-# официальным работам 348-sol-math-9-final-23-24.pdf (7 задач, в
-# каталоге 3) и 348-sol-math-9-final-24-25.pdf (8 задач, в каталоге 3)
-# группы каталога — НЕПОЛНЫЕ фрагменты. До ремонта каталога пробники
-# «Ломоносова» не выдаются (подмен и фрагментов не бывает).
-_EXCLUDED_SLUGS = {'lomonosov'}
+# У «Ломоносова» встречаются фрагменты и ссылки на документы другого
+# класса. Сверен только вариант 1 финала 2024/25 для 9 класса (№ 1–8).
+# Отпечаток учитывает и содержание, и источник, и номера. Порядок
+# записей в файле не влияет на результат.
+_LOMONOSOV_DOC = '348-sol-math-9-final-24-25.pdf'
+_LOMONOSOV_FINAL_9 = '524ee8bdd372a04477c2a862f6e31c76243a8ef8982b5f4cd75ec5ae5815af16'
 
 # РСОШ, «Физтех–2016», 10 класс. Билеты 5 и 6 находятся в одном PDF
 # на страницах 1–3 и 4–6. Последний номер нельзя вывести из длины списка.
@@ -99,7 +97,7 @@ _VERIFIED_VARIANT_SIZES: Dict[str, Dict[Tuple[int, str, int, str], int]] = {
         # Заключительный этап 2023/24, 9 класс: задачи 1-7 (В-1).
         (2023, '2 тур', 9, '348-sol-math-9-final-23-24.pdf'): 7,
         # Заключительный этап 2024/25, 9 класс: задачи 1-8 (В-1).
-        (2025, 'Отборочный этап', 9, '348-sol-math-9-final-24-25.pdf'): 8,
+        (2025, 'Заключительный этап', 9, _LOMONOSOV_DOC): 8,
     },
 }
 
@@ -310,7 +308,7 @@ def _ticket(slug: str, task: Dict[str, Any]) -> str:
 def usable_variant(slug: str, year: int, rnd: str, grade: int,
                    tasks: List[Dict[str, Any]], doc: str = '') -> bool:
     """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
-    if _file_slug(slug) in _EXCLUDED_SLUGS or len(tasks) < _MIN_VARIANT_TASKS:
+    if len(tasks) < _MIN_VARIANT_TASKS:
         return False
     if any(t.get('garbled') or t.get('status') == 'needs_review'
            or damaged_content(t) or ANSWER_IN_STATEMENT.search(t.get('text') or '')
@@ -321,6 +319,15 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     nums = [str(t.get('num') or '').strip().split(' ', 1)[0] for t in tasks]
     if not all(nums) or len(set(nums)) != len(nums):
         return False
+    if _file_slug(slug) == 'lomonosov':
+        if ((year, rnd, grade) != (2025, 'Заключительный этап', 9)
+                or doc not in ('', _LOMONOSOV_DOC) or len(tasks) != 8):
+            return False
+        ordered = sorted(tasks, key=lambda t: str(t['num']))
+        raw = json.dumps(ordered, ensure_ascii=False, sort_keys=True).encode()
+        if hashlib.sha256(raw).hexdigest() != _LOMONOSOV_FINAL_9:
+            return False
+        doc = _LOMONOSOV_DOC
     if _file_slug(slug) == 'phystech':
         tickets = {_ticket(slug, t) for t in tasks}
         if len(tickets) != 1:
@@ -438,9 +445,9 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
     Порядок: год по убыванию (свежий → старый), внутри года — этапы от
     простого к сложному. Класс — ТОЛЬКО точный: нет класса в каталоге —
     нет пробника (подмен классов не бывает; grade=None — обход каталога,
-    берём ближайший к 9-му). Олимпиады из _EXCLUDED_SLUGS не выдаются.
+    берём ближайший к 9-му). Для «Ломоносова» требуется явный выбор класса.
     """
-    if _file_slug(slug) in _EXCLUDED_SLUGS:
+    if _file_slug(slug) == 'lomonosov' and grade != 9:
         return []
     tasks = _load_catalog(slug)
     if not tasks:
@@ -652,6 +659,10 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 
         year, rnd, grade = variant['year'], variant['round'], variant['grade']
         vt = variant['tasks']
+        if _file_slug(slug) == 'lomonosov' and (
+                not usable_variant(slug, year, rnd, grade, vt, variant.get('doc', ''))
+                or code != _variant_code(slug, variant)):
+            return None
         if (vt and (_ticket(slug, vt[0]) or any(t.get('paper_revision') for t in vt))
                 and code != _variant_code(slug, variant)):
             # Сохранённое назначение выше не меняем. Под чужим или старым

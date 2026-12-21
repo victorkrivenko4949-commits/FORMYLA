@@ -24,6 +24,7 @@ def tasks():
 
 @pytest.mark.parametrize("stage,review,keep", [
     ("final", False, False), ("qualifying", True, False), ("final", False, True),
+    ("qualifying", True, True),
 ])
 def test_fill_only_missing_stage_without_reissuing_or_growing_day(monkeypatch, stage, review, keep):
     import services.practice_mix as mix
@@ -49,6 +50,10 @@ def test_fill_only_missing_stage_without_reissuing_or_growing_day(monkeypatch, s
         assert opts["exclude_texts"] == prior | {r["task_text"] for r in rows}
         assert opts["preferred_round"] == (None if keep else stage)
         choices = [task("Разминка", target), task("Уже было", target), task("Новый метод", target)]
+        if keep and review:
+            # The stage is covered. Save the next matching exercise for a
+            # return to the topic, even if it is first in the easier pool.
+            choices.reverse()
         return choices[:opts["count"]]
 
     monkeypatch.setattr(mix, "_stage_match", match)

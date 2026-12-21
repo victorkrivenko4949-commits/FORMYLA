@@ -3,10 +3,10 @@
 
 Проверяет контракт «занятие-пробник = реальный вариант выбранной
 олимпиады из каталога задач олимпиад»:
-  1) коды вариантов уникальны во всех 8 каталогах пользователя
-     (включая туры Турнира городов), этап — слаг+хеш названия+хеш
+  1) коды вариантов уникальны во всех доступных каталогах,
+     этап — слаг+хеш названия+хеш
      состава, длина <= 50, СТАБИЛЬНЫ при добавлении в каталог нового
-     (более свежего) года; «Ломоносов» исключён — каталог недостоверен;
+     (более свежего) года. Для «Ломоносова» проверен один финал.
   2) порядок выдачи: свежий год -> старый, внутри года простой ->
      сложный; класс — ТОЛЬКО точный (нет класса — нет пробника);
   3) НЕДЕЛЯ ДИАГНОСТИКИ (по ДАТЕ начала premium, 7 календарных дней)
@@ -88,7 +88,11 @@ def main() -> int:
             ordered_variants, peek_next_probnik, variant_codes,
         )
 
+        # Изолированный сценарий с активной подпиской, ежедневными
+        # занятиями и включённым пробником. Приложение использует _today().
         today = date.today()
+        sp._today = FakeDate.today
+        sp._chosen_days = lambda *a, **k: list(range(7))
 
         def set_fake_day(d):
             FakeDate._today = FakeDate(d.year, d.month, d.day)
@@ -117,10 +121,9 @@ def main() -> int:
         sp.ensure_tables()  # curator_lessons (SQLite для теста)
 
         # ── 1) Коды вариантов: уникальность и стабильность ────────────
-        print('\n1) Коды вариантов (8 олимпиад пользователя)')
-        SLUGS = ['vsosh', 'turnir-gorodov', 'euler', 'kurchatov',
-                 'vysshaya-proba', 'matprazdnik', 'mmo',
-                 'pokori-vorobievy-gory']
+        print('\n1) Коды вариантов каталога')
+        SLUGS = ['vsosh', 'euler', 'kurchatov', 'vysshaya-proba',
+                 'matprazdnik', 'mmo', 'rosatom', 'fiztekh', 'spbgu', 'formula-unity']
         rx = re.compile(r'^real-[a-z0-9]+(-[a-z0-9]+)*-\d{4}-[a-z0-9]+(-[a-z0-9]+)*-g\d+$')
         for slug in SLUGS:
             pairs = variant_codes(slug, None)  # ближайший класс из каталога
@@ -131,21 +134,27 @@ def main() -> int:
             check(f'{slug}: коды <= 50 симв.', all(len(c) <= 50 for c in codes))
             check(f'{slug}: формат кода (однословный этап)',
                   all(rx.match(c) for c in codes), str(codes[:3]))
-        # «Ломоносов»: каталог недостоверен (задачи 9 класса приписаны
-        # к чужим PDF, группы — неполные фрагменты; проверено по
-        # официальным работам 2023/24 и 2024/25) — выдача приостановлена
-        check('lomonosov: исключён из выдачи (каталог недостоверен)',
-              variant_codes('lomonosov', None) == []
-              and ordered_variants('lomonosov', 9) == [])
+        # Восстановлен ровно один комплект. Другие классы и фрагменты закрыты.
+        lom = variant_codes('lomonosov', 9)
+        check('lomonosov: только проверенный финал 9 класса',
+              all(not variant_codes('lomonosov', g) for g in (None, 5, 6, 7, 8, 10, 11))
+              and [c for c, _ in lom] == ['real-lomonosov-2025-finalpg9wiv-g9']
+              and len(lom[0][1]['tasks']) == 8)
         # класс — ТОЛЬКО точный: класса нет в каталоге — пробника нет
         check('vsosh: нет 6-х классов — нет пробника (без подмены)',
               ordered_variants('vsosh', 6) == [])
-        tg = [c for c, _ in variant_codes('turnir-gorodov', None)]
-        check('turnir-gorodov: туры не схлопываются в один код',
-              len(set(tg)) == len(tg))
+        # Эти профили есть в анкете даже при отсутствии исходного каталога.
+        for slug in ('turnir-gorodov', 'pokori-vorobievy-gory'):
+            codes = [c for c, _ in variant_codes(slug, None)]
+            if rp._load_catalog(slug):
+                check(f'{slug}: есть разные варианты без коллизий',
+                      bool(codes) and len(set(codes)) == len(codes))
+            else:
+                check(f'{slug}: не подставляется чужой вариант',
+                      not codes and not variant_codes(slug, 9))
         # уникальность по ВСЕМ каталогам индекса (не только SLUGS; ревю
         # 28.10.2026, раунд 7) и ВСЕМ фактически выдаваемым классам;
-        # карантинный lomonosov должен давать ПУСТУЮ выдачу
+        # проверенный комплект Ломоносова участвует в общей проверке.
         import json as _json
         with open(os.path.join(HERE, 'data', 'olymp_catalog',
                                '_index.json'), encoding='utf-8') as fh:
@@ -154,10 +163,6 @@ def main() -> int:
               {rp._file_slug(s) for s in SLUGS} <= set(all_slugs),
               str({rp._file_slug(s) for s in SLUGS} - set(all_slugs)))
         for slug in all_slugs:
-            if slug == 'lomonosov':
-                check('lomonosov: выдача пуста (карантин каталога)',
-                      variant_codes(slug, 9) == [])
-                continue
             tasks_all = rp._load_catalog(slug) or []
             grades_all = sorted({rp._as_int(t.get('grade'))
                                  for t in tasks_all
@@ -386,8 +391,7 @@ def main() -> int:
         # разбивка по документам + хеш состава: синтетический каталог с
         # двумя параллельными комплектами (одни и те же номера в разных
         # PDF) — оба варианта выдаются с РАЗНЫМИ кодами, чертежи
-        # находятся по коду (ревю 28.10.2026; «Ломоносов» для этого
-        # исключён — его каталог недостоверен)
+        # находятся по коду. У каждого задания должен быть разбор.
         synth = []
         for doc, tag in (('a.pdf', 'A'), ('b.pdf', 'B')):
             for num in (1, 2, 3):
@@ -395,7 +399,8 @@ def main() -> int:
                     'uid': f'syn-{tag}-{num}', 'year': 2024,
                     'round': 'Финал', 'grade': '9', 'num': num,
                     'source': f'https://example.org/{doc}',
-                    'text': f'Условие {tag}{num}', 'solution': '',
+                    'text': f'Условие {tag}{num}', 'solution': f'Разбор {tag}{num}',
+                    'answer': str(num),
                     'fig_statement': ([f'FINAL_FIGURES/syn-{tag}.png']
                                       if num == 2 else []),
                 })
@@ -498,7 +503,7 @@ def main() -> int:
         print('\n6) Без замещений')
         db.session.add(CuratorState(user_id=5, grade=9))
         db.session.commit()
-        # без prep-плана: 5 уроков практики вручную, 6-й — пробник без кода
+        # Ученик без плана начинает со школьного этапа ВсОШ своего класса.
         for i in range(1, 6):
             db.session.execute(sp.text(
                 f"INSERT INTO {sp.TABLE_NAME} (user_id, seq, lesson_type, "
@@ -508,15 +513,24 @@ def main() -> int:
         db.session.commit()
         set_fake_day(today)
         lesson2 = sp.current_lesson(5)
-        check('без prep-плана: пробник без кода (нет подмены)',
+        check('без prep-плана в 9 классе назначается школьный этап ВсОШ',
               lesson2 and lesson2['lesson_type'] == 'probnik'
-              and not lesson2.get('probnik_code'),
+              and lesson2.get('probnik_code') == first_code,
               str(lesson2 and (lesson2['lesson_type'],
                                lesson2.get('probnik_code'))))
         si5 = sp.session_info(5)
-        check('CTA пробника без кода — на выбор олимпиады (course-probnik)',
-              si5.get('cta_url') == '/olympiads/course-probnik',
+        check('занятие с пробником открывается в задачах дня',
+              si5.get('cta_url') == '/daily_tasks',
               str(si5.get('cta_url')))
+        check('назначенную работу нельзя закрыть другой сдачей',
+              sp.maybe_complete_probnik(5, 'whatever-code') is False)
+        # Отдельно воспроизведём сохранённый слот без доступного варианта.
+        db.session.execute(sp.text(
+            f"UPDATE {sp.TABLE_NAME} SET probnik_code=NULL, probnik_title=NULL "
+            f"WHERE user_id=5 AND seq=6 AND lesson_type='probnik'"))
+        db.session.commit()
+        check('слот без варианта сохраняется без подстановки',
+              not sp.current_lesson(5).get('probnik_code'))
         check('БЕЗ подмены: пробник без кода НЕ закрывается чужой сдачей',
               sp.maybe_complete_probnik(5, 'whatever-code') is False)
         # ротация не застревает: на следующий день занятие уходит в долг
@@ -637,4 +651,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    # Меняем параметры только в процессе автономной проверки.
+    os.environ.update(FORMYLA_FREE_ACCESS='0', PROBNIK_IN_ROTATION='1')
     sys.exit(main())
