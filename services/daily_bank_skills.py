@@ -14,7 +14,14 @@ SKILLS = Path(__file__).resolve().parents[1] / "data/daily_bank_skills.json"
 def method_links():
     """Same statement index for bank priority and the optional archive card."""
     try:
-        return json.loads(SKILLS.with_name("daily_archive_links.json").read_bytes())
+        links = json.loads(SKILLS.with_name("daily_archive_links.json").read_bytes())
+        # DailyTaskItem renders some radicals and degree signs as TeX. Match
+        # the exact reviewed spelling before and after that conversion.
+        for group in links.values():
+            for rule in list(group.values()):
+                if rule.get("saved_key"):
+                    group.setdefault(rule["saved_key"], rule)
+        return links
     except (OSError, ValueError):
         logging.getLogger(__name__).exception("Reviewed exercise links unavailable")
         return {}

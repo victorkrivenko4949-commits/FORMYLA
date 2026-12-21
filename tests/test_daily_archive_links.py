@@ -35,6 +35,7 @@ def test_reviewed_papers_with_and_without_images(slug, grade, count):
 
 
 def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper():
+    from daily_tasks.math_normalize import normalize_math_full
     from utils.math_text_fixer import wrap_bare_math
 
     links = read("data/daily_archive_links.json")
@@ -63,6 +64,11 @@ def test_recommended_exercise_uses_trained_method_and_stays_within_chosen_paper(
             item = dict(topic=task["topic"], id=454, text=wrap_bare_math(task["task_text"]))
             result = daily.archive_example(context, [dict(topic=task["topic"], id=3), item])
             assert result and result["practice_id"] == 454 and result["skill"], rule
+            saved = normalize_math_full(task["task_text"])
+            saved_key = hashlib.sha256(statement_key(saved).encode()).hexdigest()
+            assert rule.get("saved_key", key) == saved_key
+            rendered = dict(item, text=wrap_bare_math(saved))
+            assert daily.archive_example(context, [rendered]) == result
             assert not {"solution", "answer", "source"} & result.keys()
             index = daily._reviewed_by_uid(slug, grade)
             for ref in rule["options"]:
