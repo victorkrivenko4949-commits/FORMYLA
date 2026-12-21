@@ -200,13 +200,13 @@ def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[s
     return picked
 
 
-def _from_main_bank(grade: int, topic: str, level: int, count: int,
+def _from_main_bank(grade: int, topic: str, level: int, count: Optional[int],
                     user_id: Optional[int], exclude_texts: Optional[Set[str]],
                     history_texts: Set[str], *,
                     olympiad_slug: Optional[str] = None,
                     preferred_round: Optional[str] = None) -> List[Dict[str, Any]]:
     """Шаг 8.2: задачи точного уровня из daily_task_bank. Любая ошибка -> []."""
-    if user_id is None or count <= 0:
+    if user_id is None or (count is not None and count <= 0):
         return []
     try:
         from services.daily_bank_source import pick_from_table
@@ -216,6 +216,23 @@ def _from_main_bank(grade: int, topic: str, level: int, count: int,
     except Exception as _tbl_err:
         logger.warning("formyla_bank: daily_task_bank недоступен, выдача из JSONL: %s", _tbl_err)
         return []
+
+
+def fresh_level_candidates(grade, topic, level, *, user_id, exclude_texts, day_seed):
+    """Scan one exact cell without issuing tasks or borrowing from other levels."""
+    from services.daily_bank_keys import assignment_keys
+
+    history = set()
+    rows = _from_main_bank(grade, topic, level, None, user_id, exclude_texts, history)
+    if _fallback_disabled():
+        return rows
+    load()
+    seen = {key for text in history.union(exclude_texts or ()) for key in assignment_keys(text)}
+    for row in rows:
+        seen.update(assignment_keys(_task_text(row)))
+    fresh = _collect(grade, topic, [level], None)[level]
+    return rows + [t for t in _shuffle(fresh, level, user_id, day_seed or 0)
+                   if seen.isdisjoint(assignment_keys(_task_text(t)))]
 
 
 def _replaceable_table_rows(tasks, previous):
@@ -232,7 +249,8 @@ def _replaceable_table_rows(tasks, previous):
         if family in seen:
             repeats.append(i)
         elif family in WARMUP_FAMILIES or (
-            family == "point_reflections" and any(reviewed_family(s) == family for s in previous)
+            family in {"point_reflections", "cyclic_apb"}
+            and any(reviewed_family(s) == family for s in previous)
         ):
             reserves.append(i)
         seen.add(family)

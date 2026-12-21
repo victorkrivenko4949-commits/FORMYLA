@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OLD_BANK_SIZE = 18913
 TOPICS = {
     ("G9_T18", 4): "point_reflections",
+    ("G10_T16", 4): "cyclic_apb",
     ("G10_T17", 3): "parallelogram_base_height",
     ("G11_T20", 3): "cube_surface",
     ("G9_T18", 3): None,
@@ -85,7 +86,7 @@ def check_pair_of_lessons(theme, level, slug, user, stage):
             saved.add(normalize_math_full(row["task_text"]))
             seen.update(keys)
             methods.append(_number_pattern(row["task_text"]))
-        if (theme, level) in (("G9_T18", 4), ("G10_T17", 3), ("G11_T20", 3)):
+        if (theme, level) in (("G9_T18", 4), ("G10_T16", 4), ("G10_T17", 3), ("G11_T20", 3)):
             ctx = dict(status="applied", slug=slug, grade=grade, practice_examples=1,
                        preferred_round=stage)
             items = [dict(id=i, topic=row["topic"], text=normalize_math_full(row["task_text"]))
@@ -100,7 +101,7 @@ def check_pair_of_lessons(theme, level, slug, user, stage):
 
 def exercise_plans(users):
     for (theme, level) in TOPICS:
-        for slug in (("kurchatov", "rosatom") if theme == "G10_T17" else ("kurchatov",)):
+        for slug in (("kurchatov", "rosatom") if theme in ("G10_T16", "G10_T17") else ("kurchatov",)):
             for user in users:
                 for stage in ("qualifying", "final"):
                     check_pair_of_lessons(theme, level, slug, user, stage)

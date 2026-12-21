@@ -108,7 +108,7 @@ def _msk_today():
     return (datetime.utcnow() + timedelta(hours=3)).date()
 
 
-def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int,
+def pick_from_table(grade: int, topic: str, level: int, count: Optional[int], user_id: int,
                     exclude_texts: Optional[Set[str]] = None, *,
                     for_daily_set: bool = False,
                     history_texts: Optional[Set[str]] = None,
@@ -118,7 +118,12 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
 
     Пустой список — если выключено, тема не распознана, таблица пуста или произошла ошибка.
     """
-    if not enabled() or user_id is None or count <= 0:
+    # A full candidate pool is read-only. Never issue the whole table.
+    if not enabled() or user_id is None:
+        return []
+    if count is None and not for_daily_set:
+        return []
+    if count is not None and count <= 0:
         return []
     theme_id = theme_id_for(grade, topic)
     if not theme_id:
@@ -166,6 +171,6 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
             "source": "daily_task_bank",
             "bank_task_id": t.id,
         })
-    logger.info("daily_bank_source: user=%s %s L%s -> %d из таблицы (нужно %d)",
+    logger.info("daily_bank_source: user=%s %s L%s -> %d из таблицы (нужно %s)",
                 user_id, theme_id, level, len(out), count)
     return out

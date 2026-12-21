@@ -88,9 +88,9 @@ def test_refuse_reserves_and_unrelated_students(lessons, monkeypatch):
     good, = [t for t in result if t not in today]
     for wrong in (dict(good, grade=10), dict(good, topic=first[0]["topic"]),
                   dict(good, level=4), today[0], first[0]):
-        monkeypatch.setattr(bank, "get_tasks", lambda *a, **kw: [wrong])
+        monkeypatch.setattr(bank, "fresh_level_candidates", lambda *a, **kw: [wrong])
         assert avoid_recent_example(today, ctx, **args) == today
-    monkeypatch.setattr(bank, "get_tasks", lambda *a, **kw: [good])
+    monkeypatch.setattr(bank, "fresh_level_candidates", lambda *a, **kw: [good])
     old = args["exclude_texts"] | {normalize_math_full(good["task_text"])}
     assert avoid_recent_example(today, ctx, **dict(args, exclude_texts=old)) == today
     for changes in (dict(grade=11), dict(olympiad_slug="other"), dict(preferred_round=None)):

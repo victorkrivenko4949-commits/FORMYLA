@@ -5,7 +5,8 @@ import logging
 from functools import lru_cache
 from pathlib import Path
 
-from services.daily_bank_keys import PILOT_THEME, reviewed_pilot_skills, statement_key
+from services.daily_bank_keys import (PILOT_THEME, prefer_different_patterns, reviewed_family,
+                                      reviewed_pilot_skills, statement_key)
 
 SKILLS = Path(__file__).resolve().parents[1] / "data/daily_bank_skills.json"
 
@@ -68,9 +69,9 @@ def archive_method(slug, grade, topic, text):
 
 
 def applies_to(olympiad_slug, grade, topic, level):
-    if level not in (1, 2, 3, 4):
-        return False
-    if olympiad_slug not in ("kurchatov", "rosatom"):
+    from services.daily_olympiad import catalog_slug
+    olympiad_slug = catalog_slug(olympiad_slug)
+    if not olympiad_slug or level not in (1, 2, 3, 4):
         return False
     from services.daily_bank_source import theme_id_for
     theme = theme_id_for(grade, topic)
@@ -79,7 +80,7 @@ def applies_to(olympiad_slug, grade, topic, level):
     if level == 4:
         return False
     if grade in (10, 11):
-        if theme == "G10_T07":
+        if theme == "G10_T07" and (olympiad_slug, level) in _grade_ten_first():
             return True
         return any(note["theme_id"] == theme and note["level"] == level
                    and any(ref["slug"] == olympiad_slug for ref in note["archive"])
@@ -113,9 +114,22 @@ def _entry(row):
 
 def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
                    preferred_round=None, previous=()):
+    ranked = _order_for_round(fresh, assigned, olympiad_slug, grade, level,
+                              preferred_round, previous)
+    # A stage match can move a second copy of a diagram ahead of unseen
+    # methods. Keep that copy as a reserve at the same difficulty.
+    if level == 4 and any(reviewed_family(_statement(row)) for row in ranked):
+        return prefer_different_patterns(ranked, _statement, previous=previous,
+                                         assigned=map(_statement, assigned))
+    return ranked
+
+
+def _order_for_round(fresh, assigned, olympiad_slug, grade, level, preferred_round, previous):
     from services.daily_bank_source import theme_id_for
+    from services.daily_olympiad import catalog_slug
     if not fresh:
         return []
+    olympiad_slug = catalog_slug(olympiad_slug)
     first = fresh[0]
     if isinstance(first, dict):
         theme = (theme_id_for(grade, first.get("subtopic"))
@@ -132,15 +146,25 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
         return ranked
     # Keep the opening exercise (the pair in the two-circle lesson). Only
     # move an available, fresh exercise at the original level and topic.
-    position = 2 if theme == PILOT_THEME and level in (1, 2, 3) else 1
+    position = 2 if (theme == PILOT_THEME and olympiad_slug == "kurchatov"
+                     and level in (1, 2, 3)) else 1
     # A dedicated opening or pilot exercise can take precedence over the
     # ordinary stage ranking. Keep it, then use a fresh match if possible.
     # After the first lesson the dedicated link may already have been used.
     choices = method_links().get(olympiad_slug, {})
     grade_links = _grade_methods(grade)
+    # A match for a familiar diagram will be kept in reserve. Continue
+    # searching for a fresh match even when that reserve is a primary link.
+    familiar = set()
+    if level == 4:
+        familiar.update(map(reviewed_family, previous))
+        familiar.update(reviewed_family(_statement(row)) for row in assigned)
+        familiar.discard(None)
     available = None
     pick = reserve = None
     for i, row in enumerate(ranked):
+        if familiar and reviewed_family(_statement(row)) in familiar:
+            continue
         digest = hashlib.sha256(_statement(row).encode()).hexdigest()
         if digest in keys:
             pick = i
@@ -177,7 +201,6 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
 
 def _spread_links(fresh, ranks, assigned, slug, grade, preferred_round, previous):
     """Keep the other reviewed exercises for a later lesson when the pool allows."""
-    from services.daily_bank_keys import prefer_different_patterns
     from services.practice_strategy import stage_for
 
     linked = [i for i, rank in enumerate(ranks) if rank == 2]
@@ -217,7 +240,7 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
     """
     # The grade-nine pilot sequence covers levels 1–3. Level 4 uses
     # explicit pairs like the other grades and stays unranked without one.
-    if grade != 9 or theme != PILOT_THEME or level == 4:
+    if grade != 9 or theme != PILOT_THEME or level == 4 or olympiad_slug != "kurchatov":
         # Only rank the already filtered, fresh rows. A different paper, class
         # or level cannot become a priority through a substring match.
         target = (_grade_ten_first().get((olympiad_slug, level))
@@ -260,7 +283,6 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
                 # The opening exercise and the grade-specific sequence are
                 # already covered. Keep the remaining links for the return
                 # visit. order_practice brings one matching example forward.
-                from services.daily_bank_keys import prefer_different_patterns
                 order = (0, 1, 3, 2)
                 ordered = [t for n in order for r, t in zip(ranks, fresh) if r == n]
                 return prefer_different_patterns(ordered, _statement, previous=previous,

@@ -47,7 +47,10 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
     if not slots:
         return tasks
     stage = strategy.get('stage')
-    if stage in ("qualifying", "final") and olympiad_slug in ("kurchatov", "rosatom"):
+    from services.daily_bank_skills import method_links
+    from services.daily_olympiad import catalog_slug
+    olympiad_slug = catalog_slug(olympiad_slug)
+    if stage in ("qualifying", "final") and olympiad_slug in method_links():
         from services.daily_bank_source import theme_id_for
         theme = theme_id_for(grade, topic)
         if not theme or any(_stage_match(t, olympiad_slug, grade, theme, stage)
@@ -95,18 +98,19 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
 
 
 def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_date,
-                         exclude_texts, day_seed):
+                         exclude_texts, day_seed, recent=None):
     """Keep fixed openings and levels when a recent paper blocks today's match."""
-    from daily_tasks.formyla_bank import get_tasks
+    from daily_tasks.formyla_bank import fresh_level_candidates
     from services.daily_bank_keys import PILOT_THEME, WARMUP_FAMILIES
-    from services.daily_bank_skills import archive_method
+    from services.daily_bank_skills import archive_method, method_links
     from services.daily_bank_source import theme_id_for
-    from services.daily_olympiad import recent_archive_ids
+    from services.daily_olympiad import catalog_slug, recent_archive_ids
     from services.theme_registry import theme_title
 
-    slug = context.get("olympiad_slug")
+    focus = context.get("olympiad_slug")
+    slug = catalog_slug(focus)
     stage = context.get("preferred_round")
-    if (slug not in ("kurchatov", "rosatom") or context.get("grade") != grade
+    if (slug not in method_links() or context.get("grade") != grade
             or stage not in ("qualifying", "final") or len(tasks) < 2):
         return tasks
     theme = theme_id_for(grade, topic)
@@ -115,14 +119,17 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
     linked = [i for i, t in enumerate(tasks) if _stage_match(t, slug, grade, theme, stage)]
     if not linked:
         return tasks
-    recent = recent_archive_ids(dict(context, slug=slug), user_id, on_date)
+    # Saved lessons retain the student's prep slug, while the link index
+    # uses the catalogue slug (for example fiztekh and phystech).
+    if recent is None:
+        recent = recent_archive_ids(dict(context, slug=focus), user_id, on_date)
     if not recent or any(_stage_card(tasks[i], slug, grade, theme, stage, recent) for i in linked):
         return tasks
 
     # Save the exercise whose paper is blocked for the next lesson. Retain
     # dedicated opening sequences and never touch the curator's level mix.
     first = 0
-    if theme == PILOT_THEME and level in (1, 2, 3):
+    if theme == PILOT_THEME and slug == "kurchatov" and level in (1, 2, 3):
         first = 2
     elif theme == "G10_T07" or archive_method(slug, grade, theme, _text(tasks[0])):
         first = 1
@@ -132,15 +139,13 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
         return tasks
     slot = next((i for i in slots if i in linked), slots[0])
 
-    # A second read is only needed for a collision. Ask for unused rows
-    # without issuing them. The normal bank can return repeats or neighbours
-    # once exhausted, so verify all constraints before substituting a row.
+    # Only scan the complete cell after a collision. The first ten rows
+    # can all link to the same recently shown paper.
     excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
     seen = {key for text in excluded for key in assignment_keys(text)}
     avoid = WARMUP_FAMILIES.union(f for t in tasks if (f := reviewed_family(_text(t))))
-    options = get_tasks(grade, topic, level, count=10, user_id=user_id,
-                        use_plan_grade=True, day_seed=day_seed, exclude_texts=excluded,
-                        olympiad_slug=slug, preferred_round=stage)
+    options = fresh_level_candidates(grade, theme_title(theme), level, user_id=user_id,
+                                     day_seed=day_seed, exclude_texts=excluded)
     best = None
     for row in options:
         text = _text(row)

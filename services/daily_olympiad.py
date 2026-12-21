@@ -1022,7 +1022,13 @@ def _recent_training(user_id, context, on_date):
                 # The goal may have changed since that assignment. Replaying all
                 # previous days with today's stage would suppress the wrong tasks.
                 _, items = days.setdefault(day, (past.get("preferred_round"), []))
-                items.append(dict(topic=topic, subtopic=subtopic, text=text))
+                item = dict(topic=topic, subtopic=subtopic, text=text)
+                if not items:
+                    ref = past.get("archive_choice")
+                    if (isinstance(ref, list) and len(ref) == 2 and isinstance(ref[0], str)
+                            and ref[0] and isinstance(ref[1], (str, int))):
+                        item["archive_choice"] = tuple(ref)
+                items.append(item)
     return days
 
 
@@ -1038,14 +1044,45 @@ def archive_example(context, items, *, on_date=None, user_id=None, set_grade=Non
 
 
 def recent_archive_ids(context, user_id, on_date):
-    """Replay the same seven days when assigning practice and when showing the card."""
+    """Prefer the issued choice. Only older sets need a best-effort replay."""
     recent = set()
     if user_id is not None and on_date:
         for day, (stage, past) in sorted(_recent_training(user_id, context, on_date).items()):
+            if past and past[0].get("archive_choice"):
+                recent.add(past[0]["archive_choice"])
+                continue
             example = _pick_archive(dict(context, preferred_round=stage), past, day, recent)
             if example:
                 recent.add(_exercise_id(example))
     return recent
+
+
+def practice_history(context, grade, user_id, on_date):
+    """Return no history when this class has no reviewed archive cards."""
+    slug = context.get("olympiad_slug")
+    if not slug or context.get("grade") != grade:
+        return None
+    stats = topic_stats(slug, grade) or {}
+    if not (stats.get("n_reviewed") or _extra_examples(catalog_slug(slug), grade)):
+        return None
+    return recent_archive_ids(dict(context, slug=slug), user_id, on_date)
+
+
+def record_archive_choice(context, tasks, on_date, recent):
+    """Save only the paper and number in the set's existing JSON context.
+
+    Yesterday's choice can depend on a paper now outside the seven-day
+    window. Recomputing it inside today's shorter window can allow repeats.
+    """
+    from services.daily_math_normalize import normalize_math_full
+
+    if recent is None:
+        return
+    items = [dict(topic=t.get("topic"), grade=t.get("grade"),
+                  text=normalize_math_full(t["task_text"])) for t in tasks]
+    choice = _pick_archive(dict(context, slug=context["olympiad_slug"]), items, on_date, recent)
+    if choice:
+        context["archive_choice"] = list(_exercise_id(choice))
 
 
 def _pick_archive(context, items, on_date, recent):

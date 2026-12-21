@@ -740,11 +740,18 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                             topic=_bank_topic, level=_bank_level, user_id=user_id,
                             olympiad_slug=goal, exclude_texts=exclude_texts, day_seed=day_idx,
                         )
-                        tasks = avoid_recent_example(
-                            tasks, practice_context, grade=grade, topic=_bank_topic,
-                            level=_bank_level, user_id=user_id, on_date=today,
-                            exclude_texts=exclude_texts, day_seed=day_idx,
-                        )
+                        from services.daily_olympiad import practice_history, record_archive_choice
+                        try:
+                            recent = practice_history(practice_context, grade, user_id, today)
+                            if recent:
+                                tasks = avoid_recent_example(
+                                    tasks, practice_context, grade=grade, topic=_bank_topic,
+                                    level=_bank_level, user_id=user_id, on_date=today,
+                                    exclude_texts=exclude_texts, day_seed=day_idx, recent=recent,
+                                )
+                            record_archive_choice(practice_context, tasks[:count], today, recent)
+                        except (OSError, ValueError, KeyError, TypeError):
+                            logger.exception("Could not select an optional archive example")
                         practice_context.update(theme_id=current_theme, base_level=_bank_level)
                     daily_set = DailyTaskSet(
                         user_id=user_id, target_date=today, status='ready',

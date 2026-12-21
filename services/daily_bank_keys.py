@@ -113,10 +113,24 @@ def section_of_title(title: Optional[str]) -> Optional[str]:
     return title_section_map().get(title.strip())
 
 
+@lru_cache(maxsize=1)
+def _statement_corrections():
+    try:
+        path = os.path.join(_DATA_DIR, "daily_statement_corrections.json")
+        with open(path, encoding="utf-8") as stream:
+            data = json.load(stream)
+        return data["corrected"], data["same_assignment"]
+    except (OSError, ValueError, KeyError, TypeError):
+        logging.getLogger(__name__).exception("Reviewed statement corrections unavailable")
+        return {}, {}
+
+
 def practice_statement(text: str) -> str:
-    """Keep the corrected reflection prompts equivalent to their old SQL rows."""
-    return (text or "").replace("последовательно отразили относительно прямых прямой",
+    """Keep old SQL rows equivalent to their corrected exercise in the file."""
+    text = (text or "").replace("последовательно отразили относительно прямых прямой",
                                 "последовательно отразили относительно прямой")
+    fixes, _ = _statement_corrections()
+    return fixes.get(text, text)
 
 
 def statement_key(text: str) -> str:
@@ -132,7 +146,9 @@ def assignment_keys(text: str):
     """
     from services.daily_math_normalize import normalize_math_full
 
-    return frozenset((statement_key(text), statement_key(normalize_math_full(text))))
+    _, duplicate = _statement_corrections()
+    keys = {statement_key(text), statement_key(normalize_math_full(text))}
+    return frozenset(keys | {duplicate[k] for k in keys if k in duplicate})
 
 
 @lru_cache(maxsize=1)
@@ -214,7 +230,9 @@ def unique_fresh_tasks(tasks, issued, exclude_texts=()):
     seen.update(key for t in tasks if t.id in issued for key in assignment_keys(t.statement))
     history = seen.copy()
     result = []
-    for task in tasks:
+    # Prefer the original with its reviewed archive link over a rewording.
+    _, duplicates = _statement_corrections()
+    for task in sorted(tasks, key=lambda row: statement_key(row.statement) in duplicates):
         keys = assignment_keys(task.statement)
         grade = grade_of_theme(getattr(task, 'subtopic', None))
         if "" not in keys and seen.isdisjoint(keys) and not is_deferred(grade, task.statement):
