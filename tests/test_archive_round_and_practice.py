@@ -71,7 +71,7 @@ def test_prefer_round_among_matches_and_honour_previous_round(app, monkeypatch):
     ("kurchatov", 9, "G9_T07", "qualifying"),
     ("kurchatov", 10, "G10_T02", "qualifying"),
     ("rosatom", 10, "G10_T02", "qualifying"),
-    ("kurchatov", 11, "G11_T07", "final"),
+    ("kurchatov", 11, "G11_T07", "qualifying"),
 ])
 def test_topic_only_rotation_keeps_true_round(slug, grade, theme, expected):
     context = _context(grade, slug, "qualifying")

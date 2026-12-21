@@ -948,9 +948,15 @@ def _reviewed_examples(slug, grade, week=0, exclude=(), preferred_round=None):
 def _related_exercise(slug, grade, theme, text, exclude=(), preferred_round=None):
     import hashlib
     from services.daily_bank_keys import statement_key
-    from services.daily_bank_skills import archive_method, method_links
+    from services.daily_bank_skills import archive_method, method_links, qualifying_links
 
     key = hashlib.sha256(statement_key(text).encode()).hexdigest()
+    if preferred_round == "qualifying":
+        extra = qualifying_links().get(slug, {}).get(key)
+        if extra and extra["theme_id"] == theme:
+            pair = _reviewed_by_uid(slug, grade).get(extra["uid"])
+            if pair and _preferred_example(pair[1], preferred_round) and _exercise_id(pair[1]) not in exclude:
+                return dict(pair[1], skill=extra["skill"])
     rule = method_links().get(slug, {}).get(key)
     if rule and rule["theme_id"] == theme:
         options = rule["options"]

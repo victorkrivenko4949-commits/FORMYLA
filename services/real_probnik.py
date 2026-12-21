@@ -406,6 +406,21 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
     return groups
 
 
+def _include_shared_papers(slug, groups):
+    """Keep a single catalogue record for a paper explicitly covering two grades."""
+    if _file_slug(slug) != 'kurchatov':
+        return
+    # Page 1 explicitly names both grades. Never infer eligibility from
+    # similar titles or from parts of another paper with the same numbers.
+    doc = 'https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-taskssol-math-10-11-otbor-23-24.pdf'
+    by_grade = groups.get((2024, 'Отборочный этап', ''), {})
+    tasks = by_grade.get(10, ())
+    if (11 not in by_grade and len(tasks) == 6
+            and {t.get('num') for t in tasks} == set('123456')
+            and all((t.get('source') or '').partition('#')[0] == doc for t in tasks)):
+        by_grade[11] = [dict(t, grade='11') for t in tasks]
+
+
 def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
     """Доступные варианты (год, этап, класс) по порядку выдачи.
 
@@ -420,6 +435,7 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
     if not tasks:
         return []
     groups = _grouped_variants(tasks)
+    _include_shared_papers(slug, groups)
     if not groups:
         return []
     grades_avail = sorted({g for per_round in groups.values() for g in per_round})

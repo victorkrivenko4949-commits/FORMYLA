@@ -70,6 +70,66 @@ def test_shared_title_does_not_override_set_item_or_theme_grade():
         assert daily.archive_example(context, [wrong, item])["practice_id"] == 32
 
 
+def test_shared_paper_has_independent_grade_codes_and_requires_the_entire_source():
+    from services.real_probnik import _include_shared_papers
+
+    def paper(grade):
+        return next(v for v in daily.practice_variants("kurchatov", grade)
+                    if v["year"] == 2024 and stage_for(v["label"]) == "qualifying")
+
+    ten, eleven = paper(10), paper(11)
+    assert ten["code"] != eleven["code"]
+    assert ten["count"] == eleven["count"] == 6
+    rows = ten["variant"]["tasks"]
+    assert [t["uid"] for t in rows] == [t["uid"] for t in eleven["variant"]["tasks"]]
+    assert all(t["grade"] == "10" for t in rows)
+    assert all(t["grade"] == "11" and _review(t) for t in eleven["variant"]["tasks"])
+    for bad in [rows[:-1], rows[:-1] + [dict(rows[-1], source="another.pdf")],
+                rows[:-1] + [rows[0]]]:
+        group = {10: bad}
+        _include_shared_papers("kurchatov", {(2024, "Отборочный этап", ""): group})
+        assert 11 not in group
+
+
+@pytest.mark.parametrize("slug,grade", [
+    ("kurchatov", 8), ("kurchatov", 9), ("kurchatov", 10), ("kurchatov", 11), ("rosatom", 10)
+])
+def test_qualifying_exercise_survives_review_and_formatting(monkeypatch, slug, grade):
+    from daily_tasks.math_normalize import normalize_math_full
+    from services.daily_bank_skills import qualifying_links
+    monkeypatch.setattr(bank, "_from_main_bank", lambda *args, **kwargs: [])
+    theme = "G8_T17" if grade == 8 else f"G{grade}_T07"
+    title = theme_title(theme)
+    context = dict(status="applied", slug=slug, grade=grade,
+                   practice_examples=1, preferred_round="qualifying")
+    for level in range(1, 5):
+        opts = dict(grade=grade, topic=title, user_id=42, level=level,
+                    olympiad_slug=slug, day_seed=1)
+        base = bank.get_tasks(**opts, use_plan_grade=True, count=5)
+        selected = bank.get_tasks(**opts, use_plan_grade=True, count=5, preferred_round="qualifying")
+        assert selected[0] == base[0]
+        assert all(t["level"] == level for t in selected)
+        assert len({t["task_text"] for t in selected}) == 5
+        mixed = adapt_practice(selected, dict(review_count=2), exclude_texts=set(), **opts)
+        def display(rows):
+            return [dict(id=i, topic=title, text=normalize_math_full(row["task_text"]))
+                    for i, row in enumerate(rows, 1)]
+        for rows in (selected, mixed):
+            card = daily.archive_example(context, display(rows))
+            assert card.get("skill") and stage_for(card["label"]) == "qualifying"
+        for key, rule in qualifying_links().get(slug, {}).items():
+            if rule["theme_id"] != theme or rule["level"] != level:
+                continue
+            row = next(t for t in selected
+                       if hashlib.sha256(statement_key(t["task_text"]).encode()).hexdigest() == key)
+            card = daily.archive_example(context, display([row]))
+            assert card["skill"] == rule["skill"]
+            assert card["text"] == daily._reviewed_by_uid(slug, grade)[rule["uid"]][1]["text"]
+            more = bank.get_tasks(**opts, use_plan_grade=True, count=5, preferred_round="qualifying",
+                                  exclude_texts={row["task_text"]})
+            assert row["task_text"] not in {t["task_text"] for t in more}
+
+
 def test_originals_have_readable_exponents_page_references_and_working_hints():
     cards = {}
     for variant in daily.practice_variants("kurchatov", 8, include_individual=True):
@@ -111,4 +171,4 @@ def test_proof_corrections_use_the_same_source_and_preserve_manual_edits(monkeyp
             record.statement = row["task_text"]
             record.solution = "teacher revision"
             assert table_solution(record) == "teacher revision"
-    assert len(seen) == 3 and seen == set(corrections)
+    assert len(seen) == 5 and seen == set(corrections)

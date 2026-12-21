@@ -27,6 +27,16 @@ def method_links():
         return {}
 
 
+@lru_cache(maxsize=1)
+def qualifying_links():
+    """Verified links to qualifying papers for students aiming to reach the final."""
+    try:
+        return json.loads(SKILLS.with_name("daily_qualifying_links.json").read_bytes())
+    except (OSError, ValueError):
+        logging.getLogger(__name__).exception("Reviewed qualifying links unavailable")
+        return {}
+
+
 @lru_cache(maxsize=32)
 def _linked_exercises(slug, grade, level):
     return {
@@ -99,12 +109,8 @@ def _entry(row):
     return info if info and info["level"] == level else {}
 
 
-def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
-    """Only rank fresh candidates at the requested level. Keep all reserves.
-
-    Keep the dedicated grade 9 two-circle sequence and the grade 10–11
-    sequences. Elsewhere, promote one reviewed match per selection.
-    """
+def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
+                   preferred_round=None):
     from services.daily_bank_source import theme_id_for
     if not fresh:
         return []
@@ -114,6 +120,30 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
                  or theme_id_for(grade, first.get("topic")))
     else:
         theme = theme_id_for(grade, first.subtopic)
+    ranked = _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level)
+    if preferred_round != "qualifying":
+        return ranked
+    # Keep the opening exercise (the pair in the two-circle lesson). Only
+    # move an available, fresh exercise at the original level and topic.
+    keys = {k for k, rule in qualifying_links().get(olympiad_slug, {}).items()
+            if rule["level"] == level and rule["theme_id"] == theme}
+    if not keys:
+        return ranked
+    position = 2 if theme == PILOT_THEME and level in (1, 2, 3) else 1
+    for i, row in enumerate(ranked):
+        if hashlib.sha256(_statement(row).encode()).hexdigest() in keys:
+            if i <= position:
+                return ranked
+            return ranked[:position] + [row] + ranked[position:i] + ranked[i + 1:]
+    return ranked
+
+
+def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level):
+    """Only rank fresh candidates at the requested level. Keep all reserves.
+
+    Keep the dedicated grade 9 two-circle sequence and the grade 10–11
+    sequences. Elsewhere, promote one reviewed match per selection.
+    """
     # The grade-nine pilot sequence covers levels 1–3. Level 4 uses
     # explicit pairs like the other grades and stays unranked without one.
     if grade != 9 or theme != PILOT_THEME or level == 4:

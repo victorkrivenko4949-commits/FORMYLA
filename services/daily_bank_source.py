@@ -96,7 +96,8 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
                     exclude_texts: Optional[Set[str]] = None, *,
                     for_daily_set: bool = False,
                     history_texts: Optional[Set[str]] = None,
-                    olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
+                    olympiad_slug: Optional[str] = None,
+                    preferred_round: Optional[str] = None) -> List[Dict[str, Any]]:
     """Задачи точного уровня из daily_task_bank в формате formyla_bank (list[dict]).
 
     Пустой список — если выключено, тема не распознана, таблица пуста или произошла ошибка.
@@ -122,7 +123,8 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
                                 issued, prior_texts.union(exclude_texts or ()))
     from services.daily_bank_skills import applies_to, order_practice
     if applies_to(olympiad_slug, grade, theme_id, level):
-        chosen = order_practice(chosen, (), olympiad_slug=olympiad_slug, grade=grade, level=level)
+        chosen = order_practice(chosen, (), olympiad_slug=olympiad_slug, grade=grade, level=level,
+                                preferred_round=preferred_round)
     chosen = chosen[:count]
     if not chosen:
         return []

@@ -721,14 +721,17 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                 empty_reason = 'empty_topic' if count > 0 else 'zero_count'
                 practice_context = _current_context(user_id)
                 goal = (practice_context or {}).get('olympiad_slug')
+                stage = (practice_context or {}).get('preferred_round')
                 tasks = fb_get(grade, _bank_topic, _bank_level, count=count,
                                user_id=user_id, exclude_texts=exclude_texts,
-                               day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal)
+                               day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal,
+                               preferred_round=stage)
                 if not tasks:
                     # fallback: попробовать по slug, если в банке вдруг slug-ключи
                     tasks = fb_get(grade, current_theme, _bank_level, count=count,
                                    user_id=user_id, exclude_texts=exclude_texts,
-                                   day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal)
+                                   day_seed=day_idx, use_plan_grade=bool(_eff_grade), olympiad_slug=goal,
+                                   preferred_round=stage)
                 if tasks and len(tasks) >= 1:
                     if practice_context:
                         from services.practice_mix import adapt_practice

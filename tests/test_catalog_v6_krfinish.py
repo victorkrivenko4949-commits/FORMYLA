@@ -255,7 +255,8 @@ def test_2024_determinant_pyramid_and_parabolas():
 def test_grade_eleven_paper_picker_includes_all_text_only_final():
     from services.daily_olympiad import practice_variants
 
-    choices = practice_variants("kurchatov", 11)
+    choices = [item for item in practice_variants("kurchatov", 11)
+               if item["variant"]["round"] == "Заключительный этап"]
     assert len(choices) == 11 and {c["year"] for c in choices} == set(range(2015, 2026))
     assert all(c["count"] == 6 for c in choices)
     assert len({c["code"] for c in choices}) == len(choices)

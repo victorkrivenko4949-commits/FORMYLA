@@ -203,7 +203,8 @@ def _take(pool: Dict[int, List[Dict[str, Any]]], lv: int, n: int) -> List[Dict[s
 def _from_main_bank(grade: int, topic: str, level: int, count: int,
                     user_id: Optional[int], exclude_texts: Optional[Set[str]],
                     history_texts: Set[str], *,
-                    olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
+                    olympiad_slug: Optional[str] = None,
+                    preferred_round: Optional[str] = None) -> List[Dict[str, Any]]:
     """Шаг 8.2: задачи точного уровня из daily_task_bank. Любая ошибка -> []."""
     if user_id is None or count <= 0:
         return []
@@ -211,7 +212,7 @@ def _from_main_bank(grade: int, topic: str, level: int, count: int,
         from services.daily_bank_source import pick_from_table
         return list(pick_from_table(grade, topic, level, count, user_id, exclude_texts,
                                     for_daily_set=True, history_texts=history_texts,
-                                    olympiad_slug=olympiad_slug) or [])
+                                    olympiad_slug=olympiad_slug, preferred_round=preferred_round) or [])
     except Exception as _tbl_err:
         logger.warning("formyla_bank: daily_task_bank недоступен, выдача из JSONL: %s", _tbl_err)
         return []
@@ -253,7 +254,8 @@ def get_tasks(grade: int, topic: str, level: int,
               exclude_texts: Optional[Set[str]] = None,
               day_seed: Optional[int] = None, *,
               use_plan_grade: bool = False,
-              olympiad_slug: Optional[str] = None) -> List[Dict[str, Any]]:
+              olympiad_slug: Optional[str] = None,
+              preferred_round: Optional[str] = None) -> List[Dict[str, Any]]:
     """Pick same-grade, same-topic tasks of the requested level.
 
     Сначала daily_task_bank (точный уровень), затем добор из JSONL.
@@ -275,7 +277,7 @@ def get_tasks(grade: int, topic: str, level: int,
     # ── 1. Основной банк: точный уровень ────────────────────────────────
     history_texts: Set[str] = set()
     from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts,
-                                 history_texts, olympiad_slug=olympiad_slug)
+                                 history_texts, olympiad_slug=olympiad_slug, preferred_round=preferred_round)
     from_table = from_table[:count]
     redundant = _repeated_families(from_table) if len(from_table) > 1 else []
     if len(from_table) == count and not redundant:
@@ -317,6 +319,7 @@ def get_tasks(grade: int, topic: str, level: int,
     if applies_to(olympiad_slug, grade, topic, level):
         fresh[level] = order_practice(
             fresh[level], from_table, olympiad_slug=olympiad_slug, grade=grade, level=level,
+            preferred_round=preferred_round,
         )
 
     picked: List[Tuple[int, Dict[str, Any]]] = []
