@@ -27,7 +27,9 @@ def test_lomonosov_final_only_for_the_exact_class():
     assert {papers._source_doc(t) for t in paper["tasks"]} == {"348-sol-math-9-final-24-25.pdf"}
     assert paper["round"] == "Заключительный этап"
     assert [int(r["num"]) for r in paper["tasks"]] == list(range(1, 9))
-    assert set(daily._reviewed_by_uid(LOMO, 9)) == {t["uid"] for t in paper["tasks"]}
+    reviewed = daily._reviewed_by_uid(LOMO, 9)
+    assert {uid for uid, (_, card) in reviewed.items() if card["code"] == code} == {
+        t["uid"] for t in paper["tasks"]}
     assert not papers.has_unused(LOMO, 9, {CODE})
 
 

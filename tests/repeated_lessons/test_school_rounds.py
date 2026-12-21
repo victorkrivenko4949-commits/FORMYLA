@@ -28,7 +28,10 @@ def test_full_paper_with_correct_numbers(grade, year, count):
     assert len({t["uid"] for t in tasks}) == count
     assert all(t["grade"] == str(grade) and t["year"] == year for t in tasks)
     assert all(daily_archive._review(t)["source"] for t in tasks)
-    assert set(daily._reviewed_by_uid(slug, grade)) == {t["uid"] for t in tasks}
+    reviewed = daily._reviewed_by_uid(slug, grade)
+    assert {uid for uid, (_, card) in reviewed.items() if not card.get("individual")} == {
+        t["uid"] for t in tasks}
+    assert len(reviewed) == count + (2 if grade == 9 else 0)
     for changed in [tasks[:-1], [dict(tasks[0], solution="Ошибка."), *tasks[1:]]]:
         assert not papers.usable_variant(slug, year, group["round"], grade, changed)
     assert not papers.usable_variant(slug, year, group["round"], grade+1, tasks)
@@ -44,14 +47,16 @@ def test_required_illustrations_are_not_optional(monkeypatch, grade):
 
 @pytest.mark.parametrize("slug,grade,count", [
     *(("vsosh", g, 4) for g in range(5, 9)),
-    *((PVG, g, 3 if g < 9 else 2) for g in range(5, 12)),
-    *((TOURNAMENT, g, 2) for g in range(8, 12)),
+    *((PVG, g, 3 if g < 9 else 14 if g == 9 else 2) for g in range(5, 12)),
+    *((TOURNAMENT, g, 13 if g == 9 else 2) for g in range(8, 12)),
 ])
 def test_individual_examples_never_open_a_paper(slug, grade, count):
     assert not daily.practice_options(slug, grade)
     assert not papers.variant_codes(slug, grade)
     options = daily.practice_variants(slug, grade, include_individual=True)
     assert len(options) == len(daily._reviewed_by_uid(slug, grade)) == count
+    original = json.loads((ROOT / "data/practice_examples_school.json").read_bytes())
+    assert set(original[slug][str(grade)]) <= set(daily._reviewed_by_uid(slug, grade))
     for option in options:
         assert option["individual"] and option["count"] == 1
         assert not papers.parse_code(option["code"])

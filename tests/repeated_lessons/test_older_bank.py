@@ -49,8 +49,20 @@ def test_missing_method_with_full_sql_bank(app, monkeypatch):
         assert linked_task_id(item_spec(added)) is None
         card = _related_exercise(slug, grade, th, added["task_text"])
         assert card and card["skill"] and card["individual"]
-        assert pick(recent=[_exercise_id(card)]) == tasks
-        assert pick(excluded=[added["task_text"]]) == tasks
+        # A second method is now available for some classes. Exercise every
+        # reserve before asserting that the unchanged SQL set is returned.
+        used, seen = set(), set()
+        while result != tasks:
+            candidate = result[-1]
+            assert result[:2] == tasks[:2]
+            assert candidate["level"] == 2 and candidate["task_text"] not in used
+            other = _related_exercise(slug, grade, th, candidate["task_text"])
+            assert other and other["skill"] and other["individual"]
+            used.add(candidate["task_text"])
+            seen.add(_exercise_id(other))
+            result = pick(excluded=used)
+        assert pick(recent=seen) == tasks
+        assert pick(excluded=used) == tasks
         monkeypatch.setattr(bank, "_fallback_disabled", lambda: True)
         assert pick() == tasks
     assert not BankIssue.query.count()

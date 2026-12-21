@@ -10,6 +10,8 @@
     {% set status = t|olymp_solution_status %}
     <span class="oc-badge {{ status_class(status) }}">{{ labels.get(status, status) }}</span>
     {% if t.day %}<span class="oc-badge">День {{ t.day }}</span>{% endif %}
+    {% if t.variant %}<span class="oc-badge">Вариант {{ t.variant }}</span>{% endif %}
+    {% if t.source_sample %}<span class="oc-badge">Пример задания</span>{% endif %}
     {% if t.fig_statement or t.fig_solution %}<span class="oc-badge" title="есть рисунок">▣ рисунок</span>{% endif %}
     {% if t.fig_missing %}<span class="oc-badge warn" title="файл рисунка отсутствует в static/olymp_figures">▣ рисунок не найден ({{ t.fig_missing }})</span>{% endif %}
     {% if t.garbled %}<span class="oc-badge warn" title="формулы в тексте разрушены при распознавании PDF; тьютор восстановит решение">⚠ формулы повреждены</span>{% endif %}
@@ -17,6 +19,7 @@
     {% if link %}<a class="oc-btn vio sm" href="{{ task_url }}#tutor" title="Открыть задачу с ИИ-тьютором">✦ Тьютор</a>{% endif %}
   </div>
   <span class="oc-lbl">Условие</span>
+  {% if t.adapted_statement %}<span class="oc-src">В редакции «Формулы»</span>{% endif %}
   {% from '_olympiad_statement.html' import statement, diagram_caption %}
   {{ statement(t|olymp_scan_url, t.text, 'oc-text') }}
   {% for f in t.fig_statement or [] %}<img class="oc-fig" src="{{ url_for('olymp_catalog.figure', subpath=f) }}" alt="рисунок к условию" loading="lazy">{{ diagram_caption(f) }}{% endfor %}
@@ -30,7 +33,7 @@
   </div>
   {% set source = t|olymp_source_link %}
   {% if source %}
-    <div class="oc-src"><a href="{{ source }}" target="_blank" rel="noopener noreferrer">Открыть источник условия</a></div>
+    <div class="oc-src"><a href="{{ source }}" target="_blank" rel="noopener noreferrer">Открыть источник условия</a>{% if t.source_note %} · {{ t.source_note }}{% endif %}</div>
   {% elif t.source %}
     <div class="oc-src">Источник{% if status == 'editorial' %} условия{% endif %} · {{ t.source }}</div>
   {% endif %}

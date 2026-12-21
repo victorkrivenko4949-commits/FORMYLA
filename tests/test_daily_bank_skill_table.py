@@ -35,7 +35,13 @@ def test_full_table_preserves_pilot_skills_and_history(app, monkeypatch):
 
     for level in (1, 2, 3, 4):
         initial = choose(None)
-        assert choose('turnir-gorodov') == initial
+        assert choose('matprazdnik') == initial
+        tournament = choose('turnir-gorodov')
+        if tournament != initial:
+            from services.daily_olympiad import _related_exercise
+            assert len(tournament) == len(initial)
+            assert all(t['level'] == level and t['grade'] == 9 for t in tournament)
+            assert _related_exercise('turnir-gorodov', 9, 'G9_T07', tournament[0]['task_text'])
         rosatom = choose('rosatom')
         if level == 2:
             from services.daily_olympiad import archive_example

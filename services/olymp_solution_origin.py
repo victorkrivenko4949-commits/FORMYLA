@@ -9,7 +9,15 @@ _PUBLISHERS = {
     "olympiada.ru", "mos.olimpiada.ru", "mmo.mccme.ru", "old.mccme.ru",
     "olympiads.mccme.ru", "www.euler.ru", "www.matol.ru", "www.formulo.org",
     "olymp.mipt.ru", "problems.ru", "www.problems.ru",
-    "vos.olimpiada.ru", "olymp.msu.ru",
+    "vos.olimpiada.ru", "olymp.msu.ru", "pvg.mk.ru",
+}
+
+# Два сверенных сборника И. В. Яковлева. Источник условия указываем
+# отдельно от редакционного решения, без доверия ко всему домену.
+_REPRINTS = {
+    "https://mathus.ru/olymp/pvg7-9m2012.pdf#page=1",
+    "https://mathus.ru/olymp/pvg7-9m2012.pdf#page=2",
+    "https://mathus.ru/olymp/PVG2023Math9.pdf#page=1",
 }
 
 
@@ -22,7 +30,7 @@ def source_link(task: dict):
         if "\\" in value or any(c.isspace() or ord(c) < 32 for c in value):
             continue
         try:
-            if urlsplit(value).netloc.lower() in _PUBLISHERS:
+            if value in _REPRINTS or urlsplit(value).netloc.lower() in _PUBLISHERS:
                 return value
         except ValueError:
             continue

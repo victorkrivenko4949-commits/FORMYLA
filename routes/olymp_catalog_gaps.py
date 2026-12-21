@@ -52,6 +52,9 @@ def variant_gaps(tasks):
     days — список дней, в которых встречаются задачи варианта (пустой, если дней нет);
     нумерация считается по объединению дней.
     """
+    # Отдельные задания не образуют вариант. Ими нельзя ни закрывать
+    # пропуски в полной работе, ни создавать ложные пропуски с № 1.
+    tasks = [t for t in tasks if not t.get("archive_only")]
     multi = multi_day_keys(tasks)
     groups: "OrderedDict[tuple, dict]" = OrderedDict()
     for t in tasks:
@@ -81,6 +84,7 @@ def summarize(slug, name, tasks):
     gaps = [v for v in variants if v["missing"]]
     gaps.sort(key=lambda v: (-int(v["year"] or 0), v["round"], _grade_key(v["grade"])))
     return {"slug": slug, "name": name, "tasks": len(tasks), "variants": len(variants),
+            "individual": sum(bool(t.get("archive_only")) for t in tasks),
             "variants_with_gaps": len(gaps),
             "missing_total": sum(len(v["missing"]) for v in gaps), "gaps": gaps}
 
@@ -90,11 +94,13 @@ def report_md(summaries) -> str:
              "Вариант = год + этап + класс (дни объединены: у ВсОШ нумерация сквозная по дням). "
              "Пропуск = номер меньше максимального в варианте, которого нет в файле. "
              "Номера больше максимального не учитываются (данных о длине варианта нет).", "",
-             "| Олимпиада | Задач | Вариантов | С пропусками | Пропущено номеров |",
-             "|---|---:|---:|---:|---:|"]
+             "Отдельные задачи входят в общее число задач. При проверке нумерации вариантов они не учитываются.", "",
+             "| Олимпиада | Задач | Из них отдельных | Вариантов | С пропусками | Пропущено номеров |",
+             "|---|---:|---:|---:|---:|---:|"]
     for s in summaries:
-        lines.append("| %s | %d | %d | %d | %d |" % (s["name"], s["tasks"], s["variants"],
-                                                   s["variants_with_gaps"], s["missing_total"]))
+        lines.append("| %s | %d | %d | %d | %d | %d |" % (
+            s["name"], s["tasks"], s.get("individual", 0), s["variants"],
+            s["variants_with_gaps"], s["missing_total"]))
     for s in summaries:
         if not s["gaps"]:
             continue

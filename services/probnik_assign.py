@@ -124,7 +124,7 @@ def candidate_variants(slug: str, grade: Optional[int],
     tasks = _load_catalog(slug) or []
     groups: Dict[Tuple, List[Dict[str, Any]]] = {}
     for t in tasks:
-        if not isinstance(t, dict):
+        if not isinstance(t, dict) or t.get('archive_only'):
             continue
         try:
             g = int(t.get('grade'))

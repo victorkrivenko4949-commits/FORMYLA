@@ -34,7 +34,9 @@ def test_reviewed_skills_in_first_practice_and_no_early_repeats(level):
         second = choose(level, student, olympiad_slug='kurchatov', exclude_texts=seen)
         assert len(second) == 5 and not seen.intersection(r['task_text'] for r in second)
         initial = choose(level, student)
-        assert choose(level, student, olympiad_slug='turnir-gorodov') == initial
+        # Matprazdnik has no grade-nine programme. The Tournament now has
+        # its own reviewed inequalities in this cell.
+        assert choose(level, student, olympiad_slug='matprazdnik') == initial
         rosatom = choose(level, student, olympiad_slug='rosatom')
         if level == 2:
             # Rosatom now has two exercises on completing the square.

@@ -319,6 +319,17 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     nums = [str(t.get('num') or '').strip().split(' ', 1)[0] for t in tasks]
     if not all(nums) or len(set(nums)) != len(nums):
         return False
+    if _file_slug(slug) == 'euler' and (year, rnd, grade) == (2023, 'Региональный этап', 8):
+        # Одна работа за два дня. Старый импорт пропускал № 3 и обрывался
+        # после первой задачи второго дня при внешне непрерывных номерах.
+        if doc or {str(t['num']) for t in tasks} != {str(i) for i in range(1, 11)}:
+            return False
+        ordered = sorted(tasks, key=lambda t: int(t['num']))
+        raw = json.dumps(ordered, ensure_ascii=False, sort_keys=True).encode()
+        if hashlib.sha256(raw).hexdigest() != '0a193448028c34261da12386a0a1c914f6fa5a33bc22af539ca0046746286bcb':
+            return False
+        from services.daily_olympiad import _complete_practice_paper
+        return _complete_practice_paper(ordered, grade)
     if _file_slug(slug) == 'lomonosov':
         reviewed = _LOMONOSOV_FINALS.get(grade)
         if not reviewed or rnd != 'Заключительный этап':
@@ -532,6 +543,11 @@ def _variant_code(slug: str, variant: Dict[str, Any]) -> str:
         # В старой выдаче комплект хранится по коду. У переиздания новый
         # код даже при сохранённых UID и перестановке номеров внутри билета.
         part += f'-v{ticket}-{_ticket_revision(tasks)}'
+    elif any(t.get('paper_revision') == 'content' for t in tasks):
+        # У исправленного ответа тот же UID. Меняем только трёхзначный
+        # тег, чтобы прежние выдачи не пересоздавались и учитывались
+        # в истории. Ранее опубликованные коды с датой остаются прежними.
+        part += _name_tag(_ticket_revision(tasks))
     else:
         part += _set_tag(tasks)
     return f'real-{_file_slug(slug)}-{variant["year"]}-{part}-g{variant["grade"]}'[:50]
@@ -665,7 +681,7 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
         vt = variant['tasks']
         if any(t.get('archive_only') for t in vt):
             return None
-        if _file_slug(slug) == 'lomonosov' and (
+        if _file_slug(slug) in ('lomonosov', 'euler') and (
                 not usable_variant(slug, year, rnd, grade, vt, variant.get('doc', ''))
                 or code != _variant_code(slug, variant)):
             return None

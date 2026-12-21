@@ -122,22 +122,24 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
     theme = theme_id_for(grade, topic)
     if not theme:
         return tasks
-    linked = [i for i, t in enumerate(tasks) if _stage_match(t, slug, grade, theme, stage)]
+    linked = [i for i, t in enumerate(tasks)
+              if _related_exercise(slug, grade, theme, _text(t), preferred_round=stage)]
     if linked:
         if stage not in ("qualifying", "final"):
             return tasks
     else:
         # A full SQL cell may predate the reviewed exercise. Only look in the
         # file when enabled, and never displace a method already in the set.
-        if (not any(t.get("bank_task_id") for t in tasks) or _fallback_disabled()
-                or any(_related_exercise(slug, grade, theme, _text(t)) for t in tasks)):
+        if not any(t.get("bank_task_id") for t in tasks) or _fallback_disabled():
             return tasks
     # Saved lessons retain the student's prep slug, while the link index
     # uses the catalogue slug (for example fiztekh and phystech).
     if recent is None:
         recent = recent_archive_ids(dict(context, slug=focus), user_id, on_date)
-    if linked and (not recent or any(_stage_card(tasks[i], slug, grade, theme, stage, recent)
-                                     for i in linked)):
+    # A regional or seasonal example may be the only fresh one. Keep it
+    # when present, and search for another only when all links are stale.
+    if linked and (not recent or any(_related_exercise(
+            slug, grade, theme, _text(tasks[i]), recent, stage) for i in linked)):
         return tasks
 
     # Save the exercise whose paper is blocked for the next lesson. Retain
@@ -177,7 +179,7 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
             card = _related_exercise(slug, grade, theme, text, recent, stage)
             if card and not _preferred_example(card, stage):
                 # School and seasonal papers have no qualifying/final tag.
-                if not linked and fallback is None:
+                if fallback is None:
                     fallback = tasks[:slot] + [row] + tasks[slot + 1:]
                 continue
             if card:

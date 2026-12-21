@@ -786,6 +786,7 @@ def _extra_examples(key, grade):
 # In addition to the original Kurchatov and Rosatom selection. Review each
 # paper separately: a valid source URL alone cannot catch a lost exponent.
 _EXTRA_PAPERS = frozenset({
+    'real-euler-2023-regionaldjniev-g8',
     'real-lomonosov-2024-finalpg9a7c-g5', 'real-lomonosov-2024-finalpg944a-g6',
     'real-lomonosov-2019-finalpg9r49-g7', 'real-lomonosov-2019-finalpg9bnz-g8',
     'real-lomonosov-2025-finalpg9wiv-g9',
@@ -821,9 +822,14 @@ def _complete_practice_paper(tasks, grade):
     return True
 
 
+def _matches_review(task, digest):
+    import hashlib
+    raw = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
+    return hashlib.sha256(raw).hexdigest() == digest
+
+
 def _individual_examples(key, grade):
     """Отдельно проверенные задачи из неполных работ, только для самопроверки."""
-    import hashlib
     from collections import Counter
     from services.real_probnik import _load_catalog
 
@@ -837,8 +843,7 @@ def _individual_examples(key, grade):
         uid = task['uid']
         if counts[uid] != 1 or not task.get('archive_only'):
             continue
-        raw = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
-        if (hashlib.sha256(raw).hexdigest() != approved[uid]
+        if (not _matches_review(task, approved[uid])
                 or not _complete_practice_paper([task], grade)):
             continue
         label = f"{task['year']} · {task['round']}"
@@ -876,7 +881,12 @@ def practice_variants(slug, grade, *, include_individual=False):
             if not include_individual:
                 continue
             mapping = _extra_examples(key, grade)
-            selected = [task for task in variant['tasks'] if task.get('uid') in mapping]
+            selected = []
+            for task in variant['tasks']:
+                entry = mapping.get(task.get('uid'))
+                if entry and (not entry.get('review_digest')
+                              or _matches_review(task, entry['review_digest'])):
+                    selected.append(task)
             if not selected:
                 continue
             variant = dict(variant, tasks=selected)
@@ -939,6 +949,12 @@ def _reviewed_by_uid(slug, grade):
                 example["diagram"] = diagram
             if option.get('individual'):
                 example["individual"] = True
+                if task.get("source_sample"):
+                    example["label"] += " · пример задания"
+                if task.get("variant") and not task.get("archive_only") and not option['variant'].get('label'):
+                    example["label"] += f" · вариант {task['variant']}"
+                if task.get("source_note") and task.get("source_url", "").startswith("https://mathus.ru/"):
+                    example["label"] += " · сборник MathUs"
             if task.get('adapted_statement'):
                 example["adapted_statement"] = True
             if task["uid"] in extra:
