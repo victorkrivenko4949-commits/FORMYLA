@@ -218,34 +218,46 @@ def _from_main_bank(grade: int, topic: str, level: int, count: int,
         return []
 
 
-def _repeated_families(tasks):
-    """Only replace duplicates from an explicitly reviewed family."""
-    from services.daily_bank_keys import reviewed_family
+def _replaceable_table_rows(tasks, previous):
+    """Replace duplicate variants before touching the first one in a set."""
+    from services.daily_bank_keys import WARMUP_FAMILIES, reviewed_family
+
     seen = set()
     repeats = []
+    reserves = []
     for i, task in enumerate(tasks):
         family = reviewed_family(_task_text(task))
-        if family and family in seen:
+        if not family:
+            continue
+        if family in seen:
             repeats.append(i)
+        elif family in WARMUP_FAMILIES or (
+            family == "point_reflections" and any(reviewed_family(s) == family for s in previous)
+        ):
+            reserves.append(i)
         seen.add(family)
-    return repeats
+    return repeats + reserves
 
 
-def _vary_reviewed_tasks(tasks, repeat_indices, fresh, count):
-    # A full table can still contain only versions of the same exercise.
-    # Do not displace a distinct table row or use a neighbouring level.
-    from services.daily_bank_keys import _number_pattern
+def _vary_reviewed_tasks(tasks, replaceable, fresh, count):
+    # Reserve open slots first. Swap only for the exact-level rows that
+    # will actually be drawn, even if archive ranking promoted an old pattern.
+    from services.daily_bank_keys import WARMUP_PATTERNS, _number_pattern
     used = {_number_pattern(_task_text(row)) for row in tasks}
-    available = []
+    available, reserve = [], []
     for row in fresh:
         key = _number_pattern(_task_text(row))
-        if key not in used:
-            available.append(row)
-            used.add(key)
-    # First fill the open slots. Only then exchange redundant versions.
+        if key in used or key in WARMUP_PATTERNS:
+            reserve.append(row)
+            continue
+        available.append(row)
+        used.add(key)
     room = max(0, len(available) - (count - len(tasks)))
-    replaced = set(repeat_indices[:room])
-    return [task for i, task in enumerate(tasks) if i not in replaced]
+    if not room:
+        return tasks, fresh
+    replaced = set(replaceable[:room])
+    kept = [task for i, task in enumerate(tasks) if i not in replaced]
+    return kept, available + reserve
 
 
 def get_tasks(grade: int, topic: str, level: int,
@@ -279,8 +291,8 @@ def get_tasks(grade: int, topic: str, level: int,
     from_table = _from_main_bank(grade, topic, level, count, user_id, exclude_texts,
                                  history_texts, olympiad_slug=olympiad_slug, preferred_round=preferred_round)
     from_table = from_table[:count]
-    redundant = _repeated_families(from_table) if len(from_table) > 1 else []
-    if len(from_table) == count and not redundant:
+    replaceable = _replaceable_table_rows(from_table, history_texts.union(exclude_texts or ()))
+    if len(from_table) == count and not replaceable:
         return from_table
 
     # ── 2. JSONL: добор ─────────────────────────────────────────────
@@ -311,10 +323,6 @@ def get_tasks(grade: int, topic: str, level: int,
             _shuffle(r, lv, user_id, day_part), _task_text, assigned=current_texts,
         )
 
-    if redundant:
-        from_table = _vary_reviewed_tasks(from_table, redundant, fresh[level], count)
-    need_jsonl = count - len(from_table)
-
     from services.daily_bank_skills import applies_to, order_practice
     if applies_to(olympiad_slug, grade, topic, level):
         fresh[level] = order_practice(
@@ -322,6 +330,9 @@ def get_tasks(grade: int, topic: str, level: int,
             preferred_round=preferred_round, previous=excluded.union(history_texts),
         )
 
+    if replaceable:
+        from_table, fresh[level] = _vary_reviewed_tasks(from_table, replaceable, fresh[level], count)
+    need_jsonl = count - len(from_table)
     picked: List[Tuple[int, Dict[str, Any]]] = []
 
     def add(lv: int, items: List[Dict[str, Any]]) -> None:

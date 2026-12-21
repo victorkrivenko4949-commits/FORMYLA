@@ -170,6 +170,12 @@ def reviewed_family(text):
     return f"{PILOT_THEME}:{pilot_family}" if pilot_family else None
 
 
+# These exact, reviewed exercises are useful as a reserve at their recorded
+# level, but only require direct substitution into a formula.
+WARMUP_FAMILIES = frozenset({"parallelogram_base_height", "cube_surface"})
+WARMUP_PATTERNS = frozenset("reviewed:" + family for family in WARMUP_FAMILIES)
+
+
 def _number_pattern(text: str) -> str:
     family = reviewed_family(text)
     if family:
@@ -188,9 +194,7 @@ def prefer_different_patterns(tasks, text_of, previous=(), assigned=()):
     new, familiar, reserves, warmups = [], [], [], []
     for task in tasks:
         pattern = _number_pattern(text_of(task))
-        # These two legacy level-three rows require only substituting the
-        # base and height. Keep them available when the full problems run out.
-        if pattern == "reviewed:parallelogram_base_height":
+        if pattern in WARMUP_PATTERNS:
             warmups.append(task)
         elif pattern in seen:
             reserves.append(task)

@@ -137,6 +137,7 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
     # ordinary stage ranking. Keep it, then use a fresh match if possible.
     # After the first lesson the dedicated link may already have been used.
     choices = method_links().get(olympiad_slug, {})
+    grade_links = _grade_methods(grade)
     available = None
     pick = reserve = None
     for i, row in enumerate(ranked):
@@ -147,6 +148,14 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
         if pick is not None:
             continue
         rule = choices.get(digest)
+        # The grade-specific sequence can already supply a stage match.
+        # Respect the same link precedence as _related_exercise before
+        # moving a different exercise ahead of it.
+        if not rule or rule["theme_id"] != theme:
+            note = grade_links.get(digest)
+            if note and note["theme_id"] == theme and note["level"] == level:
+                rule = dict(note, options=[ref for ref in note["archive"]
+                                           if ref["slug"] == olympiad_slug])
         if not rule or rule["theme_id"] != theme or rule["level"] != level:
             continue
         if available is None:
