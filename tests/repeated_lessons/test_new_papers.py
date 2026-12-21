@@ -1,4 +1,5 @@
 """A checked whole paper and individual examples have different permissions."""
+from datetime import date
 from itertools import product
 import json
 from pathlib import Path
@@ -133,3 +134,36 @@ def test_winning_move_by_independent_game_recursion(bank_rows):
     assert values[2024] ^ values[100] ^ values[2048] == 10
     assert values[2024] ^ values[100] ^ values[2046] == 0
     assert bank_rows[16310]["correct_answer"] == "Первый игрок"
+
+
+def test_blocked_original_can_be_replaced_within_existing_challenge(bank_rows, monkeypatch):
+    from daily_tasks import formyla_bank as bank
+    from services.practice_mix import avoid_recent_example
+
+    profile = dict(olympiad_slug="rosatom", grade=10, preferred_round="final")
+    base = bank_rows[15323]
+    original = daily._related_exercise("rosatom", 10, "G10_T06", base["task_text"], (), "final")
+    recent = {daily._exercise_id(original)}
+    lesson = [base, bank_rows[15312], bank_rows[15334]]
+    fresh = bank_rows[15360]
+    options = dict(grade=10, topic=base["topic"], level=3, user_id=86,
+                   on_date=date(2027, 1, 13), exclude_texts=set(), day_seed=24, recent=recent)
+    calls = []
+
+    def candidates(grade, topic, level, **kwargs):
+        assert (grade, topic) == (10, base["topic"])
+        calls.append(level)
+        return [fresh] if level == 4 else []
+
+    monkeypatch.setattr(bank, "fresh_level_candidates", candidates)
+    # A missing example must never make a training session harder.
+    assert avoid_recent_example(lesson[:2], profile, **options) == lesson[:2]
+    assert calls == [3]
+    calls.clear()
+    result = avoid_recent_example(lesson, profile, **options)
+    assert calls == [3, 4]
+    assert result == [*lesson[:2], fresh]
+    assert [r["level"] for r in result] == [3, 3, 4]
+    assert avoid_recent_example(result, profile, **options) == result
+    assert avoid_recent_example(lesson, profile, **dict(
+        options, exclude_texts={fresh["task_text"]})) == lesson

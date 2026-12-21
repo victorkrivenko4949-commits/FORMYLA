@@ -140,36 +140,37 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
         first = 2
     elif theme == "G10_T07" or archive_method(slug, grade, theme, _text(tasks[0])):
         first = 1
-    slots = [i for i in range(len(tasks) - 1, first - 1, -1)
-             if tasks[i].get("level") == level]
-    if not slots:
-        return tasks
-    slot = next((i for i in slots if i in linked), slots[0])
-
-    # Only scan the complete cell after a collision. The first ten rows
-    # can all link to the same recently shown paper.
+    # Search the original cell first. When every link there is blocked,
+    # an existing challenge or review slot may still have a fresh match.
+    # Never introduce another level or change the number of tasks at it.
+    eligible = range(len(tasks) - 1, first - 1, -1)
+    levels = [level] + [n for n in (level + 1, level - 1) if 1 <= n <= 4]
     excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
     seen = {key for text in excluded for key in assignment_keys(text)}
     avoid = WARMUP_FAMILIES.union(f for t in tasks if (f := reviewed_family(_text(t))))
-    options = fresh_level_candidates(grade, theme_title(theme), level, user_id=user_id,
-                                     day_seed=day_seed, exclude_texts=excluded)
-    best = None
-    for row in options:
-        text = _text(row)
-        if (row.get("grade") != grade or row.get("level") != level
-                or theme_id_for(grade, row.get("topic")) != theme
-                or not text or not seen.isdisjoint(assignment_keys(text))
-                or reviewed_family(text) in avoid):
+    for target in levels:
+        slots = [i for i in eligible if tasks[i].get("level") == target]
+        if not slots:
             continue
-        card = _stage_card(row, slug, grade, theme, stage, recent)
-        if card:
-            # Prefer a paper from today's topic over a shared technique
-            # that could be the only available link in another topic.
-            if card["title"] == theme_title(theme):
-                best = row
-                break
-            if best is None:
-                best = row
-    if best is not None:
-        return tasks[:slot] + [best] + tasks[slot + 1:]
+        slot = next((i for i in slots if i in linked), slots[0])
+        options = fresh_level_candidates(grade, theme_title(theme), target, user_id=user_id,
+                                         day_seed=day_seed, exclude_texts=excluded)
+        best = None
+        for row in options:
+            text = _text(row)
+            if (row.get("grade") != grade or row.get("level") != target
+                    or theme_id_for(grade, row.get("topic")) != theme
+                    or not text or not seen.isdisjoint(assignment_keys(text))
+                    or reviewed_family(text) in avoid):
+                continue
+            card = _stage_card(row, slug, grade, theme, stage, recent)
+            if card:
+                # A cross-topic example may be the only option in another lesson.
+                if card["title"] == theme_title(theme):
+                    best = row
+                    break
+                if best is None:
+                    best = row
+        if best is not None:
+            return tasks[:slot] + [best] + tasks[slot + 1:]
     return tasks
