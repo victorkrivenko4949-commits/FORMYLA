@@ -64,7 +64,30 @@ def test_prefer_round_among_matches_and_honour_previous_round(app, monkeypatch):
     db.session.flush()
     # Changing the goal must not rewrite yesterday's recommendation.
     assert daily.archive_example(finals, [anchor], on_date=today, user_id=user.id) == final
+    # There is a second reviewed qualifier for this integer triangle bound.
+    second = daily.archive_example(context, [anchor], on_date=today, user_id=user.id)
+    assert stage_for(second["label"]) == "qualifying"
+    assert second["label"].startswith("2024") and second["number"] == "3"
+    assert "неравенство треугольника" in second["skill"]
+    assert daily._exercise_id(second) != daily._exercise_id(qualifiers)
+
+    # Another topic can have used the same original in the preceding week.
+    # Preserve the final fallback only after both qualifiers are unavailable.
+    from pathlib import Path
+    source = Path(__file__).resolve().parents[1] / "FORMYLA_BANK.jsonl"
+    other, = [row for row in map(json.loads, source.read_bytes().splitlines())
+              if row["grade"] == 9 and row["level"] == 2 and
+              row["task_text"].startswith("В треугольнике $ABC$ биссектриса угла $B$")]
+    geometry = DailyTaskBank(subtopic="G9_T18", section="geometry", level=2,
+                             statement=other["task_text"])
+    db.session.add(geometry)
+    db.session.flush()
+    db.session.add(BankIssue(task_id=geometry.id, user_id=user.id, subtopic=geometry.subtopic, level=2,
+                             issued_date=today - timedelta(days=2), olympiad_context=json.dumps(stamp)))
+    db.session.flush()
     assert daily.archive_example(context, [anchor], on_date=today, user_id=user.id) == final
+    assert daily.archive_example(context, [anchor], on_date=today + timedelta(days=7),
+                                 user_id=user.id) == qualifiers
 
 
 @pytest.mark.parametrize("slug,grade,theme,expected", [
