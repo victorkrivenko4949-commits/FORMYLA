@@ -8,11 +8,15 @@ def _text(task):
     return (task.get('task_text') or task.get('statement') or '').strip()
 
 
-def _stage_match(task, slug, grade, theme, stage):
+def _stage_card(task, slug, grade, theme, stage, recent=()):
     """Use the same reviewed links as the archive card, including saved TeX."""
     from services.daily_olympiad import _preferred_example, _related_exercise
-    card = _related_exercise(slug, grade, theme, _text(task), preferred_round=stage)
-    return bool(card and _preferred_example(card, stage))
+    card = _related_exercise(slug, grade, theme, _text(task), exclude=recent, preferred_round=stage)
+    return card if card and _preferred_example(card, stage) else None
+
+
+def _stage_match(task, slug, grade, theme, stage):
+    return bool(_stage_card(task, slug, grade, theme, stage))
 
 
 def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_slug,
@@ -88,3 +92,72 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
         if not fresh:
             break
     return result
+
+
+def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_date,
+                         exclude_texts, day_seed):
+    """Keep fixed openings and levels when a recent paper blocks today's match."""
+    from daily_tasks.formyla_bank import get_tasks
+    from services.daily_bank_keys import PILOT_THEME, WARMUP_FAMILIES
+    from services.daily_bank_skills import archive_method
+    from services.daily_bank_source import theme_id_for
+    from services.daily_olympiad import recent_archive_ids
+    from services.theme_registry import theme_title
+
+    slug = context.get("olympiad_slug")
+    stage = context.get("preferred_round")
+    if (slug not in ("kurchatov", "rosatom") or context.get("grade") != grade
+            or stage not in ("qualifying", "final") or len(tasks) < 2):
+        return tasks
+    theme = theme_id_for(grade, topic)
+    if not theme:
+        return tasks
+    linked = [i for i, t in enumerate(tasks) if _stage_match(t, slug, grade, theme, stage)]
+    if not linked:
+        return tasks
+    recent = recent_archive_ids(dict(context, slug=slug), user_id, on_date)
+    if not recent or any(_stage_card(tasks[i], slug, grade, theme, stage, recent) for i in linked):
+        return tasks
+
+    # Save the exercise whose paper is blocked for the next lesson. Retain
+    # dedicated opening sequences and never touch the curator's level mix.
+    first = 0
+    if theme == PILOT_THEME and level in (1, 2, 3):
+        first = 2
+    elif theme == "G10_T07" or archive_method(slug, grade, theme, _text(tasks[0])):
+        first = 1
+    slots = [i for i in range(len(tasks) - 1, first - 1, -1)
+             if tasks[i].get("level") == level]
+    if not slots:
+        return tasks
+    slot = next((i for i in slots if i in linked), slots[0])
+
+    # A second read is only needed for a collision. Ask for unused rows
+    # without issuing them. The normal bank can return repeats or neighbours
+    # once exhausted, so verify all constraints before substituting a row.
+    excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
+    seen = {key for text in excluded for key in assignment_keys(text)}
+    avoid = WARMUP_FAMILIES.union(f for t in tasks if (f := reviewed_family(_text(t))))
+    options = get_tasks(grade, topic, level, count=10, user_id=user_id,
+                        use_plan_grade=True, day_seed=day_seed, exclude_texts=excluded,
+                        olympiad_slug=slug, preferred_round=stage)
+    best = None
+    for row in options:
+        text = _text(row)
+        if (row.get("grade") != grade or row.get("level") != level
+                or theme_id_for(grade, row.get("topic")) != theme
+                or not text or not seen.isdisjoint(assignment_keys(text))
+                or reviewed_family(text) in avoid):
+            continue
+        card = _stage_card(row, slug, grade, theme, stage, recent)
+        if card:
+            # Prefer a paper from today's topic over a shared technique
+            # that could be the only available link in another topic.
+            if card["title"] == theme_title(theme):
+                best = row
+                break
+            if best is None:
+                best = row
+    if best is not None:
+        return tasks[:slot] + [best] + tasks[slot + 1:]
+    return tasks

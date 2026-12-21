@@ -734,11 +734,16 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                                    preferred_round=stage)
                 if tasks and len(tasks) >= 1:
                     if practice_context:
-                        from services.practice_mix import adapt_practice
+                        from services.practice_mix import adapt_practice, avoid_recent_example
                         tasks = adapt_practice(
                             tasks, practice_context.get('strategy'), grade=grade,
                             topic=_bank_topic, level=_bank_level, user_id=user_id,
                             olympiad_slug=goal, exclude_texts=exclude_texts, day_seed=day_idx,
+                        )
+                        tasks = avoid_recent_example(
+                            tasks, practice_context, grade=grade, topic=_bank_topic,
+                            level=_bank_level, user_id=user_id, on_date=today,
+                            exclude_texts=exclude_texts, day_seed=day_idx,
                         )
                         practice_context.update(theme_id=current_theme, base_level=_bank_level)
                     daily_set = DailyTaskSet(

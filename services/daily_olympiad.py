@@ -1033,13 +1033,19 @@ def archive_example(context, items, *, on_date=None, user_id=None, set_grade=Non
         return None
     if set_grade is not None and str(set_grade) != str(context.get("grade")):
         return None
+    recent = recent_archive_ids(context, user_id, on_date)
+    return _pick_archive(context, items, on_date, recent)
+
+
+def recent_archive_ids(context, user_id, on_date):
+    """Replay the same seven days when assigning practice and when showing the card."""
     recent = set()
     if user_id is not None and on_date:
         for day, (stage, past) in sorted(_recent_training(user_id, context, on_date).items()):
             example = _pick_archive(dict(context, preferred_round=stage), past, day, recent)
             if example:
                 recent.add(_exercise_id(example))
-    return _pick_archive(context, items, on_date, recent)
+    return recent
 
 
 def _pick_archive(context, items, on_date, recent):
