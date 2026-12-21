@@ -202,6 +202,24 @@ def test_renumbering_a_reviewed_task_does_not_repeat_it_next_day(monkeypatch):
     assert yesterday[date(2026, 12, 21)][1][0]["archive_choice"] == issued
 
 
+@pytest.mark.parametrize("grade,year,prefix,number,count", [
+    (8, 2016, "d219154", "2", 6),
+    (11, 2012, "5a6185b", "3", 5),
+])
+def test_lomonosov_individual_finals_are_not_qualifiers(grade, year, prefix, number, count):
+    from services.practice_strategy import stage_for
+
+    slug = "lomonosov"
+    group = [t for t in papers._load_catalog(slug)
+             if t["grade"] == str(grade) and t["year"] == year]
+    assert len(group) == count and all(t["round"] == "Заключительный этап" for t in group)
+    row, = [t for t in group if t["uid"].startswith(prefix)]
+    _, example = daily._reviewed_by_uid(slug, grade)[row["uid"]]
+    assert example["individual"] and example["number"] == number
+    assert stage_for(example["label"]) == "final"
+    assert all(v["year"] != year for v in daily.practice_options(slug, grade))
+
+
 def test_coefficient_example_and_school_recurrence():
     def multiply(left, right):
         coeff = [0] * (len(left) + len(right) - 1)

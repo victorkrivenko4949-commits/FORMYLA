@@ -99,12 +99,17 @@ def test_correct_grade_and_publisher_for_reprinted_tasks():
     assert len(sources) == 1 and "math-9-10-otbor" in sources.pop()
     slug = "pokori-vorobievy-gory"
     copies = [t for t in papers._load_catalog(slug) if t.get("source_note")]
-    assert len(copies) == 3
+    assert sorted(int(row["grade"]) for row in copies) == [5, 7, 9, 9, 9]
     for row in copies:
         assert source_link(row).startswith("https://mathus.ru/olymp/")
-        assert "MathUs" in daily._reviewed_by_uid(slug, 9)[row["uid"]][1]["label"]
+        grade = int(row["grade"])
+        assert "MathUs" in daily._reviewed_by_uid(slug, grade)[row["uid"]][1]["label"]
+        assert all(row["uid"] not in daily._reviewed_by_uid(slug, other)
+                   for other in (5, 7, 9) if other != grade)
         assert solution_status(row) == "editorial"
     for address in ("https://mathus.ru/olymp/extra.pdf", "https://pvg.mk.ru.bad.example/file",
+                    "https://mathus.ru/olymp/PVG2022Math78.pdf#page=2",
+                    "https://mathus.ru/olymp/PVG2019Math56v1a.pdf#page=2",
                     "https://mathus.ru/olymp/PVG2023Math9.pdf#page=2"):
         assert not source_link({"source": address})
 
