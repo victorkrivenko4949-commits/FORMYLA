@@ -63,13 +63,14 @@ def test_advanced_opening_keeps_level_and_matches_the_selected_olympiad():
     # This pair must work on its own and as the start of a level-four set.
     openings = {
         "fizteh": ["G9_T05", "G9_T17"],
-        "lomonosov": ["G7_T04"],
+        "lomonosov": ["G7_T03", "G7_T04"],
         "spbgu": ["G8_T07"],
-        "vsosh": ["G5_T03", "G6_T03", "G7_T03", "G8_T01"],
+        "vsosh": ["G5_T03", "G6_T03", "G7_T03", "G8_T01", "G8_T05"],
         "vysshaya-proba": ["G9_T06"],
     }
     bank = [json.loads(row) for row in (DATA.parent / "FORMYLA_BANK.jsonl").read_bytes().splitlines()]
     for slug, themes in openings.items():
+        recent = {}
         for theme in themes:
             grade = int(theme.split("_")[0][1:])
             topic = theme_title(theme)
@@ -88,6 +89,13 @@ def test_advanced_opening_keeps_level_and_matches_the_selected_olympiad():
                 daily._exercise_id(pair[1])
                 for pair in daily._reviewed_by_uid(slug, grade).values()
             }
+            # A different topic can still point back to Monday's problem.
+            # Wednesday needs a second reviewed option at the same level.
+            history = recent.setdefault(grade, set())
+            fresh = next((match for t in ordered if (match := daily._related_exercise(
+                daily.catalog_slug(slug), grade, theme, t["task_text"], history, "final"))), None)
+            assert fresh and daily._exercise_id(fresh) not in history, (slug, theme)
+            history.add(daily._exercise_id(fresh))
 
 
 def test_opening_cards_require_an_exact_review_and_do_not_auto_open_a_paper():
