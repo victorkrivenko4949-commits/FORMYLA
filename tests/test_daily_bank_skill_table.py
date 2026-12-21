@@ -35,7 +35,20 @@ def test_full_table_preserves_pilot_skills_and_history(app, monkeypatch):
 
     for level in (1, 2, 3, 4):
         initial = choose(None)
-        assert choose('rosatom') == initial
+        assert choose('turnir-gorodov') == initial
+        rosatom = choose('rosatom')
+        if level == 2:
+            from services.daily_olympiad import archive_example
+            ctx = dict(status='applied', slug='rosatom', grade=9, practice_examples=1)
+            card = archive_example(ctx, [rosatom[0]])
+            assert card and card['skill'] and card['number'] == '4' and '2022' in card['label']
+            assert len(rosatom) == 5 and all(t['level'] == level and t['source'] == 'daily_task_bank'
+                                            for t in rosatom)
+            old = {t['task_text'] for t in rosatom}
+            later = choose('rosatom', old)
+            assert len(later) == 5 and old.isdisjoint(t['task_text'] for t in later)
+        else:
+            assert rosatom == initial
         picked = choose('kurchatov')
         assert len(picked) == 5
         assert all(t['grade'] == 9 for t in picked)

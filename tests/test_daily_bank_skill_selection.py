@@ -33,7 +33,20 @@ def test_reviewed_skills_in_first_practice_and_no_early_repeats(level):
         seen = {r['task_text'] for r in first}
         second = choose(level, student, olympiad_slug='kurchatov', exclude_texts=seen)
         assert len(second) == 5 and not seen.intersection(r['task_text'] for r in second)
-        assert choose(level, student) == choose(level, student, olympiad_slug='rosatom')
+        initial = choose(level, student)
+        assert choose(level, student, olympiad_slug='turnir-gorodov') == initial
+        rosatom = choose(level, student, olympiad_slug='rosatom')
+        if level == 2:
+            # Rosatom now has two exercises on completing the square.
+            from services import daily_olympiad as daily
+            card = daily._related_exercise('rosatom', 9, 'G9_T07', rosatom[0]['task_text'])
+            assert card and card.get('skill')
+            expected = daily._reviewed_by_uid('rosatom', 9)[
+                '8ce926a32d05348c54a544280941ff1162e05f138690f683eb9c5877fdc759ba'][1]
+            assert daily._exercise_id(card) == daily._exercise_id(expected)
+            assert len(rosatom) == 5 and all(t['level'] == level for t in rosatom)
+        else:
+            assert rosatom == initial
 
 
 def test_mixed_set_preserves_first_table_task(monkeypatch):
