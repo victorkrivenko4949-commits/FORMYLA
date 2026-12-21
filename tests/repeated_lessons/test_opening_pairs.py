@@ -55,6 +55,41 @@ def test_opening_practice_has_two_distinct_bank_choices_in_the_right_class():
             assert len(matches) >= 2, (slug, theme)
 
 
+def test_advanced_opening_keeps_level_and_matches_the_selected_olympiad():
+    from services.daily_bank_skills import order_practice
+    from services.theme_registry import theme_title
+
+    # A level-three pupil targeting victory gets two level-four challenges.
+    # This pair must work on its own and as the start of a level-four set.
+    openings = {
+        "fizteh": ["G9_T05", "G9_T17"],
+        "lomonosov": ["G7_T04"],
+        "spbgu": ["G8_T07"],
+        "vsosh": ["G5_T03", "G6_T03", "G7_T03", "G8_T01"],
+        "vysshaya-proba": ["G9_T06"],
+    }
+    bank = [json.loads(row) for row in (DATA.parent / "FORMYLA_BANK.jsonl").read_bytes().splitlines()]
+    for slug, themes in openings.items():
+        for theme in themes:
+            grade = int(theme.split("_")[0][1:])
+            topic = theme_title(theme)
+            candidates = [t for t in bank if t["grade"] == grade
+                          and t["topic"] == topic and t["level"] == 4]
+            ordered = order_practice(candidates, [], olympiad_slug=slug,
+                                     grade=grade, level=4, preferred_round="final")
+            assert len(ordered) == len(candidates) >= 5
+            items = [dict(id=i, topic=topic, text=t["task_text"])
+                     for i, t in enumerate(ordered[:2], 1)]
+            context = dict(status="applied", slug=slug, grade=grade,
+                           reviewed_tasks=1, preferred_round="final")
+            card = daily.archive_example(context, items, set_grade=grade)
+            assert card and card.get("skill") and card["practice_id"] in (1, 2), (slug, theme)
+            assert daily._exercise_id(card) in {
+                daily._exercise_id(pair[1])
+                for pair in daily._reviewed_by_uid(slug, grade).values()
+            }
+
+
 def test_opening_cards_require_an_exact_review_and_do_not_auto_open_a_paper():
     cards = json.loads((DATA / "practice_examples_opening.json").read_bytes())
     for slug, grades in cards.items():
@@ -102,8 +137,15 @@ def test_hse_2014_grade_eleven_questions_and_source_boundaries():
     rows = {int(t["num"]): t for t in variants[history["current"]]["tasks"]}
     assert sorted(rows) == list(range(1, 7))
     assert history["tasks"] == {str(i): rows[i]["uid"] for i in range(1, 6)}
+    # У всех шести условий одна страница. Разборы занимают разные страницы
+    # отдельного файла ВШЭ, который не должен открываться вместо условия.
+    questions = ("https://rsr-olymp.ru/upload/files/tasks/149/2013/"
+                 "3036834-tasks-math-11-final-13-14.pdf#page=2")
     for number, page in enumerate([1, 2, 3, 4, 5, 7], 1):
-        assert source_link(rows[number]).endswith(f"#page={page}")
+        assert source_link(rows[number]) == questions
+        solution = rows[number]["source"]
+        assert solution.startswith("https://www.hse.ru/")
+        assert source_link({"source": solution}).endswith(f"#page={page}")
         assert rows[number]["status"] == "editorial"
     assert source_link({"source": "https://www.hse.ru/other.pdf#page=1"}) is None
     assert "парабол" in rows[1]["text"] and "21x+97" in rows[1]["answer"]
