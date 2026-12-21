@@ -7,7 +7,8 @@ from services.theme_registry import themes_of_grade
 
 
 def test_supplemental_cards_are_available_without_unlocking_other_problems():
-    seen = set()
+    from services.real_probnik import _SHARED_QUALIFIERS
+    seen = {}
     full = set()
     individual = set()
     for (slug, grade), cards in daily._practice_data().items():
@@ -15,8 +16,6 @@ def test_supplemental_cards_are_available_without_unlocking_other_problems():
         codes = {row["code"] for row in daily.practice_options(slug, grade)}
         approved = daily._reviewed_by_uid(slug, grade)
         assert cards and cards.keys() <= approved.keys(), (slug, grade, cards.keys() - approved.keys())
-        assert not seen.intersection(cards)
-        seen.update(cards)
         by_uid = {}
         full.update(codes)
         for option in options:
@@ -30,6 +29,15 @@ def test_supplemental_cards_are_available_without_unlocking_other_problems():
         for uid, metadata in cards.items():
             theme, card = approved[uid]
             row = by_uid[uid]
+            if uid in seen:
+                other_slug, other_grade, other_row = seen[uid]
+                assert other_slug == slug == "kurchatov"
+                assert row["round"] == "Отборочный этап" and not card.get("individual")
+                assert dict(row, grade=other_row["grade"]) == other_row
+                assert any(y == row["year"] and {g1, g2} == {grade, other_grade}
+                           and doc == row["source"].split("#")[0]
+                           for y, g1, g2, doc in _SHARED_QUALIFIERS)
+            seen[uid] = slug, grade, row
             assert str(row["grade"]) == str(grade)
             assert card["text"] == row["text"] and theme == metadata["theme_id"] and theme in themes
             assert card["hint"] == metadata["method"] and card["hint"].strip()

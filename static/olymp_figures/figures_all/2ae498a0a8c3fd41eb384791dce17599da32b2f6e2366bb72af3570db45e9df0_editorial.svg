@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 504 408" role="img" aria-labelledby="heading">
+  <title id="heading">Сечение DMK правильного тетраэдра. Основание высоты DO лежит на MK.</title>
+  <rect width="504" height="408" rx="14" fill="#fafbff"/>
+  <path d="M 36.00,221.00 212.00,346.00 470.00,250.00 239.33,44.00 36.00,221.00 M 212.00,346.00 239.33,44.00" fill="none" stroke="#50607d" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M 36.00,221.00 470.00,250.00" stroke="#657598" stroke-width="2.3" stroke-dasharray="7 6"/>
+  <polygon points="239.33,44.00 121.17,281.49 454.87,255.63" stroke-width="3.5" stroke-linejoin="round" fill="#92d7ca" fill-opacity="0.62" stroke="#047969"/>
+  <line x1="239.33" y1="44.0" x2="239.33" y2="272.33" stroke="#b34b19" stroke-width="3" stroke-dasharray="7 5"/>
+  <g font-size="24" font-family="Arial, sans-serif" text-anchor="middle" fill="#142d47">
+    <circle cx="36.00" cy="221.00" r="4"/>
+    <text x="22.00" y="211.00">A</text>
+    <circle cx="212.00" cy="346.00" r="4"/>
+    <text x="213.00" y="375.00">B</text>
+    <circle cx="470.00" cy="250.00" r="4"/>
+    <text x="480.00" y="242.00">C</text>
+    <circle cx="239.33" cy="44.00" r="4"/>
+    <text x="239.33" y="31.00">D</text>
+    <circle cx="121.17" cy="281.49" r="4"/>
+    <text x="110.17" y="306.49">M</text>
+    <circle cx="454.87" cy="255.63" r="4"/>
+    <text x="464.87" y="280.63">K</text>
+    <circle cx="239.33" cy="272.33" r="4"/>
+    <text x="239.33" y="298.33">O</text>
+  </g>
+</svg>

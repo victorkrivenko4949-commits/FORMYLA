@@ -122,21 +122,46 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
         theme = theme_id_for(grade, first.subtopic)
     ranked = _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
                             preferred_round, previous)
-    if preferred_round != "qualifying":
+    if preferred_round not in ("qualifying", "final"):
         return ranked
     # Keep the opening exercise (the pair in the two-circle lesson). Only
     # move an available, fresh exercise at the original level and topic.
-    keys = {k for k, rule in qualifying_links().get(olympiad_slug, {}).items()
-            if rule["level"] == level and rule["theme_id"] == theme}
-    if not keys:
-        return ranked
+    keys = set()
+    if preferred_round == "qualifying":
+        keys = {k for k, rule in qualifying_links().get(olympiad_slug, {}).items()
+                if rule["level"] == level and rule["theme_id"] == theme}
     position = 2 if theme == PILOT_THEME and level in (1, 2, 3) else 1
+    # A dedicated opening or pilot exercise can take precedence over the
+    # ordinary stage ranking. Keep it, then use a fresh match if possible.
+    # After the first lesson the dedicated link may already have been used.
+    choices = method_links().get(olympiad_slug, {})
+    available = None
+    pick = reserve = None
     for i, row in enumerate(ranked):
-        if hashlib.sha256(_statement(row).encode()).hexdigest() in keys:
-            if i <= position:
-                return ranked
-            return ranked[:position] + [row] + ranked[position:i] + ranked[i + 1:]
-    return ranked
+        digest = hashlib.sha256(_statement(row).encode()).hexdigest()
+        if digest in keys:
+            pick = i
+            break
+        if pick is not None:
+            continue
+        rule = choices.get(digest)
+        if not rule or rule["theme_id"] != theme or rule["level"] != level:
+            continue
+        if available is None:
+            from services.daily_olympiad import _reviewed_by_uid
+            from services.practice_strategy import stage_for
+            available = {uid for uid, (_, card) in _reviewed_by_uid(olympiad_slug, grade).items()
+                         if stage_for(card["label"]) == preferred_round}
+        if any(ref["uid"] in available for ref in rule["options"]):
+            if not rule.get("follow_up"):
+                pick = i
+            elif reserve is None:
+                reserve = i
+    if pick is None:
+        pick = reserve
+    if pick is None or pick <= position:
+        return ranked
+    return ranked[:position] + [ranked[pick]] + ranked[position:pick] + ranked[pick + 1:]
 
 
 def _spread_links(fresh, ranks, assigned, slug, grade, preferred_round, previous):
@@ -209,6 +234,15 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level, preferre
         ranks = [rank(task) for task in fresh]
         best = min(ranks)
         if best < 2:
+            if preferred_round in ("qualifying", "final") and 2 in ranks:
+                # The opening exercise and the grade-specific sequence are
+                # already covered. Keep the remaining links for the return
+                # visit. order_practice brings one matching example forward.
+                from services.daily_bank_keys import prefer_different_patterns
+                order = (0, 1, 3, 2)
+                ordered = [t for n in order for r, t in zip(ranks, fresh) if r == n]
+                return prefer_different_patterns(ordered, _statement, previous=previous,
+                                                 assigned=map(_statement, assigned))
             return [task for _, task in sorted(zip(ranks, fresh), key=lambda pair: pair[0])]
         if best == 2:
             return _spread_links(fresh, ranks, assigned, olympiad_slug, grade,

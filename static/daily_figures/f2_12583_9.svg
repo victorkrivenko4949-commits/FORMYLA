@@ -1,1 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="500" viewBox="0 0 600 500" style="background-color:#0F1729"><rect x="0" y="0" width="600" height="500" fill="#0F1729"/><line x1="85" y1="91" x2="459" y2="465" stroke="#D9E5F5" stroke-width="1.8" stroke-linecap="round"/><line x1="85" y1="465" x2="459" y2="91" stroke="#D9E5F5" stroke-width="1.8" stroke-linecap="round"/><line x1="272" y1="465" x2="272" y2="91" stroke="#D9E5F5" stroke-width="1.8" stroke-linecap="round"/><line x1="382" y1="410" x2="426" y2="366" stroke="#73B6E6" stroke-width="1.2" stroke-dasharray="4 4" stroke-linecap="round"/><line x1="426" y1="366" x2="184" y2="124" stroke="#73B6E6" stroke-width="1.2" stroke-dasharray="4 4" stroke-linecap="round"/><line x1="184" y1="124" x2="360" y2="124" stroke="#73B6E6" stroke-width="1.2" stroke-dasharray="4 4" stroke-linecap="round"/><circle cx="382" cy="410" r="3.5" fill="#D9E5F5" stroke="#D9E5F5" stroke-width="1.8"/><circle cx="426" cy="366" r="3.5" fill="#D9E5F5" stroke="#D9E5F5" stroke-width="1.8"/><circle cx="184" cy="124" r="3.5" fill="#D9E5F5" stroke="#D9E5F5" stroke-width="1.8"/><circle cx="360" cy="124" r="3.5" fill="#D9E5F5" stroke="#D9E5F5" stroke-width="1.8"/><text x="404" y="430" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">M₀(6;−5)</text><text x="462" y="356" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">M₁(8;−3)</text><text x="158" y="103" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">M₂(−3;8)</text><text x="386" y="103" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">M₃(5;8)</text><text x="150" y="168" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">y=−x+2</text><text x="420" y="160" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">y=x</text><text x="292" y="78" fill="#EAF1FA" font-family="Arial, Helvetica, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="central" paint-order="stroke fill" stroke="#0F1729" stroke-width="2" stroke-linejoin="round">x=1</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 478" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
+  <title id="title">Три отражения точки M. Расстояние между началом и концом пути равно 12.</title>
+  <defs>
+    <pattern id="grid" width="29" height="29" patternUnits="userSpaceOnUse" x="194.5" y="268">
+      <path d="M29 0H0V29" fill="none" stroke="#293B55" stroke-width="1.5"/>
+    </pattern>
+    <clipPath id="frame"><rect x="14" y="15" width="448" height="448" rx="14"/></clipPath>
+  </defs>
+  <rect width="760" height="478" fill="#0F1729" rx="16"/>
+  <g clip-path="url(#frame)">
+    <rect width="476" height="478" fill="url(#grid)"/>
+    <path d="M0 268H476M194.5 0V478" fill="none" stroke="#64758E" stroke-width="1.6"/>
+    <path d="M-385.5,-370L774.5,790" stroke="#71D3FC" stroke-dasharray="7 5" stroke-width="2.3"/>
+    <path d="M-385.5,848L774.5,-312" stroke="#F3B36C" stroke-dasharray="7 5" stroke-width="2.3"/>
+    <path d="M223.5,-312L223.5,848" stroke="#AB9AFF" stroke-dasharray="7 5" stroke-width="2.3"/>
+    <path d="M368.5,413L368.5,65" stroke="#50D8AE" stroke-width="3"/>
+    <path d="M368.5,413L397.5,384" stroke="#71D3FC" stroke-width="3.5"/>
+    <path d="M397.5,384L78.5,65" stroke="#F3B36C" stroke-width="3.5"/>
+    <path d="M78.5,65L368.5,65" stroke="#AB9AFF" stroke-width="3.5"/>
+  </g>
+  <circle cx="368.5" cy="413" r="6" fill="#F8FAFC" stroke="#0F1729" stroke-width="2"/>
+  <text x="352.5" y="435" text-anchor="middle" fill="#FFF" font-size="18" font-weight="bold" stroke="#0F1729" stroke-width="4" paint-order="stroke">M₀</text>
+  <circle cx="397.5" cy="384" r="6" fill="#F8FAFC" stroke="#0F1729" stroke-width="2"/>
+  <text x="413.5" y="378" text-anchor="middle" fill="#FFF" font-size="18" font-weight="bold" stroke="#0F1729" stroke-width="4" paint-order="stroke">M₁</text>
+  <circle cx="78.5" cy="65" r="6" fill="#F8FAFC" stroke="#0F1729" stroke-width="2"/>
+  <text x="67.5" y="51" text-anchor="middle" fill="#FFF" font-size="18" font-weight="bold" stroke="#0F1729" stroke-width="4" paint-order="stroke">M₂</text>
+  <circle cx="368.5" cy="65" r="6" fill="#F8FAFC" stroke="#0F1729" stroke-width="2"/>
+  <text x="380.5" y="53" text-anchor="middle" fill="#FFF" font-size="18" font-weight="bold" stroke="#0F1729" stroke-width="4" paint-order="stroke">M₃</text>
+  <g font-size="22" fill="#EDF4FF">
+    <text x="494" y="56">M₀(6; -5)</text>
+    <path d="M506 74v44m-7 -8l7 8 7 -8" fill="none" stroke="#71D3FC" stroke-width="2"/>
+    <text x="536" y="104" fill="#71D3FC">y=−x+2</text>
+    <text x="494" y="154">M₁(7; -4)</text>
+    <path d="M506 172v44m-7 -8l7 8 7 -8" fill="none" stroke="#F3B36C" stroke-width="2"/>
+    <text x="536" y="202" fill="#F3B36C">y=x</text>
+    <text x="494" y="252">M₂(-4; 7)</text>
+    <path d="M506 270v44m-7 -8l7 8 7 -8" fill="none" stroke="#AB9AFF" stroke-width="2"/>
+    <text x="536" y="300" fill="#AB9AFF">x=1</text>
+    <text x="494" y="350">M₃(6; 7)</text>
+    <path d="M493 382H730" stroke="#324663"/>
+    <text x="494" y="429" fill="#50D8AE" font-weight="bold">|M₀M₃| = 12</text>
+  </g>
+</svg>

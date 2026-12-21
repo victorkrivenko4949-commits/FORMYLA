@@ -113,9 +113,15 @@ def section_of_title(title: Optional[str]) -> Optional[str]:
     return title_section_map().get(title.strip())
 
 
+def practice_statement(text: str) -> str:
+    """Keep the corrected reflection prompts equivalent to their old SQL rows."""
+    return (text or "").replace("последовательно отразили относительно прямых прямой",
+                                "последовательно отразили относительно прямой")
+
+
 def statement_key(text: str) -> str:
     """Один ключ для условий в JSONL и БД. Сохраняет регистр, числа и знаки."""
-    return ' '.join((text or '').replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
+    return ' '.join(practice_statement(text).replace('$', '').replace(r'\(', '').replace(r'\)', '').split())
 
 
 @lru_cache(maxsize=4096)

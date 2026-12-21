@@ -258,7 +258,8 @@ def test_previously_issued_variants_keep_their_own_numbers_and_do_not_repeat():
 
     previous = real._prior_variants()
     live = dict(real.variant_codes("kurchatov", 10))
-    assert len(live) == 13
+    assert len(live) == 14
+    assert len(live["real-kurchatov-2025-qual9x7551-g10"]["tasks"]) == 6
     legacy = {key: data for key, data in previous.items()
               if key.startswith("real-kurchatov-") and key.endswith("-g10")}
     assert len(legacy) == 3

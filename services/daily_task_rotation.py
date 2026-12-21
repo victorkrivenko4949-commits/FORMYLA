@@ -454,7 +454,7 @@ def _student_task(item) -> Dict[str, Any]:
 def _saved_bank_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
     """Ученик уже получил задания напрямую из банка. Не создаём второй набор."""
     from services.bank_daily import bank_issues_for_day
-    from services.daily_bank_source import table_answer, table_solution
+    from services.daily_bank_source import table_answer, table_solution, table_statement
     from services.probnik_daily import PROBNIK_BANK_PREFIX
 
     rows = bank_issues_for_day(user_id, today)
@@ -469,7 +469,7 @@ def _saved_bank_set(user_id: int, today: date) -> Optional[Dict[str, Any]]:
         row = {
             'task_id': task.id,
             'task_source': 'bank',
-            'task_text': task.statement,
+            'task_text': table_statement(task),
             'subject': 'math',
             'topic': task.subtopic,
             'difficulty_level': task.level,

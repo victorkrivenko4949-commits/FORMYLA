@@ -72,6 +72,11 @@ def table_answer(task) -> str:
     return (_reviewed_correction(task) or {}).get("answer", task.answer or "")
 
 
+def table_statement(task) -> str:
+    from services.daily_bank_keys import practice_statement
+    return practice_statement(task.statement)
+
+
 @lru_cache(maxsize=1)
 def _title_index() -> Dict[tuple, str]:
     """(grade, title) -> theme_id по data/theme_titles.json."""
@@ -151,7 +156,7 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
     for t in chosen:
         out.append({
             "grade": int(grade),
-            "task_text": t.statement,
+            "task_text": table_statement(t),
             "correct_answer": table_answer(t),
             "solution": table_solution(t),
             "level": int(t.level),

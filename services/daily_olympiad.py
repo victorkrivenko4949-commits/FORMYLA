@@ -786,6 +786,8 @@ def _extra_examples(key, grade):
 # In addition to the original Kurchatov and Rosatom selection. Review each
 # paper separately: a valid source URL alone cannot catch a lost exponent.
 _EXTRA_PAPERS = frozenset({
+    'real-kurchatov-2022-qual9x7hgf-g11', 'real-kurchatov-2025-qual9x7551-g10',
+    'real-kurchatov-2025-qual9x7551-g11',
     'real-kurchatov-2022-qual9x7sep-g8', 'real-kurchatov-2024-qual9x7rwd-g8',
     'real-kurchatov-2025-qual9x7d3k-g8',
     'real-vysshaya-proba-2015-finalpg9wzo-g8', 'real-vysshaya-proba-2016-finalpg9y8n-g9',

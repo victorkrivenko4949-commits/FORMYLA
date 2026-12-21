@@ -167,11 +167,13 @@ def test_proof_corrections_use_the_same_source_and_preserve_manual_edits(monkeyp
             assert table_solution(record) == row["solution"]
             assert table_answer(record) == row["correct_answer"]
             if "previous_answer" in corrections[key]:
-                assert record.answer == "144" and table_answer(record) == "36 и 144"
+                assert record.answer != table_answer(record)
+                if record.answer == "144":
+                    assert table_answer(record) == "36 и 144"
                 record.answer = "teacher answer"
                 assert table_answer(record) == "teacher answer"
                 assert table_solution(record) == record.solution
-                record.answer = "144"
+                record.answer = corrections[key]["previous_answer"]
             record.level = 1
             assert table_solution(record) == record.solution
             record.level = row["level"]
@@ -181,4 +183,7 @@ def test_proof_corrections_use_the_same_source_and_preserve_manual_edits(monkeyp
             record.statement = row["task_text"]
             record.solution = "teacher revision"
             assert table_solution(record) == "teacher revision"
-    assert len(seen) == 12 and seen == set(corrections)
+    assert len(seen) == 120 and seen == set(corrections)
+    assert sum("previous_answer" in c for c in corrections.values()) == 30
+    assert any(c.get("previous_answer") == "144" and c["answer"] == "36 и 144"
+               for c in corrections.values())

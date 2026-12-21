@@ -421,6 +421,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
         # A BankIssue id is unrelated to a DailyTaskItem id.
         from services.probnik_daily import bank_task_media
         media = {}
+        from services.daily_bank_source import table_statement
         seen_bank_tasks = set()
         for bi in bank_rows:
             if bi.task_id in seen_bank_tasks:
@@ -437,7 +438,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
                 'subject': 'math',
                 'topic': task.subtopic or task.section,
                 'difficulty_level': task.level,
-                'task_text': wrap_bare_math(task.statement or ''),
+                'task_text': wrap_bare_math(table_statement(task)),
                 'hints': None,
                 'issued_date': bi.issued_date.isoformat(),
                 'debt_until': (bi.issued_date + timedelta(days=DEBT_TTL_DAYS)).isoformat(),

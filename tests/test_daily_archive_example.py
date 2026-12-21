@@ -48,7 +48,7 @@ def test_no_example_for_different_grade_or_unreviewed_topics():
     assert not daily_olympiad.archive_example(dict(CONTEXT, reviewed_tasks=0), [{'topic': 'G9_T02'}])
 
 
-@pytest.mark.parametrize('grade,count,diagrams', [(9, 61, 1), (10, 65, 1), (11, 67, 2)])
+@pytest.mark.parametrize('grade,count,diagrams', [(9, 67, 1), (10, 71, 1), (11, 84, 2)])
 def test_reviewed_kurchatov_pool_keeps_required_diagrams(grade, count, diagrams):
     from services.daily_archive import _review
 
@@ -57,13 +57,13 @@ def test_reviewed_kurchatov_pool_keeps_required_diagrams(grade, count, diagrams)
     pool = daily_olympiad._reviewed_by_uid('kurchatov', grade)
     assert len(pool) == count
     if grade == 11:
-        # All 66 final exercises remain. Only the reviewed parabola exercise
-        # from the common 10–11 qualifier joins the follow-up pool.
+        # All 66 finals and the complete shared qualifiers for grades 10–11.
         finals = {uid for uid, t in tasks.items() if t['round'] == 'Заключительный этап'}
-        shared = '03379bb366c7718c0096dd48b2bf18b5c09c37e55804cdd039b38f3a0394c8c1'
+        shared = {uid for uid, t in tasks.items() if t['round'] == 'Отборочный этап'}
         assert len(finals) == 66
-        assert set(pool) == finals | {shared}
-        assert tasks[shared]['round'] == 'Отборочный этап'
+        assert len(shared) == 18
+        assert set(pool) == finals | shared
+        assert {tasks[uid]['year'] for uid in shared} == {2022, 2024, 2025}
     assert sum('diagram' in example for _, example in pool.values()) == diagrams
     for uid, (_, example) in pool.items():
         task = tasks[uid]

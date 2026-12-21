@@ -90,10 +90,10 @@ _VERIFIED_VARIANT_SIZES: Dict[str, Dict[Tuple[int, str, int, str], int]] = {
         (2016, 'Заключительный этап', 10, _PHYSTECH_2016_DOC): 6,
     },
     'kurchatov': {
-        # Kurchatov_Math_2025.pdf и варианты № 1 отбора для 6–7, 8–9.
+        # Kurchatov_Math_2025.pdf и варианты № 1 отбора для 6–7, 8–9, 10–11.
         **{(2025, 'Заключительный этап', g, ''): 5 for g in range(6, 11)},
         (2025, 'Заключительный этап', 11, ''): 6,
-        **{(2025, 'Отборочный этап', g, ''): 6 for g in range(6, 10)},
+        **{(2025, 'Отборочный этап', g, ''): 6 for g in range(6, 12)},
     },
     'lomonosov': {
         # Заключительный этап 2023/24, 9 класс: задачи 1-7 (В-1).
@@ -407,12 +407,15 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
 
 
 # (year, recorded grade, other eligible grade, document). The 2022
-# collection identifies grades 8–9 on page 11, the others on page 1.
+# collection identifies grades 8–9 on page 11 and 10–11 on page 19.
+# The remaining papers identify both grades on page 1.
 _SHARED_QUALIFIERS = (
     (2022, 9, 8, 'https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf'),
+    (2022, 10, 11, 'https://old.olimpiadakurchatov.ru/upload/files/Kurchatov_2022_1_Math_11.pdf'),
     (2024, 8, 9, 'https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-taskssol-math-8-9-otbor-23-24.pdf'),
     (2024, 10, 11, 'https://tasks.olimpiada.ru/upload/files/tasks/389/2023/389-taskssol-math-10-11-otbor-23-24.pdf'),
     (2025, 9, 8, 'https://old.olimpiadakurchatov.ru/upload/files/2025/math_8-9_2025_1.pdf'),
+    (2025, 10, 11, 'https://old.olimpiadakurchatov.ru/upload/files/2025/math_10-11_2025_0.pdf'),
 )
 
 
