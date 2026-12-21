@@ -106,36 +106,43 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
 
 def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_date,
                          exclude_texts, day_seed, recent=None):
-    """Keep fixed openings and levels when a recent paper blocks today's match."""
-    from daily_tasks.formyla_bank import fresh_level_candidates
+    """Keep the opening and levels when history or an older SQL bank hides a match."""
+    from daily_tasks.formyla_bank import _fallback_disabled, fresh_level_candidates
     from services.daily_bank_keys import PILOT_THEME, WARMUP_FAMILIES
-    from services.daily_bank_skills import archive_method, method_links
+    from services.daily_bank_skills import applies_to, archive_method, method_links
     from services.daily_bank_source import theme_id_for
-    from services.daily_olympiad import catalog_slug, recent_archive_ids
+    from services.daily_olympiad import _preferred_example, _related_exercise, catalog_slug, recent_archive_ids
     from services.theme_registry import theme_title
 
     focus = context.get("olympiad_slug")
     slug = catalog_slug(focus)
     stage = context.get("preferred_round")
-    if (slug not in method_links() or context.get("grade") != grade
-            or stage not in ("qualifying", "final") or len(tasks) < 2):
+    if slug not in method_links() or context.get("grade") != grade or len(tasks) < 2:
         return tasks
     theme = theme_id_for(grade, topic)
     if not theme:
         return tasks
     linked = [i for i, t in enumerate(tasks) if _stage_match(t, slug, grade, theme, stage)]
-    if not linked:
-        return tasks
+    if linked:
+        if stage not in ("qualifying", "final"):
+            return tasks
+    else:
+        # A full SQL cell may predate the reviewed exercise. Only look in the
+        # file when enabled, and never displace a method already in the set.
+        if (not any(t.get("bank_task_id") for t in tasks) or _fallback_disabled()
+                or any(_related_exercise(slug, grade, theme, _text(t)) for t in tasks)):
+            return tasks
     # Saved lessons retain the student's prep slug, while the link index
     # uses the catalogue slug (for example fiztekh and phystech).
     if recent is None:
         recent = recent_archive_ids(dict(context, slug=focus), user_id, on_date)
-    if not recent or any(_stage_card(tasks[i], slug, grade, theme, stage, recent) for i in linked):
+    if linked and (not recent or any(_stage_card(tasks[i], slug, grade, theme, stage, recent)
+                                     for i in linked)):
         return tasks
 
     # Save the exercise whose paper is blocked for the next lesson. Retain
     # dedicated opening sequences and never touch the curator's level mix.
-    first = 0
+    first = 0 if linked else 1
     if theme == PILOT_THEME and slug == "kurchatov" and level in (1, 2, 3):
         first = 2
     elif theme == "G10_T07" or archive_method(slug, grade, theme, _text(tasks[0])):
@@ -148,8 +155,12 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
     excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
     seen = {key for text in excluded for key in assignment_keys(text)}
     avoid = WARMUP_FAMILIES.union(f for t in tasks if (f := reviewed_family(_text(t))))
+    fallback = None
     for target in levels:
-        slots = [i for i in eligible if tasks[i].get("level") == target]
+        slots = [i for i in eligible if tasks[i].get("level") == target
+                 and (linked or tasks[i].get("bank_task_id"))]
+        if not linked and not applies_to(slug, grade, theme, target):
+            continue
         if not slots:
             continue
         slot = next((i for i in slots if i in linked), slots[0])
@@ -163,7 +174,12 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
                     or not text or not seen.isdisjoint(assignment_keys(text))
                     or reviewed_family(text) in avoid):
                 continue
-            card = _stage_card(row, slug, grade, theme, stage, recent)
+            card = _related_exercise(slug, grade, theme, text, recent, stage)
+            if card and not _preferred_example(card, stage):
+                # School and seasonal papers have no qualifying/final tag.
+                if not linked and fallback is None:
+                    fallback = tasks[:slot] + [row] + tasks[slot + 1:]
+                continue
             if card:
                 # A cross-topic example may be the only option in another lesson.
                 if card["title"] == theme_title(theme):
@@ -173,4 +189,4 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
                     best = row
         if best is not None:
             return tasks[:slot] + [best] + tasks[slot + 1:]
-    return tasks
+    return fallback or tasks

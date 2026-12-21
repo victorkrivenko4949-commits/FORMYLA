@@ -743,7 +743,7 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                         from services.daily_olympiad import practice_history, record_archive_choice
                         try:
                             recent = practice_history(practice_context, grade, user_id, today)
-                            if recent:
+                            if recent is not None and (recent or any(t.get('bank_task_id') for t in tasks)):
                                 tasks = avoid_recent_example(
                                     tasks, practice_context, grade=grade, topic=_bank_topic,
                                     level=_bank_level, user_id=user_id, on_date=today,
