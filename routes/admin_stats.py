@@ -54,6 +54,7 @@ ENV_FLAGS = ('PAYWALL_ENABLED', 'PAYWALL_START_DATE', 'PAYWALL_PREFIXES', 'PAYWA
 SECTIONS = [
     # Главное
     dict(slug='overview', title='Сводка', group='Главное', kind='view', ready=True),
+    dict(slug='first_lesson', title='Первое занятие', group='Главное', kind='view', ready=True),
     dict(slug='users', title='Пользователи', group='Главное', kind='view', ready=True,
          note='Онлайн, активность, все люди, учёба, отзывы — по вкладкам.'),
     dict(slug='subscriptions', title='Подписки', group='Главное', kind='view', ready=True,
@@ -518,6 +519,24 @@ def view_overview(s):
     return _render(s, 'admin/stats_overview.html', cards=cards, rev_y=rev_y, rev_p=rev_p, rev_prev=rev_prev,
                    rev_delta=_delta(rev_p, rev_prev), prev_from=prev_from, prev_to=prev_to,
                    yesterday=yesterday, today=today, premium=premium_users(), app_users=app_users())
+
+
+def view_first_lesson(s):
+    from services.admin_first_lesson import first_lesson
+
+    try:
+        snapshot = first_lesson(_db().engine)
+        status = 200
+    except Exception as exc:
+        # A driver error may contain a DSN, query parameters or a student record.
+        logger.warning('First lesson report unavailable (%s)', type(exc).__name__)
+        snapshot = None
+        status = 503
+    response = Response(_render(s, 'admin/stats_first_lesson.html',
+                                snapshot=snapshot, failed=status == 503), status=status)
+    response.cache_control.no_store = True
+    response.cache_control.private = True
+    return response
 
 
 def view_funnel(s):

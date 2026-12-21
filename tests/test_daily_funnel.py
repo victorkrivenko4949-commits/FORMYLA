@@ -79,6 +79,37 @@ def stats(snapshot, **kwargs):
                       as_of=datetime(2026, 12, 9, 6, tzinfo=timezone.utc), **kwargs)
 
 
+def test_unrelated_site_activity_does_not_confirm_tracking(snapshot):
+    with sqlite3.connect(snapshot) as db:
+        db.executescript("""
+            DELETE FROM site_time_sections;
+            INSERT INTO site_time_sections VALUES
+                (2, 'general', '2026-11-30', 1),
+                (2, 'general', '2026-12-09', 1),
+                (2, 'general', '2026-12-16', 1);
+        """)
+    assert stats(snapshot)['returns_among_d0_active_msk'] == {'d1': None, 'd7': None}
+
+
+def test_issued_before_window_answered_at_start_and_last_d7_second(snapshot):
+    with sqlite3.connect(snapshot) as db:
+        db.executescript("""
+            DELETE FROM bank_issues;
+            DELETE FROM daily_task_items;
+            INSERT INTO bank_issues VALUES
+                (2, '2026-11-29 12:00:00', '2026-11-30 21:00:00', 1);
+            INSERT INTO daily_task_sets VALUES (50, 2, '2026-11-29 13:00:00');
+            INSERT INTO daily_task_items VALUES (50, '2026-12-08 20:59:59', 1);
+        """)
+    with read_only(snapshot) as conn:
+        result = report(conn, date(2026, 12, 1), date(2026, 12, 1),
+                        as_of=datetime(2026, 12, 20, tzinfo=timezone.utc))
+    assert result['activation_24h']['either_source']['n'] == 0
+    assert result['activation_24h']['solved']['n'] == 1
+    assert result['answer_returns_among_d0_answerers_msk']['d7']['n'] == 1
+    assert result['returns_among_d0_active_msk']['d7']['n'] == 1
+
+
 def test_different_signals_and_complete_activation_window(snapshot):
     result = stats(snapshot)
     assert result['created_student_accounts'] == 5

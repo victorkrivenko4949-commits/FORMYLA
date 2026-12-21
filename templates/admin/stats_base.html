@@ -47,7 +47,7 @@ table.st.st-m td:first-child::before,table.st.st-m td[colspan]::before{content:n
 </style>
 {% endblock %}
 {% block content %}
-{% set filtered = section.kind == 'view' and section.slug not in ('env_flags','streaks','trial','curator','cohorts','lost_users','person','users') %}
+{% set filtered = section.kind == 'view' and section.slug not in ('first_lesson','env_flags','streaks','trial','curator','cohorts','lost_users','person','users') %}
 <div class="st-wrap">
 <div class="st-mnav">
 <label for="st-mnav-select">Раздел статистики</label>

@@ -1,0 +1,32 @@
+<section class="warmup" id="warmup" aria-labelledby="warmup-title" tabindex="-1">
+  <p class="warmup__label">Разминка без входа</p>
+  <h2 id="warmup-title">Сколько разных трёхзначных чисел можно набрать?</h2>
+  <p>Первая цифра — 1. Ещё дважды нажми соседнюю по стороне клавишу. По диагонали ходить нельзя. Вернуться на 1 можно.</p>
+  <div class="warmup__game" hidden>
+    <div class="warmup__keys" role="group" aria-label="Клавиши от 1 до 9, по три в ряд">
+      {% for digit in range(1, 10) %}
+      <button type="button" data-digit="{{ digit }}">{{ digit }}</button>
+      {% endfor %}
+    </div>
+    <div class="warmup__feedback" role="status" aria-atomic="true">
+      <span class="warmup__path" aria-hidden="true"></span>
+      <p class="warmup__message"></p>
+    </div>
+  </div>
+  <p class="warmup__fallback">Клавиши расположены в три ряда сверху вниз — 123, 456, 789.</p>
+  <p class="warmup__found" hidden></p>
+  <details class="warmup__hint">
+    <summary>Подсказка</summary>
+    <p>Раздели числа на две группы. Какие начинаются с 12? А с 14?</p>
+  </details>
+  <details class="warmup__solution">
+    <summary>Посмотреть разбор</summary>
+    <p>Из 1 можно попасть только на 2 или 4. У каждой из них три соседа. Через 2 получаем 121, 123 и 125. Через 4 — 141, 145 и 147. Итого <strong>2 × 3 = 6 разных чисел</strong>.</p>
+    <a href="https://tasks.olimpiada.ru/upload/files/tasks/223/2023/223-sol-math-9-final-23-24.pdf#page=1" target="_blank" rel="noopener noreferrer">Оригинал с шестью цифрами и решение (PDF)</a>
+  </details>
+  <p class="warmup__source">По мотивам задачи А. А. Теслера. «Формула Единства», финал 2023/24, 9 класс, № 1.</p>
+  {% if not current_user.is_authenticated %}
+  <a class="warmup__next" href="/login" hidden>Подобрать задачи для моего класса →</a>
+  {% endif %}
+</section>
+<script defer src="{{ url_for('static', filename='js/about_practice.js') }}"></script>

@@ -248,6 +248,13 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         # устаревшие адаптеры datetime в sqlite3, сохраняем границы суток.
         params = {name: ts.isoformat(' ') for name, ts in params.items()}
 
+    # Section activity is stored as a Moscow calendar date, not a UTC timestamp.
+    params['first_day'] = start
+    params['after_last_day'] = min(today, end + 8 * DAY)
+    if conn.dialect.name == 'sqlite':
+        for key in ('first_day', 'after_last_day'):
+            params[key] = params[key].isoformat()
+
     cohort = """WITH students AS (
         SELECT id, created_at, last_login IS NOT NULL AS has_login FROM users
         WHERE role = 'student' AND NOT is_guest AND id <> 1
@@ -276,12 +283,14 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     for uid, source, issued, answer, ok in rows("""
         SELECT s.id, 'bank', b.created_at, b.answered_at, b.is_correct
         FROM students s JOIN bank_issues b ON b.user_id = s.id
-        WHERE b.created_at < :stop OR b.answered_at < :return_stop
+        WHERE (b.created_at >= :lo AND b.created_at < :stop)
+           OR (b.answered_at >= :lo AND b.answered_at < :return_stop)
         UNION ALL
         SELECT s.id, 'set', d.generated_at, i.answered_at, i.is_correct
         FROM students s JOIN daily_task_sets d ON d.user_id = s.id
         JOIN daily_task_items i ON i.daily_set_id = d.id
-        WHERE d.generated_at < :stop OR i.answered_at < :return_stop
+        WHERE (d.generated_at >= :lo AND d.generated_at < :stop)
+           OR (i.answered_at >= :lo AND i.answered_at < :return_stop)
     """):
         if in_window(uid, issued):
             (bank if source == 'bank' else sets).add(uid)
@@ -328,7 +337,8 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         covered = {uid for uid in mature if signup[uid] >= now - 90 * DAY}
         opened = {uid for uid, ts in rows("""
             SELECT s.id, p.created_at FROM students s JOIN page_views p ON p.user_id = s.id
-            WHERE p.path IN ('/daily_tasks', '/daily_tasks/') AND p.created_at < :stop
+            WHERE p.path IN ('/daily_tasks', '/daily_tasks/')
+              AND p.created_at >= :lo AND p.created_at < :stop
         """) if uid in covered and in_window(uid, ts)}
         metrics['daily_page_opened'] = _rate(len(opened), len(covered))
 
@@ -362,7 +372,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                               'daily_archive_v1_shown', 'daily_archive_v1_open',
                               'daily_card_v1_shown', 'daily_card_v1_open',
                               'daily_week_v1_shown', 'daily_week_v1_open')
-              AND f.created_at < :stop ORDER BY f.created_at, f.id
+              AND f.created_at >= :lo AND f.created_at < :stop ORDER BY f.created_at, f.id
         """):
             if not in_window(uid, ts):
                 continue
@@ -433,6 +443,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         active = {(uid, date.fromisoformat(str(day))) for uid, day in rows("""
             SELECT s.id, a.day FROM students s JOIN site_time_sections a ON a.user_id = s.id
             WHERE a.section = 'general' AND a.seconds > 0
+              AND a.day >= :first_day AND a.day < :after_last_day
         """)}
         if active:
             retention = return_rates(active)

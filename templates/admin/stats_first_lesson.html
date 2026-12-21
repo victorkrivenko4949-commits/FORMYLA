@@ -1,0 +1,123 @@
+{% extends "admin/stats_base.html" %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+.fl-heading{margin:24px 0 6px;font-size:19px}
+.fl-heading time{display:block;color:#a6bad1;font-size:14px;font-weight:500;margin-top:6px}
+.fl-kpis{grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0 20px}
+.fl-kpis .st-card{min-width:0;overflow-wrap:anywhere}
+.fl-count{display:block;font-variant-numeric:tabular-nums}
+.fl-count strong{font-size:16px;color:#e2e8f0}
+.fl-count small{display:block;color:#b1c2d8;font-size:13px;margin-top:3px}
+.fl-kpis .fl-count strong{font-size:26px}
+.fl-kpis .st-card:nth-child(2) strong{color:#5ee3b6}
+.fl-table td:first-child{width:44%}
+.fl-table td .st-muted{display:block}
+.fl-table thead th{vertical-align:bottom}
+.fl-table thead th:not(:first-child){color:#bfdbfe}
+.fl-table tbody tr:last-child td{border-bottom:0}
+@media(max-width:600px){
+  .fl-kpis{grid-template-columns:1fr}
+  .fl-kpis .st-card{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .fl-kpis .st-card .t{font-size:14px;margin:0}
+  .fl-kpis .fl-count{flex:0 0 42%;text-align:right}
+  .fl-kpis .fl-count strong{font-size:21px}
+  table.st.st-m.fl-table td:first-child{display:block}
+  table.st.st-m.fl-table td:first-child .st-muted{font-weight:400}
+  .fl-table .fl-count{min-width:0}
+}
+</style>
+{% endblock %}
+
+{% macro measure(counts) -%}
+  <span class="fl-count">
+    {% if counts is none %}
+      <span class="st-muted">Нет данных</span>
+    {% elif counts[1] == 0 %}
+      <span class="st-muted">Нет группы</span><small>0 из 0</small>
+    {% else %}
+      <strong>{{ ('%.2f'|format(100 * counts[0] / counts[1])).rstrip('0').rstrip('.')|replace('.', ',') }}%</strong>
+      <small>{{ counts[0] }} из {{ counts[1] }}</small>
+    {% endif %}
+  </span>
+{%- endmacro %}
+
+{% macro measures(title, rows, weeks) %}
+<h3 class="st-h3">{{ title }}</h3>
+<table class="st fl-table" aria-label="{{ title }}">
+  <thead><tr>
+    <th scope="col">Показатель</th>
+    {% for week in weeks %}<th scope="col">{{ week.dates }}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+    {% for key, label, base in rows %}
+    <tr>
+      <td>{{ label }}<span class="st-muted">{{ base }}</span></td>
+      {% for week in weeks %}<td>{{ measure(week[key]) }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% block stats_content %}
+{% if failed %}
+<p class="st-note" role="alert">Не удалось загрузить отчёт. Попробуйте позже.</p>
+{% elif snapshot is none %}
+<p class="st-note">Для расчёта пока нет всех необходимых таблиц или полей.</p>
+{% else %}
+{% set recent = snapshot.recent %}
+{% set comparison = (snapshot.latest, snapshot.previous) %}
+{% set results = [
+    ('attempt', 'Отправили ответ', 'Из вошедших, даже если ответ неверный'),
+    ('solved', 'Решили хотя бы одну задачу', 'Из вошедших'),
+    ('first_correct', 'Сразу ответили верно', 'Из тех, чей первый ответ удалось оценить')
+] %}
+{% set followup = [
+    ('unknown', 'Первый результат неизвестен', 'Из ответивших, если оценки нет или оценки противоречат друг другу'),
+    ('recovered', 'Решили после первой ошибки', 'Из тех, кто сначала ответил неверно')
+] %}
+{% set path = [
+    ('shown', 'Увидели кнопку перехода к задачам', 'Из вошедших'),
+    ('clicked', 'Нажали на кнопку', 'Из увидевших её'),
+    ('issued', 'Получили хотя бы одну задачу', 'Из нажавших, включая выдачу до клика'),
+    ('attempt_after_click', 'Впервые ответили после нажатия', 'Из нажавших с выданной задачей'),
+    ('path_solved', 'Решили задачу за сутки', 'Из ответивших на предыдущем шаге')
+] %}
+<p class="st-muted">Отчёт на <time datetime="{{ snapshot.as_of.isoformat() }}">{{ snapshot.as_of.strftime('%d.%m.%Y в %H:%M') }}</time> по Москве. Даты обозначают дни регистрации учеников.</p>
+
+{% if not (recent.login[1] or snapshot.latest.login[1] or snapshot.previous.login[1]) %}
+<p class="st-note">В трёх группах пока нет регистраций учеников.</p>
+{% endif %}
+<h2 class="fl-heading">Первые 24 часа <time>{{ recent.dates }}</time></h2>
+<p>Вход отмечен у <strong>{{ recent.login[0] }} из {{ recent.login[1] }}</strong> зарегистрировавшихся.</p>
+<p class="st-muted">У всех в группе прошло не меньше суток с регистрации. Попыткой считаем сохранённый ответ. Решить задачу можно с первой попытки или позже, в том числе другую задачу.</p>
+<div class="st-cards fl-kpis">
+  {% for key, label, base in results %}
+  <div class="st-card">
+    <div><div class="t">{{ label }}</div><div class="s">{{ base }}</div></div>
+    {{ measure(recent[key]) }}
+  </div>
+  {% endfor %}
+</div>
+<p class="st-muted">«Нет группы» означает, что нет учеников для расчёта доли. «Нет данных» означает, что нет наблюдений. При неполном сборе доли могут быть занижены.</p>
+{{ measures('Что было после первого ответа', followup, [recent]) }}
+{{ measures('От показа кнопки до решения за 24 часа', path, [recent]) }}
+<p class="st-muted">Задачи могут быть готовы заранее. На шаге первой попытки учитываем ответ после клика, когда уже была выдача. Прямые переходы без клика входят в общие результаты выше.</p>
+
+<h2 class="fl-heading">Сравнение двух недель с полным D7</h2>
+<p class="st-muted">Для всех учеников в сравнении завершился седьмой день после регистрации. Более новая неделя показана первой. В её последний день начинается свежая неделя из раздела выше.</p>
+{{ measures('Первое занятие за 24 часа',
+            [('login', 'Вошли к моменту отчёта', 'Из зарегистрировавшихся')] + results + followup, comparison) }}
+{{ measures('Переходы по кнопке за 24 часа', path, comparison) }}
+<h3 class="st-h3">Как считаем возвращение</h3>
+<p class="st-muted">D0 — день регистрации по Москве. D1 и D7 — ровно следующий и седьмой календарные дни после него. Ответы и активное время на сайте считаются отдельно.</p>
+{{ measures('Возвращение в D1 и D7', [
+    ('answer_d1', 'Снова ответили в D1', 'Из ответивших в D0'),
+    ('answer_d7', 'Снова ответили в D7', 'Из ответивших в D0'),
+    ('activity_d1', 'Были активны в D1', 'Из активных на сайте в D0'),
+    ('activity_d7', 'Были активны в D7', 'Из активных на сайте в D0')
+], comparison) }}
+{% endif %}
+{% endblock %}

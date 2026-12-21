@@ -412,6 +412,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
             BankIssue.query
             .filter(
                 BankIssue.user_id == user_id,
+                BankIssue.issued_date >= debt_floor,
                 BankIssue.issued_date < today,
                 BankIssue.user_answer.is_(None),
             )
