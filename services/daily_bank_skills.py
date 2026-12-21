@@ -38,11 +38,12 @@ def qualifying_links():
         return {}
 
 
-@lru_cache(maxsize=32)
-def _linked_exercises(slug, grade, level):
+@lru_cache(maxsize=64)
+def _linked_exercises(slug, grade, level, include_stage_only=True):
     return {
         key: row["theme_id"] for key, row in method_links().get(slug, {}).items()
         if row.get("level") == level and row["theme_id"].startswith(f"G{grade}_T")
+        and (include_stage_only or not row.get("stage_only"))
     }
 
 
@@ -218,7 +219,17 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
             and any(ref["slug"] == olympiad_slug for ref in note["archive"])
         }
 
-        linked = _linked_exercises(olympiad_slug, grade, level)
+        # A separate qualifier is already promoted by order_practice. Keep
+        # the standard opener and save other stage-specific exercises for
+        # a later session. Without a target stage, keep the default order.
+        opening_round = preferred_round
+        if qualifying_keys and any(
+            hashlib.sha256(_statement(row).encode()).hexdigest() in qualifying_keys
+            for row in fresh
+        ):
+            opening_round = None
+        linked = _linked_exercises(olympiad_slug, grade, level,
+                                   opening_round in ("qualifying", "final"))
 
         def rank(task):
             text = _statement(task)
@@ -247,16 +258,8 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
                                                  assigned=map(_statement, assigned))
             return [task for _, task in sorted(zip(ranks, fresh), key=lambda pair: pair[0])]
         if best == 2:
-            # A dedicated qualifier is promoted separately in order_practice.
-            # Keep the normal opening rather than spending two qualifying
-            # links on the first lesson and leaving none for the return.
-            if qualifying_keys and any(
-                hashlib.sha256(_statement(row).encode()).hexdigest() in qualifying_keys
-                for row in fresh
-            ):
-                preferred_round = None
             return _spread_links(fresh, ranks, assigned, olympiad_slug, grade,
-                                 preferred_round, previous)
+                                 opening_round, previous)
         return fresh
 
     used = set()
