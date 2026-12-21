@@ -126,10 +126,9 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
              for t in tasks]
     preferred = [i for i, card in enumerate(cards) if card and _preferred_example(card, stage)]
     linked = preferred or [i for i, card in enumerate(cards) if card]
-    if linked:
-        if stage not in ("qualifying", "final"):
-            return tasks
-    else:
+    if linked and stage not in ("qualifying", "final") and (context.get("strategy") or {}).get("goal") != "score":
+        return tasks
+    if not linked:
         # A full SQL cell may predate the reviewed exercise. Only look in the
         # file when enabled, and never displace a method already in the set.
         if not any(t.get("bank_task_id") for t in tasks) or _fallback_disabled():
@@ -140,6 +139,9 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
         recent = recent_archive_ids(dict(context, slug=focus), user_id, on_date)
     if linked and not recent:
         return tasks
+    # A previous lesson can have used the same example under a different
+    # topic. The score goal has no preferred round, but still needs a fresh
+    # example. Keep the ordinary no-goal lesson unchanged.
     # When the preferred example was used recently, first try to restore
     # that stage, even if another task already has a regional example.
     # Only replace it with a different stage if no fresh method remains.
