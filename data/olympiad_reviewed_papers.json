@@ -169,6 +169,42 @@
     "document": "11-.pdf"
   },
   {
+    "slug": "matprazdnik",
+    "year": 2012,
+    "round": "Заключительный этап",
+    "grade": 7,
+    "size": 6,
+    "code": "real-matprazdnik-2012-finalpg9u1d-g7",
+    "digest": "5a99cae8e5cb127c39169114a2772b9c46faf18e9a75e49af214cd107f6a5fb9"
+  },
+  {
+    "slug": "mmo",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": 10,
+    "size": 6,
+    "code": "real-mmo-2025-finalpg90y3-g10",
+    "digest": "f3da1fc8a08dbe81860fac14c958755558c5859ac9f5a6f320c5ce7d00c8ea82"
+  },
+  {
+    "slug": "spbgu",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": 8,
+    "size": 6,
+    "code": "real-spbgu-2024-finalpg9cht-g8",
+    "digest": "00486feaf9d2bd2bcf6cbbd7a25f35ecf949170e8289081bdfdabe0ca5612737"
+  },
+  {
+    "slug": "vsosh",
+    "year": 2024,
+    "round": "Муниципальный этап",
+    "grade": 9,
+    "size": 8,
+    "code": "real-vsosh-2024-municipaljjc7at-g9",
+    "digest": "d99a1150a50d8201510d4c09a2cf5f3dabb7ef49b480bfb741eaba1b64c78ee1"
+  },
+  {
     "slug": "vysshaya-proba",
     "year": 2015,
     "round": "Заключительный этап",

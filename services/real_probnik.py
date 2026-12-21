@@ -295,12 +295,20 @@ def _ticket(slug: str, task: Dict[str, Any]) -> str:
     return '' if value is None else str(value).strip()
 
 
+def _matches_paper(task: Dict[str, Any], year: int, rnd: str, grade: int) -> bool:
+    """Сверяем реквизиты до поиска проверенного комплекта по ключу."""
+    return ((task.get('grade') is None or _as_int(task['grade']) == grade)
+            and (task.get('year') is None or _as_int(task['year']) == year)
+            and (not task.get('round') or task['round'] == rnd))
+
+
 def usable_variant(slug: str, year: int, rnd: str, grade: int,
                    tasks: List[Dict[str, Any]], doc: str = '') -> bool:
     """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
     if is_retired_olympiad(slug) or len(tasks) < _MIN_VARIANT_TASKS:
         return False
-    if any(t.get('archive_only') or t.get('garbled') or t.get('status') == 'needs_review'
+    if any(not _matches_paper(t, year, rnd, grade)
+           or t.get('archive_only') or t.get('garbled') or t.get('status') == 'needs_review'
            or damaged_content(t) or ANSWER_IN_STATEMENT.search(t.get('text') or '')
            or not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
            or (t.get('answer') or '').strip().casefold().startswith('критерии')
@@ -663,7 +671,9 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 
         year, rnd, grade = variant['year'], variant['round'], variant['grade']
         vt = variant['tasks']
-        if is_retired_olympiad(slug) or any(t.get('archive_only') for t in vt):
+        if is_retired_olympiad(slug) or any(
+                t.get('archive_only') or not _matches_paper(t, year, rnd, grade)
+                for t in vt):
             return None
         guarded = (_file_slug(slug), year, rnd, grade) in REVIEWED_PAPERS
         if (guarded or _file_slug(slug) in ('lomonosov', 'euler')) and (
