@@ -51,6 +51,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from services.olympiad_scope import is_retired_olympiad
 from services.reviewed_papers import REVIEWED_PAPERS
 
 logger = logging.getLogger(__name__)
@@ -148,7 +149,7 @@ def _file_slug(slug: str) -> str:
 def _load_catalog(slug: str) -> Optional[List[Dict[str, Any]]]:
     """Задачи олимпиады из data/olymp_catalog/<file>.json (или None)."""
     if (not re.fullmatch(r'[a-z0-9-]+', slug or '')
-            or _file_slug(slug) in {'quarantine', 'other'}):
+            or is_retired_olympiad(slug) or _file_slug(slug) in {'quarantine', 'other'}):
         return None
     path = os.path.join(_DATA_DIR, f'{_file_slug(slug)}.json')
     if not os.path.isfile(path):
@@ -297,7 +298,7 @@ def _ticket(slug: str, task: Dict[str, Any]) -> str:
 def usable_variant(slug: str, year: int, rnd: str, grade: int,
                    tasks: List[Dict[str, Any]], doc: str = '') -> bool:
     """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
-    if len(tasks) < _MIN_VARIANT_TASKS:
+    if is_retired_olympiad(slug) or len(tasks) < _MIN_VARIANT_TASKS:
         return False
     if any(t.get('archive_only') or t.get('garbled') or t.get('status') == 'needs_review'
            or damaged_content(t) or ANSWER_IN_STATEMENT.search(t.get('text') or '')
@@ -662,7 +663,7 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 
         year, rnd, grade = variant['year'], variant['round'], variant['grade']
         vt = variant['tasks']
-        if any(t.get('archive_only') for t in vt):
+        if is_retired_olympiad(slug) or any(t.get('archive_only') for t in vt):
             return None
         guarded = (_file_slug(slug), year, rnd, grade) in REVIEWED_PAPERS
         if (guarded or _file_slug(slug) in ('lomonosov', 'euler')) and (

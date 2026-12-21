@@ -66,16 +66,16 @@ ENTRY_BY_GRADE: Dict[int, str] = {
 # Только олимпиады, у которых в каталоге есть варианты этого класса
 # (лишние фильтруются автоматически по наличию вариантов).
 DEFAULT_PERECHEN: Dict[int, List[str]] = {
-    5: ['pvg', 'formula-unity'],
-    6: ['kurchatov', 'pvg', 'formula-unity', 'spbgu'],
-    7: ['vysshaya-proba', 'kurchatov', 'pvg', 'formula-unity', 'spbgu'],
-    8: ['vysshaya-proba', 'kurchatov', 'turgor', 'mmo', 'pvg', 'spbgu',
+    5: ['formula-unity'],
+    6: ['kurchatov', 'formula-unity', 'spbgu'],
+    7: ['vysshaya-proba', 'kurchatov', 'formula-unity', 'spbgu'],
+    8: ['vysshaya-proba', 'kurchatov', 'mmo', 'spbgu',
         'formula-unity'],
-    9: ['vysshaya-proba', 'kurchatov', 'turgor', 'mmo', 'phystech', 'pvg',
+    9: ['vysshaya-proba', 'kurchatov', 'mmo', 'phystech',
         'spbgu', 'formula-unity'],
-    10: ['vysshaya-proba', 'kurchatov', 'turgor', 'mmo', 'phystech', 'pvg',
+    10: ['vysshaya-proba', 'kurchatov', 'mmo', 'phystech',
          'spbgu', 'formula-unity'],
-    11: ['vysshaya-proba', 'kurchatov', 'turgor', 'mmo', 'phystech', 'pvg',
+    11: ['vysshaya-proba', 'kurchatov', 'mmo', 'phystech',
          'spbgu', 'formula-unity'],
 }
 

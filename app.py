@@ -8,6 +8,7 @@ from utils.math_answer_utils import compare_math_answers
 from utils.rating_utils import add_xp_for_task, add_xp_for_adaptive_test, add_xp_for_mock_exam, get_xp_for_next_level
 from utils.answer_evaluator import check_answers_batch
 from utils.olympiad_days import split_problems_by_day, detect_day_from_round
+from services.olympiad_scope import is_retired_olympiad
 from olympiads import OLYMPIADS_DB as _RAW_DB
 try:
     from olympiads import OLYMPIADS_INFO
@@ -3763,6 +3764,15 @@ for combo in COMBOS:
 for info in _oi_map.values():
     info['grades'] = sorted(info['grades'])
 
+# В старой выгрузке MOS и одна из подборок Матпраздника имели одинаковый
+# заголовок. Оставляем исходные коды для закладок и истории решений.
+for _archive_key, _display_name in {
+    "mos": "Московская математическая олимпиада",
+    "math_holiday": "Математический праздник · основная подборка",
+    "matprazdnik": "Математический праздник · дополнительная подборка",
+}.items():
+    if _archive_key in _oi_map:
+        _oi_map[_archive_key].update(title=_display_name, full_title=_display_name)
 OLYMPIADS_INFO = list(_oi_map.values())
 print(f"OLYMPIADS_INFO: {len(OLYMPIADS_INFO)} олимпиад с grades/rounds")
 
@@ -5735,6 +5745,8 @@ def olympiads_probniks():
     olympiad_data = {}
     for combo in COMBOS:
         slug = combo["olympiad"]
+        if is_retired_olympiad(slug) or is_retired_olympiad(combo.get("olympiad_title") or ""):
+            continue
         year = str(combo["year"])
         rnd = combo["round"]
         rnd_title = combo.get("round_title", rnd)
@@ -5782,7 +5794,7 @@ def olympiads_probniks():
     
     return render_template(
         "olympiads.html",
-        olympiads=OLYMPIADS_INFO,
+        olympiads=[entry for entry in OLYMPIADS_INFO if entry["slug"] in normalized_data],
         olympiad_data=normalized_data,
         grades=[str(g) for g in GRADES]  # Конвертируем в строки для JSON
     )
@@ -5795,6 +5807,9 @@ def olympiad_open():
     year = request.form.get("year")
     grade = request.form.get("grade")
     rnd = request.form.get("round")
+
+    if is_retired_olympiad(slug or ""):
+        abort(404)
 
     olympiad = get_olympiad_by_slug(slug)
     if not olympiad:
@@ -5813,7 +5828,7 @@ def olympiad_open():
             combo = c
             break
 
-    if not combo:
+    if not combo or is_retired_olympiad(combo.get("olympiad_title") or ""):
         abort(404)
 
     # Привязываем рисунки к задачам при каждом запросе

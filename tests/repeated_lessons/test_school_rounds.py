@@ -10,8 +10,6 @@ from services.olymp_solution_origin import source_link
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PVG = 'pokori-vorobievy-gory'
-TOURNAMENT = 'turnir-gorodov'
 
 
 @pytest.mark.parametrize("grade,year,count", [
@@ -48,8 +46,6 @@ def test_required_illustrations_are_not_optional(monkeypatch, grade):
 
 @pytest.mark.parametrize("slug,grade,count", [
     *(("vsosh", g, n) for g, n in enumerate((5, 5, 5, 4), 5)),
-    *((PVG, g, n) for g, n in enumerate((5, 4, 5, 4, 14, 3, 3), 5)),
-    *((TOURNAMENT, g, n) for g, n in enumerate((2, 13, 3, 3), 8)),
 ])
 def test_individual_examples_never_open_a_paper(slug, grade, count):
     assert not daily.practice_options(slug, grade)
@@ -69,14 +65,15 @@ def test_individual_examples_never_open_a_paper(slug, grade, count):
 
 
 def test_mixed_or_modified_card_is_unavailable(monkeypatch, app):
-    original = papers._load_catalog(PVG)
-    row = next(t for t in original if t["grade"] == "5")
+    original = papers._load_catalog("vsosh")
+    row = next(t for t in original if t["grade"] == "5" and t.get("archive_only")
+               and t["uid"] in daily._reviewed_by_uid("vsosh", 5))
     for damaged in ([row, row], [dict(row, grade="6")], [dict(row, text="Другое условие")],
                     [dict(row, solution="Утерян разбор")], [dict(row, archive_only=False)]):
         monkeypatch.setattr(papers, "_load_catalog", lambda slug: damaged)
-        assert not daily.practice_variants(PVG, 5, include_individual=True)
-    variant = dict(tasks=original[:3], year=2024, grade=5, round=row["round"])
-    assert papers.ensure_real_probnik("fake-archive-paper", variant, PVG) is None
+        assert not daily.practice_variants("vsosh", 5, include_individual=True)
+    variant = dict(tasks=[row] * 3, year=2024, grade=5, round=row["round"])
+    assert papers.ensure_real_probnik("fake-archive-paper", variant, "vsosh") is None
     for domain in ("vos.olimpiada.ru", "olymp.msu.ru"):
         assert not source_link({"source": f"https://{domain}.example.org/1.pdf"})
 
@@ -97,21 +94,25 @@ def test_new_profile_preserves_first_topic_and_offers_a_method(monkeypatch):
     from services import daily_bank_skills
     from services.theme_registry import section_of_theme
 
-    prof = daily.profile_for(PVG, 5)
-    original = ['G5_T04', 'G5_T05', 'G5_T02', 'G5_T09', 'G5_T11', 'G5_T07', 'G5_T17']
-    assert _opening_practice(original, prof["themes"], [], PVG, 5) == original
-    # Also exercise the fallback for a profile without the newly reviewed methods.
-    links = {k: v for k, v in daily_bank_skills.method_links()[PVG].items()
-             if v["theme_id"] not in original}
-    monkeypatch.setattr(daily_bank_skills, "method_links", lambda: {PVG: links})
-    ordered = _opening_practice(original, prof["themes"], [], PVG, 5)
+    slug = "lomonosov"
+    pool = ['G5_T04', 'G5_T05', 'G5_T02', 'G5_T09', 'G5_T11', 'G5_T07', 'G5_T17',
+            'G5_T01', 'G5_T16']
+    original = pool[:7]
+    uid = next(uid for uid, (theme, _) in daily._reviewed_by_uid(slug, 5).items()
+               if theme != original[0])
+    links = {th: dict(theme_id=th, level=2, options=[dict(uid=uid)])
+             for th in [original[0], *pool[7:]]}
+    monkeypatch.setattr(daily_bank_skills, "method_links", lambda: {slug: links})
+    assert _opening_practice(original, pool, [], slug, 5) == original
+    del links[original[0]]
+    ordered = _opening_practice(original, pool, [], slug, 5)
     assert ordered[0] == original[0]
     assert ordered[1] in {"G5_T01", "G5_T16"}
     assert len(set(ordered)) == len(original) == 7
     assert max(Counter(map(section_of_theme, ordered)).values()) <= MAX_PER_SECTION
-    assert set(ordered) <= set(prof["themes"])
-    assert _opening_practice(original, prof["themes"], original, PVG, 5) == original
-    assert _opening_practice(original, original, [], PVG, 5) == original
+    assert set(ordered) <= set(pool)
+    assert _opening_practice(original, pool, original, slug, 5) == original
+    assert _opening_practice(original, original, [], slug, 5) == original
 
 
 def test_curator_can_use_a_real_example_in_each_supported_class():

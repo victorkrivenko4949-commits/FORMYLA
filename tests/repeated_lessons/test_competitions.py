@@ -121,8 +121,7 @@ def test_table_only_and_aliases(app, monkeypatch, cases):
                                          position=n, source_model="test"))
     db.session.commit()
     assert set(pick) == {"euler", "phystech", "mmo", "formula-unity", "vsosh", "spbgu",
-                         "vysshaya-proba", "matprazdnik", "rosatom", "kurchatov", "lomonosov",
-                         "turnir-gorodov", "pokori-vorobievy-gory"}
+                         "vysshaya-proba", "matprazdnik", "rosatom", "kurchatov", "lomonosov"}
     for slug, (theme, level, stage) in pick.items():
         name = next((alias for alias, key in daily._PREP_TO_CATALOG.items()
                      if key == slug), slug)

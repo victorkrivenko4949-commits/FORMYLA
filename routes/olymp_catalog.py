@@ -155,6 +155,9 @@ def catalog_access_required(f):
 # ----------------------------------------------------------------------------
 
 def _load(name: str):
+    from services.olympiad_scope import is_retired_olympiad
+    if is_retired_olympiad(name):
+        return None
     if name in _cache:
         return _cache[name]
     path = os.path.join(_DATA_DIR, name + ".json")
@@ -194,7 +197,9 @@ def _reader_tasks(slug):
 
 
 def _visible_index():
-    return [m for m in (_load("_index") or []) if m.get("slug") not in _HIDDEN_SLUGS]
+    from services.olympiad_scope import is_retired_olympiad
+    return [m for m in (_load("_index") or [])
+            if m.get("slug") not in _HIDDEN_SLUGS and not is_retired_olympiad(m.get("slug"))]
 
 
 def _slug_ok(slug: str) -> bool:

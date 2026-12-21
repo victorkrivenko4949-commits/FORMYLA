@@ -58,10 +58,11 @@ def _intake_response(payload):
             choices = focus_choices(grade, current_user.id)
             if choices:
                 current = user_olympiad(current_user.id) or {}
+                selected = current.get('slug')
                 result['daily_focus_picker'] = {
                     'grade': grade,
                     'choices': choices,
-                    'selected': current.get('slug'),
+                    'selected': selected if any(o['slug'] == selected for o in choices) else None,
                     'csrf_token': get_csrf_token(),
                 }
         except Exception:

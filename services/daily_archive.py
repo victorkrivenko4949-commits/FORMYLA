@@ -7,6 +7,8 @@ from flask import current_app
 from itsdangerous import BadData, URLSafeSerializer
 
 from services.daily_olympiad import _current_archive_id, daily_context, practice_variants
+from services.olympiad_history import issued_card
+from services.olympiad_scope import is_retired_olympiad
 from services.olymp_solution_origin import solution_status
 
 
@@ -53,11 +55,15 @@ def _eligible(context):
 
 def sign_exercise(user_id, dashboard, example):
     """Sign the rendered training list. There is no solution or student text here."""
-    from daily_tasks.services import today_in_user_tz
-
     context = dashboard["daily_context"]
     if not example or not _eligible(context):
         return None
+    return _sign_for_context(user_id, dashboard, example, context)
+
+
+def _sign_for_context(user_id, dashboard, example, context):
+    from daily_tasks.services import today_in_user_tz
+
     ids = [int(item["id"]) for item in dashboard["items"]]
     if not ids or len(ids) != len(set(ids)) or any(i < 1 for i in ids):
         return None
@@ -127,6 +133,46 @@ def _review(task):
     }
 
 
+def _saved_card(user_id):
+    """Only reconstruct a retired exercise already recorded for this student today."""
+    from services.daily_olympiad import _today_set_context
+
+    stamp = _today_set_context(user_id)
+    match = issued_card(stamp)
+    if not match:
+        return None
+    task, meta = match
+    focus = dict(slug=stamp["olympiad_slug"], grade=stamp["grade"],
+                 profile_version=stamp.get("profile_version"))
+    return focus, task, meta
+
+
+def saved_exercise(user_id, dashboard):
+    """Render a saved choice without offering this goal for a new assignment."""
+    from services.theme_registry import theme_title
+
+    saved = _saved_card(user_id)
+    if not saved:
+        return None
+    context, task, meta = saved
+    if dashboard.get("class_level") is not None and str(dashboard["class_level"]) != task["grade"]:
+        return None
+    example = dict(
+        title=theme_title(meta["theme_id"]), hint=meta["method"],
+        text=task["text"], image=None, code="archive-" + task["uid"], number=task["num"],
+        label=f'{task["year"]} · {task["round"]}', individual=True,
+        saved_name=task["olymp"], saved_grade=task["grade"],
+        adapted_statement=task.get("adapted_statement", False),
+    )
+    if task.get("variant"):
+        example["label"] += f' · вариант {task["variant"]}'
+    if task.get("source_sample"):
+        example["label"] += " · пример задания"
+    if task.get("source_note") and task.get("source_url", "").startswith("https://mathus.ru/"):
+        example["label"] += " · сборник MathUs"
+    return example, _sign_for_context(user_id, dashboard, example, context)
+
+
 def _completed_exercise(user_id, token):
     """Resolve the same exercise for this user, date and goal. Read-only."""
     from daily_tasks.services import today_in_user_tz
@@ -140,6 +186,18 @@ def _completed_exercise(user_id, token):
     today = today_in_user_tz()
     if ticket["user"] != user_id or ticket["day"] != today.isoformat():
         return None
+    if is_retired_olympiad(ticket["focus"][0]):
+        saved = _saved_card(user_id)
+        if not saved:
+            return None
+        focus, task, _ = saved
+        if (ticket["focus"] != _context_key(focus)
+                or ticket["code"] != "archive-" + task["uid"]
+                or ticket["number"] != task["num"]
+                or ticket["statement"] != _digest(task["text"])
+                or not _answered(user_id, today, ticket)):
+            return None
+        return ticket, task
     context = daily_context(user_id)
     if not _eligible(context) or ticket["focus"] != _context_key(context):
         return None

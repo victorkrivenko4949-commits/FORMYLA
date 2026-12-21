@@ -646,6 +646,13 @@ def get_daily_tasks():
                         logger.exception('Could not match an optional archive example')
                 if not _d.get('parent_children'):
                     kw['practice_reason'] = describe_practice(_d, strategy, kw.get('archive_example'))
+            if (not kw.get('archive_example') and _d.get('status') in ('ready', 'partial')
+                    and _d.get('items') and not _d.get('assignment') and not _d.get('parent_children')
+                    and free_access_for(current_user)):
+                from services.daily_archive import saved_exercise
+                saved = saved_exercise(user_id, _d)
+                if saved:
+                    kw['archive_example'], kw['archive_ticket'] = saved
         if tpl == "daily_tasks/daily_tasks_dashboard.html" and isinstance(_d, dict):
             _hide_unanswered_solutions(_d)
         return _flask_render(tpl, **kw)

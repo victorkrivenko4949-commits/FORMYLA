@@ -673,6 +673,55 @@ def test_explicit_chat_selection_honours_preparation_grade(app, monkeypatch, gra
     assert daily_context(uid)["grade"] == grade
 
 
+@pytest.mark.parametrize("message", [
+    "Выбираю Турнир городов",
+    "Хочу готовиться к Тургору",
+    "Выбираю ПВГ",
+    "Выбираю «Покори Воробьёвы горы!»",
+])
+def test_retired_chat_goal_preserves_current_goal(app, monkeypatch, message):
+    from services.daily_olympiad import daily_context
+
+    uid = _user('goal-retired@test.local', grade=9, plan=None)
+    _active_goal(uid, _olymp('kurchatov', 'Курчатов'), grade=9)
+    monkeypatch.setattr(curator_chat, 'classify_topic',
+                        lambda *_: pytest.fail('explicit refusal must not call a model'))
+    reply = curator_chat.generate_reply(uid, message)
+    assert reply['actions'][0]['type'] == 'set_olympiad'
+    assert not reply['actions'][0]['ok']
+    assert 'недоступна' in reply['content']
+    assert daily_context(uid)['slug'] == 'kurchatov'
+
+
+@pytest.mark.parametrize('target', ['Турнир городов', 'pvg'])
+def test_retired_target_cannot_start_onboarding_or_create_plan(app, monkeypatch, target):
+    from curator import planner, routes
+
+    monkeypatch.setattr(routes, '_get_current_user_id', lambda: 1)
+    monkeypatch.setattr(routes, 'start_diagnostic_session',
+                        lambda **_: pytest.fail('retired onboarding must not create a session'))
+    monkeypatch.setattr(routes, 'create_plan_from_diagnostic',
+                        lambda **_: pytest.fail('retired plan must not reach planner'))
+    with app.test_request_context(json={'target_olympiad': target, 'diagnostic_id': 1}):
+        assert routes.api_onboarding()[1] == 400
+        assert routes.api_plans_create()[1] == 400
+    assert planner.create_plan_from_diagnostic(1, object(), target_olympiad=target) is None
+
+
+@pytest.mark.parametrize('archived', ['turnir-gorodov', 'pvg'])
+def test_pick_probnik_drops_a_retired_preference(monkeypatch, archived):
+    from curator import session_plan
+    from services import olympiad_ladder
+
+    seen = []
+    variant = {'code': 'real-vsosh-example', 'title': 'ВсОШ'}
+    monkeypatch.setattr(session_plan, '_user_grade', lambda _: 9)
+    monkeypatch.setattr(olympiad_ladder, 'pick_next',
+                        lambda *_, preferred_slug: seen.append(preferred_slug) or variant)
+    assert session_plan._pick_probnik(1, archived, set()) is variant
+    assert seen == [None]
+
+
 def test_grade_mismatch_does_not_change_goal_or_plan(app, monkeypatch):
     from services.daily_olympiad import daily_context
 

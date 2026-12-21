@@ -22,6 +22,8 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from services.olympiad_scope import is_retired_olympiad
+
 logger = logging.getLogger('formyla.curator_actions')
 
 SUPPORT_HINT = ('Нажми справа от меня на иконку поддержки 💬 и напиши '
@@ -143,7 +145,7 @@ _GOAL_COMMAND = re.compile(
     r'(?:выбираю|хочу готовиться к|давай готовиться к|начни подготовку к|'
     r'(?:переключи|поменяй|смени|настрой|поставь|выбери)'
     r'(?: мне)?(?: цель| задачи дня| подготовку)?(?: на| под)?) '
-    r'(?:олимпиад[уае] )?(?P<name>[^?!,]+?)'
+    r'(?:олимпиад[уае] )?(?P<name>«[^»]+»|"[^"]+"|“[^”]+”|[^?!,]+?)'
     r'(?:,? (?:(?:за|для|в) )?(?P<grade>1[01]|[5-9])(?:-?(?:й|го|м))? класс[ае]?)?'
     r'(?:,? (?:переключи задачи дня|пожалуйста))?[!.]*'
 )
@@ -159,8 +161,9 @@ _GOAL_NAMES = {
     'mmo': ('ммо', 'московская математическая олимпиада'),
     'matprazdnik': ('матпраздник', 'математический праздник'),
     'formula-unity': ('формула единства', 'третье тысячелетие'),
-    'turnir-gorodov': ('турнир городов', 'турниру городов'),
-    'pokori-vorobievy-gory': ('покори воробьевы горы', 'пвг'),
+    'turnir-gorodov': ('турнир городов', 'турниру городов', 'турнира городов',
+                      'тургор', 'тургору', 'тургора', 'turgor'),
+    'pokori-vorobievy-gory': ('покори воробьевы горы', 'пвг', 'pvg'),
 }
 
 
@@ -170,7 +173,7 @@ def explicit_goal_request(user_text: str) -> Optional[Tuple[str, Optional[int]]]
     match = _GOAL_COMMAND.fullmatch(value)
     if not match:
         return None
-    name = match['name'].strip('«»"“” ')
+    name = match['name'].strip('«»"“” ').rstrip('!')
     for slug, names in _GOAL_NAMES.items():
         if name == slug or name in names:
             return slug, int(match['grade']) if match['grade'] else None
@@ -191,6 +194,11 @@ def set_olympiad(user_id: int, slug: str, *, requested_grade: Optional[int] = No
     try:
         if not isinstance(slug, str) or not slug.strip():
             return _fail('Не понял, какую олимпиаду выбрать.')
+        if is_retired_olympiad(slug):
+            return {'ok': False, 'message': (
+                'Эта олимпиада больше недоступна для новых тренировок. '
+                'Выбери другую цель в списке над чатом.'
+            )}
         from models import User, db
         student = db.session.get(User, user_id)
         if not student or student.role != 'student':

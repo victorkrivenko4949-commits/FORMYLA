@@ -11,7 +11,7 @@
         initialStatus: {{ (attempt.status if attempt else 'viewed') | tojson|forceescape }},
         initialSelfScore: {{ (attempt.self_score if attempt and attempt.self_score is not none else 'null') | safe }},
         initialNote: {{ (attempt.note if attempt and attempt.note else '') | tojson|forceescape }},
-        authenticated: {{ 'true' if current_user.is_authenticated else 'false' }},
+        authenticated: {{ 'true' if can_save_attempt else 'false' }},
         attemptUrl: '{{ url_for('olympiad.task_attempt', task_id=task.id) }}',
         submitUrl: '{{ url_for('olympiad.task_submit', task_id=task.id) }}'
      })"
@@ -88,7 +88,7 @@
              data-submit-url="{{ url_for('olympiad.task_submit', task_id=task.id) }}"
              data-attempt-url="{{ url_for('olympiad.task_attempt', task_id=task.id) }}"
              data-initial-status="{{ attempt.status if attempt else 'viewed' }}"
-             data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}" data-correct-answer="{{ task.answer | e }}">
+             data-authenticated="{{ 'true' if can_save_attempt else 'false' }}" data-correct-answer="{{ task.answer | e }}">
         <h2 style="margin-top:0;">️ Ваш ответ</h2>
         <p class="oly-answer-hint">Введи ответ, чтобы открыть идею и полное решение.</p>
         <input type="text"

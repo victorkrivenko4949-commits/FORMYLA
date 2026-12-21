@@ -135,17 +135,28 @@ def main() -> int:
             check(f'{slug}: формат кода (однословный этап)',
                   all(rx.match(c) for c in codes), str(codes[:3]))
         check('lomonosov: без класса нет пробника', not variant_codes('lomonosov', None))
-        for g, size in enumerate((6, 6, 7, 7, 8, 8, 8), 5):
-            lom = variant_codes('lomonosov', g)
-            check(f'lomonosov: один полный финал, {g} класс',
-                  len(lom) == 1 and len(lom[0][1]['tasks']) == size
-                  and all(int(t['grade']) == g for t in lom[0][1]['tasks']))
+        finals = {
+            5: [(2024, 6), (2022, 5)], 6: [(2024, 6), (2022, 5)],
+            7: [(2019, 7), (2011, 7)], 8: [(2019, 7), (2016, 6)],
+            9: [(2025, 8)], 10: [(2025, 8)], 11: [(2025, 8), (2020, 8), (2012, 8)],
+        }
+        for g, expected in finals.items():
+            lom = [p for _, p in variant_codes('lomonosov', g)]
+            actual = [(v['year'], len(v['tasks'])) for v in lom if v['round'] == 'Заключительный этап']
+            qualifiers = [(v['year'], len(v['tasks'])) for v in lom if v['round'] == 'Отборочный этап']
+            check(f'lomonosov: проверенные финалы и отборы, {g} класс',
+                  actual == expected and qualifiers == ([(2010, 10)] if g == 9 else [])
+                  and len(lom) == len(expected) + len(qualifiers)
+                  and all(int(t['grade']) == g for v in lom for t in v['tasks'])
+                  and all([(number, task['num']) for number, task in rp._variant_task_numbers(v['tasks'])]
+                          == [(str(n), str(n)) for n in range(1, len(v['tasks']) + 1)]
+                          for v in lom))
         # класс — ТОЛЬКО точный: класса нет в каталоге — пробника нет
         check('vsosh: отдельные задачи 6 класса не составляют пробник',
               ordered_variants('vsosh', 6) == [])
         for slug in ('turnir-gorodov', 'pokori-vorobievy-gory'):
-            check(f'{slug}: есть отдельные задачи, без подмены полным вариантом',
-                  bool(rp._load_catalog(slug))
+            check(f'{slug}: снят с новой выдачи и из каталога',
+                  not rp._load_catalog(slug)
                   and all(not variant_codes(slug, g) for g in (None, *range(5, 12))))
         # уникальность по ВСЕМ каталогам индекса (не только SLUGS; ревю
         # 28.10.2026, раунд 7) и ВСЕМ фактически выдаваемым классам;

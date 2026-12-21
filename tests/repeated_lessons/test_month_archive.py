@@ -98,14 +98,17 @@ def test_correct_grade_and_publisher_for_reprinted_tasks():
     sources = {source_link(catalog_task("lomonosov", uid)) for uid in ("3472dbd", "5d11ee7")}
     assert len(sources) == 1 and "math-9-10-otbor" in sources.pop()
     slug = "pokori-vorobievy-gory"
-    copies = [t for t in papers._load_catalog(slug) if t.get("source_note")]
+    from services.olympiad_history import issued_card
+    rows = json.loads((ROOT / "data/olympiad_history/pvg.json").read_bytes())
+    copies = [t for t in rows if t.get("source_note")]
     assert sorted(int(row["grade"]) for row in copies) == [5, 7, 9, 9, 9]
     for row in copies:
         assert source_link(row).startswith("https://mathus.ru/olymp/")
         grade = int(row["grade"])
-        assert "MathUs" in daily._reviewed_by_uid(slug, grade)[row["uid"]][1]["label"]
-        assert all(row["uid"] not in daily._reviewed_by_uid(slug, other)
-                   for other in (5, 7, 9) if other != grade)
+        stamp = dict(olympiad_slug=slug, grade=grade, archive_choice=["archive-" + row["uid"], row["num"]])
+        assert issued_card(stamp)[0] == row
+        assert not issued_card(dict(stamp, grade=grade + 1))
+        assert not daily._reviewed_by_uid(slug, grade)
         assert solution_status(row) == "editorial"
     for address in ("https://mathus.ru/olymp/extra.pdf", "https://pvg.mk.ru.bad.example/file",
                     "https://mathus.ru/olymp/PVG2022Math78.pdf#page=2",

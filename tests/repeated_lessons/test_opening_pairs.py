@@ -26,16 +26,11 @@ OPENING = {
     ],
     "matprazdnik": ["G7_T03"],
     "mmo": ["G7_T16", "G8_T01", "G8_T13", "G10_T01", "G10_T13", "G11_T14"],
-    "pokori-vorobievy-gory": [
-        "G5_T04", "G5_T05", "G6_T05", "G7_T05", "G7_T06", "G8_T09",
-        "G10_T01", "G11_T01",
-    ],
     "rosatom": ["G7_T03", "G7_T17", "G8_T07", "G8_T17", "G11_T06", "G11_T18"],
     "spbgu": [
         "G6_T03", "G6_T16", "G7_T03", "G7_T14", "G8_T16", "G10_T06",
         "G10_T07", "G11_T06", "G11_T18",
     ],
-    "turnir-gorodov": ["G10_T14", "G11_T15"],
     "vsosh": ["G5_T02", "G6_T01", "G7_T01", "G10_T04", "G10_T09", "G11_T04"],
     "vysshaya-proba": ["G8_T05", "G8_T06", "G11_T05", "G11_T06"],
 }

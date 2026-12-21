@@ -759,6 +759,8 @@ def test_student_selects_kurchatov_and_keeps_today(app, client, monkeypatch):
     _mk_olympiad(app, 'kurchatov', 'Курчатов')
     _mk_olympiad(app, 'euler', 'Эйлер')
     _mk_olympiad(app, 'rosatom', 'Росатом')
+    _mk_olympiad(app, 'turnir-gorodov', 'Турнир городов')
+    _mk_olympiad(app, 'pokori-vorobievy-gory', 'Покори Воробьёвы горы')
     # В реальном приложении из анкеты уже пришёл общий цикл.
     build_or_get_cycle(uid, 9)
     with client.session_transaction() as sess:
@@ -773,6 +775,8 @@ def test_student_selects_kurchatov_and_keeps_today(app, client, monkeypatch):
     assert choose('bad').status_code == 400
     assert not user_olympiad(uid)
     assert choose('kurchatov').status_code == 303
+    for slug in ('turnir-gorodov', 'turgor', 'pokori-vorobievy-gory', 'pvg'):
+        assert choose(slug).status_code == 400
     assert session_plan._user_olympiad(uid) == 'kurchatov'
     assert daily_context(uid)['status'] == 'applied'
     top = topic_stats('kurchatov', 9)['themes'][0]['id']
@@ -1398,3 +1402,31 @@ def test_active_probe_does_not_issue_the_set_early(app, monkeypatch):
     ready = pick_daily_set(uid)
     assert len(ready["tasks"]) == 5
     assert {t["topic"] for t in ready["tasks"]} == {theme_title(theme)}
+
+
+def test_previous_goal_returns_to_general_practice_but_keeps_plan(app):
+    from curator import monthly_cycle
+    from models import db, PrepPlan
+    from models_curator import CuratorState
+    from services import daily_olympiad as daily
+    from services.theme_registry import themes_of_grade
+
+    uid = _mk_user(app, "previous-goal@test.local", grade=9)
+    _mk_olympiad(app, "kurchatov", "Курчатов")
+    oid = _mk_olympiad(app, "turnir-gorodov", "Турнир городов")
+    plan_id = _mk_plan(app, uid, oid)
+    old = monthly_cycle.build_or_get_cycle(uid, 9)
+    state = CuratorState.query.filter_by(user_id=uid).one()
+    monthly_cycle._save_monthly_cycle(state, dict(old, olympiad_slug="turnir-gorodov",
+                                                 olympiad_grade=9, olympiad_profile_version=1))
+    db.session.commit()
+    assert daily.daily_context(uid) == {"status": "no_olympiad"}
+    assert monthly_cycle.apply_olympiad_cycle(uid)["restored_generic"]
+    current = _get_mc(app, uid)
+    assert not current.get("olympiad_slug")
+    assert set(current["themes"]) <= set(themes_of_grade(9))
+    assert not daily.configure_daily_focus(uid, "turnir-gorodov")
+    assert daily.configure_daily_focus(uid, "kurchatov")["applied"]
+    assert daily.daily_context(uid)["slug"] == "kurchatov"
+    plan = db.session.get(PrepPlan, plan_id)
+    assert plan.olympiad_id == oid and plan.status == "active"

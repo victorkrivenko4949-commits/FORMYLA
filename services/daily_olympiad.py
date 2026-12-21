@@ -19,8 +19,8 @@
 #   no_profile возвращается явно (в UI — честная пометка).
 #
 # Профили покрывают действующий прод-каталог олимпиад (olympiad_prep):
-# vsosh, turnir-gorodov, lomonosov, vysshaya-proba, matprazdnik, mmo,
-# euler, pokori-vorobievy-gory.
+# vsosh, lomonosov, vysshaya-proba, matprazdnik, mmo,
+# euler.
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ import logging
 import os
 from typing import Dict, List, Optional
 
+from services.olympiad_scope import is_retired_olympiad
 from services.reviewed_papers import REVIEWED_CODES
 
 logger = logging.getLogger(__name__)
@@ -84,31 +85,6 @@ OLYMPIAD_PROFILES: Dict[str, Dict] = {
             11: ['G11_T04', 'G11_T10', 'G11_T17', 'G11_T05', 'G11_T11',
                  'G11_T01', 'G11_T06', 'G11_T16', 'G11_T13', 'G11_T07',
                  'G11_T19', 'G11_T02'],
-        },
-    },
-
-    # Турнир городов. База: Википедия (самая частая тема — комбинаторика,
-    # далее алгебра/геометрия/алгебра-ЧТ), архив www.turgor.ru.
-    'turnir-gorodov': {
-        'name': 'Турнир городов',
-        'basis': [
-            'https://www.turgor.ru/ — архив заданий (осенний/весенний туры)',
-            'https://ru.wikipedia.org/wiki/Турнир_городов — статистика тем: '
-            'комбинаторика чаще всего, далее алгебра/ЧТ/геометрия',
-        ],
-        'grade_plans': {
-            8: ['G8_T10', 'G8_T14', 'G8_T15', 'G8_T12', 'G8_T11',
-                'G8_T07', 'G8_T17', 'G8_T01', 'G8_T18', 'G8_T19',
-                'G8_T13', 'G8_T04'],
-            9: ['G9_T10', 'G9_T14', 'G9_T15', 'G9_T12', 'G9_T11',
-                'G9_T07', 'G9_T17', 'G9_T01', 'G9_T18', 'G9_T03',
-                'G9_T13', 'G9_T16'],
-            10: ['G10_T10', 'G10_T14', 'G10_T15', 'G10_T12', 'G10_T11',
-                 'G10_T07', 'G10_T17', 'G10_T01', 'G10_T18', 'G10_T04',
-                 'G10_T13', 'G10_T05'],
-            11: ['G11_T11', 'G11_T15', 'G11_T16', 'G11_T13', 'G11_T12',
-                 'G11_T07', 'G11_T17', 'G11_T01', 'G11_T19', 'G11_T04',
-                 'G11_T14', 'G11_T05'],
         },
     },
 
@@ -170,41 +146,6 @@ OLYMPIAD_PROFILES: Dict[str, Dict] = {
             11: ['G11_T06', 'G11_T05', 'G11_T07', 'G11_T11', 'G11_T01',
                  'G11_T17', 'G11_T12', 'G11_T03', 'G11_T15', 'G11_T13',
                  'G11_T16', 'G11_T10'],
-        },
-    },
-
-    # «Покори Воробьёвы горы!» (МГУ). База: ключи и варианты (mathus.ru,
-    # pvg.mk.ru): текстовые задачи, ЧТ, инварианты, последовательности,
-    # игры, геометрия; 10-11 — функции и параметры.
-    'pokori-vorobievy-gory': {
-        'name': '«Покори Воробьёвы горы!»',
-        'basis': [
-            'https://pvg.mk.ru/ — официальная страница олимпиады',
-            'Реальные варианты и ключи: https://mathus.ru/olympiads/pvg23_10-11.pdf, '
-            'pvg23_5-6_keys.pdf — текстовые, ЧТ, геометрия, параметры',
-        ],
-        'grade_plans': {
-            5: ['G5_T04', 'G5_T05', 'G5_T02', 'G5_T09', 'G5_T11',
-                'G5_T07', 'G5_T15', 'G5_T17', 'G5_T14', 'G5_T01',
-                'G5_T10', 'G5_T16'],
-            6: ['G6_T04', 'G6_T05', 'G6_T01', 'G6_T10', 'G6_T12',
-                'G6_T08', 'G6_T16', 'G6_T19', 'G6_T15', 'G6_T02',
-                'G6_T11', 'G6_T18'],
-            7: ['G7_T05', 'G7_T06', 'G7_T01', 'G7_T09', 'G7_T10',
-                'G7_T08', 'G7_T13', 'G7_T19', 'G7_T14', 'G7_T02',
-                'G7_T11', 'G7_T17'],
-            8: ['G8_T09', 'G8_T01', 'G8_T08', 'G8_T10', 'G8_T14',
-                'G8_T13', 'G8_T18', 'G8_T19', 'G8_T04', 'G8_T12',
-                'G8_T11', 'G8_T16'],
-            9: ['G9_T01', 'G9_T09', 'G9_T10', 'G9_T14', 'G9_T13',
-                'G9_T18', 'G9_T16', 'G9_T03', 'G9_T12', 'G9_T11',
-                'G9_T05', 'G9_T06'],
-            10: ['G10_T01', 'G10_T09', 'G10_T10', 'G10_T14', 'G10_T13',
-                 'G10_T18', 'G10_T16', 'G10_T03', 'G10_T12', 'G10_T11',
-                 'G10_T05', 'G10_T06'],
-            11: ['G11_T01', 'G11_T09', 'G11_T11', 'G11_T15', 'G11_T14',
-                 'G11_T19', 'G11_T17', 'G11_T03', 'G11_T13', 'G11_T12',
-                 'G11_T05', 'G11_T06'],
         },
     },
 
@@ -346,6 +287,8 @@ def catalog_slug(slug: Optional[str]) -> Optional[str]:
 
 def topic_stats(slug: str, grade: int) -> Optional[Dict]:
     """Частоты тем олимпиады в классе (или None — олимпиады нет в классе)."""
+    if is_retired_olympiad(slug):
+        return None
     olymp = (_freq_data().get('olympiads') or {}).get(catalog_slug(slug) or '')
     if not olymp:
         return None
@@ -368,7 +311,7 @@ def profile_for(slug: str, grade: Optional[int], user_id: Optional[int] = None,
     Готовые редакционные планы учеников сохраняются. Явный freq=False
     выбирает только редакционный план.
     """
-    if not slug or grade is None:
+    if not slug or grade is None or is_retired_olympiad(slug):
         return None
     try:
         grade = int(grade)
@@ -425,7 +368,7 @@ def focus_choices(grade: Optional[int], user_id: int) -> list:
     for row in (OlympiadPrep.query.filter_by(is_active=True)
                 .order_by(OlympiadPrep.sort_order, OlympiadPrep.id)):
         key = catalog_slug(row.slug)
-        if key in seen or not profile_for(row.slug, grade, user_id=user_id):
+        if key in seen or is_retired_olympiad(row.name) or not profile_for(row.slug, grade, user_id=user_id):
             continue
         choices.append({'slug': row.slug, 'name': row.short_name or row.name})
         seen.add(key)
@@ -485,7 +428,7 @@ def user_olympiad(user_id: int) -> Optional[Dict]:
             olympiad = OlympiadPrep.query.filter_by(slug=focus['slug'], is_active=True).first()
         else:
             olympiad = db_get_olympiad(olympiad_id) if olympiad_id else None
-        if not olympiad:
+        if not olympiad or is_retired_olympiad(olympiad.slug) or is_retired_olympiad(olympiad.name):
             return None
         grade = user_cycle_grade(user_id)
         if not grade:
@@ -1086,6 +1029,8 @@ def archive_example(context, items, *, on_date=None, user_id=None, set_grade=Non
     if not context or context.get('status') != 'applied' or not (
             context.get('reviewed_tasks') or context.get('practice_examples')):
         return None
+    if is_retired_olympiad(context.get("slug")):
+        return None
     if set_grade is not None and str(set_grade) != str(context.get("grade")):
         return None
     recent = recent_archive_ids(context, user_id, on_date)
@@ -1162,7 +1107,7 @@ def record_archive_choice(context, tasks, on_date, recent, *, user_id=None):
     """
     from services.daily_math_normalize import normalize_math_full
 
-    if recent is None:
+    if recent is None or is_retired_olympiad(context.get("olympiad_slug")):
         return
     items = [dict(topic=t.get("topic"), grade=t.get("grade"),
                   text=normalize_math_full(t["task_text"])) for t in tasks]

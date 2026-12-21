@@ -22,7 +22,9 @@
         <p style="color: var(--text-muted); margin: 0;">{{ probnik.description }}</p>
         {% endif %}
 
-        {% if current_user.is_authenticated and probnik.code.startswith('real-') and tasks %}
+        {% if can_resume %}
+        <a class="oly-btn oly-btn-primary" href="{{ url_for('olympiad.stage_active', code=probnik.code) }}">Продолжить пробник</a>
+        {% elif not retired and current_user.is_authenticated and probnik.code.startswith('real-') and tasks %}
         <form method="post" action="{{ url_for('olympiad.stage_start', code=probnik.code) }}" style="margin-top:16px">
             <button type="submit" class="oly-btn oly-btn-primary">Открыть пробник</button>
         </form>

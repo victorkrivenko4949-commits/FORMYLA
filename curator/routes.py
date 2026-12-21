@@ -82,6 +82,7 @@ from curator.olympiad_advisor import recommend_olympiads
 
 from models import db
 from curator.models import StudentDiagnostic, LearningPlan
+from services.olympiad_scope import is_retired_olympiad
 
 logger = logging.getLogger(__name__)
 
@@ -316,6 +317,8 @@ def api_plans_create():
     diagnostic_id = data.get('diagnostic_id')
     if not diagnostic_id:
         return _error_response('diagnostic_id is required', 400)
+    if is_retired_olympiad(data.get('target_olympiad')):
+        return _error_response('Эта олимпиада недоступна для новых планов.', 400)
 
     target_date = None
     if data.get('target_date'):
@@ -810,6 +813,9 @@ def api_onboarding():
     if not user_id:
         return _error_response('user_id is required', 401)
 
+    if is_retired_olympiad(data.get('target_olympiad')):
+        return _error_response('Эта олимпиада недоступна для новых планов.', 400)
+
     # Создаём диагностику
     grade = data.get('grade')
     session = start_diagnostic_session(
@@ -1208,6 +1214,8 @@ def curator_force_probnik_day():
         user_id = int(data.get('user_id') or current_user.id)
     except (TypeError, ValueError):
         return jsonify({'error': 'bad user_id'}), 400
+    if is_retired_olympiad(data.get('olympiad_slug')):
+        return _error_response('Эта олимпиада недоступна для новых пробников.', 400)
 
     try:
         from models import db

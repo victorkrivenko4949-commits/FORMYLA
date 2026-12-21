@@ -42,6 +42,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 
 from models import db
+from services.olympiad_scope import is_retired_olympiad
 
 logger = logging.getLogger(__name__)
 
@@ -311,6 +312,8 @@ def _pick_probnik(user_id: int, olympiad_slug: Optional[str],
     grade = _user_grade(user_id)
     if not grade:
         return None
+    if is_retired_olympiad(olympiad_slug):
+        olympiad_slug = None
     # OLYMPIAD_LADDER_V1 (06.11.2026): лестница под класс — школьный
     # этап ВсОШ → (по результату) муниципальный → перечневые, которые
     # предлагает куратор. Выбранная учеником олимпиада — первая среди

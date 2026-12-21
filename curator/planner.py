@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from typing import List, Dict, Optional, Tuple
 
 from models import db
+from services.olympiad_scope import is_retired_olympiad
 from curator.models import StudentDiagnostic, LearningPlan, CuratorTaskAttempt, ProgressLog
 from curator.config import (
     MIN_PLAN_DAYS, MAX_PLAN_DAYS, DEFAULT_DAILY_TASKS, DAYS_IN_WEEK,
@@ -52,6 +53,9 @@ def create_plan_from_diagnostic(
     Returns:
         LearningPlan — созданный план, или None при ошибке.
     """
+    if is_retired_olympiad(target_olympiad):
+        return None
+
     diagnostic = db.session.get(StudentDiagnostic, diagnostic_id)
     if not diagnostic or diagnostic.status != 'completed':
         logger.warning(f"[planner] Diagnostic #{diagnostic_id} not found or not completed")

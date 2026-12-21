@@ -6,7 +6,7 @@ import logging
 import os
 from datetime import datetime, date
 
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for, current_app, send_from_directory
+from flask import Blueprint, abort, render_template, request, jsonify, redirect, url_for, current_app, send_from_directory
 from flask_login import current_user, login_required
 
 from models import db, User
@@ -16,6 +16,7 @@ from models_olympiad import (
     ATTEMPT_STATUSES, STAGE_RESULTS,
 )
 from services.figures_manifest import get_figures_for_probnik_task
+from services.olympiad_scope import is_retired_olympiad
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,28 @@ _STAGE_ICONS = {
     'Региональный': '️',
     'Заключительный': '',
 }
+
+
+def _retired_probnik(probnik):
+    if not probnik:
+        return False
+    if is_retired_olympiad(probnik.competition or ''):
+        return True
+    if not probnik.code.startswith('real-'):
+        return False
+    from services.real_probnik import parse_code
+
+    identity = parse_code(probnik.code)
+    return bool(identity and is_retired_olympiad(identity['slug']))
+
+
+def _has_stage_attempt(probnik_id, *, active_only=False):
+    if not current_user.is_authenticated:
+        return False
+    query = StageAttempt.query.filter_by(user_id=current_user.id, probnik_id=probnik_id)
+    if active_only:
+        query = query.filter_by(result=None)
+    return query.first() is not None
 
 
 # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
@@ -51,6 +74,12 @@ def probnik(code):
                     .filter(TaskAttempt.task_id.in_([t.id for t in tasks]))
                     .all())
         attempt_map = {a.task_id: a for a in attempts}
+    retired = _retired_probnik(p)
+    can_resume = retired and _has_stage_attempt(p.id, active_only=True)
+    if retired and not can_resume and not _has_stage_attempt(p.id):
+        if not attempt_map:
+            abort(404)
+        tasks = [t for t in tasks if t.id in attempt_map]
     # РўРµРѕСЂРёСЏ РґР»СЏ РїСЂРѕР±РЅРёРєР°
     pt_links = (ProbnikTheory.query
                 .filter_by(probnik_id=p.id)
@@ -70,6 +99,7 @@ def probnik(code):
     return render_template('olympiad/probnik.html',
                            probnik=p, tasks=tasks,
                            attempt_map=attempt_map,
+                           retired=retired, can_resume=can_resume,
                            theory_links=theory_links,
                            task_figures=task_figures)
 
@@ -87,6 +117,11 @@ def task(task_id):
         attempt = (TaskAttempt.query
                    .filter_by(user_id=current_user.id, task_id=task_id)
                    .first())
+    can_save_attempt = current_user.is_authenticated
+    if _retired_probnik(p) and attempt is None:
+        can_save_attempt = _has_stage_attempt(p.id, active_only=True)
+        if not can_save_attempt and not _has_stage_attempt(p.id):
+            abort(404)
     figs = get_figures_for_probnik_task(p, t)
     # REAL_PROBNIK_V1 (28.10.2026): get_figures_for_probnik_task возвращает
     # {'condition': [...], 'solution': [...]}, а шаблон задачи ждёт СПИСКИ —
@@ -97,6 +132,7 @@ def task(task_id):
     return render_template('olympiad/task.html',
                            task=t, probnik=p,
                            attempt=attempt,
+                           can_save_attempt=can_save_attempt,
                            statement_image=figs.get('statement_image'),
                            condition_figures=condition_figures,
                            solution_figures=solution_figures)
@@ -117,6 +153,9 @@ def task_attempt(task_id):
     attempt = (TaskAttempt.query
                .filter_by(user_id=current_user.id, task_id=task_id)
                .first())
+    if attempt is None and _retired_probnik(t.probnik):
+        if not _has_stage_attempt(t.probnik_id, active_only=True):
+            return jsonify(ok=False), 404
     if attempt:
         attempt.status = status
         if self_score is not None:
@@ -150,6 +189,10 @@ def task_submit(task_id):
     """
     import re as _re
     t = OlympiadTask.query.get_or_404(task_id)
+    if _retired_probnik(t.probnik):
+        attempt = TaskAttempt.query.filter_by(user_id=current_user.id, task_id=task_id).first()
+        if attempt is None and not _has_stage_attempt(t.probnik_id, active_only=True):
+            return jsonify(ok=False), 404
     data = request.get_json(force=True, silent=True) or {}
     user_answer_raw = (data.get('answer') or '').strip()
     user_solution = (data.get('solution') or '').strip()
@@ -296,6 +339,10 @@ def stage_start(code):
     active = (StageAttempt.query
               .filter_by(user_id=current_user.id, probnik_id=p.id, result=None)
               .all())
+    if _retired_probnik(p):
+        if active:
+            return redirect(url_for('olympiad.stage_active', code=code))
+        abort(404)
     for sa in active:
         sa.result = 'abandoned'
     # РЎРѕР·РґР°С‘Рј РЅРѕРІСѓСЋ РїРѕРїС‹С‚РєСѓ

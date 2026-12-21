@@ -8,13 +8,12 @@ def test_missing_method_with_full_sql_bank(app, monkeypatch):
     from daily_tasks import formyla_bank as bank
     from models import BankIssue, DailyTaskBank, User, db
     from services.daily_bank_link import item_spec, linked_task_id
-    from services.daily_olympiad import _exercise_id, _related_exercise
+    from services.daily_olympiad import _exercise_id, _related_exercise, practice_options
     from services.practice_mix import avoid_recent_example
     from services.theme_registry import section_of_theme, theme_title
 
-    pvg, tournament = "pokori-vorobievy-gory", "turnir-gorodov"
-    cases = {**{f"G{g}_T09": pvg for g in (10, 11)},
-             **{f"G{g}_T10": tournament for g in (8, 9, 10)}, "G11_T11": tournament}
+    cases = {"G7_T16": "mmo", "G8_T06": "vysshaya-proba", "G9_T16": "rosatom",
+             "G10_T05": "phystech", "G11_T18": "spbgu", "G6_T17": "matprazdnik"}
     mapping = {(int(th[1:th.index("_")]), theme_title(th)): th for th in cases}
     monkeypatch.setenv("DAILY_BANK_PRIORITY", "1")
     user = User(email="older-catalogue@example.invalid", nickname="older-catalogue",
@@ -48,7 +47,8 @@ def test_missing_method_with_full_sql_bank(app, monkeypatch):
         assert (added["grade"], added["topic"], added["level"]) == (grade, topic, 2)
         assert linked_task_id(item_spec(added)) is None
         card = _related_exercise(slug, grade, th, added["task_text"])
-        assert card and card["skill"] and card["individual"]
+        codes = {entry["code"] for entry in practice_options(slug, grade)}
+        assert card and card["skill"] and (card.get("individual") or card["code"] in codes)
         # A second method is now available for some classes. Exercise every
         # reserve before asserting that the unchanged SQL set is returned.
         used, seen = set(), set()
@@ -57,7 +57,7 @@ def test_missing_method_with_full_sql_bank(app, monkeypatch):
             assert result[:2] == tasks[:2]
             assert candidate["level"] == 2 and candidate["task_text"] not in used
             other = _related_exercise(slug, grade, th, candidate["task_text"])
-            assert other and other["skill"] and other["individual"]
+            assert other and other["skill"] and (other.get("individual") or other["code"] in codes)
             used.add(candidate["task_text"])
             seen.add(_exercise_id(other))
             result = pick(excluded=used)
