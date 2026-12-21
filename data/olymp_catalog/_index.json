@@ -13,7 +13,7 @@
   "slug": "formula-unity",
   "name": "«Формула Единства» / «Третье тысячелетие»",
   "count": 199,
-  "with_figs": 35,
+  "with_figs": 32,
   "years": [
    2016,
    2025
@@ -32,7 +32,7 @@
  {
   "slug": "lomonosov",
   "name": "Олимпиада «Ломоносов»",
-  "count": 157,
+  "count": 158,
   "with_figs": 24,
   "years": [
    2010,
@@ -52,7 +52,7 @@
  {
   "slug": "mmo",
   "name": "Московская математическая олимпиада",
-  "count": 1539,
+  "count": 1540,
   "with_figs": 40,
   "years": [
    1935,
@@ -92,7 +92,7 @@
  {
   "slug": "vsosh",
   "name": "Всероссийская олимпиада школьников (ВсОШ)",
-  "count": 1378,
+  "count": 1381,
   "with_figs": 136,
   "years": [
    2010,
@@ -102,7 +102,7 @@
  {
   "slug": "vysshaya-proba",
   "name": "«Высшая проба»",
-  "count": 72,
+  "count": 73,
   "with_figs": 4,
   "years": [
    2014,
@@ -122,7 +122,7 @@
  {
   "slug": "pvg",
   "name": "Покори Воробьёвы горы!",
-  "count": 30,
+  "count": 36,
   "with_figs": 0,
   "years": [
    2012,
@@ -132,7 +132,7 @@
  {
   "slug": "turgor",
   "name": "Турнир городов",
-  "count": 19,
+  "count": 21,
   "with_figs": 0,
   "years": [
    2021,

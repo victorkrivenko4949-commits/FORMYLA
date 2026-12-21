@@ -16319,7 +16319,7 @@
   "grade": "11",
   "num": "5 (вар. Савельев-1)",
   "status": "official_found",
-  "answer": "\\(a\\in\\left(\\frac{\\pi}{6}+\\frac{\\pi k}{2};\\ \\frac{\\pi}{3}+\\frac{\\pi k}{2}\\right),\\ \\(k\\in\\mathbb{Z}\\)",
+  "answer": "\\(a\\in\\left(\\frac{\\pi}{6}+\\frac{\\pi k}{2},\\,\\frac{\\pi}{3}+\\frac{\\pi k}{2}\\right),\\quad k\\in\\mathbb Z\\).",
   "source": "https://mephi.ru/content/public/uploads/files/entrants/imported/events/olimpiads/rosatom/2018-2019/%D0%9E%D1%82%D0%B1%D0%BE%D1%80_%D0%A0%D0%BE%D1%81%D0%B0%D1%82%D0%BE%D0%BC_2018-19_%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0_11_1.pdf",
   "text": "При каких значениях \\(a\\) система уравнений \\(\\begin{cases}(x-1-2\\cos a)^2+(y-2-2\\sin a)^2=3\\\\(x-1)(y-2)=0\\end{cases}\\) имеет четыре решения?",
   "geo": false,
@@ -16327,7 +16327,8 @@
   "fig_solution": [],
   "subject": "math",
   "solution": "Второе уравнение задает объединение прямых \\(x=1\\) и \\(y=2\\). На прямой \\(x=1\\): \\(4\\cos^2 a+(y-2-2\\sin a)^2=3\\), т.е. \\((y-2)^2-4\\sin a(y-2)+1=0\\) — квадратное уравнение относительно \\(y-2\\); оно имеет два корня при \\(\\sin^2a>\\frac14\\), т.е. \\(|\\sin a|>\\frac12\\). На прямой \\(y=2\\) аналогично: \\((x-1)^2-4\\cos a(x-1)+1=0\\) имеет два корня при \\(|\\cos a|>\\frac12\\). Четыре решения (по два на каждой прямой) получаются на пересечении этих множеств. На тригонометрической окружности \\(|\\sin a|>\\frac12\\) — дуги вокруг \\(\\pi/2\\) и \\(3\\pi/2\\), \\(|\\cos a|>\\frac12\\) — дуги вокруг \\(0\\) и \\(\\pi\\); их пересечение — четыре дуги \\(\\left(\\frac{\\pi}{6}+\\frac{\\pi k}{2};\\ \\frac{\\pi}{3}+\\frac{\\pi k}{2}\\right)\\).",
-  "check_note": null
+  "check_note": null,
+  "paper_revision": "content"
  },
  {
   "uid": "36a5df8ba46a63565e4c25d27ee25752768ff66c26a386ed88151f225a81ee72",

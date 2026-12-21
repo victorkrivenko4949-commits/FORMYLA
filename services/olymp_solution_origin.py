@@ -12,9 +12,14 @@ _PUBLISHERS = {
     "vos.olimpiada.ru", "olymp.msu.ru", "pvg.mk.ru",
 }
 
-# Два сверенных сборника И. В. Яковлева. Источник условия указываем
-# отдельно от редакционного решения, без доверия ко всему домену.
+# Сверенные страницы отдельных документов, без доверия ко всему домену.
+_HSE_FINAL_2014 = (
+    "https://www.hse.ru/data/2014/03/11/1333272368/"
+    "%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20"
+    "%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf"
+)
 _REPRINTS = {
+    *(f"{_HSE_FINAL_2014}#page={page}" for page in (1, 2, 3, 4, 5, 7)),
     "https://mathus.ru/olymp/pvg7-9m2012.pdf#page=1",
     "https://mathus.ru/olymp/pvg7-9m2012.pdf#page=2",
     "https://mathus.ru/olymp/PVG2023Math9.pdf#page=1",
