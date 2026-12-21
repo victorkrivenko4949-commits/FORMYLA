@@ -122,8 +122,10 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
     theme = theme_id_for(grade, topic)
     if not theme:
         return tasks
-    linked = [i for i, t in enumerate(tasks)
-              if _related_exercise(slug, grade, theme, _text(t), preferred_round=stage)]
+    cards = [_related_exercise(slug, grade, theme, _text(t), preferred_round=stage)
+             for t in tasks]
+    preferred = [i for i, card in enumerate(cards) if card and _preferred_example(card, stage)]
+    linked = preferred or [i for i, card in enumerate(cards) if card]
     if linked:
         if stage not in ("qualifying", "final"):
             return tasks
@@ -136,10 +138,17 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
     # uses the catalogue slug (for example fiztekh and phystech).
     if recent is None:
         recent = recent_archive_ids(dict(context, slug=focus), user_id, on_date)
-    # A regional or seasonal example may be the only fresh one. Keep it
-    # when present, and search for another only when all links are stale.
-    if linked and (not recent or any(_related_exercise(
-            slug, grade, theme, _text(tasks[i]), recent, stage) for i in linked)):
+    if linked and not recent:
+        return tasks
+    # When the preferred example was used recently, first try to restore
+    # that stage, even if another task already has a regional example.
+    # Only replace it with a different stage if no fresh method remains.
+    available = [_related_exercise(slug, grade, theme, _text(t), recent, stage)
+                 for t, card in zip(tasks, cards) if card]
+    if any(card and _preferred_example(card, stage) for card in available):
+        return tasks
+    has_alternative = any(available)
+    if not preferred and has_alternative:
         return tasks
 
     # Save the exercise whose paper is blocked for the next lesson. Retain
@@ -179,7 +188,7 @@ def avoid_recent_example(tasks, context, *, grade, topic, level, user_id, on_dat
             card = _related_exercise(slug, grade, theme, text, recent, stage)
             if card and not _preferred_example(card, stage):
                 # School and seasonal papers have no qualifying/final tag.
-                if fallback is None:
+                if not has_alternative and fallback is None:
                     fallback = tasks[:slot] + [row] + tasks[slot + 1:]
                 continue
             if card:
