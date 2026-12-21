@@ -1040,7 +1040,22 @@ def archive_example(context, items, *, on_date=None, user_id=None, set_grade=Non
     if set_grade is not None and str(set_grade) != str(context.get("grade")):
         return None
     recent = recent_archive_ids(context, user_id, on_date)
-    return _pick_archive(context, items, on_date, recent)
+    return _archive_for_day(context, items, user_id, on_date, recent)
+
+
+def _archive_for_day(context, items, user_id, on_date, recent):
+    """Without a target round, prefer a new example through two weekly cycles."""
+    from datetime import timedelta
+
+    choice = _pick_archive(context, items, on_date, recent)
+    if not choice or user_id is None or not on_date or context.get("preferred_round"):
+        return choice
+    # One cross-topic example may fit both the first and the last day.
+    # Days 8–14 are a soft preference, unlike the last seven days.
+    earlier = recent_archive_ids(context, user_id, on_date - timedelta(days=7))
+    if _exercise_id(choice) in earlier:
+        return _pick_archive(context, items, on_date, recent | earlier) or choice
+    return choice
 
 
 def recent_archive_ids(context, user_id, on_date):
@@ -1068,7 +1083,7 @@ def practice_history(context, grade, user_id, on_date):
     return recent_archive_ids(dict(context, slug=slug), user_id, on_date)
 
 
-def record_archive_choice(context, tasks, on_date, recent):
+def record_archive_choice(context, tasks, on_date, recent, *, user_id=None):
     """Save only the paper and number in the set's existing JSON context.
 
     Yesterday's choice can depend on a paper now outside the seven-day
@@ -1080,7 +1095,8 @@ def record_archive_choice(context, tasks, on_date, recent):
         return
     items = [dict(topic=t.get("topic"), grade=t.get("grade"),
                   text=normalize_math_full(t["task_text"])) for t in tasks]
-    choice = _pick_archive(dict(context, slug=context["olympiad_slug"]), items, on_date, recent)
+    choice = _archive_for_day(dict(context, slug=context["olympiad_slug"]), items,
+                              user_id, on_date, recent)
     if choice:
         context["archive_choice"] = list(_exercise_id(choice))
 

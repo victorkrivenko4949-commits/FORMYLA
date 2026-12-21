@@ -749,7 +749,8 @@ def pick_daily_set(user_id: int, force_regenerate: bool = False,
                                     level=_bank_level, user_id=user_id, on_date=today,
                                     exclude_texts=exclude_texts, day_seed=day_idx, recent=recent,
                                 )
-                            record_archive_choice(practice_context, tasks[:count], today, recent)
+                            record_archive_choice(practice_context, tasks[:count], today, recent,
+                                                  user_id=user_id)
                         except (OSError, ValueError, KeyError, TypeError):
                             logger.exception("Could not select an optional archive example")
                         practice_context.update(theme_id=current_theme, base_level=_bank_level)

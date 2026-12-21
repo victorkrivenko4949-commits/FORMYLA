@@ -65,6 +65,29 @@ def test_two_weeks_and_an_old_sql_history(app):
     }
 
 
+def test_second_week_is_optional_and_never_undoes_the_first_week(monkeypatch):
+    day = date(2026, 12, 21)
+    last_week = {("paper", "1")}
+    previous_week = {("paper", "2")}
+    choices = [dict(code="paper", number=n) for n in ("1", "2", "3")]
+
+    def history(context, user_id, on_date):
+        assert user_id == 7 and on_date == day - timedelta(days=7)
+        return previous_week
+
+    def pick(ctx, items, on_date, exclude):
+        return next((c for c in choices if daily._exercise_id(c) not in exclude), None)
+
+    monkeypatch.setattr(daily, "recent_archive_ids", history)
+    monkeypatch.setattr(daily, "_pick_archive", pick)
+    assert daily._archive_for_day({}, [], 7, day, last_week) == choices[2]
+    assert daily._archive_for_day(dict(preferred_round="final"), [], 7, day, last_week) == choices[1]
+    choices.pop()
+    assert daily._archive_for_day({}, [], 7, day, last_week) == choices[1]
+    choices.pop()
+    assert daily._archive_for_day({}, [], 7, day, last_week) is None
+
+
 @pytest.mark.parametrize("slug", ["kurchatov", "rosatom"])
 def test_angles_dont_repeat_the_same_diagram(slug, monkeypatch):
     monkeypatch.setattr(bank, "_from_main_bank", lambda *a, **kw: [])

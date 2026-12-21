@@ -137,6 +137,7 @@ def test_grade_eleven_review_drives_the_plan():
 def test_reviews_use_actual_grade_and_level_and_exercise_identity():
     from hashlib import sha256
     from services.daily_bank_skills import applies_to, archive_method, order_practice
+    from services.daily_olympiad import _related_exercise
     from services.daily_bank_keys import statement_key, title_of_theme
     from services.daily_scalar_answers import compare_daily_scalar
 
@@ -155,7 +156,10 @@ def test_reviews_use_actual_grade_and_level_and_exercise_identity():
         assert task["grade"] == 11 and task["level"] == level
         assert title_of_theme(topic) == task["topic"]
         assert applies_to("kurchatov", 11, topic, level)
-        assert not applies_to("rosatom", 11, topic, level)
+        # Both plans now cover G11_T02 at level 1, via different exercises.
+        assert applies_to("rosatom", 11, topic, level) == ((topic, level) == ("G11_T02", 1))
+        assert archive_method("rosatom", 11, topic, text) is None
+        assert _related_exercise("rosatom", 11, topic, text) is None
         assert archive_method("kurchatov", 11, topic, text) == note
         assert archive_method("kurchatov", 10, topic, text) is None
         fake = dict(task, task_text=text+"?")
