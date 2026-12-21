@@ -8,11 +8,18 @@ from services import daily_archive, daily_olympiad as daily, real_probnik as pap
 from services.reviewed_papers import REVIEWED_PAPERS
 
 
+FINAL = "Заключительный этап"
 FIRST = [
-    ("matprazdnik", 7, 2012, 6, None),
-    ("vsosh", 9, 2024, 8, "real-vsosh-2024-municipaljjc58v-g9"),
-    ("spbgu", 8, 2024, 6, "real-spbgu-2024-finalpg9zo8-g8"),
-    ("mmo", 10, 2025, 6, "real-mmo-2025-finalpg9rub-g10"),
+    ("matprazdnik", 7, 2012, FINAL, 6, None),
+    ("vsosh", 9, 2024, "Муниципальный этап", 8, "real-vsosh-2024-municipaljjc58v-g9"),
+    ("spbgu", 8, 2024, FINAL, 6, "real-spbgu-2024-finalpg9zo8-g8"),
+    ("mmo", 10, 2025, FINAL, 6, "real-mmo-2025-finalpg9rub-g10"),
+    ("matprazdnik", 6, 2011, FINAL, 6, "real-matprazdnik-2011-finalpg98il-g6"),
+    ("formula-unity", 9, 2024, "Отборочный этап", 5, "real-formula-unity-2024-qual9x7lty-g9"),
+    ("mmo", 9, 2025, FINAL, 6, "real-mmo-2025-finalpg9xzx-g9"),
+    ("vsosh", 10, 2024, "Школьный этап", 8, "real-vsosh-2024-school9wginb-g10"),
+    ("spbgu", 9, 2024, FINAL, 6, "real-spbgu-2024-finalpg921e-g9"),
+    ("vysshaya-proba", 11, 2014, FINAL, 6, None),
 ]
 
 
@@ -25,13 +32,12 @@ def test_all_supported_olympiads_have_a_complete_paper_in_at_least_one_class():
                    for g in range(5, 12)), slug
 
 
-@pytest.mark.parametrize("slug,grade,year,count,prior", FIRST)
+@pytest.mark.parametrize("slug,grade,year,rnd,count,prior", FIRST)
 def test_complete_paper_requires_exact_review_and_keeps_old_attempts(
-        auth_client, test_user, monkeypatch, slug, grade, year, count, prior):
+        auth_client, test_user, monkeypatch, slug, grade, year, rnd, count, prior):
     from models import db
     from models_olympiad import Probnik, StageAttempt
 
-    rnd = "Муниципальный этап" if slug == "vsosh" else "Заключительный этап"
     meta = REVIEWED_PAPERS[slug, year, rnd, grade]
     code = meta["code"]
     assert meta["size"] == count
@@ -45,7 +51,7 @@ def test_complete_paper_requires_exact_review_and_keeps_old_attempts(
     assert not papers.usable_variant(slug, year, rnd, grade, modified)
     assert not papers.usable_variant(slug, year, rnd, grade + 1, tasks)
     assert not papers.usable_variant(slug, year + 1, rnd, grade, tasks)
-    assert not papers.usable_variant(slug, year, "Отборочный этап", grade, tasks)
+    assert not papers.usable_variant(slug, year, "Другой этап", grade, tasks)
     wrong = dict(entry["variant"], grade=grade + 1)
     assert papers.ensure_real_probnik(papers._variant_code(slug, wrong), wrong, slug) is None
     if prior:

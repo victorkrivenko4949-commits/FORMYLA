@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="392" viewBox="0 0 640 392" role="img" aria-labelledby="title description">
+  <title id="title">Высота AH и середина M стороны AC</title>
+  <desc id="description">Угол BAC равен 135°. Точка D лежит на продолжении CA за A, BD перпендикулярно AD. Точка H лежит на отрезке BC, HM соединяет её с серединой AC.</desc>
+  <rect width="640" height="392" rx="14" fill="#0c1628"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M70 118V328H280" stroke="#90a6c1" stroke-dasharray="7 6" stroke-width="2.1"/>
+    <path d="M70 310H88V328" stroke="#90a6c1" stroke-width="2"/>
+    <path d="M280 328L70 118L580 328Z" stroke="#e1edff" stroke-width="3"/>
+    <path d="M280 328L323.491 222.379" stroke="#76e1cc" stroke-width="2.5"/>
+    <path d="M323.491 222.379l106.509 105.621 M355 320v16 M505 320v16" stroke="#ffca72" stroke-width="3"/>
+    <path d="M317.02 238.10l15.72 6.47 6.47-15.72" stroke="#76e1cc" stroke-width="2"/>
+    <path d="M324 328A44 44 0 0 0 248.887 296.887" stroke="#c0acff" stroke-width="2.3"/>
+  </g>
+  <g fill="#e1edff">
+    <circle cx="70" cy="118" r="4.3"/>
+    <circle cx="70" cy="328" r="4.3"/>
+    <circle cx="280" cy="328" r="4.3"/>
+    <circle cx="580" cy="328" r="4.3"/>
+    <circle cx="323.491" cy="222.379" r="4.6" fill="#76e1cc"/>
+    <circle cx="430" cy="328" r="4.6" fill="#ffca72"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="24" text-anchor="middle" fill="#f3f7ff">
+    <text x="70" y="95">B</text><text x="70" y="362">D</text>
+    <text x="280" y="362">A</text><text x="580" y="362">C</text>
+    <text x="340" y="204" fill="#76e1cc">H</text>
+    <text x="430" y="362" fill="#ffca72">M</text>
+    <text x="266" y="267" fill="#c0acff" font-size="21">135°</text>
+    <text x="150" y="220">14</text><text x="247" y="163">26</text>
+  </g>
+</svg>

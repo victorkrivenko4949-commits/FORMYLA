@@ -36,6 +36,15 @@
     "digest": "2b30324256d951ac571e7b68ff98fc630d1d3308695af379c16ed8c80870c529"
   },
   {
+    "slug": "formula-unity",
+    "year": 2024,
+    "round": "Отборочный этап",
+    "grade": 9,
+    "size": 5,
+    "code": "real-formula-unity-2024-qual9x7o52-g9",
+    "digest": "89d06b1badadc21e487197a6435d705b5c6adf42234a71c91c34ce26eec6206d"
+  },
+  {
     "slug": "lomonosov",
     "year": 2010,
     "round": "Отборочный этап",
@@ -170,12 +179,30 @@
   },
   {
     "slug": "matprazdnik",
+    "year": 2011,
+    "round": "Заключительный этап",
+    "grade": 6,
+    "size": 6,
+    "code": "real-matprazdnik-2011-finalpg9gsf-g6",
+    "digest": "73f4dc05d7731a529bce1daa2e563f1a5a671b451d54d3d01ce6ae6954a0b974"
+  },
+  {
+    "slug": "matprazdnik",
     "year": 2012,
     "round": "Заключительный этап",
     "grade": 7,
     "size": 6,
     "code": "real-matprazdnik-2012-finalpg9u1d-g7",
     "digest": "5a99cae8e5cb127c39169114a2772b9c46faf18e9a75e49af214cd107f6a5fb9"
+  },
+  {
+    "slug": "mmo",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": 9,
+    "size": 6,
+    "code": "real-mmo-2025-finalpg9u55-g9",
+    "digest": "26569eab6862d81f1535ff12114dc2b45eedd82ba4ff3c54c308b9b360593a88"
   },
   {
     "slug": "mmo",
@@ -196,6 +223,15 @@
     "digest": "00486feaf9d2bd2bcf6cbbd7a25f35ecf949170e8289081bdfdabe0ca5612737"
   },
   {
+    "slug": "spbgu",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": 9,
+    "size": 6,
+    "code": "real-spbgu-2024-finalpg9mbv-g9",
+    "digest": "28709efd89a2ec57db7b10613b162d677cc37e23f925061b1671446d56481b6d"
+  },
+  {
     "slug": "vsosh",
     "year": 2024,
     "round": "Муниципальный этап",
@@ -203,6 +239,24 @@
     "size": 8,
     "code": "real-vsosh-2024-municipaljjc7at-g9",
     "digest": "d99a1150a50d8201510d4c09a2cf5f3dabb7ef49b480bfb741eaba1b64c78ee1"
+  },
+  {
+    "slug": "vsosh",
+    "year": 2024,
+    "round": "Школьный этап",
+    "grade": 10,
+    "size": 8,
+    "code": "real-vsosh-2024-school9wg4hp-g10",
+    "digest": "1c6a3372fb0ec0ab8b388c19b682a4b0b9dda8c9b16b8f3f45f01a8c46c34a4d"
+  },
+  {
+    "slug": "vysshaya-proba",
+    "year": 2014,
+    "round": "Заключительный этап",
+    "grade": 11,
+    "size": 6,
+    "code": "real-vysshaya-proba-2014-finalpg9j2v-g11",
+    "digest": "cce94ecce4b0247065f2dd72404e1a3add81b541b83e499656680be46fef61ea"
   },
   {
     "slug": "vysshaya-proba",

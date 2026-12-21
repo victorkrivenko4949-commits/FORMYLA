@@ -334,15 +334,24 @@ def main() -> int:
               len(tasks) >= 3, f'{len(tasks)} задач')
         check('длительность школьного этапа ВсОШ (9 класс) — 120 минут',
               p.duration_minutes == 120, str(p.duration_minutes))
-        # в каталоге ВсОШ нет 6-х классов: вариант 9-го класса
-        # используем как синтетический (создание напрямую) — проверяем
-        # регламент длительности 5-6 классов
-        c9, v9 = variant_codes('vsosh', 9)[0]
-        code6 = c9.rsplit('-g', 1)[0] + '-g6'
-        g6 = ensure_real_probnik(code6, dict(v9, grade=6), 'vsosh')
+        # Нельзя выдать школьный этап девятого класса под видом шестого.
+        wrong_grade = dict(dict(variant_codes('vsosh', 9))[first_code], grade=6)
+        wrong_code = rp._variant_code('vsosh', wrong_grade)
+        check('нельзя изменить только класс комплекта',
+              ensure_real_probnik(wrong_code, wrong_grade, 'vsosh') is None
+              and Probnik.query.filter_by(code=wrong_code).first() is None)
+        # Для проверки таймера берём отдельный синтетический комплект.
+        v6 = dict(year=2025, round='Школьный этап', grade=6)
+        v6['tasks'] = [dict(v6, uid=f'syn-6-{n}', num=str(n),
+                            text=f'Сколько будет {n} + 1?', answer=str(n + 1),
+                            solution=f'Прибавляем единицу и получаем {n + 1}.')
+                       for n in range(1, 4)]
+        code6 = rp._variant_code('vsosh', v6)
+        ensure_real_probnik(code6, v6, 'vsosh')
         g6_p = Probnik.query.filter_by(code=code6).first()
         check('длительность школьного этапа (5–6 класс) — 90 минут',
-              g6_p.duration_minutes == 90, str(g6_p.duration_minutes))
+              g6_p is not None and g6_p.duration_minutes == 90,
+              str(getattr(g6_p, 'duration_minutes', None)))
         check('пороги НЕ выдуманы (None)',
               p.threshold_prize is None and p.threshold_winner is None)
         check('сдача пробника завершает занятие',

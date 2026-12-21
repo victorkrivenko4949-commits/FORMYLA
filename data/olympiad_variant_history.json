@@ -152,7 +152,7 @@
     }
   },
   "real-spbgu-2024-finalpg9kvx-g9": {
-    "current": "real-spbgu-2024-finalpg921e-g9",
+    "current": "real-spbgu-2024-finalpg9mbv-g9",
     "tasks": {
       "1": "3ad8bc6938a7b6411c11de391fdc5223207ae8c257110eed1f76845b8d1b613a",
       "2": "3ed608140f7c01567d0abfca720627687a93136d1cb46f0df8ebded09baa5d46",
@@ -467,6 +467,62 @@
       "6": "5aeb9426fe4ab03c59407ec0b2ce172b7964462ba63de92066782c6cc4dc706a",
       "7": "4070f70cf5ff00febced5e70112e3082e8dced90ea18e44130ec7b0f6033d4f4",
       "8": "eb096884cd23989978c6013bfb845bb428f97c3031cf2f0a7f3a8c3c5099bc60"
+    }
+  },
+  "real-matprazdnik-2011-finalpg98il-g6": {
+    "current": "real-matprazdnik-2011-finalpg9gsf-g6",
+    "tasks": {
+      "1": "e220326dd531ee7ca6311c5342a3f3f7bc2abe1dad2f78246cef62ad59341440",
+      "2": "194200e6c122f3925b8cd0203527b1b7de1b88d1fda670097e2901081e6b97a6",
+      "3": "e7269242b16af70a60e0b1c2c08674a888108b62dd5fd25567dd7394b32086d3",
+      "4": "5b2c18ae220faae9c44405fde6a28f0bb25c0d8e49a9efb97fd1ed38f9461d42",
+      "5": "37a979bed2480f2997cc9397e0fa71441e81d1e2e9383a72bf8bf431c0a2f3c6",
+      "6": "1650c174c16a0d3932aabedda98af43c2d0d6ee9372b750b855ccb4e703de351"
+    }
+  },
+  "real-formula-unity-2024-qual9x7lty-g9": {
+    "current": "real-formula-unity-2024-qual9x7o52-g9",
+    "tasks": {
+      "1": "0395cd2de41c3d02c87731ccfdbc99ceb984781a7917eb613cf50c7dce876980",
+      "2": "4efdd18b475a20b384916d673dfa3260080d689d40237c7e32e659c2305b6d9e",
+      "3": "c87cd2712f8f0fd310b92fd0cc5d8df8695360f34fec621bb403cac253282272",
+      "4": "0cb877e5d20edafee5a126e927c5b4b3051d585f74cb7f0d928c85e3a24e990b",
+      "5": "7a1c38b56985de4a70c29ed3dfc40e198ce09bc9765a579e4015543439f9789f"
+    }
+  },
+  "real-mmo-2025-finalpg9xzx-g9": {
+    "current": "real-mmo-2025-finalpg9u55-g9",
+    "tasks": {
+      "1": "06bcfd0921df57fefd80472219e2423e7ea945fa923f67092106dd7b20add75f",
+      "2": "eed04d35b77beeb484a617f6ab4f8dfd550ea465efdd68c46247339fd2481d70",
+      "3": "224472bb312bacd74c348701bad340bfc5c9a3a1d777b2556a19bc9a0c39f57a",
+      "4": "539c1ed2500de53a8bf26559f919f314edc217fd525fd97c56e3452e68069718",
+      "5": "7d77a097f3d7db0d0e2ad2fd2e58913dc103a23814b9912ccda53bc0588f9438",
+      "6": "54ba20c00fb8f663eca9d2ff916a5a9baab1d5663ceb059fceb1843ad816d665"
+    }
+  },
+  "real-vsosh-2024-school9wginb-g10": {
+    "current": "real-vsosh-2024-school9wg4hp-g10",
+    "tasks": {
+      "1": "35a7d46b66b7a1b744b95f33a5421578774dcad0caf5d770cab1e29b1d923cee",
+      "2": "a2e9ac57cfefd8380bf52ba0151bd1ab29e92840a1601b2f1e4dc1193145f446",
+      "3": "c2e5e6197df9eb0152c38539faa102458d1fec1bea8348d0103993be8d081477",
+      "4": "1239d0777133f35f6a11c763d29ed4fb420f2d1dd33e9729120615f4a222c574",
+      "5": "f06055759d5ba2ec4021b7d2560dfaad910857e1e34fc6c52b9419cb08ee9d61",
+      "6": "0cb7ad7bb9aa691e72c701b2c48fad16f4c802d68579d82e67abd4349465dab6",
+      "7": "cfbb09e50c811c02beac3c7172ecaa05fd83de8c0a7e20c0a6035d9029a5b688",
+      "8": "9aef585b0b4e3ecbe4158efa45b37c51e02971e85eb30bf48f6cb7df9a15feb6"
+    }
+  },
+  "real-spbgu-2024-finalpg921e-g9": {
+    "current": "real-spbgu-2024-finalpg9mbv-g9",
+    "tasks": {
+      "1": "3ad8bc6938a7b6411c11de391fdc5223207ae8c257110eed1f76845b8d1b613a",
+      "2": "3ed608140f7c01567d0abfca720627687a93136d1cb46f0df8ebded09baa5d46",
+      "3": "5267c9f0689d04bd1f196e8abe44c1429124b5438688bee00cc7dde6f0018d42",
+      "4": "bf7b26377ea265a16e77b22a95f16e93e1180c976b68f5a5596bc960dd78cdb6",
+      "5": "8fe05c0ad5db99fb74c3cd2e77334312b15885ecd7cecda319ed8b15de925c37",
+      "6": "b9725d84dc0d7618df3b6fc0e984f424fce67b903163ccd5f26d3d40b18182a4"
     }
   }
 }

@@ -1270,8 +1270,8 @@
   "geo": true,
   "fig_statement": [],
   "fig_solution": [],
-  "check_note": "Условие и вывод сверены с решениями ВШЭ. Редакционный разбор.",
-  "source_url": "https://www.hse.ru/data/2014/03/11/1333272368/%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf#page=1",
+  "check_note": "Условие сверено с официальным листком РСОШ, с. 2, №1. Ответ и полный редакционный разбор сверены с решениями ВШЭ, с. 1.",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/149/2013/3036834-tasks-math-11-final-13-14.pdf#page=2",
   "adapted_statement": true,
   "paper_revision": "content"
  },
@@ -1291,10 +1291,10 @@
   "geo": true,
   "fig_statement": [],
   "fig_solution": [],
-  "source_url": "https://www.hse.ru/data/2014/03/11/1333272368/%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf#page=2",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/149/2013/3036834-tasks-math-11-final-13-14.pdf#page=2",
   "adapted_statement": true,
   "paper_revision": "content",
-  "check_note": "Условие и вывод сверены с решениями ВШЭ. Редакционный разбор."
+  "check_note": "Условие сверено с официальным листком РСОШ, с. 2, №2. Ответ и полный редакционный разбор сверены с решениями ВШЭ, с. 2."
  },
  {
   "uid": "9b4e80e665e01e7acda08d3f6057a567839e45edea7a75ab26a054ae89e78fee",
@@ -1312,10 +1312,10 @@
   "geo": false,
   "fig_statement": [],
   "fig_solution": [],
-  "source_url": "https://www.hse.ru/data/2014/03/11/1333272368/%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf#page=3",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/149/2013/3036834-tasks-math-11-final-13-14.pdf#page=2",
   "adapted_statement": true,
   "paper_revision": "content",
-  "check_note": "Условие и вывод сверены с решениями ВШЭ. Редакционный разбор."
+  "check_note": "Условие сверено с официальным листком РСОШ, с. 2, №3. Ответ и полный редакционный разбор сверены с решениями ВШЭ, с. 3."
  },
  {
   "uid": "3eed8b11b41baa3e0e561f930fe04ddf5f04f54cb6dbf3c5aaebaa4c65e21f0a",
@@ -1333,10 +1333,10 @@
   "geo": true,
   "fig_statement": [],
   "fig_solution": [],
-  "source_url": "https://www.hse.ru/data/2014/03/11/1333272368/%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf#page=4",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/149/2013/3036834-tasks-math-11-final-13-14.pdf#page=2",
   "adapted_statement": true,
   "paper_revision": "content",
-  "check_note": "Условие и вывод сверены с решениями ВШЭ. Редакционный разбор."
+  "check_note": "Условие сверено с официальным листком РСОШ, с. 2, №4. Ответ и полный редакционный разбор сверены с решениями ВШЭ, с. 4."
  },
  {
   "uid": "ced81b7a1ae8783fe08cab8f90308c18f555c21052c5cb2c4c89892f6c4066a6",
@@ -1354,10 +1354,10 @@
   "geo": false,
   "fig_statement": [],
   "fig_solution": [],
-  "source_url": "https://www.hse.ru/data/2014/03/11/1333272368/%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf#page=5",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/149/2013/3036834-tasks-math-11-final-13-14.pdf#page=2",
   "adapted_statement": true,
   "paper_revision": "content",
-  "check_note": "Условие и вывод сверены с решениями ВШЭ. Редакционный разбор."
+  "check_note": "Условие сверено с официальным листком РСОШ, с. 2, №5. Ответ и полный редакционный разбор сверены с решениями ВШЭ, с. 5."
  },
  {
   "uid": "2cedb4a0e4156207c4684bb89f3afa6c07a3bbfd52f8c76ba23f4e931b0db1c1",
@@ -1375,10 +1375,10 @@
   "geo": false,
   "fig_statement": [],
   "fig_solution": [],
-  "source_url": "https://www.hse.ru/data/2014/03/11/1333272368/%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%20%D0%BA%D1%80%D0%B8%D1%82%D0%B5%D1%80%D0%B8%D0%B8%20final%2011.pdf#page=7",
+  "source_url": "https://rsr-olymp.ru/upload/files/tasks/149/2013/3036834-tasks-math-11-final-13-14.pdf#page=2",
   "adapted_statement": true,
   "paper_revision": "content",
-  "check_note": "Условие и вывод сверены с решениями ВШЭ. Редакционный разбор."
+  "check_note": "Условие сверено с официальным листком РСОШ, с. 2, №6. Ответ и полный редакционный разбор сверены с решениями ВШЭ, с. 7."
  },
  {
   "uid": "44b5fcc2dfae79f7da4929db647ce3960a53aafc905a0a2f609c40101befe0f8",
