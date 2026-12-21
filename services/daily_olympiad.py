@@ -1016,10 +1016,12 @@ def _recent_training(user_id, context, on_date):
     return days
 
 
-def archive_example(context, items, *, on_date=None, user_id=None):
+def archive_example(context, items, *, on_date=None, user_id=None, set_grade=None):
     """Choose one optional follow-up using the topic actually taught today."""
     if not context or context.get('status') != 'applied' or not (
             context.get('reviewed_tasks') or context.get('practice_examples')):
+        return None
+    if set_grade is not None and str(set_grade) != str(context.get("grade")):
         return None
     recent = set()
     if user_id is not None and on_date:
@@ -1031,6 +1033,7 @@ def archive_example(context, items, *, on_date=None, user_id=None):
 
 
 def _pick_archive(context, items, on_date, recent):
+    from services.daily_bank_keys import grade_of_theme
     from services.daily_bank_source import theme_id_for
 
     grade = context['grade']
@@ -1042,6 +1045,11 @@ def _pick_archive(context, items, on_date, recent):
     method = None
     topics = {}
     for task in items:
+        # A shared title must not override explicit grade information.
+        grades = (task.get("grade"), task.get("class_level"),
+                  grade_of_theme(task.get("subtopic")), grade_of_theme(task.get("topic")))
+        if any(value is not None and str(value) != str(grade) for value in grades):
+            continue
         theme = (theme_id_for(grade, task.get('subtopic'))
                  or theme_id_for(grade, task.get('topic')))
         if not theme:

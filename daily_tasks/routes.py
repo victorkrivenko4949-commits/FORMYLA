@@ -24,6 +24,7 @@ from flask import jsonify, render_template, request, current_app, abort, redirec
 from flask_login import current_user, login_required
 from models import db
 from models_curator import CuratorState
+from services.daily_bank_source import table_solution
 from . import daily_tasks_bp
 from .models import DailyTaskSet, DailyTaskItem, DailyGenerationJob, TaskPool
 from . import services
@@ -223,7 +224,7 @@ def _submit_bank_answer(task_id: int, issue):
             # экранирует HTML и рендерит LaTeX через KaTeX. Раньше отдавали
             # готовый HTML, который экранировался фронтом и показывался
             # как видимый текст <p>/<br>.
-            "solution": _wbm(task.solution or ""),
+            "solution": _wbm(table_solution(task)),
             **bank_task_media(task, answered=True),
         }), 409
 
@@ -255,7 +256,7 @@ def _submit_bank_answer(task_id: int, issue):
 
     _verdict = _daily_check(
         task_text=task.statement or "", correct_answer=task.answer or "",
-        solution_ref=task.solution or "", user_answer=user_answer,
+        solution_ref=table_solution(task), user_answer=user_answer,
         user_solution=user_solution, images_b64=images_b64,
         difficulty_level=task.level or 1,
     )
@@ -359,7 +360,7 @@ def _submit_bank_answer(task_id: int, issue):
         "is_correct": is_correct,
         "correct_answer": task.answer or "",
         "user_answer": issue.user_answer or "",
-        "solution": wrap_bare_math(task.solution or ""),
+        "solution": wrap_bare_math(table_solution(task)),
         **bank_task_media(task, answered=True),
     })
 
@@ -400,7 +401,7 @@ def _serialize_bank_items(user_id: int, bank_items) -> list:
             "task_text": wrap_bare_math(t.statement or ""),
             "text": wrap_bare_math(t.statement or ""),
             "correct_answer": t.answer or "",
-            "solution": wrap_bare_math(t.solution or ""),
+            "solution": wrap_bare_math(table_solution(t)),
             "subtopic": t.subtopic or "",
             "topic": t.section or "",
             "difficulty": t.level or 1,
@@ -638,6 +639,7 @@ def get_daily_tasks():
                         from services.daily_archive import sign_exercise
                         kw['archive_example'] = archive_example(
                             _d['daily_context'], _d['items'], on_date=today, user_id=user_id,
+                            set_grade=_d.get('class_level'),
                         )
                         kw['archive_ticket'] = sign_exercise(user_id, _d, kw['archive_example'])
                     except (OSError, ValueError, KeyError, TypeError):

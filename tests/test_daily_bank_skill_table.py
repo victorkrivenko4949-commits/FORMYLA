@@ -38,12 +38,17 @@ def test_full_table_preserves_pilot_skills_and_history(app, monkeypatch):
         assert choose('rosatom') == initial
         picked = choose('kurchatov')
         assert len(picked) == 5
+        assert all(t['grade'] == 9 for t in picked)
         assert all(t['source'] == 'daily_task_bank' and t['level'] == level for t in picked)
         if level == 4:
-            assert picked == initial
-            continue
-        assert 'geometry_bound' in _entry(picked[0]).get('skills', [])
-        assert 'construction' in _entry(picked[1]).get('skills', [])
+            from services.daily_olympiad import archive_example
+            ctx = dict(status='applied', slug='kurchatov', grade=9, reviewed_tasks=1)
+            card = archive_example(ctx, [picked[0]])
+            assert card['skill'] and card['number'] == '5' and '2024' in card['label']
+            assert choose('kurchatov', {picked[0]['task_text']}) == choose(None, {picked[0]['task_text']})
+        else:
+            assert 'geometry_bound' in _entry(picked[0]).get('skills', [])
+            assert 'construction' in _entry(picked[1]).get('skills', [])
         seen = {t['task_text'] for t in picked}
         fresh = choose('kurchatov', seen)
         assert len(fresh) == 5 and not seen.intersection(t['task_text'] for t in fresh)

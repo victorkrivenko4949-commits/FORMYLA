@@ -1,7 +1,7 @@
 """Adapt the end of today's practice to the student's objective."""
 from __future__ import annotations
 
-from services.daily_bank_keys import assignment_keys
+from services.daily_bank_keys import assignment_keys, reviewed_family
 
 
 def _text(task):
@@ -31,9 +31,14 @@ def adapt_practice(tasks, strategy, *, grade, topic, level, user_id, olympiad_sl
         return tasks
     excluded = set(exclude_texts or ()) | {_text(t) for t in tasks}
     seen = {key for text in excluded for key in assignment_keys(text)}
-    options = get_tasks(grade, topic, target, count=count, user_id=user_id,
+    # A neighbouring level can contain the very same diagram with a different
+    # unknown. Prefer a fresh family, retaining exact-level reserves if needed.
+    families = {f for t in tasks if (f := reviewed_family(_text(t)))}
+    options = get_tasks(grade, topic, target, count=count + int(bool(families)), user_id=user_id,
                         use_plan_grade=True, day_seed=day_seed,
                         exclude_texts=excluded, olympiad_slug=olympiad_slug)
+    if families:
+        options = sorted(options, key=lambda row: reviewed_family(_text(row)) in families)
     fresh = []
     for candidate in options:
         text = _text(candidate)

@@ -46,8 +46,11 @@ def test_mixed_set_preserves_first_table_task(monkeypatch):
     assert 'construction' in _entry(chosen[1])['skills']
 
 
-def test_no_priority_for_other_topics_or_levels():
-    for topic, level in [('G9_T08', 3), ('G9_T07', 4)]:
+def test_no_priority_for_other_topics_or_levels(monkeypatch):
+    for topic, level in [('G9_T08', 3), ('G9_T08', 4), ('G9_T07', 4)]:
+        if topic == 'G9_T07':
+            # Also simulate an installation without the reviewed level-four pair.
+            monkeypatch.setattr("services.daily_bank_skills._linked_exercises", lambda *args: {})
         def pick(slug):
             return bank.get_tasks(9, theme_title(topic), level, count=5, user_id=14,
                                   day_seed=1, use_plan_grade=True, olympiad_slug=slug)

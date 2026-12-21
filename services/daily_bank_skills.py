@@ -107,7 +107,9 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None):
                  or theme_id_for(grade, first.get("topic")))
     else:
         theme = theme_id_for(grade, first.subtopic)
-    if grade != 9 or theme != PILOT_THEME:
+    # The grade-nine pilot sequence covers levels 1–3. Level 4 uses
+    # explicit pairs like the other grades and stays unranked without one.
+    if grade != 9 or theme != PILOT_THEME or level == 4:
         # Only rank the already filtered, fresh rows. A different paper, class
         # or level cannot become a priority through a substring match.
         target = (_grade_ten_first().get((olympiad_slug, level))

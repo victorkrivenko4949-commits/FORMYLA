@@ -21,10 +21,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 from datetime import datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 logger = logging.getLogger(__name__)
@@ -32,6 +34,31 @@ logger = logging.getLogger(__name__)
 
 def enabled() -> bool:
     return (os.environ.get("DAILY_BANK_PRIORITY") or "1").strip() != "0"
+
+
+@lru_cache(maxsize=1)
+def _proof_corrections():
+    try:
+        path = Path(__file__).resolve().parents[1] / "data/daily_proof_corrections.json"
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        logger.exception("Could not read reviewed proof corrections")
+        return {}
+
+
+def table_solution(task) -> str:
+    """Only supersede an exact old proof on its own statement, without writing to the DB."""
+    from services.daily_bank_keys import statement_key
+    solution = task.solution or ""
+    if not solution or task.level != 4:
+        return solution
+    key = hashlib.sha256(statement_key(task.statement).encode()).hexdigest()
+    correction = _proof_corrections().get(key)
+    if correction:
+        raw = solution.strip().replace("\r\n", "\n")
+        if hashlib.sha256(raw.encode()).hexdigest() == correction["previous"]:
+            return correction["solution"]
+    return solution
 
 
 @lru_cache(maxsize=1)
@@ -110,9 +137,10 @@ def pick_from_table(grade: int, topic: str, level: int, count: int, user_id: int
     out: List[Dict[str, Any]] = []
     for t in chosen:
         out.append({
+            "grade": int(grade),
             "task_text": t.statement,
             "correct_answer": t.answer or "",
-            "solution": t.solution or "",
+            "solution": table_solution(t),
             "level": int(t.level),
             "position": t.position,
             "topic": (topic or "").strip(),
