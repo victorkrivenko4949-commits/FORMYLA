@@ -1,4 +1,4 @@
-"""First complete self-assessment for four goals, with old attempts left intact."""
+"""Complete practice papers with verified sources and preserved attempts."""
 from pathlib import Path
 import json
 
@@ -30,6 +30,34 @@ def test_all_supported_olympiads_have_a_complete_paper_in_at_least_one_class():
     for slug in names:
         assert any(daily.profile_for(slug, g) and daily.practice_options(slug, g)
                    for g in range(5, 12)), slug
+
+
+def test_available_papers_have_sources_and_rosatom_references_keep_their_document():
+    from urllib.parse import urlsplit
+
+    from services.olymp_solution_origin import source_link
+
+    base = Path(__file__).resolve().parents[2] / "data"
+    documents = set()
+    for slug in json.loads((base / "daily_archive_links.json").read_bytes()):
+        for grade in range(5, 12):
+            for entry in daily.practice_variants(slug, grade):
+                for task in entry["variant"]["tasks"]:
+                    url = source_link(task)
+                    assert url, (entry["code"], task["num"])
+                    legacy = task.get("source") or ""
+                    if not legacy.startswith("olimpiada.ru/activity/411#411__"):
+                        continue
+                    assert slug == "rosatom"
+                    if task.get("statement_source_url"):
+                        # Публикация условия сама по себе не подтверждает решение.
+                        assert task["uid"] not in daily._reviewed_by_uid(slug, grade)
+                    _, season, filename = legacy.split("__")
+                    document = filename.removesuffix(".pdf") + ".pdf"
+                    assert urlsplit(url).path == f"/upload/files/tasks/411/{season}/{document}"
+                    assert f"-{grade}-" in document
+                    documents.add(document)
+    assert len(documents) >= 32
 
 
 @pytest.mark.parametrize("slug,grade,year,rnd,count,prior", FIRST)

@@ -37,7 +37,9 @@ _REPRINTS = {
 
 def source_link(task: dict):
     """Точная ссылка на страницу имеет приоритет над исходной ссылкой из PDF."""
-    for field in ("source_url", "source"):
+    # Ссылка на листок с условиями подходит для каталога и пробника.
+    # В daily_archive._review источник решения проверяется отдельно.
+    for field in ("source_url", "source", "statement_source_url"):
         value = task.get(field)
         if not isinstance(value, str) or not value.startswith("https://"):
             continue
