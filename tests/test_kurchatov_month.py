@@ -73,6 +73,32 @@ def test_real_bank_first_and_repeat_lessons(monkeypatch, stage, theme):
             assert not {"solution", "answer", "source"}.intersection(original)
 
 
+def test_qualifying_graphs_after_inequalities_has_a_different_original(monkeypatch):
+    """Two topics can both use the same pigeonhole problem within one week."""
+    from datetime import date, timedelta
+
+    monkeypatch.setattr(bank, "_from_main_bank", lambda *args, **kwargs: [])
+    monkeypatch.setattr(bank, "_fallback_disabled", lambda: False)
+    ctx = dict(status="applied", slug="kurchatov", grade=8,
+               practice_examples=1, preferred_round="qualifying")
+    for uid in (1, 2, 8, 21, 86, 321):
+        used, archive = set(), {}
+        for day, theme, count in [(5, "G8_T07", 5), (10, "G8_T12", 5),
+                                  (17, "G8_T02", 5), (26, "G8_T07", 10), (29, "G8_T12", 10)]:
+            tasks = bank.get_tasks(8, theme, 2, count=count, user_id=uid, day_seed=day,
+                                   use_plan_grade=True, olympiad_slug="kurchatov",
+                                   preferred_round="qualifying", exclude_texts=used)
+            used.update(t["task_text"] for t in tasks)
+            items = [dict(id=i, topic=t["topic"], text=normalize_math_full(t["task_text"]))
+                     for i, t in enumerate(tasks, 1)]
+            recent = {key for key, issued in archive.items() if day - issued <= 7}
+            card = daily._pick_archive(ctx, items, date(2026, 12, 20) + timedelta(days=day), recent)
+            assert card and card.get("skill") and stage_for(card["label"]) == "qualifying"
+            original = daily._exercise_id(card)
+            assert original not in recent
+            archive[original] = day
+
+
 def test_route_follows_the_board_rules_and_attains_the_bound():
     problem, = [t for v in daily.practice_variants("kurchatov", 8)
                 for t in v["variant"]["tasks"] if t["uid"].startswith("6a2a94fe")]
