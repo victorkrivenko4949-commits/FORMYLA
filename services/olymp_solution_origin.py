@@ -25,9 +25,10 @@ _REPRINTS = {
     "https://mathus.ru/olymp/PVG2023Math9.pdf#page=1",
     "https://mathus.ru/olymp/PVG2022Math78.pdf#page=1",
     "https://mathus.ru/olymp/PVG2019Math56v1a.pdf#page=1",
-    "https://olympiads.msu.ru/uploads/lom15-16/assignments/"
-    "%D0%9B%D0%BE%D0%BC%D0%BE%D0%BD%D0%BE%D1%81%D0%BE%D0%B2-2015-2016-"
-    "%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0.pdf#page=46",
+    *("https://olympiads.msu.ru/uploads/lom15-16/assignments/"
+      "%D0%9B%D0%BE%D0%BC%D0%BE%D0%BD%D0%BE%D1%81%D0%BE%D0%B2-2015-2016-"
+      f"%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0.pdf#page={page}"
+      for page in (46, 47)),
     "https://mathus.ru/olymp/fizteh2015m10v1.pdf#page=1",
     "https://mathus.ru/olymp/fizteh-online2016m11.pdf#page=1",
     "https://postypashki.ru/wp-content/uploads/2018/09/Lomonosov_1112-1.pdf#page=1",

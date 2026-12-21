@@ -1,0 +1,189 @@
+[
+  {
+    "slug": "euler",
+    "year": 2023,
+    "round": "Региональный этап",
+    "grade": 8,
+    "size": 10,
+    "code": "real-euler-2023-regionaldjniev-g8",
+    "digest": "0a193448028c34261da12386a0a1c914f6fa5a33bc22af539ca0046746286bcb"
+  },
+  {
+    "slug": "formula-unity",
+    "year": 2019,
+    "round": "Отборочный этап",
+    "grade": 8,
+    "size": 7,
+    "code": "real-formula-unity-2019-qual9x7y0o-g8",
+    "digest": "85c046a074d10fa7a41c0ccf7ee3c2fd495041d648313fb8a1dd5733b0ecb602"
+  },
+  {
+    "slug": "formula-unity",
+    "year": 2019,
+    "round": "Отборочный этап",
+    "grade": 10,
+    "size": 7,
+    "code": "real-formula-unity-2019-qual9x7jli-g10",
+    "digest": "3c1097bc6d198040177ef7a91bb55888e496da8c74eedc19c59464227a1ac02e"
+  },
+  {
+    "slug": "formula-unity",
+    "year": 2019,
+    "round": "Отборочный этап",
+    "grade": 11,
+    "size": 7,
+    "code": "real-formula-unity-2019-qual9x7n4m-g11",
+    "digest": "2b30324256d951ac571e7b68ff98fc630d1d3308695af379c16ed8c80870c529"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2010,
+    "round": "Отборочный этап",
+    "grade": 9,
+    "size": 10,
+    "code": "real-lomonosov-2010-qual9x7jay-g9",
+    "digest": "4eef4d50193eddbc8e3394ae2315cd302a6042f918afb3b7d55fae6b01829b23"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2011,
+    "round": "Заключительный этап",
+    "grade": 7,
+    "size": 7,
+    "code": "real-lomonosov-2011-finalpg9nh3-g7",
+    "digest": "a58a9b8ba4e0dd1a479ec87255739d2ac38ec0f1f05714429f388610f7bb3121"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2012,
+    "round": "Заключительный этап",
+    "grade": 11,
+    "size": 8,
+    "code": "real-lomonosov-2012-finalpg9f4z-g11",
+    "digest": "3a14c5a7b027192bd0e553b8ce202a171a40a62cef14793fd94431d509be3253"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2016,
+    "round": "Заключительный этап",
+    "grade": 8,
+    "size": 6,
+    "code": "real-lomonosov-2016-finalpg9jcx-g8",
+    "digest": "07ab3c85bcffb5ec869efedf42f6af20e1da7ba4fa4ba7695c2060f8be2856a1"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": 7,
+    "size": 7,
+    "code": "real-lomonosov-2019-finalpg9r49-g7",
+    "digest": "40abdd982db40cb17d40a2b2f41a707cea4a5448487dcaecc8c6a932b4dfccdb",
+    "document": "14287916-tasksans-math-7-8-final-18-19.pdf"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2019,
+    "round": "Заключительный этап",
+    "grade": 8,
+    "size": 7,
+    "code": "real-lomonosov-2019-finalpg9bnz-g8",
+    "digest": "c3bc14339e50b0082d3072f840481bb263fe851d4bc31b78a27f8c191fe999e2",
+    "document": "14287916-tasksans-math-7-8-final-18-19.pdf"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2020,
+    "round": "Заключительный этап",
+    "grade": 11,
+    "size": 8,
+    "code": "real-lomonosov-2020-finalpg95wl-g11",
+    "digest": "70a7ecffa8128eaa59da3410de3922bde6864e1ce5f38c9793e2fc526a94da98"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": 5,
+    "size": 5,
+    "code": "real-lomonosov-2022-finalpg9int-g5",
+    "digest": "ba75d46a595ff929a9457bba1111094746530913a8b14a8ac3245f65db1a8bfc"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2022,
+    "round": "Заключительный этап",
+    "grade": 6,
+    "size": 5,
+    "code": "real-lomonosov-2022-finalpg9axq-g6",
+    "digest": "e6a4975697b4266099210c84f6faa6d8cf9b4fbaed482258526f3b76bce58a79"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": 5,
+    "size": 6,
+    "code": "real-lomonosov-2024-finalpg9a7c-g5",
+    "digest": "8abd6d037d1a11489cc03d4435fe076e8f568b532088f29a33e12ad8948accf6",
+    "document": "348-sol-math-5-6-final-23-24.pdf"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2024,
+    "round": "Заключительный этап",
+    "grade": 6,
+    "size": 6,
+    "code": "real-lomonosov-2024-finalpg944a-g6",
+    "digest": "14ceb2be0edaf68e0707db5702d00f50e20e1a2e7f2f3ed00a956815ecbd3615",
+    "document": "348-sol-math-5-6-final-23-24.pdf"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": 9,
+    "size": 8,
+    "code": "real-lomonosov-2025-finalpg9wiv-g9",
+    "digest": "524ee8bdd372a04477c2a862f6e31c76243a8ef8982b5f4cd75ec5ae5815af16",
+    "document": "348-sol-math-9-final-24-25.pdf"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": 10,
+    "size": 8,
+    "code": "real-lomonosov-2025-finalpg9y8a-g10",
+    "digest": "6e14e0520510c1f9bd72b82cab9acdebec968d29729f6e1dfb538cfecd05790b",
+    "document": "348-sol-math-10-final-24-25.pdf"
+  },
+  {
+    "slug": "lomonosov",
+    "year": 2025,
+    "round": "Заключительный этап",
+    "grade": 11,
+    "size": 8,
+    "code": "real-lomonosov-2025-finalpg9azn-g11",
+    "digest": "c64d9d976d31b8e566d458341c826ee1fefd9d3e02b630a008e7896fc9b371a6",
+    "document": "11-.pdf"
+  },
+  {
+    "slug": "vysshaya-proba",
+    "year": 2015,
+    "round": "Заключительный этап",
+    "grade": 9,
+    "size": 6,
+    "code": "real-vysshaya-proba-2015-finalpg9f2n-g9",
+    "digest": "ebf077470d2f8d9e331227cd5b08c6f391a0672bbf673c5a154d4264e5618969"
+  },
+  {
+    "slug": "vysshaya-proba",
+    "year": 2015,
+    "round": "Заключительный этап",
+    "grade": 10,
+    "size": 6,
+    "code": "real-vysshaya-proba-2015-finalpg98kk-g10",
+    "digest": "3dd585f5c715d6314613b2537da365054cbc227abe5892740ea22f7971589f93"
+  }
+]

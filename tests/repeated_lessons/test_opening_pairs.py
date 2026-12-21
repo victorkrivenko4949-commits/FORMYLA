@@ -74,7 +74,12 @@ def test_opening_cards_require_an_exact_review_and_do_not_auto_open_a_paper():
                 assert source_link(row) and row["grade"] == grade
                 theme, card = reviewed[uid]
                 assert theme == entry["theme_id"] and card["hint"] == entry["method"]
-                assert card.get("individual") and "answer" not in card and "solution" not in card
+                assert "answer" not in card and "solution" not in card
+                if not card.get("individual"):
+                    from services.reviewed_papers import REVIEWED_PAPERS
+                    paper = REVIEWED_PAPERS[slug, row["year"], row["round"], int(grade)]
+                    assert card["code"] == paper["code"]
+                    assert paper["size"] > 1
 
 
 @pytest.mark.parametrize("old,grade", [
@@ -82,13 +87,16 @@ def test_opening_cards_require_an_exact_review_and_do_not_auto_open_a_paper():
     ("real-formula-unity-2019-qual9x78t1-g10", 10),
     ("real-formula-unity-2019-qual9x700b-g11", 11),
 ])
-def test_formula_missing_figure_does_not_shift_official_problem_numbers(old, grade):
+def test_restored_formula_figure_does_not_shift_official_problem_numbers(old, grade):
     history = papers._prior_variants()[old]
     current = history["current"]
     variants = dict(papers.variant_codes("formula-unity", grade))
     assert old not in variants and papers._is_used(current, {old}, {papers._code_key(old)})
     rows = {r["num"]: r["uid"] for r in variants[current]["tasks"]}
-    assert rows == {str(i + 1): history["tasks"][str(i)] for i in range(1, 6)}
+    assert list(rows) == list("1234567")
+    assert all(rows[str(i + 1)] == history["tasks"][str(i)] for i in range(1, 6))
+    assert papers.figures_for_task(current, "1")["condition"]
+    assert not papers.figures_for_task(old, "1")["condition"]
 
 
 def test_hse_2014_grade_eleven_questions_and_source_boundaries():
@@ -204,9 +212,9 @@ def test_renumbering_a_reviewed_task_does_not_repeat_it_next_day(monkeypatch):
 
 @pytest.mark.parametrize("grade,year,prefix,number,count", [
     (8, 2016, "d219154", "2", 6),
-    (11, 2012, "5a6185b", "3", 5),
+    (11, 2012, "5a6185b", "3", 8),
 ])
-def test_lomonosov_individual_finals_are_not_qualifiers(grade, year, prefix, number, count):
+def test_lomonosov_restored_finals_are_not_qualifiers(grade, year, prefix, number, count):
     from services.practice_strategy import stage_for
 
     slug = "lomonosov"
@@ -215,9 +223,10 @@ def test_lomonosov_individual_finals_are_not_qualifiers(grade, year, prefix, num
     assert len(group) == count and all(t["round"] == "Заключительный этап" for t in group)
     row, = [t for t in group if t["uid"].startswith(prefix)]
     _, example = daily._reviewed_by_uid(slug, grade)[row["uid"]]
-    assert example["individual"] and example["number"] == number
+    assert not example.get("individual") and example["number"] == number
     assert stage_for(example["label"]) == "final"
-    assert all(v["year"] != year for v in daily.practice_options(slug, grade))
+    option, = [v for v in daily.practice_options(slug, grade) if v["year"] == year]
+    assert (option["code"], option["count"]) == (example["code"], count)
 
 
 def test_coefficient_example_and_school_recurrence():

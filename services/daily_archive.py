@@ -6,7 +6,7 @@ import re
 from flask import current_app
 from itsdangerous import BadData, URLSafeSerializer
 
-from services.daily_olympiad import daily_context, practice_variants
+from services.daily_olympiad import _current_archive_id, daily_context, practice_variants
 from services.olymp_solution_origin import solution_status
 
 
@@ -145,10 +145,11 @@ def _completed_exercise(user_id, token):
         return None
     if not _answered(user_id, today, ticket):
         return None
+    code, number = _current_archive_id(context, (ticket["code"], ticket["number"]))
     for option in practice_variants(context["slug"], context["grade"], include_individual=True):
-        if option["code"] == ticket["code"]:
+        if option["code"] == code:
             for task in option["variant"]["tasks"]:
-                if (task["num"] == ticket["number"]
+                if (task["num"] == number
                         and str(task["grade"]) == str(context["grade"])
                         and _digest(task["text"]) == ticket["statement"]):
                     return ticket, task

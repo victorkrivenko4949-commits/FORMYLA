@@ -20,16 +20,16 @@ TOURNAMENT = 'turnir-gorodov'
 ])
 def test_full_paper_with_correct_numbers(grade, year, count):
     slug = "lomonosov"
-    (code, group), = papers.variant_codes(slug, grade)
+    code, group = papers.variant_codes(slug, grade)[0]
     tasks = group["tasks"]
-    option, = daily.practice_options(slug, grade)
+    option = daily.practice_options(slug, grade)[0]
     assert (option["code"], option["count"], option["year"]) == (code, count, year)
     assert sorted(int(t["num"]) for t in tasks) == list(range(1, count+1))
     assert len({t["uid"] for t in tasks}) == count
     assert all(t["grade"] == str(grade) and t["year"] == year for t in tasks)
     assert all(daily_archive._review(t)["source"] for t in tasks)
     reviewed = daily._reviewed_by_uid(slug, grade)
-    assert {uid for uid, (_, card) in reviewed.items() if not card.get("individual")} == {
+    assert {uid for uid, (_, card) in reviewed.items() if card["code"] == code} == {
         t["uid"] for t in tasks}
     extra = {5: 1, 6: 1, 7: 0, 8: 1, 9: 2, 10: 1, 11: 2}
     assert len(reviewed) == count + extra[grade]
@@ -40,7 +40,7 @@ def test_full_paper_with_correct_numbers(grade, year, count):
 
 @pytest.mark.parametrize("grade", (5, 6))
 def test_required_illustrations_are_not_optional(monkeypatch, grade):
-    group, = papers.ordered_variants("lomonosov", grade)
+    group = papers.ordered_variants("lomonosov", grade)[0]
     assert {t["num"] for t in group["tasks"] if daily_archive.statement_diagram(t)} == {"1", "3", "4"}
     monkeypatch.setattr(daily_archive, "statement_diagram", lambda task: None)
     assert not papers.ordered_variants("lomonosov", grade)

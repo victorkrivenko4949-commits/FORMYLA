@@ -85,7 +85,7 @@ def test_repaired_records_have_editorial_solutions_and_sources():
         ),
         "vysshaya-proba": (
             "120715a0 34f7cd29 19eca80b 7affe0d6 eec5c910 f76aba9e "
-            "ed3ca152 746793a8 56ea60b1 06c17429 f08ae758 f02ca583 "
+            "746793a8 56ea60b1 06c17429 f08ae758 f02ca583 "
             "9ccc357c d6407fd1 7242c2f0"
         ),
         "phystech": "3a0190be ea53fe9c 339b0b89 c1778b7b",
@@ -94,6 +94,9 @@ def test_repaired_records_have_editorial_solutions_and_sources():
     for slug, prefixes in checked.items():
         for prefix in prefixes.split():
             check_verified(find(slug, prefix))
+    hse = find("vysshaya-proba", "ed3ca152")
+    assert hse["status"] == "editorial" and "начинаться с нуля" in hse["text"]
+    assert "1050" in hse["answer"] and "1050" in hse["solution"]
 
 
 def test_formula_2021_variants_and_statement_numbers():

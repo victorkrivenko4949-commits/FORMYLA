@@ -18,12 +18,12 @@
       "746793a810075d46f9018dcdc844bc99568be72feae66db9ecdac79da7b40407": {
         "theme_id": "G9_T05",
         "method": "Замени число 17 в разных местах разными выражениями. К чему сводится разность x и суммы x + y?",
-        "archive_digest": "641d20d6a2654e9ac936ee224494fcbbc31586e3ed56f0f30f0bf41523eb7290"
+        "review_digest": "9555e43ed7c2da8fb7f4f0f53a15a15c75694bc742c8a90dec492c6db91bbba7"
       },
       "d6407fd107fecaca4af4f925da6aa0f9c981acdf14c6c42955f9c61cd39a70f9": {
         "theme_id": "G9_T01",
         "method": "Домножь равенство на 4 и дополни левую часть до квадрата. Какие пары делителей получатся после разложения разности квадратов?",
-        "archive_digest": "945e69f2917730f223d3ce66e5ab3d53c35e87ba1ffaf08d21739c7cdc7b3737"
+        "review_digest": "67ebecd319221a810f1f7a48d60d45c38246435792655f512587f2497e4051eb"
       },
       "4c27bb0690d3c2fae613aad87a1c1570660d28699a473c9e2a3bb0ca1ad2ec2b": {
         "theme_id": "G9_T01",
@@ -37,7 +37,7 @@
       "3472dbdf3e4bbdc4670d883547308ef37176d3ad884274dd40a2f5c282267685": {
         "theme_id": "G9_T04",
         "method": "Какая цифра исчезнет из записи, если из числа вычесть сумму его цифр?",
-        "archive_digest": "c31871f87ae09f252d21adf2a16701df4859cf6def19e69e6b3f7ea1e75464fa"
+        "review_digest": "32d21df94e336f0ddf8f1d1430be484a930652966adc442a9460040c2da97832"
       },
       "70c5e69512a77372242a5008d3d34f7a8311adf13df7c060ccc1a4640335f150": {
         "theme_id": "G9_T03",

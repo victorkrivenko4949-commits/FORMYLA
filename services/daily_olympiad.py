@@ -30,6 +30,8 @@ import logging
 import os
 from typing import Dict, List, Optional
 
+from services.reviewed_papers import REVIEWED_CODES
+
 logger = logging.getLogger(__name__)
 
 # Версия профилей: инкрементируется при изменении приоритетов — тогда
@@ -785,12 +787,7 @@ def _extra_examples(key, grade):
 
 # In addition to the original Kurchatov and Rosatom selection. Review each
 # paper separately: a valid source URL alone cannot catch a lost exponent.
-_EXTRA_PAPERS = frozenset({
-    'real-euler-2023-regionaldjniev-g8',
-    'real-lomonosov-2024-finalpg9a7c-g5', 'real-lomonosov-2024-finalpg944a-g6',
-    'real-lomonosov-2019-finalpg9r49-g7', 'real-lomonosov-2019-finalpg9bnz-g8',
-    'real-lomonosov-2025-finalpg9wiv-g9',
-    'real-lomonosov-2025-finalpg9y8a-g10', 'real-lomonosov-2025-finalpg9azn-g11',
+_EXTRA_PAPERS = REVIEWED_CODES | frozenset({
     'real-kurchatov-2022-qual9x7hgf-g11', 'real-kurchatov-2025-qual9x7551-g10',
     'real-kurchatov-2025-qual9x7551-g11',
     'real-kurchatov-2022-qual9x7sep-g8', 'real-kurchatov-2024-qual9x7rwd-g8',
@@ -1116,13 +1113,19 @@ def _current_archive_id(context, reference):
 
     code, number = reference
     prior = _prior_variants().get(code)
-    if prior:
-        uid = prior["tasks"].get(str(number))
+    # Отдельная карточка могла войти в проверенный полный вариант.
+    standalone = isinstance(code, str) and code.startswith("archive-")
+    if standalone or prior:
+        uid = code.removeprefix("archive-") if standalone else prior["tasks"].get(str(number))
         if uid:
             pool = _reviewed_by_uid(catalog_slug(context["slug"]), context["grade"])
             match = pool.get(uid)
-            if match and match[1]["code"] == prior["current"]:
-                return _exercise_id(match[1])
+            if match:
+                current = _exercise_id(match[1])
+                if standalone and current[0] in REVIEWED_CODES and current[1] == str(number):
+                    return current
+                if prior and current[0] == prior["current"]:
+                    return current
     return code, str(number)
 
 

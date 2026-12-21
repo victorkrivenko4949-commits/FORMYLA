@@ -12,8 +12,8 @@
  {
   "slug": "formula-unity",
   "name": "«Формула Единства» / «Третье тысячелетие»",
-  "count": 200,
-  "with_figs": 32,
+  "count": 206,
+  "with_figs": 33,
   "years": [
    2016,
    2025
@@ -32,8 +32,8 @@
  {
   "slug": "lomonosov",
   "name": "Олимпиада «Ломоносов»",
-  "count": 158,
-  "with_figs": 24,
+  "count": 176,
+  "with_figs": 23,
   "years": [
    2010,
    2025
@@ -102,8 +102,8 @@
  {
   "slug": "vysshaya-proba",
   "name": "«Высшая проба»",
-  "count": 74,
-  "with_figs": 4,
+  "count": 76,
+  "with_figs": 3,
   "years": [
    2014,
    2025

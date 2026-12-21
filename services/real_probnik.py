@@ -51,6 +51,8 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from services.reviewed_papers import REVIEWED_PAPERS
+
 logger = logging.getLogger(__name__)
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -65,19 +67,6 @@ _SLUG_ALIASES = {
     'turnir-gorodov': 'turgor',
     'pokori-vorobievy-gory': 'pvg',
     'fiztekh': 'phystech',  # одна олимпиада, разные исторические слаги
-}
-
-# По одному проверенному финалу для каждого класса. В остальных группах
-# встречаются пропущенные номера и документы другого класса. Отпечаток
-# фиксирует в том числе текст, источник и принадлежность рисунков.
-_LOMONOSOV_FINALS = {
-    5: (2024, '348-sol-math-5-6-final-23-24.pdf', 6, '8abd6d037d1a11489cc03d4435fe076e8f568b532088f29a33e12ad8948accf6'),
-    6: (2024, '348-sol-math-5-6-final-23-24.pdf', 6, '14ceb2be0edaf68e0707db5702d00f50e20e1a2e7f2f3ed00a956815ecbd3615'),
-    7: (2019, '14287916-tasksans-math-7-8-final-18-19.pdf', 7, '40abdd982db40cb17d40a2b2f41a707cea4a5448487dcaecc8c6a932b4dfccdb'),
-    8: (2019, '14287916-tasksans-math-7-8-final-18-19.pdf', 7, 'c3bc14339e50b0082d3072f840481bb263fe851d4bc31b78a27f8c191fe999e2'),
-    9: (2025, '348-sol-math-9-final-24-25.pdf', 8, '524ee8bdd372a04477c2a862f6e31c76243a8ef8982b5f4cd75ec5ae5815af16'),
-    10: (2025, '348-sol-math-10-final-24-25.pdf', 8, '6e14e0520510c1f9bd72b82cab9acdebec968d29729f6e1dfb538cfecd05790b'),
-    11: (2025, '11-.pdf', 8, 'c64d9d976d31b8e566d458341c826ee1fefd9d3e02b630a008e7896fc9b371a6'),
 }
 
 # РСОШ, «Физтех–2016», 10 класс. Билеты 5 и 6 находятся в одном PDF
@@ -319,30 +308,24 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     nums = [str(t.get('num') or '').strip().split(' ', 1)[0] for t in tasks]
     if not all(nums) or len(set(nums)) != len(nums):
         return False
-    if _file_slug(slug) == 'euler' and (year, rnd, grade) == (2023, 'Региональный этап', 8):
-        # Одна работа за два дня. Старый импорт пропускал № 3 и обрывался
-        # после первой задачи второго дня при внешне непрерывных номерах.
-        if doc or {str(t['num']) for t in tasks} != {str(i) for i in range(1, 11)}:
+    # Для сверенного комплекта знаем и последний номер, и точное содержание.
+    # Тем же списком пользуется отчёт о пропусках, в том числе в конце тура.
+    key = (_file_slug(slug), year, rnd, grade)
+    review = REVIEWED_PAPERS.get(key)
+    if review:
+        if doc and doc != review.get('document'):
             return False
-        ordered = sorted(tasks, key=lambda t: int(t['num']))
+        if set(nums) != {str(i) for i in range(1, review['size'] + 1)}:
+            return False
+        ordered = sorted(tasks, key=lambda t: _num_sort_key(str(t['num'])))
         raw = json.dumps(ordered, ensure_ascii=False, sort_keys=True).encode()
-        if hashlib.sha256(raw).hexdigest() != '0a193448028c34261da12386a0a1c914f6fa5a33bc22af539ca0046746286bcb':
+        if hashlib.sha256(raw).hexdigest() != review['digest']:
             return False
         from services.daily_olympiad import _complete_practice_paper
         return _complete_practice_paper(ordered, grade)
     if _file_slug(slug) == 'lomonosov':
-        reviewed = _LOMONOSOV_FINALS.get(grade)
-        if not reviewed or rnd != 'Заключительный этап':
-            return False
-        expected_year, document, size, digest = reviewed
-        if year != expected_year or doc not in ('', document) or len(tasks) != size:
-            return False
-        ordered = sorted(tasks, key=lambda t: str(t['num']))
-        raw = json.dumps(ordered, ensure_ascii=False, sort_keys=True).encode()
-        if hashlib.sha256(raw).hexdigest() != digest:
-            return False
-        from services.daily_olympiad import _complete_practice_paper
-        return _complete_practice_paper(ordered, grade)
+        # В старом импорте есть фрагменты и задачи из соседних классов.
+        return False
     if _file_slug(slug) == 'phystech':
         tickets = {_ticket(slug, t) for t in tasks}
         if len(tickets) != 1:
@@ -462,7 +445,7 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
     нет пробника (подмен классов не бывает; grade=None — обход каталога,
     берём ближайший к 9-му). Для «Ломоносова» требуется явный выбор класса.
     """
-    if _file_slug(slug) == 'lomonosov' and grade not in _LOMONOSOV_FINALS:
+    if _file_slug(slug) == 'lomonosov' and grade is None:
         return []
     tasks = _load_catalog(slug)
     if not tasks:
@@ -681,7 +664,8 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
         vt = variant['tasks']
         if any(t.get('archive_only') for t in vt):
             return None
-        if _file_slug(slug) in ('lomonosov', 'euler') and (
+        guarded = (_file_slug(slug), year, rnd, grade) in REVIEWED_PAPERS
+        if (guarded or _file_slug(slug) in ('lomonosov', 'euler')) and (
                 not usable_variant(slug, year, rnd, grade, vt, variant.get('doc', ''))
                 or code != _variant_code(slug, variant)):
             return None

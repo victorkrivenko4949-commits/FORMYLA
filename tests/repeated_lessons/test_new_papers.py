@@ -18,9 +18,11 @@ def test_lomonosov_final_only_for_the_exact_class():
     for grade in (None, *range(1, 5), 12):
         assert not papers.ordered_variants(LOMO, grade)
         assert not daily.practice_options(LOMO, grade)
-    option, = daily.practice_options(LOMO, 9)
+    option, qualifier = daily.practice_options(LOMO, 9)
     assert option["code"] == CODE and option["count"] == 8
-    (code, paper), = papers.variant_codes(LOMO, 9)
+    assert qualifier["year"] == 2010 and qualifier["count"] == 10
+    (code, paper), (other, second) = papers.variant_codes(LOMO, 9)
+    assert other == qualifier["code"] and second["round"] == "Отборочный этап"
     assert code == CODE
     # The group key may be empty when no parallel variants share numbers.
     # Verify the source of each task, independent of the grouping strategy.
@@ -30,13 +32,14 @@ def test_lomonosov_final_only_for_the_exact_class():
     reviewed = daily._reviewed_by_uid(LOMO, 9)
     assert {uid for uid, (_, card) in reviewed.items() if card["code"] == code} == {
         t["uid"] for t in paper["tasks"]}
-    assert not papers.has_unused(LOMO, 9, {CODE})
+    assert papers.has_unused(LOMO, 9, {CODE})
+    assert not papers.has_unused(LOMO, 9, {CODE, other})
 
 
 def test_lomonosov_integrity_and_persistence(app):
     from models_olympiad import Probnik, OlympiadTask
 
-    (_, paper), = papers.variant_codes(LOMO, 9)
+    paper = dict(papers.variant_codes(LOMO, 9))[CODE]
     rows = paper["tasks"]
 
     def valid(tasks, doc=paper["doc"]):
@@ -68,7 +71,9 @@ def test_one_review_does_not_open_an_entire_paper(slug, prefix):
     reviewed = daily._reviewed_by_uid(slug, 10)
     assert {uid[:7] for uid in reviewed} == prefix
     assert all(card.get("individual") for _, card in reviewed.values())
-    assert not daily.practice_options(slug, 10)
+    codes = {entry["code"] for entry in daily.practice_options(slug, 10)}
+    assert codes.isdisjoint(card["code"] for _, card in reviewed.values())
+    assert codes == ({"real-vysshaya-proba-2015-finalpg98kk-g10"} if slug == "vysshaya-proba" else set())
 
 
 def test_cube_construction_survives_every_removal():
