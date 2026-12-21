@@ -786,7 +786,10 @@ def _extra_examples(key, grade):
 # In addition to the original Kurchatov and Rosatom selection. Review each
 # paper separately: a valid source URL alone cannot catch a lost exponent.
 _EXTRA_PAPERS = frozenset({
+    'real-lomonosov-2024-finalpg9a7c-g5', 'real-lomonosov-2024-finalpg944a-g6',
+    'real-lomonosov-2019-finalpg9r49-g7', 'real-lomonosov-2019-finalpg9bnz-g8',
     'real-lomonosov-2025-finalpg9wiv-g9',
+    'real-lomonosov-2025-finalpg9y8a-g10', 'real-lomonosov-2025-finalpg9azn-g11',
     'real-kurchatov-2022-qual9x7hgf-g11', 'real-kurchatov-2025-qual9x7551-g10',
     'real-kurchatov-2025-qual9x7551-g11',
     'real-kurchatov-2022-qual9x7sep-g8', 'real-kurchatov-2024-qual9x7rwd-g8',
@@ -816,6 +819,34 @@ def _complete_practice_paper(tasks, grade):
         if task.get('fig_statement') and not (statement_image_url(task) or statement_diagram(task)):
             return False
     return True
+
+
+def _individual_examples(key, grade):
+    """Отдельно проверенные задачи из неполных работ, только для самопроверки."""
+    import hashlib
+    from collections import Counter
+    from services.real_probnik import _load_catalog
+
+    approved = {uid: row['archive_digest'] for uid, row in _extra_examples(key, grade).items()
+                if row.get('archive_digest')}
+    if not approved:
+        return
+    tasks = [t for t in _load_catalog(key) or [] if t.get('uid') in approved]
+    counts = Counter(t['uid'] for t in tasks)
+    for task in tasks:
+        uid = task['uid']
+        if counts[uid] != 1 or not task.get('archive_only'):
+            continue
+        raw = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
+        if (hashlib.sha256(raw).hexdigest() != approved[uid]
+                or not _complete_practice_paper([task], grade)):
+            continue
+        label = f"{task['year']} · {task['round']}"
+        if task.get('variant'):
+            label += f" · вариант {task['variant']}"
+        yield dict(code='archive-' + uid, year=task['year'], label=label, images=0,
+                   count=1, individual=True, variant=dict(year=task['year'], grade=grade,
+                                                        round=task['round'], tasks=[task]))
 
 
 def practice_variants(slug, grade, *, include_individual=False):
@@ -856,6 +887,8 @@ def practice_variants(slug, grade, *, include_individual=False):
                         'count': len(variant['tasks']), 'variant': variant})
         if individual:
             choices[-1]['individual'] = True
+    if include_individual:
+        choices.extend(_individual_examples(key, grade))
     return choices
 
 
@@ -906,6 +939,8 @@ def _reviewed_by_uid(slug, grade):
                 example["diagram"] = diagram
             if option.get('individual'):
                 example["individual"] = True
+            if task.get('adapted_statement'):
+                example["adapted_statement"] = True
             if task["uid"] in extra:
                 example["hint"] = extra[task["uid"]]["method"]
             examples[task["uid"]] = (theme, example)

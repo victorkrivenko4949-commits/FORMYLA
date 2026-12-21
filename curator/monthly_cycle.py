@@ -325,6 +325,49 @@ def _measured_themes_for_user(user_id: int) -> Dict[str, float]:
     return {}
 
 
+def _opening_practice(themes, pool, pinned, slug, grade):
+    """Keep the first priority and offer a worked method in the first two lessons.
+
+    Only used on a new profile before any assessment. Prefer the selected
+    window. A topic from later in the profile can replace a non-pinned
+    topic only if the section limits still hold.
+    """
+    from services.daily_bank_skills import method_links
+    from services.daily_olympiad import _reviewed_by_uid, catalog_slug
+    from services.theme_registry import section_of_theme
+
+    if len(themes) < 2:
+        return themes
+    key = catalog_slug(slug)
+    cards = _reviewed_by_uid(key, grade)
+    usable = set()
+    for rule in method_links().get(key, {}).values():
+        if rule.get('stage_only') or rule['level'] not in (2, 3):
+            continue
+        for ref in rule['options']:
+            example = cards.get(ref['uid'])
+            if not example:
+                continue
+            if rule['theme_id'] == themes[0]:
+                return themes
+            # The first day's same-topic fallback may use this example.
+            if example[0] != themes[0]:
+                usable.add(rule['theme_id'])
+    for i, theme in enumerate(themes[1:], 1):
+        if theme in usable:
+            return [themes[0], theme, *themes[1:i], *themes[i+1:]]
+    for theme in pool:
+        if theme not in usable:
+            continue
+        section = section_of_theme(theme)
+        full = sum(section_of_theme(t) == section for t in themes) >= MAX_PER_SECTION
+        for i in range(len(themes) - 1, 0, -1):
+            if themes[i] in pinned or (full and section_of_theme(themes[i]) != section):
+                continue
+            return [themes[0], theme, *themes[1:i], *themes[i+1:]]
+    return themes
+
+
 def _olympiad_cycle_themes(user_id: int, grade: int, covered: set, mc: Optional[Dict[str, Any]] = None):
     """Темы месяца из профиля олимпиады ученика. Никогда не бросает.
 
@@ -451,6 +494,12 @@ def _olympiad_cycle_themes(user_id: int, grade: int, covered: set, mc: Optional[
             return None
         # слабость упорядочивает темы ВНУТРИ месяца (день 1 — слабейшая)
         selected = sorted(window, key=_key)
+        if (not previous.get('olympiad_slug') and not covered and not measured
+                and not section_mus and not offset):
+            try:
+                selected = _opening_practice(selected, pool, pinned, prof['slug'], grade)
+            except Exception:
+                logger.exception('Could not check the opening practice, keeping the profile order')
         # Следующий месяц начинается с первой темы, пропущенной из-за
         # лимита раздела (иначе она терялась бы при сдвиге), а если таких
         # нет — сразу после последней взятой.

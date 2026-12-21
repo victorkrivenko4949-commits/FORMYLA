@@ -134,24 +134,19 @@ def main() -> int:
             check(f'{slug}: коды <= 50 симв.', all(len(c) <= 50 for c in codes))
             check(f'{slug}: формат кода (однословный этап)',
                   all(rx.match(c) for c in codes), str(codes[:3]))
-        # Восстановлен ровно один комплект. Другие классы и фрагменты закрыты.
-        lom = variant_codes('lomonosov', 9)
-        check('lomonosov: только проверенный финал 9 класса',
-              all(not variant_codes('lomonosov', g) for g in (None, 5, 6, 7, 8, 10, 11))
-              and [c for c, _ in lom] == ['real-lomonosov-2025-finalpg9wiv-g9']
-              and len(lom[0][1]['tasks']) == 8)
+        check('lomonosov: без класса нет пробника', not variant_codes('lomonosov', None))
+        for g, size in enumerate((6, 6, 7, 7, 8, 8, 8), 5):
+            lom = variant_codes('lomonosov', g)
+            check(f'lomonosov: один полный финал, {g} класс',
+                  len(lom) == 1 and len(lom[0][1]['tasks']) == size
+                  and all(int(t['grade']) == g for t in lom[0][1]['tasks']))
         # класс — ТОЛЬКО точный: класса нет в каталоге — пробника нет
-        check('vsosh: нет 6-х классов — нет пробника (без подмены)',
+        check('vsosh: отдельные задачи 6 класса не составляют пробник',
               ordered_variants('vsosh', 6) == [])
-        # Эти профили есть в анкете даже при отсутствии исходного каталога.
         for slug in ('turnir-gorodov', 'pokori-vorobievy-gory'):
-            codes = [c for c, _ in variant_codes(slug, None)]
-            if rp._load_catalog(slug):
-                check(f'{slug}: есть разные варианты без коллизий',
-                      bool(codes) and len(set(codes)) == len(codes))
-            else:
-                check(f'{slug}: не подставляется чужой вариант',
-                      not codes and not variant_codes(slug, 9))
+            check(f'{slug}: есть отдельные задачи, без подмены полным вариантом',
+                  bool(rp._load_catalog(slug))
+                  and all(not variant_codes(slug, g) for g in (None, *range(5, 12))))
         # уникальность по ВСЕМ каталогам индекса (не только SLUGS; ревю
         # 28.10.2026, раунд 7) и ВСЕМ фактически выдаваемым классам;
         # проверенный комплект Ломоносова участвует в общей проверке.

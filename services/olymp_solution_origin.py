@@ -9,6 +9,7 @@ _PUBLISHERS = {
     "olympiada.ru", "mos.olimpiada.ru", "mmo.mccme.ru", "old.mccme.ru",
     "olympiads.mccme.ru", "www.euler.ru", "www.matol.ru", "www.formulo.org",
     "olymp.mipt.ru", "problems.ru", "www.problems.ru",
+    "vos.olimpiada.ru", "olymp.msu.ru",
 }
 
 

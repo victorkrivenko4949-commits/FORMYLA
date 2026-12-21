@@ -67,12 +67,18 @@ _SLUG_ALIASES = {
     'fiztekh': 'phystech',  # одна олимпиада, разные исторические слаги
 }
 
-# У «Ломоносова» встречаются фрагменты и ссылки на документы другого
-# класса. Сверен только вариант 1 финала 2024/25 для 9 класса (№ 1–8).
-# Отпечаток учитывает и содержание, и источник, и номера. Порядок
-# записей в файле не влияет на результат.
-_LOMONOSOV_DOC = '348-sol-math-9-final-24-25.pdf'
-_LOMONOSOV_FINAL_9 = '524ee8bdd372a04477c2a862f6e31c76243a8ef8982b5f4cd75ec5ae5815af16'
+# По одному проверенному финалу для каждого класса. В остальных группах
+# встречаются пропущенные номера и документы другого класса. Отпечаток
+# фиксирует в том числе текст, источник и принадлежность рисунков.
+_LOMONOSOV_FINALS = {
+    5: (2024, '348-sol-math-5-6-final-23-24.pdf', 6, '8abd6d037d1a11489cc03d4435fe076e8f568b532088f29a33e12ad8948accf6'),
+    6: (2024, '348-sol-math-5-6-final-23-24.pdf', 6, '14ceb2be0edaf68e0707db5702d00f50e20e1a2e7f2f3ed00a956815ecbd3615'),
+    7: (2019, '14287916-tasksans-math-7-8-final-18-19.pdf', 7, '40abdd982db40cb17d40a2b2f41a707cea4a5448487dcaecc8c6a932b4dfccdb'),
+    8: (2019, '14287916-tasksans-math-7-8-final-18-19.pdf', 7, 'c3bc14339e50b0082d3072f840481bb263fe851d4bc31b78a27f8c191fe999e2'),
+    9: (2025, '348-sol-math-9-final-24-25.pdf', 8, '524ee8bdd372a04477c2a862f6e31c76243a8ef8982b5f4cd75ec5ae5815af16'),
+    10: (2025, '348-sol-math-10-final-24-25.pdf', 8, '6e14e0520510c1f9bd72b82cab9acdebec968d29729f6e1dfb538cfecd05790b'),
+    11: (2025, '11-.pdf', 8, 'c64d9d976d31b8e566d458341c826ee1fefd9d3e02b630a008e7896fc9b371a6'),
+}
 
 # РСОШ, «Физтех–2016», 10 класс. Билеты 5 и 6 находятся в одном PDF
 # на страницах 1–3 и 4–6. Последний номер нельзя вывести из длины списка.
@@ -92,12 +98,6 @@ _VERIFIED_VARIANT_SIZES: Dict[str, Dict[Tuple[int, str, int, str], int]] = {
         **{(2025, 'Заключительный этап', g, ''): 5 for g in range(6, 11)},
         (2025, 'Заключительный этап', 11, ''): 6,
         **{(2025, 'Отборочный этап', g, ''): 6 for g in range(6, 12)},
-    },
-    'lomonosov': {
-        # Заключительный этап 2023/24, 9 класс: задачи 1-7 (В-1).
-        (2023, '2 тур', 9, '348-sol-math-9-final-23-24.pdf'): 7,
-        # Заключительный этап 2024/25, 9 класс: задачи 1-8 (В-1).
-        (2025, 'Заключительный этап', 9, _LOMONOSOV_DOC): 8,
     },
 }
 
@@ -310,7 +310,7 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     """Отбрасываем весь сомнительный вариант, сохраняя исходные номера."""
     if len(tasks) < _MIN_VARIANT_TASKS:
         return False
-    if any(t.get('garbled') or t.get('status') == 'needs_review'
+    if any(t.get('archive_only') or t.get('garbled') or t.get('status') == 'needs_review'
            or damaged_content(t) or ANSWER_IN_STATEMENT.search(t.get('text') or '')
            or not (t.get('text') or '').strip() or not (t.get('solution') or '').strip()
            or (t.get('answer') or '').strip().casefold().startswith('критерии')
@@ -320,14 +320,18 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     if not all(nums) or len(set(nums)) != len(nums):
         return False
     if _file_slug(slug) == 'lomonosov':
-        if ((year, rnd, grade) != (2025, 'Заключительный этап', 9)
-                or doc not in ('', _LOMONOSOV_DOC) or len(tasks) != 8):
+        reviewed = _LOMONOSOV_FINALS.get(grade)
+        if not reviewed or rnd != 'Заключительный этап':
+            return False
+        expected_year, document, size, digest = reviewed
+        if year != expected_year or doc not in ('', document) or len(tasks) != size:
             return False
         ordered = sorted(tasks, key=lambda t: str(t['num']))
         raw = json.dumps(ordered, ensure_ascii=False, sort_keys=True).encode()
-        if hashlib.sha256(raw).hexdigest() != _LOMONOSOV_FINAL_9:
+        if hashlib.sha256(raw).hexdigest() != digest:
             return False
-        doc = _LOMONOSOV_DOC
+        from services.daily_olympiad import _complete_practice_paper
+        return _complete_practice_paper(ordered, grade)
     if _file_slug(slug) == 'phystech':
         tickets = {_ticket(slug, t) for t in tasks}
         if len(tickets) != 1:
@@ -378,7 +382,7 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
     """
     raw: Dict[Tuple[int, str], Dict[int, list]] = {}
     for t in tasks:
-        if not isinstance(t, dict):
+        if not isinstance(t, dict) or t.get('archive_only'):
             continue
         year = _as_int(t.get('year'))
         rnd = t.get('round')
@@ -447,7 +451,7 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
     нет пробника (подмен классов не бывает; grade=None — обход каталога,
     берём ближайший к 9-му). Для «Ломоносова» требуется явный выбор класса.
     """
-    if _file_slug(slug) == 'lomonosov' and grade != 9:
+    if _file_slug(slug) == 'lomonosov' and grade not in _LOMONOSOV_FINALS:
         return []
     tasks = _load_catalog(slug)
     if not tasks:
@@ -659,6 +663,8 @@ def ensure_real_probnik(code: str, variant: Dict[str, Any], slug: str,
 
         year, rnd, grade = variant['year'], variant['round'], variant['grade']
         vt = variant['tasks']
+        if any(t.get('archive_only') for t in vt):
+            return None
         if _file_slug(slug) == 'lomonosov' and (
                 not usable_variant(slug, year, rnd, grade, vt, variant.get('doc', ''))
                 or code != _variant_code(slug, variant)):

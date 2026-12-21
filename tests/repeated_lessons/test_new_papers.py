@@ -15,10 +15,9 @@ CODE = "real-lomonosov-2025-finalpg9wiv-g9"
 
 
 def test_lomonosov_final_only_for_the_exact_class():
-    for grade in (None, *range(1, 12)):
-        if grade != 9:
-            assert not papers.ordered_variants(LOMO, grade)
-            assert not daily.practice_options(LOMO, grade)
+    for grade in (None, *range(1, 5), 12):
+        assert not papers.ordered_variants(LOMO, grade)
+        assert not daily.practice_options(LOMO, grade)
     option, = daily.practice_options(LOMO, 9)
     assert option["code"] == CODE and option["count"] == 8
     (code, paper), = papers.variant_codes(LOMO, 9)

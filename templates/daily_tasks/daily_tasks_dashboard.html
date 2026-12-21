@@ -982,6 +982,7 @@
           <span>Попробовать задачу олимпиады</span> · {{ archive_example.title }}
         </summary>
         <p>{{ data.daily_context.name }} · {{ focus_grade }} класс · {{ archive_example.label }} · №{{ archive_example.number }}</p>
+        {% if archive_example.adapted_statement %}<p>Условие в редакции «Формулы»</p>{% endif %}
         {{ statement(archive_example.image, archive_example.text, 'dt-archive-text') }}
         {% if archive_example.diagram %}
           <a class="dt-archive-figure" href="{{ archive_example.diagram }}" target="_blank" rel="noopener noreferrer">
