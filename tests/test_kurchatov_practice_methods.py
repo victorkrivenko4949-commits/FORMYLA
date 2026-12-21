@@ -183,7 +183,7 @@ def test_proof_corrections_use_the_same_source_and_preserve_manual_edits(monkeyp
             record.statement = row["task_text"]
             record.solution = "teacher revision"
             assert table_solution(record) == "teacher revision"
-    assert len(seen) == 120 and seen == set(corrections)
+    assert len(seen) == 121 and seen == set(corrections)
     assert sum("previous_answer" in c for c in corrections.values()) == 30
     assert any(c.get("previous_answer") == "144" and c["answer"] == "36 и 144"
                for c in corrections.values())

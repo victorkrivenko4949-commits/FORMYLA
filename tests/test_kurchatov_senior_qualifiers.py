@@ -232,28 +232,29 @@ def test_reflections_match_vertices_and_euclidean_distance():
     assert changed == {9: 11, 10: 11, 11: 7}
 
 
-@pytest.mark.parametrize("grade,topics", [
-    (8, [17, 16, 7, 12, 3, 10, 2]),
-    (9, [7, 5, 18, 2, 12, 16, 1]),
-    (10, [7, 2, 14, 16, 17, 4, 5]),
-    (11, [7, 20, 6, 12, 1, 11, 15]),
+@pytest.mark.parametrize("slug,grade,topics", [
+    ("kurchatov", 8, [17, 16, 7, 12, 3, 10, 2]),
+    ("kurchatov", 9, [7, 5, 18, 2, 12, 16, 1]),
+    ("kurchatov", 10, [7, 2, 14, 16, 17, 4, 5]),
+    ("kurchatov", 11, [7, 20, 6, 12, 1, 11, 15]),
+    ("rosatom", 10, [7, 6, 17, 2, 16, 1, 10]),
 ])
 @pytest.mark.parametrize("stage", ["qualifying", "final"])
-def test_repeat_lessons_and_stage(monkeypatch, grade, topics, stage):
+def test_repeat_lessons_and_stage(monkeypatch, slug, grade, topics, stage):
     from datetime import date, timedelta
     from services.practice_mix import adapt_practice
     from services.theme_registry import theme_title
 
     monkeypatch.setattr(bank, "_from_main_bank", lambda *a, **k: [])
     monkeypatch.setattr(bank, "_fallback_disabled", lambda: False)
-    ctx = dict(status="applied", slug="kurchatov", grade=grade,
+    ctx = dict(status="applied", slug=slug, grade=grade,
                practice_examples=1, preferred_round=stage)
     for uid in (1, 12, 21, 86):
         history, archive = set(), {}
         for step, day in enumerate((1, 3, 5, 10, 12, 15, 17, 19, 24, 26, 29, 31)):
             topic = theme_title(f"G{grade}_T{topics[step % 7]:02d}")
             opts = dict(grade=grade, topic=topic, user_id=uid, level=2,
-                        olympiad_slug="kurchatov", day_seed=day)
+                        olympiad_slug=slug, day_seed=day)
             size = 5 if step < 7 else 10
             tasks = bank.get_tasks(**opts, use_plan_grade=True, count=size,
                                    preferred_round=stage, exclude_texts=history)
