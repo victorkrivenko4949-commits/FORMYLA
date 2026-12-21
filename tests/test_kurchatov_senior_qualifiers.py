@@ -259,8 +259,7 @@ def test_repeat_lessons_and_stage(monkeypatch, slug, grade, topics, stage):
             tasks = bank.get_tasks(**opts, use_plan_grade=True, count=size,
                                    preferred_round=stage, exclude_texts=history)
             if stage == "final":
-                tasks = adapt_practice(tasks, dict(challenge_count=2 if day < 21 else 1,
-                                                   preferred_round=stage),
+                tasks = adapt_practice(tasks, dict(challenge_count=2 if day < 21 else 1, stage=stage),
                                        exclude_texts=history, **opts)
             assert len(tasks) == size and all(t["grade"] == grade and t["topic"] == topic for t in tasks)
             texts = {t["task_text"] for t in tasks}

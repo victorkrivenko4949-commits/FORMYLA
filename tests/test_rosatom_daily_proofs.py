@@ -9,14 +9,18 @@ from services.daily_archive import _review
 from services.daily_olympiad import _reviewed_by_uid
 
 
-def example(prefix):
+def example(prefix, *, expected_pdf=None):
     (task, card), = [(uid, content) for uid, (_, content) in _reviewed_by_uid("rosatom", 10).items()
                      if uid.startswith(prefix)]
     from services.daily_olympiad import practice_variants
     source, = [row for paper in practice_variants("rosatom", 10) for row in paper["variant"]["tasks"]
                if row["uid"] == task]
     review = _review(source)
-    assert source["check_note"] and review["solution"] and source["source"] == review["source"]
+    assert source["check_note"] and review["solution"]
+    if expected_pdf:
+        assert source["source_url"] == review["source"] == expected_pdf
+    else:
+        assert source["source"] == review["source"]
     assert not card.keys() & {"solution", "answer", "source"}
     return source
 
@@ -61,3 +65,27 @@ def test_first_three_consecutive_integers_with_six_divisors():
     assert [n for n in sorted(valid) if n+2 in valid] == [18, 50, 242]
     assert [n for n in sorted(valid) if {n+1, n+2} <= valid] == [int(row["correct_answer"])]
     assert "(243,245)" not in row["solution"]
+
+
+def test_quadratic_factor_and_threshold_for_two_large_roots():
+    row = example("3a0a8192")
+    assert row["answer"] == r"\(n=7\)" and "(x-5)(x-12)" in row["solution"]
+    for n in range(-10, 25):
+        assert (n+10)**2-8*(n-4)*(n+3) == 7*(32-(n-2)**2)
+        if n >= 8:
+            assert 32-(n-2)**2 < 0
+    for x in (-1, 5, 12):
+        assert x**3-16*x**2+43*x+60 == 0
+
+
+def test_substitution_and_reflection_in_two_reviewed_papers():
+    trig = example("262a3d99")
+    assert r"\cos(\pi y)=\dfrac{1}{2}+1-1" in trig["solution"]
+    for z in (-math.pi/3, math.pi/3):
+        assert math.isclose(math.sin(-math.pi/2)+math.cos(-2*math.pi)+math.cos(z), 0.5)
+    geometry = example("e3cee525", expected_pdf=(
+        "https://tasks.olimpiada.ru/upload/files/tasks/411/2023/411-tasks-math-10-final-23-24.pdf#page=1"
+    ))
+    assert r"\angle AEC=\angle ADC=" in geometry["solution"]
+    assert r"\angle DEC" not in geometry["solution"]
+    assert math.isclose(1/math.tan(math.radians(180-75-45)), 1/math.sqrt(3))

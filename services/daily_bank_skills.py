@@ -15,12 +15,13 @@ def method_links():
     """Same statement index for bank priority and the optional archive card."""
     try:
         links = json.loads(SKILLS.with_name("daily_archive_links.json").read_bytes())
-        # DailyTaskItem renders some radicals and degree signs as TeX. Match
-        # the exact reviewed spelling before and after that conversion.
+        # Storing TeX and displaying raw bank text can yield different
+        # spellings. Only accept the exact renderings reviewed for this row.
         for group in links.values():
             for rule in list(group.values()):
-                if rule.get("saved_key"):
-                    group.setdefault(rule["saved_key"], rule)
+                for alias in ("saved_key", "rendered_key"):
+                    if rule.get(alias):
+                        group.setdefault(rule[alias], rule)
         return links
     except (OSError, ValueError):
         logging.getLogger(__name__).exception("Reviewed exercise links unavailable")
@@ -120,16 +121,16 @@ def order_practice(fresh, assigned, *, olympiad_slug=None, grade=9, level=None,
                  or theme_id_for(grade, first.get("topic")))
     else:
         theme = theme_id_for(grade, first.subtopic)
-    ranked = _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
-                            preferred_round, previous)
-    if preferred_round not in ("qualifying", "final"):
-        return ranked
-    # Keep the opening exercise (the pair in the two-circle lesson). Only
-    # move an available, fresh exercise at the original level and topic.
     keys = set()
     if preferred_round == "qualifying":
         keys = {k for k, rule in qualifying_links().get(olympiad_slug, {}).items()
                 if rule["level"] == level and rule["theme_id"] == theme}
+    ranked = _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
+                            preferred_round, previous, keys)
+    if preferred_round not in ("qualifying", "final"):
+        return ranked
+    # Keep the opening exercise (the pair in the two-circle lesson). Only
+    # move an available, fresh exercise at the original level and topic.
     position = 2 if theme == PILOT_THEME and level in (1, 2, 3) else 1
     # A dedicated opening or pilot exercise can take precedence over the
     # ordinary stage ranking. Keep it, then use a fresh match if possible.
@@ -197,7 +198,8 @@ def _spread_links(fresh, ranks, assigned, slug, grade, preferred_round, previous
                                      assigned=map(_statement, assigned))
 
 
-def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level, preferred_round, previous):
+def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level,
+                   preferred_round, previous, qualifying_keys):
     """Only rank fresh candidates at the requested level. Keep all reserves.
 
     Keep the dedicated grade 9 two-circle sequence and the grade 10–11
@@ -245,6 +247,14 @@ def _rank_practice(fresh, assigned, theme, olympiad_slug, grade, level, preferre
                                                  assigned=map(_statement, assigned))
             return [task for _, task in sorted(zip(ranks, fresh), key=lambda pair: pair[0])]
         if best == 2:
+            # A dedicated qualifier is promoted separately in order_practice.
+            # Keep the normal opening rather than spending two qualifying
+            # links on the first lesson and leaving none for the return.
+            if qualifying_keys and any(
+                hashlib.sha256(_statement(row).encode()).hexdigest() in qualifying_keys
+                for row in fresh
+            ):
+                preferred_round = None
             return _spread_links(fresh, ranks, assigned, olympiad_slug, grade,
                                  preferred_round, previous)
         return fresh
