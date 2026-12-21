@@ -14,18 +14,30 @@ DATA = Path(__file__).resolve().parents[2] / "data"
 
 # Topics where either of the first two sessions previously lacked a match.
 OPENING = {
-    "fizteh": ["G10_T06", "G11_T07"],
-    "formula-edinstva": ["G5_T01", "G6_T18", "G7_T17", "G8_T17", "G10_T06", "G11_T18"],
+    "fizteh": ["G10_T05", "G10_T06", "G11_T07", "G11_T18"],
+    "formula-edinstva": [
+        "G5_T01", "G6_T18", "G6_T19", "G7_T17", "G8_T17", "G10_T06",
+        "G10_T17", "G11_T06", "G11_T18",
+    ],
     "kurchatov": ["G7_T17"],
-    "lomonosov": ["G5_T01", "G6_T01", "G8_T03", "G10_T03", "G11_T04"],
+    "lomonosov": [
+        "G5_T01", "G6_T01", "G8_T03", "G8_T04", "G10_T03", "G11_T03",
+        "G11_T04",
+    ],
     "matprazdnik": ["G7_T03"],
-    "mmo": ["G7_T16", "G8_T01", "G10_T01", "G11_T14"],
-    "pokori-vorobievy-gory": ["G5_T04", "G6_T05", "G7_T05", "G8_T09", "G10_T01", "G11_T01"],
-    "rosatom": ["G7_T17", "G8_T17", "G11_T06"],
-    "spbgu": ["G6_T16", "G7_T03", "G8_T16", "G10_T06", "G11_T06"],
+    "mmo": ["G7_T16", "G8_T01", "G8_T13", "G10_T01", "G10_T13", "G11_T14"],
+    "pokori-vorobievy-gory": [
+        "G5_T04", "G5_T05", "G6_T05", "G7_T05", "G7_T06", "G8_T09",
+        "G10_T01", "G11_T01",
+    ],
+    "rosatom": ["G7_T03", "G7_T17", "G8_T07", "G8_T17", "G11_T06", "G11_T18"],
+    "spbgu": [
+        "G6_T03", "G6_T16", "G7_T03", "G7_T14", "G8_T16", "G10_T06",
+        "G10_T07", "G11_T06", "G11_T18",
+    ],
     "turnir-gorodov": ["G10_T14", "G11_T15"],
-    "vsosh": ["G5_T02", "G6_T01", "G7_T01", "G10_T04", "G11_T04"],
-    "vysshaya-proba": ["G8_T06", "G11_T06"],
+    "vsosh": ["G5_T02", "G6_T01", "G7_T01", "G10_T04", "G10_T09", "G11_T04"],
+    "vysshaya-proba": ["G8_T05", "G8_T06", "G11_T05", "G11_T06"],
 }
 
 
@@ -39,11 +51,13 @@ def test_opening_practice_has_two_distinct_bank_choices_in_the_right_class():
             linked = {digest: rule for digest, rule in links[key].items()
                       if rule["theme_id"] == theme and rule["level"] in (2, 3)
                       and not rule.get("stage_only")}
-            assert len(linked) >= 2, (slug, theme)
-            for rule in linked.values():
-                assert applies_to(slug, grade, theme, rule["level"])
-                assert any(available[o["uid"]][0] == theme and o["skill"].strip()
-                           for o in rule["options"]), (slug, theme)
+            # A method may also be used in a different topic. Only count
+            # distinct exercises with a card in this specific topic.
+            matches = {digest for digest, rule in linked.items()
+                       if applies_to(slug, grade, theme, rule["level"])
+                       and any(available[o["uid"]][0] == theme and o["skill"].strip()
+                               for o in rule["options"])}
+            assert len(matches) >= 2, (slug, theme)
 
 
 def test_opening_cards_require_an_exact_review_and_do_not_auto_open_a_paper():
@@ -151,3 +165,67 @@ def test_spbgu_independent_counts_and_square_sums():
     for n, result in [(0, (1, 9)), (1, (56, 84))]:
         assert [(a, b) for a in range(102) for b in range(a, 102)
                 if a*a + b*b == 5*2023**n + 77] == [result]
+
+
+def test_grade_six_final_has_its_own_six_questions():
+    history = papers._prior_variants()["real-formula-unity-2019-finalpg92y5-g6"]
+    variant = dict(papers.variant_codes("formula-unity", 6))[history["current"]]
+    tasks = {r["num"]: r for r in variant["tasks"]}
+    assert set(tasks) == set("123456")
+    assert tasks["1"]["uid"] == history["tasks"]["2"]
+    assert tasks["4"]["uid"] == history["tasks"]["1"]
+    assert history["tasks"]["4"] not in {r["uid"] for r in tasks.values()}
+    assert all(r["status"] == "editorial" and source_link(r) for r in tasks.values())
+    assert "32" in tasks["4"]["answer"] and "1888" in tasks["5"]["answer"]
+    edges = [(0, 1), (0, 3), (2, 1), (2, 5), (6, 3), (6, 7), (8, 5), (8, 7)]
+    assert sum(all(board[a] >= board[b]+4 for a, b in edges)
+               for board in permutations(range(1, 10))) == 32
+
+
+def test_renumbering_a_reviewed_task_does_not_repeat_it_next_day(monkeypatch):
+    from datetime import date
+
+    old = "real-formula-unity-2019-qual9x700b-g11"
+    issued = (old, "1")
+    history = papers._prior_variants()[old]
+    context = dict(slug="formula-edinstva", grade=11, status="applied", practice_examples=1)
+    theme, card = daily._reviewed_by_uid(context["slug"], 11)[history["tasks"]["1"]]
+    assert daily._exercise_id(card) == (history["current"], "2")
+    yesterday = {date(2026, 12, 21): (None, [{"archive_choice": issued}])}
+    monkeypatch.setattr(daily, "_recent_training", lambda *args: yesterday)
+    recent = daily.recent_archive_ids(context, 1, date(2026, 12, 22))
+    assert recent == {daily._exercise_id(card)}
+    example = daily._pick_archive(context, [dict(id=1, topic=theme)], None, recent)
+    assert not example or daily._exercise_id(example) not in recent
+    assert daily._current_archive_id(dict(context, grade=10), issued) == issued
+    assert daily._current_archive_id(context, (old, 99)) == (old, "99")
+    assert yesterday[date(2026, 12, 21)][1][0]["archive_choice"] == issued
+
+
+def test_coefficient_example_and_school_recurrence():
+    def multiply(left, right):
+        coeff = [0] * (len(left) + len(right) - 1)
+        for i, a in enumerate(left):
+            for j, b in enumerate(right):
+                coeff[i+j] += a*b
+        return coeff
+
+    hse = next(t for t in papers._load_catalog("vysshaya-proba")
+               if t["year"] == 2025 and t["grade"] == "11" and t["num"] == "2")
+    p = [2, 3, -1, 3, 1]
+    square = multiply(p, p)
+    cube = multiply(square, p)
+    assert min(square + cube) >= 0
+    for coefficients in (square, cube):
+        assert ",".join(map(str, coefficients)) in hse["solution"]
+    assert 3 + 2*1011 == 2025
+    school = next(t for t in papers._load_catalog("vsosh") if t["uid"].startswith("44b984d"))
+    pairs = []
+    for a, b in product(range(1, 165), range(1, 102)):
+        x, y = a, b
+        for _ in range(6):
+            x, y = y, x + y
+        if y == 1313:
+            pairs.append((a, b))
+    assert len(pairs) == 12 and dict(pairs)[13] == 93
+    assert school["answer"] == "а) 12. б) 93."

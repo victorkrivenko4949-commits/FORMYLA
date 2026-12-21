@@ -1245,14 +1245,17 @@
   "day": 0,
   "grade": "11",
   "num": "4",
-  "status": "official_found",
+  "status": "editorial",
   "answer": "\\(2907\\).",
   "source": "https://mathus.ru/olymp/fizteh-online2016m11.pdf#page=1",
   "text": "Точки \\(N\\) и \\(M\\) лежат на сторонах \\(AB\\) и \\(BC\\) соответственно. Отрезки \\(AM\\) и \\(CN\\) пересекаются в точке \\(P\\). Площади треугольников \\(ANP\\), \\(CMP\\) и \\(CPA\\) равны соответственно \\(8\\), \\(10\\) и \\(9\\). Найдите площадь треугольника \\(ABC\\).",
   "solution": "Обозначим площадь четырёхугольника \\(BNPM\\) через \\(q\\). Площади треугольников \\(ABM\\) и \\(ACM\\) равны \\(q+8\\) и \\(19\\). Их общая высота к прямой \\(BC\\) даёт \\(BM/MC=(q+8)/19\\). Это же отношение имеют площади \\(PBM\\) и \\(PCM\\), поэтому площадь \\(PBM\\) равна \\(10(q+8)/19\\).\n\nАналогично \\(BN/NA=(q+10)/17\\), а площадь \\(PBN\\) равна \\(8(q+10)/17\\). Складывая площади \\(PBM\\) и \\(PBN\\), получаем\n\\[q=\\frac{10(q+8)}{19}+\\frac{8(q+10)}{17}.\\]\nПосле умножения на \\(323\\) выходит \\(323q=322q+2880\\). Следовательно, площадь всего треугольника равна \\(2880+8+10+9=2907\\).",
   "geo": true,
   "fig_statement": [],
-  "fig_solution": []
+  "fig_solution": [],
+  "source_url": "https://mathus.ru/olymp/fizteh-online2016m11.pdf#page=1",
+  "source_note": "Сборник И. В. Яковлева.",
+  "paper_revision": "content"
  },
  {
   "uid": "43f7f59f54667aebc66762321667a2785ea6b2929453b996c767abe9c5bba634",
@@ -1677,14 +1680,17 @@
   "day": 0,
   "grade": "10",
   "num": "4",
-  "status": "official",
+  "status": "editorial",
   "answer": "\\(\\left(-\\frac{3}{\\sqrt{5}}; \\frac{1}{\\sqrt{5}}\\right), \\left(-\\frac{3}{\\sqrt{5}}; -\\frac{1}{\\sqrt{5}}\\right), \\left(\\frac{3}{\\sqrt{5}}; -\\frac{1}{\\sqrt{5}}\\right), \\left(\\frac{3}{\\sqrt{5}}; \\frac{1}{\\sqrt{5}}\\right)\\).",
-  "source": "https://olymp.mipt.ru/olympiad/samples",
+  "source": "https://mathus.ru/olymp/fizteh2015m10v1.pdf#page=1",
   "text": "Решите систему \\[\\begin{cases}x^2 + y^2 \\leq 2, \\\\ 81x^4 - 18x^2y^2 + y^4 - 360x^2 - 40y^2 + 400 = 0.\\end{cases}\\]",
   "solution": "Преобразуем уравнение: \\(81x^4-18x^2y^2+y^4-360x^2-40y^2+400 = 0 \\iff (9x^2+y^2-20)^2 = 36x^2y^2\\), то есть \\(9x^2+y^2-20 = \\pm6xy\\), откуда \\((3x-y)^2 = 20\\) или \\((3x+y)^2 = 20\\).\n\nПолучаем четыре прямые \\(3x\\pm y = \\pm2\\sqrt5\\); каждая касается окружности \\(x^2+y^2 = 2\\), так как расстояние от начала координат до прямой \\(3x\\pm y = 2\\sqrt5\\) равно \\(\\frac{2\\sqrt5}{\\sqrt{10}} = \\sqrt2\\). Значит, каждая прямая даёт ровно одну точку — основание перпендикуляра: \\(\\left(\\pm\\frac{3}{\\sqrt5}; \\pm\\frac{1}{\\sqrt5}\\right)\\) со всевозможными комбинациями знаков (для \\(3x-y = 2\\sqrt5\\) — точка \\(\\left(\\frac{3}{\\sqrt5}; -\\frac{1}{\\sqrt5}\\right)\\), остальные аналогично).",
   "geo": false,
   "fig_statement": [],
-  "fig_solution": []
+  "fig_solution": [],
+  "source_url": "https://mathus.ru/olymp/fizteh2015m10v1.pdf#page=1",
+  "source_note": "Сборник И. В. Яковлева, вариант 1.",
+  "paper_revision": "content"
  },
  {
   "uid": "4aa7c609614d3c19e0e9f305467578cdb4ec100ddd642f6d6c9eca96f659c5d7",

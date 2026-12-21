@@ -1110,13 +1110,29 @@ def _archive_for_day(context, items, user_id, on_date, recent):
     return choice
 
 
+def _current_archive_id(context, reference):
+    """Keep the seven-day exclusion when a corrected paper changes code or numbering."""
+    from services.real_probnik import _prior_variants
+
+    code, number = reference
+    prior = _prior_variants().get(code)
+    if prior:
+        uid = prior["tasks"].get(str(number))
+        if uid:
+            pool = _reviewed_by_uid(catalog_slug(context["slug"]), context["grade"])
+            match = pool.get(uid)
+            if match and match[1]["code"] == prior["current"]:
+                return _exercise_id(match[1])
+    return code, str(number)
+
+
 def recent_archive_ids(context, user_id, on_date):
     """Prefer the issued choice. Only older sets need a best-effort replay."""
     recent = set()
     if user_id is not None and on_date:
         for day, (stage, past) in sorted(_recent_training(user_id, context, on_date).items()):
             if past and past[0].get("archive_choice"):
-                recent.add(past[0]["archive_choice"])
+                recent.add(_current_archive_id(context, past[0]["archive_choice"]))
                 continue
             example = _pick_archive(dict(context, preferred_round=stage), past, day, recent)
             if example:

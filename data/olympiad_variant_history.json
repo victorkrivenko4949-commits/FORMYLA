@@ -334,5 +334,74 @@
       "4": "3eed8b11b41baa3e0e561f930fe04ddf5f04f54cb6dbf3c5aaebaa4c65e21f0a",
       "5": "ced81b7a1ae8783fe08cab8f90308c18f555c21052c5cb2c4c89892f6c4066a6"
     }
+  },
+  "real-formula-unity-2019-finalpg92y5-g6": {
+    "current": "real-formula-unity-2019-finalpg9n1u-g6",
+    "tasks": {
+      "1": "42743b92c15d6c616a6e28af3a08d7f2e06b36260b47942cc612098784ba163a",
+      "2": "35ec51ba5f3c1d92682c2531ae8a73d374a05aa44d4f6d9d395024bd1f3d3ac9",
+      "3": "dc362b2c7faa3b2553dcad171a0e89b488c2244b04a53aae80176d66a9abb43e",
+      "4": "589b62774c463c4707ec13e92ca52bc13c59d6e73c41f646b23e6570c2ba727b",
+      "5": "4ee632a7844f7b5a459d5a5274e88ebcea38a61f86d51e9a6b105679be5f1d9f"
+    }
+  },
+  "real-formula-unity-2018-qual9x7hjw-g11": {
+    "current": "real-formula-unity-2018-qual9x7fra-g11",
+    "tasks": {
+      "1": "57776ee94f884fca42910f912b7342e34e4bdbc47307d0fc0c48424598239bf0",
+      "2": "d22a435aaf40e44dea1341e17396dbe469bb14aef7e1a44d2e36fe506aeeadba",
+      "3": "f4dac0c63e291a9c8c4bf0992d98a9d48ce640047c091319a4ac229fdcf8b19d",
+      "4": "8618a5c01f17edc87f7ac3919b1e0635dbaee29cead2cada31b59cee0a7d84a9",
+      "5": "6ce699d8aaf1d60071b8b067f862cade01ab3d8a2642bebe1607e30094f9f838"
+    }
+  },
+  "real-phystech-2015-finalpg96mc-g10": {
+    "current": "real-phystech-2015-finalpg9p5o-g10",
+    "tasks": {
+      "1": "821e006339f40aa625a8bdcf51c168d7be94d7f0371f5187f9818b4c2cfd41ea",
+      "2": "5a9a6f83753c1319a74f221efde2e9b178fe2f3c107dedce0e807e247f2e1cd5",
+      "3": "4b467c3866948dac8c92f395dbacded9943908eb72b63ba1e758d0c84701ab0b",
+      "4": "9709f7c4117ddd24277e246c7ca46c53cc7d006ab0e266d72cd53887258a2279",
+      "5": "4aa7c609614d3c19e0e9f305467578cdb4ec100ddd642f6d6c9eca96f659c5d7"
+    }
+  },
+  "real-phystech-2016-qual9x72s2-g11": {
+    "current": "real-phystech-2016-qual9x77ze-g11",
+    "tasks": {
+      "1": "9a5715aefe0a8b003c8396eebb92cfeea351da48aa496d08e5d4b51a14b44845",
+      "2": "f3f985e79f9ca9cd613fa75271413813e81752410d22ff01f88743517fcb47e5",
+      "3": "d5ec4a3db03ad2c6efd1231e460831d0d5c5232390912d3e255dfc402490cfce",
+      "4": "d381148504221c5437ee94cc610bab02c19163e0af61e8e16f41d4a2bd18daff",
+      "5": "43f7f59f54667aebc66762321667a2785ea6b2929453b996c767abe9c5bba634",
+      "6": "32e26149c5e659645c05a0a81bed64302f37b37addcf98a2e95a2a3732b558ab",
+      "7": "ecc4b7f61ffa1868f4e8d39692303a5d518771a226e2893027b4f68ff4c007d6",
+      "8": "1e58f14b1df55764e6c1f732f61aa38e03d95ce11a6ace4621607546aedb8df6",
+      "9": "999aedcd5637eded1ed85507672d20e6f82e595df9a681a25954535d658f48de",
+      "10": "775ed76ff9d101545ceb28f22564c366c6c550fee6071673d15954549d64bf68",
+      "11": "5e52ed960c63cfdd29d87ece5f9af50202d80aad248e4cdaf7d8642064e35bac"
+    }
+  },
+  "real-spbgu-2023-finalpg9kr9-g11": {
+    "current": "real-spbgu-2023-finalpg9c9r-g11",
+    "tasks": {
+      "1": "8f01d226e1c59ff541ddb4e2577386223270172ac2bdb75a4607f32229291cad",
+      "2": "085d6d0a7b4ef33ab732fde65f1493feb8ffa9a15b81fc29edde6f0b398a73fa",
+      "3": "f92c1764355b92218aa314af4ebb56b86c8aedd574bf251b753a30ba44507cac",
+      "4": "5c01cd326e0b05888db46d64617bb877bd311e028fd16a084d0d04bcf4d170c0",
+      "5": "b41820c427a45df3b7dc28aa36209302fdf6f8e357a1c14db686e9ac976476a9"
+    }
+  },
+  "real-vsosh-2025-school9wgm0t-g10": {
+    "current": "real-vsosh-2025-school9wgftt-g10",
+    "tasks": {
+      "1": "5183ea377ed28e1da3ba81c474ac3ac757559f57f3a3a70b06d802cda0ab0e5f",
+      "2": "3fdd3bdcb5cb66b0272a9a6606d948d35a44f3d3288c980c513c0cbcf14c2a67",
+      "3": "453c61d9a00b67505cc244fbee1ad27a509b7c261ec98de69ab11129c76ce11b",
+      "4": "748f25071a0c7f2047039dbd4105daa859ceb965c73510b725dc5b3a4f589099",
+      "5": "1aa32e6681b36a2d6d27c4194f0785a1d7380f7d0f207dd44494420e891ef4c8",
+      "6": "44b984df06330a7b5ae1349a88303dfa6811e2da6f5a15fba86e90edcfb1e50d",
+      "7": "98305555f91ace9083af1ec1b6d677172e38e342b478d2f9f854be0f0ec4c06c",
+      "8": "8b1581d8097aee37475ba3bd92e2c1640f542b617a56611756bb1d3770e5f201"
+    }
   }
 }

@@ -31,7 +31,8 @@ def test_full_paper_with_correct_numbers(grade, year, count):
     reviewed = daily._reviewed_by_uid(slug, grade)
     assert {uid for uid, (_, card) in reviewed.items() if not card.get("individual")} == {
         t["uid"] for t in tasks}
-    assert len(reviewed) == count + (2 if grade == 9 else 0)
+    extra = {5: 1, 6: 1, 7: 0, 8: 1, 9: 2, 10: 1, 11: 2}
+    assert len(reviewed) == count + extra[grade]
     for changed in [tasks[:-1], [dict(tasks[0], solution="Ошибка."), *tasks[1:]]]:
         assert not papers.usable_variant(slug, year, group["round"], grade, changed)
     assert not papers.usable_variant(slug, year, group["round"], grade+1, tasks)
@@ -46,9 +47,9 @@ def test_required_illustrations_are_not_optional(monkeypatch, grade):
 
 
 @pytest.mark.parametrize("slug,grade,count", [
-    *(("vsosh", g, 4) for g in range(5, 9)),
-    *((PVG, g, 3 if g < 9 else 14 if g == 9 else 2) for g in range(5, 12)),
-    *((TOURNAMENT, g, 13 if g == 9 else 2) for g in range(8, 12)),
+    *(("vsosh", g, n) for g, n in enumerate((5, 5, 5, 4), 5)),
+    *((PVG, g, n) for g, n in enumerate((5, 4, 5, 4, 14, 3, 3), 5)),
+    *((TOURNAMENT, g, n) for g, n in enumerate((2, 13, 3, 3), 8)),
 ])
 def test_individual_examples_never_open_a_paper(slug, grade, count):
     assert not daily.practice_options(slug, grade)
@@ -90,13 +91,19 @@ def test_every_new_class_has_a_level_two_exercise():
                        for o in link["options"]), (slug, g)
 
 
-def test_new_profile_preserves_first_topic_and_offers_a_method():
+def test_new_profile_preserves_first_topic_and_offers_a_method(monkeypatch):
     from collections import Counter
     from curator.monthly_cycle import MAX_PER_SECTION, _opening_practice
+    from services import daily_bank_skills
     from services.theme_registry import section_of_theme
 
     prof = daily.profile_for(PVG, 5)
     original = ['G5_T04', 'G5_T05', 'G5_T02', 'G5_T09', 'G5_T11', 'G5_T07', 'G5_T17']
+    assert _opening_practice(original, prof["themes"], [], PVG, 5) == original
+    # Also exercise the fallback for a profile without the newly reviewed methods.
+    links = {k: v for k, v in daily_bank_skills.method_links()[PVG].items()
+             if v["theme_id"] not in original}
+    monkeypatch.setattr(daily_bank_skills, "method_links", lambda: {PVG: links})
     ordered = _opening_practice(original, prof["themes"], [], PVG, 5)
     assert ordered[0] == original[0]
     assert ordered[1] in {"G5_T01", "G5_T16"}

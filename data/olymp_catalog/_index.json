@@ -12,7 +12,7 @@
  {
   "slug": "formula-unity",
   "name": "«Формула Единства» / «Третье тысячелетие»",
-  "count": 199,
+  "count": 200,
   "with_figs": 32,
   "years": [
    2016,
@@ -83,7 +83,7 @@
   "slug": "spbgu",
   "name": "Олимпиада школьников СПбГУ",
   "count": 136,
-  "with_figs": 19,
+  "with_figs": 18,
   "years": [
    2016,
    2025
@@ -102,7 +102,7 @@
  {
   "slug": "vysshaya-proba",
   "name": "«Высшая проба»",
-  "count": 73,
+  "count": 74,
   "with_figs": 4,
   "years": [
    2014,
@@ -122,7 +122,7 @@
  {
   "slug": "pvg",
   "name": "Покори Воробьёвы горы!",
-  "count": 36,
+  "count": 38,
   "with_figs": 0,
   "years": [
    2012,

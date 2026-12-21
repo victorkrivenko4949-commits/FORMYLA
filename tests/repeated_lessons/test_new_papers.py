@@ -62,7 +62,7 @@ def test_lomonosov_integrity_and_persistence(app):
 
 
 @pytest.mark.parametrize("slug, prefix", [
-    ("spbgu", {"51a5b77"}), ("vysshaya-proba", {"7b03e23", "579ee3c"}),
+    ("spbgu", {"51a5b77", "42472a3", "dac70b9"}), ("vysshaya-proba", {"7b03e23", "579ee3c"}),
 ])
 def test_one_review_does_not_open_an_entire_paper(slug, prefix):
     reviewed = daily._reviewed_by_uid(slug, 10)
