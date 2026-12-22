@@ -516,9 +516,21 @@ def view_overview(s):
     rev_y = revenue(yesterday, yesterday)
     rev_p = revenue(d_from, d_to)
     rev_prev = revenue(prev_from, prev_to)
-    return _render(s, 'admin/stats_overview.html', cards=cards, rev_y=rev_y, rev_p=rev_p, rev_prev=rev_prev,
-                   rev_delta=_delta(rev_p, rev_prev), prev_from=prev_from, prev_to=prev_to,
-                   yesterday=yesterday, today=today, premium=premium_users(), app_users=app_users())
+    try:
+        from services.admin_solved_today import solved_today
+        solves = solved_today(*_utc_bounds(today, today), page=request.args.get('solvers', 1, type=int))
+    except Exception as exc:
+        _db().session.rollback()
+        logger.warning('Today solve report unavailable (%s)', type(exc).__name__)
+        solves = None
+    response = Response(_render(
+        s, 'admin/stats_overview.html', cards=cards, rev_y=rev_y, rev_p=rev_p, rev_prev=rev_prev,
+        rev_delta=_delta(rev_p, rev_prev), prev_from=prev_from, prev_to=prev_to,
+        yesterday=yesterday, today=today, premium=premium_users(), app_users=app_users(), solves=solves,
+    ))
+    response.cache_control.no_store = True
+    response.cache_control.private = True
+    return response
 
 
 def view_first_lesson(s):

@@ -56,6 +56,15 @@ def task_counts_by_user(*, checked: bool = False, since=None) -> dict:
     count of recorded tasks, not of every resubmission: most source tables
     overwrite the previous answer.  ``since`` uses the stored UTC timestamps.
     """
+    totals = {}
+    for users in _task_counts_by_source(checked=checked, since=since).values():
+        for uid, count in users.items():
+            totals[uid] = totals.get(uid, 0) + count
+    return totals
+
+
+def _task_counts_by_source(*, checked=False, since=None, until=None, split_papers=False):
+    """Same recorded outcomes for individual totals and the admin breakdown."""
     from models import db, BankIssue, TestResult, VerifiedProblemCheck
     from daily_tasks.models import DailyTaskItem, DailyTaskSet
     from models_insights import Insight, InsightPracticeTask
@@ -64,25 +73,36 @@ def task_counts_by_user(*, checked: bool = False, since=None) -> dict:
 
     counts = {}
 
-    def add(query):
-        for user_id, count in query.all():
-            if user_id is not None:
-                counts[user_id] = counts.get(user_id, 0) + int(count or 0)
+    def window(query, stamp):
+        if since is not None:
+            query = query.filter(stamp >= since)
+        if until is not None:
+            query = query.filter(stamp < until)
+        return query
+
+    def add(source, query):
+        bucket = counts.setdefault(source, {})
+        for user_id, count in query:
+            if user_id is not None and count:
+                bucket[user_id] = bucket.get(user_id, 0) + int(count)
 
     daily = (db.session.query(DailyTaskSet.user_id, func.count(DailyTaskItem.id))
              .join(DailyTaskItem, DailyTaskItem.daily_set_id == DailyTaskSet.id)
              .filter(DailyTaskItem.is_correct.isnot(None) if checked
                      else DailyTaskItem.is_correct.is_(True)))
-    if since is not None:
-        daily = daily.filter(DailyTaskItem.answered_at >= since)
-    add(daily.group_by(DailyTaskSet.user_id))
+    add("daily", window(daily, DailyTaskItem.answered_at).group_by(DailyTaskSet.user_id))
 
     bank = (db.session.query(BankIssue.user_id, func.count(BankIssue.id))
             .filter(BankIssue.is_correct.isnot(None) if checked
                     else BankIssue.is_correct.is_(True)))
-    if since is not None:
-        bank = bank.filter(BankIssue.answered_at >= since)
-    add(bank.group_by(BankIssue.user_id))
+    bank = window(bank, BankIssue.answered_at)
+    if split_papers:
+        # Legacy practice papers were issued from the same bank as daily tasks.
+        from services.probnik_daily import PROBNIK_BANK_PREFIX
+        paper = BankIssue.subtopic.startswith(PROBNIK_BANK_PREFIX)
+        add("mock", bank.filter(paper).group_by(BankIssue.user_id))
+        bank = bank.filter(~paper)
+    add("daily", bank.group_by(BankIssue.user_id))
 
     practice = (db.session.query(Insight.user_id, func.count(InsightPracticeTask.id))
                 .join(InsightPracticeTask, InsightPracticeTask.insight_id == Insight.id)
@@ -94,24 +114,15 @@ def task_counts_by_user(*, checked: bool = False, since=None) -> dict:
                      | InsightPracticeTask.solved_at.isnot(None)) if checked
                     else (InsightPracticeTask.is_correct.is_(True)
                           | InsightPracticeTask.solved_at.isnot(None))))
-    if since is not None:
-        # Incorrect practice answers do not store a checking timestamp.
-        # Never substitute task creation time for the checking time.
-        if not checked:
-            practice = practice.filter(InsightPracticeTask.solved_at >= since)
-        else:
-            practice = None
-    if practice is not None:
-        add(practice.group_by(Insight.user_id))
+    # Incorrect practice answers have no timestamp. Do not use the creation date.
+    if not checked or (since is None and until is None):
+        add("insights", window(practice, InsightPracticeTask.solved_at).group_by(Insight.user_id))
 
     olympiad = (db.session.query(TaskAttempt.user_id, func.count(TaskAttempt.id))
                 .filter(TaskAttempt.status.in_(('attempted', 'submitted', 'solved'))
                         if checked else TaskAttempt.status == 'solved'))
-    if since is not None:
-        olympiad = olympiad.filter(
-            TaskAttempt.started_at >= since if checked
-            else TaskAttempt.finished_at >= since)
-    add(olympiad.group_by(TaskAttempt.user_id))
+    stamp = TaskAttempt.started_at if checked else TaskAttempt.finished_at
+    add("olympiad", window(olympiad, stamp).group_by(TaskAttempt.user_id))
 
     # These records are synchronized from the client and do not represent
     # server-verified XP awards. They still count towards activity.
@@ -121,19 +132,14 @@ def task_counts_by_user(*, checked: bool = False, since=None) -> dict:
                .filter(TestResult.task_id.isnot(None)))
     if not checked:
         results = results.filter(TestResult.is_correct.is_(True))
-    if since is not None:
-        results = results.filter(TestResult.created_at >= since)
-    add(results.group_by(TestResult.user_id))
+    add("practice", window(results, TestResult.created_at).group_by(TestResult.user_id))
 
     regular = (db.session.query(VerifiedProblemCheck.user_id,
                                 func.count(VerifiedProblemCheck.id))
                .filter(VerifiedProblemCheck.checked_at.isnot(None) if checked
                        else VerifiedProblemCheck.is_correct.is_(True)))
-    if since is not None:
-        regular = regular.filter(
-            VerifiedProblemCheck.checked_at >= since if checked
-            else VerifiedProblemCheck.solved_at >= since)
-    add(regular.group_by(VerifiedProblemCheck.user_id))
+    stamp = VerifiedProblemCheck.checked_at if checked else VerifiedProblemCheck.solved_at
+    add("regular", window(regular, stamp).group_by(VerifiedProblemCheck.user_id))
     return counts
 
 

@@ -391,8 +391,19 @@ def _daily_milestones(resp):
             # Оба обработчика возвращают done только после фиксации результата
             # среза и отметки о пройденной теме в одной транзакции.
             data = _json_of(resp)
-            if isinstance(data, dict) and data.get('done') is True and not data.get('error'):
-                track('daily_probe_completed_v1')
+            if isinstance(data, dict) and not data.get('error'):
+                if data.get('done') is True:
+                    track('daily_probe_completed_v1')
+                if (data.get('ai_feedback') or {}).get('verdict') == 'correct':
+                    # The probe state disappears after question five. Keep only the
+                    # accepted task identifier, never the answer, text or photo.
+                    body = request.get_json(silent=True) if request.is_json else request.form
+                    track('daily_probe_solved_v1', {'task_id': int(body['task_id'])})
+        elif request.endpoint == 'check_adaptive_answer' and resp.status_code == 200:
+            data = _json_of(resp)
+            if isinstance(data, dict) and data.get('status') == 'success' and data.get('score') == 1:
+                body = request.get_json(silent=True) or {}
+                track('adaptive_solved_v1', {'task_id': int(body['task_id'])})
     except Exception as exc:
         logger.debug('funnel daily milestones skipped: %r', exc)
     return resp
