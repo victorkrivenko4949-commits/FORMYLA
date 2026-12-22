@@ -39,6 +39,7 @@ PAGE_TITLES = {
 SOURCE_TITLES = {
     'tg': 'Telegram', 'teacher': 'Ссылка учителя', 'parent': 'Ссылка родителя', 'referral': 'Приглашение по ссылке',
     'organic': 'Поиск (Яндекс, Google)', 'social': 'Соцсети', 'direct_visit': 'Сам набрал адрес / закладка',
+    'yandex_direct': 'Яндекс Директ',
     'internal': 'Внутренний переход',
 }
 

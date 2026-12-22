@@ -177,6 +177,8 @@ def telegram_callback():
         db.session.rollback()
 
     session.permanent = True
+    from services.funnel import mark_signup
+    mark_signup(user if is_new_user else None)
     login_user(user, remember=True)
 
     # Welcome email — только если у пользователя есть реальный email

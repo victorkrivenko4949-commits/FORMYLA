@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}С чего начать · FORMYLA.net{% endblock %}
+{% block title %}{% if landing_olympiad %}{{ landing_olympiad.title }}{% else %}С чего начать{% endif %} · FORMYLA.net{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/student_start.css') }}?v={{ asset_version }}">
 {% endblock %}
@@ -11,8 +11,13 @@
   <div class="sg-intro">
     <div class="sg-lead">
       <div class="sg-kicker">Формула · помощь ученику</div>
-      <h1>С чего начать<span>.</span></h1>
-      {% if visitor %}
+      <h1>{% if landing_olympiad %}{{ landing_olympiad.title }}{% else %}С чего начать<span>.</span>{% endif %}</h1>
+      {% if landing_olympiad %}
+        <p class="sg-focus">{{ landing_olympiad.grades }}</p>
+        <p>Решай задачи по темам олимпиады. По ответам на стартовые задачи подберём начальную сложность.</p>
+        <a class="sg-action" data-track="cta" href="{{ '/login' if visitor else '/intake/' }}">{{ 'Войти и начать подготовку' if visitor else 'Пройти анкету' }} <span aria-hidden="true">→</span></a>
+        <a class="sg-alt" href="/about#warmup">Попробовать разминку без входа</a>
+      {% elif visitor %}
         <p>Попробуй одну задачу с подсказкой. Для разминки вход не нужен. Когда захочешь сохранить прогресс, войди и укажи свой класс.</p>
         <a class="sg-action" data-track="cta" href="/about#warmup">Попробовать без входа <span aria-hidden="true">→</span></a>
         <a class="sg-alt" href="/login">Войти и начать подготовку</a>

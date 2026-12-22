@@ -41,6 +41,7 @@ FUNNEL_STEPS = (
 SOURCE_TITLES = {
     'tg': 'Telegram', 'teacher': 'Ссылки учителей', 'parent': 'Ссылки родителей', 'referral': 'Приглашения по ссылке',
     'organic': 'Поиск (Яндекс, Google)', 'social': 'Соцсети', 'direct_visit': 'Сами набрали адрес / закладка',
+    'yandex_direct': 'Яндекс Директ',
     'internal': 'Внутренние переходы', None: 'Неизвестно', '': 'Неизвестно',
 }
 

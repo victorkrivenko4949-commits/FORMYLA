@@ -730,6 +730,7 @@ function submitAnswer(itemId, KA, KS){
       _dtShowSubmitError(msg);
       return;
     }
+    if (window.formylaFirstSolve) window.formylaFirstSolve(b);
     _dtShowResult(b, itemId);
     // Clear localStorage drafts on success
     try{ if(KA) localStorage.removeItem(KA); if(KS) localStorage.removeItem(KS); }catch(_){}

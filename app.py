@@ -103,6 +103,7 @@ app.url_map.strict_slashes = False
 
 # ─── Security: CSRF, CSP, Rate Limiting, Input Validation ──────────
 from services.security import init_security, sanitize_text, sanitize_json_payload, get_csrf_token
+from services.funnel import confirm_email_registration, mark_signup, record_email_registration
 init_security(app)
 
 # ─── V9: Centralised build info (one source for /__version, footer, cache-bust) ──
@@ -4522,8 +4523,16 @@ def olympiad_start():
     if student and not need_intake:
         from services.daily_olympiad import user_olympiad
         focus = user_olympiad(current_user.id)
+    landing_olympiad = None
+    requested = request.args.get('olympiad')
+    if requested and (not current_user.is_authenticated or current_user.is_guest or need_intake):
+        from services.olympiad_landing import LANDING_FOCUS_SESSION_KEY, olympiad_landing
+        landing_olympiad = olympiad_landing(requested)
+        if landing_olympiad and request.method == 'GET':
+            session[LANDING_FOCUS_SESSION_KEY] = requested
     return render_template('olympiad_start.html', need_intake=need_intake,
-                           guide_student=student, guide_focus=focus)
+                           guide_student=student, guide_focus=focus,
+                           landing_olympiad=landing_olympiad)
 
 
 @app.route("/articles")
@@ -6316,6 +6325,8 @@ def login():
         if not user:
             user = User(email=email)
             db.session.add(user)
+            db.session.flush()
+            record_email_registration(user)
             db.session.commit()
 
         
@@ -6456,6 +6467,9 @@ def verify_code():
             user.last_login = datetime.utcnow()
             # SITE_TIME_V1: прибавляем +1 вход (для админ-статистики Лаврика)
             user.login_count = (getattr(user, 'login_count', 0) or 0) + 1
+            mark_signup(None)
+            if _is_new_user and not is_yookassa_test:
+                confirm_email_registration(user)
             db.session.commit()
 
             # Welcome email через Brevo для первого входа
@@ -6689,7 +6703,11 @@ def yandex_login():
         # Пользователь вошёл через OAuth — он больше не гость
         user.is_guest = False
         from datetime import datetime
+        first_yandex_login = user.last_login is None
         user.last_login = datetime.utcnow()
+        mark_signup(user if _yandex_is_new_user else None)
+        if first_yandex_login and not _yandex_is_new_user:
+            confirm_email_registration(user)
         db.session.commit()
 
         # Welcome email через Brevo — только для впервые созданных пользователей

@@ -5,14 +5,16 @@
   * таблица funnel_events — события воронки и монетизации;
   * before_request: anon_id в session, первый визит в сессии → событие `visit`
     с referrer и ?ref=/utm_* и классификацией источника;
-  * сигнал flask_login.user_logged_in → `signup`, если users.created_at моложе
-    2 минут; источник первого визита копируется в users.acq_source/acq_ref;
+  * сигнал flask_login.user_logged_in → `signup` для подтверждённой регистрации;
+    для остальных способов входа — действующая проверка возраста аккаунта.
+    Источник первого визита копируется в users.acq_source/acq_ref;
   * серверные обёртки существующих view-функций (без правки шаблонов):
       intake.answer_intake / intake.submit_intake_anchor → `intake_done`,
       /daily_tasks/<id>/submit и /submit_ai → `first_task_solved`;
   * POST /api/ev — клиентские события из белого списка;
   * window.track(name, props) — вставляется в HTML after_request'ом (как
     трекер в services/site_stats.py), base.html не правим;
+  * новые цели Метрики доступны ученику после регистрации или в JSON ответа;
   * payment_success(...) — для вызова из webhook ЮKassa (задача 19.10).
 
 Откат: FUNNEL_ENABLED=0 — ни таблиц, ни хуков, ни маршрутов.
@@ -24,11 +26,13 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import time
 import uuid
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-from flask import Blueprint, jsonify, make_response, request, session
+from flask import Blueprint, current_app, g, jsonify, make_response, request, session
 from flask_login import current_user, user_logged_in
 from sqlalchemy import text
 
@@ -38,6 +42,7 @@ bp = Blueprint('funnel', __name__)
 
 ENABLED = os.environ.get('FUNNEL_ENABLED', '1') != '0'
 SIGNUP_WINDOW = timedelta(minutes=2)
+SIGNUP_GOAL_TTL = timedelta(days=1)
 
 UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid')
 # события, которые считаются «первыми» и дедуплицируются по (user_id, event)
@@ -53,7 +58,8 @@ DAILY_CONTROL_EVENTS = tuple(
 CLIENT_EVENTS = DAILY_CONTROL_EVENTS + ('limit_hit', 'paywall_view',
                  'subscribe_view', 'founder_offer_click', 'mock_start', 'mock_complete',
                  'daily_tasks_start_shown', 'daily_tasks_start_yes', 'daily_tasks_start_later')
-SOURCES = ('tg', 'teacher', 'parent', 'referral', 'organic', 'social', 'direct_visit', 'internal')
+SOURCES = ('tg', 'teacher', 'parent', 'referral', 'organic', 'social', 'direct_visit', 'internal',
+           'yandex_direct')
 
 _SEARCH_HOSTS = ('yandex.', 'ya.ru', 'google.', 'bing.com', 'duckduckgo.', 'mail.ru/search', 'go.mail.ru')
 _SOCIAL_HOSTS = ('vk.com', 'vk.ru', 't.me', 'telegram.', 'ok.ru', 'dzen.ru', 'youtube.', 'youtu.be', 'rutube.')
@@ -111,6 +117,15 @@ def ensure_tables() -> None:
         "CREATE INDEX IF NOT EXISTS ix_fe_anon ON funnel_events (anon_id)",
         "CREATE UNIQUE INDEX IF NOT EXISTS ux_fe_user_once ON funnel_events (user_id, event) "
         "WHERE event IN ('signup','intake_done','first_task_solved') AND user_id IS NOT NULL",
+        """CREATE TABLE IF NOT EXISTS funnel_email_registrations (
+               user_id INTEGER PRIMARY KEY,
+               user_created_at TIMESTAMP NOT NULL
+           )""",
+        """CREATE TABLE IF NOT EXISTS metrika_signup_pending (
+               user_id INTEGER PRIMARY KEY,
+               ticket VARCHAR(36) NOT NULL,
+               expires_at TIMESTAMP NOT NULL
+           )""",
     ]
     user_cols = [
         ('acq_source', 'VARCHAR(40)'),
@@ -141,9 +156,14 @@ def ensure_tables() -> None:
 
 
 def classify_source(ref: str | None, utm: dict | None, referrer: str | None) -> str:
-    """tg / teacher / parent / referral / organic / social / direct_visit / internal."""
+    """Classify a visit using explicit acquisition markers and then its referrer."""
     ref = (ref or '').strip().lower()
     utm = utm or {}
+    src = (utm.get('utm_source') or '').strip().lower()
+    medium = (utm.get('utm_medium') or '').strip().lower()
+    if (re.fullmatch(r'[1-9][0-9]{0,19}', utm.get('yclid') or '')
+            or (src == 'yandex' and medium == 'cpc')):
+        return 'yandex_direct'
     if ref:
         if ref.startswith(('tg', 'telegram')):
             return 'tg'
@@ -153,7 +173,6 @@ def classify_source(ref: str | None, utm: dict | None, referrer: str | None) -> 
             return 'parent'
         if ref.startswith(('u_', 'ref_', 'friend')):
             return 'referral'
-    src = (utm.get('utm_source') or '').lower()
     if src:
         if 'telegram' in src or src in ('tg', 't.me'):
             return 'tg'
@@ -187,7 +206,8 @@ def _user_id_or_none():
 
 
 def track(event: str, props: dict | None = None, user_id: int | None = None,
-          source: str | None = None, ref: str | None = None) -> bool:
+          source: str | None = None, ref: str | None = None, *,
+          signup_ticket: str | None = None) -> bool:
     """Записать событие. Возвращает True, если строка вставлена. Fail-open."""
     if not ENABLED or not event:
         return False
@@ -197,7 +217,7 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
         uid = user_id if user_id is not None else _user_id_or_none()
         acq = session.get('acq') or {} if session else {}
         src = source or acq.get('source')
-        rf = ref or acq.get('ref')
+        rf = (ref or acq.get('ref') or '')[:80]
         path = (request.path if request else '')[:200]
         referrer = ((request.referrer if request else '') or '')[:300]
         # Auth events may arrive with sensitive input or referral links.
@@ -227,8 +247,17 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
             'r': (rf or None), 'path': path, 'rr': referrer or None,
             'stamp': stamp,
         })
+        inserted = res.rowcount == 1
+        if inserted and event == 'signup' and signup_ticket:
+            now = datetime.utcnow()
+            db.session.execute(text(
+                'DELETE FROM metrika_signup_pending WHERE expires_at <= :now'
+            ), {'now': now})
+            db.session.execute(text(
+                'INSERT INTO metrika_signup_pending (user_id, ticket, expires_at) VALUES (:u, :t, :exp)'
+            ), {'u': uid, 't': signup_ticket, 'exp': now + SIGNUP_GOAL_TTL})
         db.session.commit()
-        return bool(getattr(res, 'rowcount', 0))
+        return inserted
     except Exception as e:
         db.session.rollback()
         logger.warning('funnel.track(%s): %r', event, e)
@@ -271,7 +300,7 @@ def _capture_visit():
         if ref or utm:
             if 'acq' not in session:
                 session['acq'] = {'source': classify_source(ref, utm, request.referrer),
-                                  'ref': ref or utm.get('utm_campaign') or utm.get('utm_source')}
+                                  'ref': (ref or utm.get('utm_campaign') or utm.get('utm_source') or '')[:80] or None}
         if session.get('visit_logged'):
             return
         session['visit_logged'] = True
@@ -284,19 +313,90 @@ def _capture_visit():
         logger.debug('funnel._capture_visit skipped: %r', e)
 
 
-def _on_login(sender, user, **extra):
-    """signup — вход в течение 2 минут после создания пользователя."""
+def mark_signup(user) -> None:
+    """Provide an authoritative registration result for the upcoming login."""
+    g.funnel_signup_user_id = user.id if user is not None else None
+
+
+def record_email_registration(user) -> None:
+    """Keep creation proof with the unverified user, in the account transaction."""
+    if not ENABLED:
+        return
     try:
+        with _db().session.begin_nested():
+            _db().session.execute(text(
+                'INSERT INTO funnel_email_registrations (user_id, user_created_at) VALUES (:u, :created) '
+                'ON CONFLICT (user_id) DO UPDATE SET user_created_at = excluded.user_created_at'
+            ), {'u': user.id, 'created': user.created_at})
+    except Exception as exc:
+        logger.warning('funnel: could not record email registration: %r', exc)
+
+
+def confirm_email_registration(user) -> None:
+    """Claim the first verified email sign-in, regardless of which browser issued the code."""
+    if not ENABLED:
+        return
+    try:
+        with _db().session.begin_nested():
+            result = _db().session.execute(text(
+                'DELETE FROM funnel_email_registrations WHERE user_id = :u AND user_created_at = :created'
+            ), {'u': user.id, 'created': user.created_at})
+        if result.rowcount == 1:
+            mark_signup(user)
+    except Exception as exc:
+        logger.warning('funnel: could not confirm email registration: %r', exc)
+
+
+def _is_student(user) -> bool:
+    return (user.is_authenticated and not getattr(user, 'is_guest', False)
+            and getattr(user, 'role', None) == 'student'
+            and not getattr(user, 'is_admin', False))
+
+
+def _take_metrika_goals():
+    pending = session.get('_metrika_signup')
+    if not pending or request.method == 'HEAD':
+        return []
+    user_id, ticket, expires_at = pending
+    if not _is_student(current_user) or user_id != current_user.id or expires_at <= time.time():
+        session.pop('_metrika_signup', None)
+        return []
+    try:
+        # Claim in a short transaction independent of the page's ORM session.
+        with _db().engine.begin() as conn:
+            result = conn.execute(text(
+                'DELETE FROM metrika_signup_pending WHERE user_id = :u AND ticket = :t AND expires_at > :now'
+            ), {'u': user_id, 't': ticket, 'now': datetime.utcnow()})
+        session.pop('_metrika_signup', None)
+        if result.rowcount == 1:
+            g.metrika_signup_delivered = True
+            return ['signup']
+    except Exception as exc:
+        logger.warning('funnel: could not deliver signup goal: %r', exc)
+    return []
+
+
+def _on_login(sender, user, **extra):
+    """Use explicit registrations and retain the historical heuristic for internal attribution."""
+    try:
+        signup_determined = 'funnel_signup_user_id' in g
+        new_signup = g.pop('funnel_signup_user_id', None) == user.id
+        if signup_determined and not new_signup:
+            return
         created = getattr(user, 'created_at', None)
-        if not created or datetime.utcnow() - created > SIGNUP_WINDOW:
+        if not new_signup and (not created or datetime.utcnow() - created > SIGNUP_WINDOW):
             return
         via = 'telegram' if getattr(user, 'telegram_id', None) else 'email'
-        inserted = track('signup', {'via': via, 'role': getattr(user, 'role', None)}, user_id=user.id)
+        ticket = str(uuid.uuid4()) if new_signup and _is_student(user) else None
+        inserted = track('signup', {'via': via, 'role': getattr(user, 'role', None)},
+                         user_id=user.id, signup_ticket=ticket)
         if inserted:
+            if ticket:
+                session['_metrika_signup'] = (user.id, ticket, time.time() + SIGNUP_GOAL_TTL.total_seconds())
             acq = session.get('acq') or {}
             _db().session.execute(text(
                 'UPDATE users SET acq_source = :s, acq_ref = :r WHERE id = :u AND acq_source IS NULL'
-            ), {'s': acq.get('source') or 'direct_visit', 'r': acq.get('ref'), 'u': user.id})
+            ), {'s': acq.get('source') or 'direct_visit', 'r': (acq.get('ref') or '')[:80] or None, 'u': user.id})
             _db().session.commit()
             try:  # PAGE_VIEWS_V1: путь гостя до регистрации → к аккаунту
                 from services.page_views import link_anon_to_user
@@ -364,9 +464,19 @@ def _wrap_daily_submit(app):
             def wrapper(*a, **kw):
                 resp = o(*a, **kw)
                 try:
-                    data = _json_of(resp)
-                    if data and data.get('is_correct') is True and 200 <= make_response(resp).status_code < 300:
-                        track('first_task_solved', {'ai': 'submit_ai' in (request.path or '')})
+                    response = make_response(resp)
+                    data = _json_of(response)
+                    if (200 <= response.status_code < 300 and isinstance(data, dict)
+                            and data.get('is_correct') is True and not data.get('already_answered')
+                            and data.get('status') not in ('already_answered', 'error')
+                            and data.get('success') is not False and not data.get('error')
+                            and _user_id_or_none() is not None
+                            and track('first_task_solved', {'ai': request.path.endswith('/submit_ai')})
+                            and _is_student(current_user)):
+                        data['metrika_goals'] = ['first_task_solved']
+                        response.set_data(current_app.json.response(data).get_data())
+                        response.cache_control.no_store = True
+                        return response
                 except Exception as e:
                     logger.debug('funnel daily wrapper: %r', e)
                 return resp
@@ -443,6 +553,7 @@ def install(app) -> None:
 
     app.before_request(_capture_visit)
     user_logged_in.connect(_on_login, app)
+    app.add_template_global(_take_metrika_goals, 'take_metrika_goals')
 
     # обёртки view-функций — после того, как все blueprint'ы зарегистрированы
     def _late_wrap():
@@ -456,6 +567,8 @@ def install(app) -> None:
 
     @app.after_request
     def _inject_track(resp):
+        if g.get('metrika_signup_delivered'):
+            resp.cache_control.no_store = True
         try:
             if (resp.status_code == 200 and resp.mimetype == 'text/html'
                     and not resp.direct_passthrough and not request.path.startswith('/static/')):

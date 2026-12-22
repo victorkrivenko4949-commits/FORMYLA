@@ -567,7 +567,9 @@
     select.add(new Option('Общая подготовка', ''));
     for (const opt of picker.choices) select.add(new Option(opt.name, opt.slug));
     const original = picker.selected || '';
-    if (Array.from(select.options).some(opt => opt.value === original)) select.value = original;
+    const suggested = original ? '' : picker.suggested;
+    const initial = suggested || original;
+    if (Array.from(select.options).some(opt => opt.value === initial)) select.value = initial;
     else if (original) return; // Do not silently clear a curator plan.
     form.querySelector('label').textContent = 'Олимпиада · ' + picker.grade + ' класс';
     const later = card.querySelector('#intake-later');

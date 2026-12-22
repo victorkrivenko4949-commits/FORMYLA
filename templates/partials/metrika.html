@@ -1,0 +1,33 @@
+{# Only deliver milestones confirmed by the server, without any account or answer data. #}
+{% set counter_id = config.YANDEX_METRIKA_ID | default(0) | int %}
+{% if counter_id > 0 and request is defined and not request.path.startswith(('/admin', '/auth/', '/login', '/verify', '/reset_password', '/yandex_receiver', '/link_yandex')) %}
+<script>
+(function (w, d) {
+    const id = {{ counter_id }};
+    const signup = {{ ('signup' in take_metrika_goals() if take_metrika_goals is defined else false) | tojson }};
+    const url = 'https://mc.yandex.ru/metrika/tag.js?id=' + id;
+    w.ym = w.ym || function () { (w.ym.a = w.ym.a || []).push(arguments); };
+    w.ym.l = w.ym.l || Date.now();
+    if (!Array.from(d.scripts).some(s => s.src === url)) {
+        const script = d.createElement('script');
+        script.async = true;
+        script.src = url;
+        d.head.appendChild(script);
+    }
+    let sent = false;
+    w.formylaFirstSolve = function (result) {
+        if (sent || !result || result.is_correct !== true || result.already_answered ||
+            result.retryable || result.error || result.success === false || result.status === 'error' ||
+            !Array.isArray(result.metrika_goals) || !result.metrika_goals.includes('first_task_solved')) return;
+        try {
+            w.ym(id, 'reachGoal', 'first_task_solved');
+            sent = true;
+        } catch (_) { /* Analytics must never interrupt feedback. */ }
+    };
+    try {
+        w.ym(id, 'init', {accurateTrackBounce: true, trackLinks: true, webvisor: false, clickmap: false});
+        if (signup) w.ym(id, 'reachGoal', 'signup');
+    } catch (_) { /* A blocked counter must not prevent the page from loading. */ }
+})(window, document);
+</script>
+{% endif %}

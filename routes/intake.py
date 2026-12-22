@@ -53,6 +53,7 @@ def _intake_response(payload):
             and current_user.role == 'student'):
         try:
             from services.daily_olympiad import focus_choices, user_cycle_grade, user_olympiad
+            from services.olympiad_landing import LANDING_FOCUS_SESSION_KEY
             from services.security import get_csrf_token
             grade = user_cycle_grade(current_user.id)
             choices = focus_choices(grade, current_user.id)
@@ -65,6 +66,9 @@ def _intake_response(payload):
                     'selected': selected if any(o['slug'] == selected for o in choices) else None,
                     'csrf_token': get_csrf_token(),
                 }
+                suggested = session.get(LANDING_FOCUS_SESSION_KEY)
+                if not selected and any(o['slug'] == suggested for o in choices):
+                    result['daily_focus_picker']['suggested'] = suggested
         except Exception:
             # The completed questionnaire must survive missing catalog data.
             logger.exception('Could not offer daily focus after intake')

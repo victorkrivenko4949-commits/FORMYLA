@@ -811,6 +811,7 @@ function submitAnswer(itemId) {
         return response.json();
     })
     .then(function(result) {
+        if (window.formylaFirstSolve) window.formylaFirstSolve(result);
         var form = document.getElementById('dt-answer-form-' + itemId);
         if (!form) return;
 
