@@ -10099,6 +10099,8 @@ def check_adaptive_answer():
         _slot['difficulty'] = current_task.difficulty_level
         _slot['user_answer'] = (user_answer or '')[:120]
         _slot['correct_answer'] = (str(correct_answer) if correct_answer else '')[:120]
+        # A compact code survives navigation without copying solutions into the cookie.
+        _slot['error_kind'] = result.get('error_kind')
         _adaptive_save_slots(_slots)
 
         # Подсчитываем answered_count для фронта
@@ -10228,6 +10230,7 @@ def adaptive_test_simple_results():
                 'task_id': s.get('task_id'),
                 'user_answer': (s.get('user_answer') or '')[:120],
                 'correct_answer': (s.get('correct_answer') or '')[:120],
+                'error_kind': s.get('error_kind'),
                 'score': s.get('score', 0),
                 'difficulty': s.get('difficulty'),
             }
@@ -10235,15 +10238,15 @@ def adaptive_test_simple_results():
         ]
         session.modified = True
 
-    answers = session.get('adaptive_answers', [])
+    answers = [dict(a) for a in session.get('adaptive_answers', [])]
     topic = session.get('adaptive_topic', 'algebra')
     topic_name = session.get('adaptive_topic_name', 'Математика')
     grade = session.get('adaptive_grade', '9')
 
-    # Dehydrate feedback from DB for the results page (we don't keep long
-    # feedback strings in the session for cookie-size reasons).
+    # Keep the student's diagnosis separate from the single reference solution.
     if answers:
         try:
+            from services.tutor_diagnosis import MISTAKES
             ids = [a.get('task_id') for a in answers if a.get('task_id')]
             tasks_map = {}
             if ids:
@@ -10256,27 +10259,8 @@ def adaptive_test_simple_results():
                 t = tasks_map.get(int(tid)) if tid else None
                 a['task_text'] = t.task_text if t else ''
                 a['solution'] = t.solution if t else ''
-                # Re-build a short feedback for display using current
-                # quick rules.
-                score = a.get('score', a.get('is_correct', 0))
-                ca = a.get('correct_answer') or (t.correct_answer if t else '')
-                if score >= 2:
-                    a['feedback'] = (
-                        f"Ответ верный! [OK]\n\nПравильный ответ: **{ca}**"
-                        + (f"\n\n**Решение:**\n{t.solution}" if t and t.solution else "")
-                    )
-                elif score == 1:
-                    a['feedback'] = (
-                        "Частично верно — уровень не изменился."
-                        + (f"\n\nПравильный ответ: **{ca}**" if ca else "")
-                        + (f"\n\n**Разбор:**\n{t.solution}" if t and t.solution else "")
-                    )
-                else:
-                    a['feedback'] = (
-                        "Ответ не верный."
-                        + (f"\n\nПравильный ответ: **{ca}**" if ca else "")
-                        + (f"\n\n**Разбор:**\n{t.solution}" if t and t.solution else "")
-                    )
+                a['correct_answer'] = (t.correct_answer if t else '') or a.get('correct_answer', '')
+                a['feedback'] = MISTAKES.get(a.get('error_kind'), '')
         except Exception as _e:
             print(f"[ADAPTIVE results] feedback rehydrate failed: {_e}")
 

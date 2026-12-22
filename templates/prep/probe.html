@@ -187,12 +187,6 @@ html[data-theme="light"] #probeNotice { color: #9a3412; }
         </div>
         <div class="verdict-explain" id="verdictExplain"></div>
       </div>
-      <!-- Дополнительный разбор решения (без указания модели ИИ) -->
-      <div id="kimiReviewBlock" style="display:none; margin: 16px 0; padding: 14px; background: rgba(76,125,255,0.05); border: 1px solid rgba(76,125,255,0.15); border-radius: 10px;">
-        <div style="font-size:13px; color:rgba(255,255,255,0.55); margin-bottom:6px;">Дополнительный разбор:</div>
-        <div id="kimiReviewLabel" style="font-size:15px; font-weight:600; color:#8c9abc; margin-bottom:6px;"></div>
-        <div id="kimiReviewText" style="font-size:14px; color:rgba(255,255,255,0.7); line-height:1.5;"></div>
-      </div>
       <div style="text-align:center; margin-top:16px;">
         <button class="next-btn" id="nextBtn" onclick="goNext()">Дальше →</button>
       </div>
@@ -559,16 +553,22 @@ async function submitAnswer() {
       verdictText.textContent = ' Неверно';
     }
 
-    // Имя модели (ai.checking_model) пользователю не показываем.
-    let explainHtml = _hideModelNames(ai.message);
-    if (ai.correct_answer) {
-      explainHtml += '<br><br> <strong>Правильный ответ:</strong> ' + ai.correct_answer;
-    }
-    if (ai.solution) {
-      explainHtml += '<br><br> <strong>Решение:</strong><br>' + _hideModelNames(ai.solution);
-    }
+    const comment = _hideModelNames(ai.message);
+    let explainHtml = comment ? '<div class="probe-comment">' + comment + '</div>' : '';
     if (ai.hint && verdict !== 'correct') {
-      explainHtml += '<br><br> <strong>Подсказка:</strong> ' + _hideModelNames(ai.hint);
+      explainHtml += '<p>' + _hideModelNames(ai.hint) + '</p>';
+    }
+    if (ai.correct_answer || ai.solution) {
+      explainHtml += '<div class="probe-reference" style="border-top:1px solid currentColor;margin-top:14px;padding-top:12px;">';
+      if (ai.correct_answer) {
+        const answerText = document.createElement('span');
+        answerText.textContent = ai.correct_answer;
+        explainHtml += '<p><strong>Правильный ответ</strong> ' + answerText.innerHTML + '</p>';
+      }
+      if (ai.solution) {
+        explainHtml += '<strong>Решение</strong><div>' + _hideModelNames(ai.solution) + '</div>';
+      }
+      explainHtml += '</div>';
     }
     verdictExplain.innerHTML = explainHtml;
 
@@ -598,24 +598,6 @@ async function submitAnswer() {
       if (figDiv && figSvg) {
         figSvg.innerHTML = data.figure_svg;
         figDiv.style.display = 'block';
-      }
-    }
-
-    // CH10: show Kimi review if available
-    if (data.kimi_review) {
-      const krBlock = document.getElementById('kimiReviewBlock');
-      const krLabel = document.getElementById('kimiReviewLabel');
-      const krText = document.getElementById('kimiReviewText');
-      if (krBlock && krLabel && krText) {
-        if (data.kimi_review.label) {
-          krLabel.textContent = 'Метка: ' + data.kimi_review.label;
-        } else {
-          krLabel.textContent = '';
-        }
-        if (data.kimi_review.raw_response) {
-          krText.textContent = _hideModelNames(data.kimi_review.raw_response);
-        }
-        krBlock.style.display = 'block';
       }
     }
 

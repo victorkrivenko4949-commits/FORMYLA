@@ -70,6 +70,37 @@ def _last_question(client):
     return _page(client).json["task"]["id"]
 
 
+def test_probe_displays_one_reference_and_only_a_diagnosis(probe_session, monkeypatch):
+    import json
+    from routes import prep
+    from services import solution_check_pipeline as pipeline
+
+    client, _, _ = probe_session
+    monkeypatch.setattr(prep, "_evaluate_solution", prep._probe_original_grader)
+
+    class Checker:
+        def generate(self, **kw):
+            return json.dumps(dict(answer_correct=False, method_correct=False, confidence=1,
+                                   error_kind="arithmetic", error_line=2,
+                                   feedback="ВТОРОЙ СПОСОБ", solution="ВТОРОЙ СПОСОБ"))
+
+    monkeypatch.setattr(pipeline, "_pick_deepseek", lambda: (Checker, True))
+    monkeypatch.setattr("services.kimi_review.review_solution",
+                        lambda **kw: pytest.fail("No second grader in the test"))
+    first = _page(client).json["task"]
+    response = client.post("/prep/answer", json={
+        "task_id": first["id"], "answer": "3", "solution_method": "text",
+        "solution_text": "Прибавляю к единице ещё одну единицу.\n1 + 1 = 3",
+    })
+    assert response.status_code == 200
+    ai = response.json["ai_feedback"]
+    assert ai["verdict"] == "wrong"
+    assert "Строка 2" in ai["message"] and "вычислениях" in ai["message"]
+    assert "уровень" not in ai["message"] and "**" not in ai["message"]
+    assert "1 + 1 = 2" in ai["solution"] and "1 + 1 = 2" not in ai["message"]
+    assert "ВТОРОЙ СПОСОБ" not in str(response.json) and "kimi_review" not in response.json
+
+
 def test_grade_solution_and_stale_task(probe_session):
     from services.theme_probe import _get_probe_state
 

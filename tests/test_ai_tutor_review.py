@@ -4,8 +4,8 @@ Tests for services/ai_tutor_review.py — the AI tutor review pipeline.
 
 Covers 5 scenarios:
   1. blank answer      -> score=0.0, category="blank"
-  2. sympy-correct     -> sympy matches, fast-path return
-  3. sympy-wrong + AI unavailable -> score=-1.0, elseif branch
+  2. sympy-correct as a numerical hint for the grader
+  3. grader unavailable -> neutral score even with a numerical hint
   4. AI-correct        -> mocked DeepSeek says correct
   5. AI-wrong          -> mocked DeepSeek says wrong
 
@@ -87,19 +87,20 @@ def test_blank_answer():
 
 
 # ---------------------------------------------------------------------------
-# 2) Sympy-correct fast path
+# 2) The grader receives a numerical hint and decides whether the work is correct
 # ---------------------------------------------------------------------------
 
 @patch("services.ai_tutor_review._HAS_SYMPY", True)
 @patch("services.ai_tutor_review._compare_with_sympy")
 def test_sympy_correct_with_solution(mock_compare):
-    """sympy confirms answer correct, user provided solution -> score=1.0."""
+    """A positive numerical hint and a confirmed method yield full credit."""
     mock_compare.return_value = (True, False)  # (is_correct, needs_ai)
     result = _call_review(
         user_answer="5",
         correct_answer="5",
         user_solution="x = 7 - 2 = 5",
         difficulty_level=5,
+        deepseek_client_cls=_mock_deepseek(dict(answer_correct=True, method_correct=True, confidence=1.0)),
     )
     assert result["score"] == 1.0
     assert result["is_correct"] is True
@@ -120,42 +121,43 @@ def test_sympy_correct_no_solution_high_level(mock_compare):
         correct_answer="5",
         user_solution="",
         difficulty_level=7,
+        deepseek_client_cls=_mock_deepseek(dict(answer_correct=True, method_correct=True, confidence=1.0)),
     )
     # По ТЗ FORMYLA: верный ответ без решения -> 0.5 (+1 балл)
     assert result["score"] == 0.5
     assert result["is_correct"] is True
     assert result["answer_correct"] is True
     assert result["method_correct"] is True
-    # No AI was called, so no escalation needed
+    assert result["category"] == "suspicious"
     assert result["needs_escalation"] is False
 
 
 # ---------------------------------------------------------------------------
-# 3) Sympy-wrong + AI unavailable
+# 3) No model verdict
 # ---------------------------------------------------------------------------
 
 @patch("services.ai_tutor_review._HAS_SYMPY", True)
 @patch("services.ai_tutor_review._compare_with_sympy")
-def test_sympy_wrong_ai_unavailable(mock_compare):
-    """ТЗ FORMYLA: неверный ответ -> score=0.0 (а не −1)."""
-    mock_compare.return_value = (False, False)  # (is_correct=False, needs_ai=False)
+@pytest.mark.parametrize("matched", [False, True])
+def test_sympy_hint_cannot_replace_unavailable_grader(mock_compare, matched):
+    """Neither a match nor a mismatch settles the grade if the model fails."""
+    mock_compare.return_value = (matched, False)
     result = _call_review(
-        user_answer="42",
+        user_answer="5" if matched else "42",
         correct_answer="5",
         user_solution="",
         deepseek_available=False,
         deepseek_client_cls=None,
         difficulty_level=5,
     )
-    # По ТЗ FORMYLA: отрицательных оценок нет -> 0.0
+    mock_compare.assert_called_once()
     assert result["score"] == 0.0
     assert result["is_correct"] is False
-    assert result["answer_correct"] is False
-    assert result["method_correct"] is False
-    assert result["confidence"] == 0.0
+    assert result["answer_correct"] is None and result["method_correct"] is None
+    assert result["confidence"] == 0.0 and result["category"] == "suspicious"
     assert result["needs_escalation"] is False
-    # Should mention "AI-проверка временно недоступна"
-    assert "временно недоступна" in result["feedback"]
+    assert "уровень без изменений" in result["feedback"]
+    assert "недоступна" in result["feedback"]
 
 
 # ---------------------------------------------------------------------------
@@ -315,8 +317,12 @@ class TestPickCategory:
     def test_correct(self):
         assert _pick_category(answer_correct=True, method_correct=True, has_solution=True, difficulty_level=5, score=1.0) == "correct"
 
-    def test_correct_no_justification(self):
-        assert _pick_category(answer_correct=True, method_correct=True, has_solution=False, difficulty_level=5, score=0.5) == "correct_no_justification"
+    @pytest.mark.parametrize("difficulty, category", [
+        (3, "correct_no_justification"), (4, "suspicious"), (5, "suspicious"),
+    ])
+    def test_correct_no_justification(self, difficulty, category):
+        assert _pick_category(answer_correct=True, method_correct=True, has_solution=False,
+                              difficulty_level=difficulty, score=0.5) == category
 
     def test_suspicious(self):
         assert _pick_category(answer_correct=True, method_correct=True, has_solution=False, difficulty_level=7, score=0.3) == "suspicious"

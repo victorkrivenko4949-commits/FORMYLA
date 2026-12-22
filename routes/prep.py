@@ -801,12 +801,9 @@ def _evaluate_solution(task, user_answer, user_solution, images_b64=None):
         return False, {
             'verdict': 'wrong',
             'score': 0,
-            'message': _md_solution(
-                "**Оценка тьютора: −1 балл, уровень −1** (нет хода решения — "
-                "напиши, как именно ты рассуждал, а не только название метода)."
-            ),
+            'message': 'Указано только название метода. Опиши, как ты его применил.',
             'errors': [],
-            'hint': 'Опиши решение по шагам: что предположил, что вычислил, какой вывод сделал.',
+            'hint': '',
             'correct_answer': correct_answer,
             'solution': _md_solution(reference_solution),
             'ai_checked': False,
@@ -871,7 +868,7 @@ def _evaluate_solution(task, user_answer, user_solution, images_b64=None):
         'errors': [],
         'hint': '',
         'correct_answer': correct_answer,
-        'solution': _md_solution(verdict.get('solution', '') or reference_solution),
+        'solution': _md_solution(reference_solution),
         'ai_checked': True,
         'checking_model': model,
     }
@@ -2320,15 +2317,6 @@ def _prep_answer_impl():
     except Exception:
         pass  # анализ неточностей никогда не должен ронять основной поток
 
-    # CH10: Kimi review
-    kimi_result = None
-    try:
-        if attempt is not None:
-            from services.kimi_review import review_solution as _kimi_review
-            kimi_result = _kimi_review(attempt_id=attempt.id, surface='probe')
-    except Exception:
-        pass  # Kimi failure must never block the main flow
-
     # Эталонные ответ/решение задачи — всегда подставляем как fallback, чтобы
     # после ответа ученик видел ПОЛНЫЙ разбор (правильный ответ + решение),
     # даже если AI-проверка недоступна (feedback пустой) или srez-задача
@@ -2359,13 +2347,6 @@ def _prep_answer_impl():
     result['figure_svg'] = _task_figure_svg
     if feedback.get('ai_checked'):
         result['ai_checked'] = True
-
-    # CH10: attach Kimi review to response
-    if kimi_result:
-        result['kimi_review'] = {
-            'label': kimi_result.get('label'),
-            'raw_response': kimi_result.get('raw_response', ''),
-        }
 
     return jsonify(result)
 
