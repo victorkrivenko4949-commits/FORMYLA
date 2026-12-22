@@ -370,6 +370,29 @@ def test_score_does_not_claim_level_changes_at_bounds(client, level, correct, po
     assert "[Разбор]" in data["feedback"]
 
 
+def test_adaptive_results_keep_diagnosis_and_reference_separate(client):
+    from services.tutor_diagnosis import MISTAKES
+    result = dict(score=0, feedback=MISTAKES["sign"], error_kind="sign", category="wrong",
+                  confidence=1, answer_correct=False, method_correct=False)
+    assert _call_check_answer(client, "3", result, user_solution="Я перенёс число без смены знака.").status_code == 200
+    with client.session_transaction() as state:
+        slots = state["adaptive_slots"]
+        assert slots[0]["error_kind"] == "sign"
+        for i, slot in enumerate(slots[1:], 2):
+            slot.update(status="answered", task_id=i, score=1, difficulty=2)
+        state["adaptive_slots"] = slots
+    task = MagicMock(id=1, task_text="Найди число", correct_answer="5", solution="BANK-ONLY-ONCE")
+    with patch("app.AdaptiveTask") as model:
+        model.query.filter.return_value.all.return_value = [task]
+        response = client.get("/adaptive_test_simple/results")
+    assert response.status_code == 200
+    body = response.get_data(as_text=True)
+    assert body.count("BANK-ONLY-ONCE") == body.count(MISTAKES["sign"]) == 1
+    assert "Частично верно — уровень не изменился" not in body
+    with client.session_transaction() as state:
+        assert "BANK-ONLY-ONCE" not in str(state.get("adaptive_answers"))
+
+
 def _level_task(level):
     """Make the two level-selection regressions runnable in an empty test database."""
     from models import AdaptiveTask, db

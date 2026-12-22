@@ -2794,6 +2794,7 @@
           failed((a && (a.message || a.error)) || 'Результат не получен. Повтори проверку.', a && a.ocrText);
           return;
         }
+        if (window.formylaFirstSolve) window.formylaFirstSolve(a);
         var active = release();
         dtClearDraft(submitted);
         applyDailyResult(submitted, raw, a);

@@ -1,5 +1,105 @@
 {% extends "admin/stats_base.html" %}
+{% block extra_css %}
+{{ super() }}
+<style>
+.so-today{margin:14px 0 24px;padding:18px;border:1px solid #345075;border-radius:14px;background:#0d192c;color:#e2e8f0;font-variant-numeric:tabular-nums}
+.so-head,.so-paging{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.so-head h2,.so-period{font-size:18px;line-height:1.35;color:#e2e8f0;margin:0}
+.so-period{margin:0 0 12px}
+.so-main{display:grid;grid-template-columns:minmax(200px,1fr) minmax(270px,1.8fr);align-items:center;gap:22px;margin-top:12px}
+.so-main dl{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin:0}
+.so-main dl>div{display:flex;flex-direction:column-reverse;gap:6px;flex:1}
+.so-main dt{font-size:13px;font-weight:500;line-height:1.4;color:#cbd5e1}
+.so-main dd{margin:0;font-size:clamp(28px,3vw,40px);font-weight:750;line-height:1.1;color:#93c5fd}
+.so-main dl>div:last-child dd{color:#5eead4}
+.so-main table{display:table!important;white-space:normal!important;border-collapse:collapse;font-size:14px;width:100%;background:transparent}
+.so-main th,.so-main td{padding:7px 4px;border:0;text-align:right}
+.so-main th:first-child{text-align:left;overflow-wrap:anywhere}
+.so-main thead th{color:#94a3b8;font-size:12px;font-weight:500}
+.so-main tbody th,.so-main tbody td{border-top:1px solid #273952;font-weight:500}
+.so-main tbody td:last-child{font-weight:700;color:#5eead4}
+.so-bar{display:block;width:100%;height:4px;background:#223753;border-radius:4px;margin-top:5px}
+.so-bar i{display:block;height:100%;min-width:2px;border-radius:4px;background:#38b0a7}
+.so-today p{margin:12px 0 0}
+#solvers{scroll-margin-top:100px;border-top:1px solid #273952;margin-top:14px}
+#solvers summary{cursor:pointer;color:#bfdbfe;font-size:14px;font-weight:600;padding:12px 0 2px}
+#solvers table.st td{overflow-wrap:anywhere;white-space:normal}
+.so-paging{font-size:14px}
+.so-paging a{padding:6px}
+@media(max-width:1100px){.so-main{grid-template-columns:1fr;gap:14px}}
+@media(max-width:540px){
+  .st-main .st-period form{min-width:0;grid-template-columns:auto minmax(0,1fr)}
+  .st-main .st-period input[type=date]{min-width:0;box-sizing:border-box}
+  .so-today{padding:13px}
+  .so-main th,.so-main td{padding:8px 3px}
+  .so-main table{font-size:13px}
+  .so-main dl{gap:12px}
+  .st-main .st-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st-main .st-card{min-width:0;overflow-wrap:anywhere}
+}
+</style>
+{% endblock %}
 {% block stats_content %}
+<section class="so-today" aria-labelledby="so-heading">
+  <div class="so-head">
+    <h2 id="so-heading">Решения сегодня</h2>
+    <span class="st-muted">{{ today.strftime('%d.%m.%Y') }} · с 00:00 МСК</span>
+  </div>
+  {% if solves is none %}
+    <p role="status">Не удалось загрузить данные о решениях. Обнови страницу чуть позже.</p>
+  {% else %}
+    <div class="so-main">
+      <dl>
+        <div><dt>Решили хотя бы одну задачу</dt><dd id="so-people">{{ solves.people }}</dd></div>
+        <div><dt>Задач решено верно</dt><dd id="so-tasks">{{ solves.tasks }}</dd></div>
+      </dl>
+      {% if solves.sections %}
+      <table aria-label="Где решали задачи сегодня">
+        <thead><tr><th scope="col">Раздел</th><th scope="col">Человек</th><th scope="col">Задач</th></tr></thead>
+        <tbody>
+        {% for row in solves.sections %}
+          <tr>
+            <th scope="row">{{ row.title }}<span class="so-bar" aria-hidden="true"><i style="width:{{ (100 * row.tasks / solves.tasks)|round(2) }}%"></i></span></th>
+            <td>{{ row.people }}</td><td>{{ row.tasks }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="st-muted">Сегодня пока нет верных решений.</p>
+      {% endif %}
+    </div>
+    {% if solves.people %}
+      <p class="st-muted">В итоге каждый человек учитывается один раз. В таблице он попадает в каждый раздел, где решал задачи.</p>
+      <details id="solvers"{% if request.args.get('solvers') %} open{% endif %}>
+        <summary>Кто, сколько и где решил</summary>
+        <div class="st-table-scroll">
+          <table class="st st-m" aria-label="Решения по пользователям">
+            <thead><tr><th scope="col">Пользователь</th><th scope="col">Всего задач</th><th scope="col">По разделам</th></tr></thead>
+            <tbody>
+            {% for student in solves.students %}
+              <tr>
+                <td><a href="/admin/stats/person?id={{ student.uid }}">{{ student.name }}</a></td>
+                <td data-label="Всего задач">{{ student.tasks }}</td>
+                <td data-label="По разделам"><span>{% for title, count in student.sections %}{{ title }} · {{ count }}{% if not loop.last %}<br>{% endif %}{% endfor %}</span></td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if solves.pages > 1 %}
+          <nav class="so-paging" aria-label="Страницы списка пользователей">
+            {% if solves.page > 1 %}<a href="?p={{ period }}&amp;from={{ d_from }}&amp;to={{ d_to }}&amp;solvers={{ solves.page-1 }}#solvers">← Назад</a>{% endif %}
+            <span>{{ solves.page }} из {{ solves.pages }}</span>
+            {% if solves.page < solves.pages %}<a href="?p={{ period }}&amp;from={{ d_from }}&amp;to={{ d_to }}&amp;solvers={{ solves.page+1 }}#solvers">Дальше →</a>{% endif %}
+          </nav>
+        {% endif %}
+      </details>
+    {% endif %}
+    {% if not solves.tests_enabled %}<p class="st-muted">Сбор статистики тестов отключён. Их результаты в итог не входят.</p>{% endif %}
+  {% endif %}
+</section>
+<h2 class="so-period">Вчера и за выбранный период</h2>
 <div class="st-cards">
 {% for c in cards %}<a class="st-card" href="{{ c.link }}?p={{ period }}&amp;from={{ d_from }}&amp;to={{ d_to }}">
 <div class="t">{{ c.title }}</div>
@@ -8,5 +108,5 @@
 <a class="st-card" href="/admin/stats/pwa?p={{ period }}&amp;from={{ d_from }}&amp;to={{ d_to }}"><div class="t">С приложением</div><div class="v">{{ app_users if app_users is not none else 0 }}</div><div class="s">Людей поставили · только Android</div></a>
 <a class="st-card" href="/admin/stats/payments?p={{ period }}&amp;from={{ d_from }}&amp;to={{ d_to }}"><div class="t">Оплаты, ₽</div><div class="v">{{ '%.0f'|format(rev_y) }}</div><div class="s">Вчера · за период: {{ '%.0f'|format(rev_p) }}{% if rev_delta %} <b style="color:{{ '#4ade80' if rev_delta[1]=='up' else ('#f87171' if rev_delta[1]=='down' else '#94a3b8') }}">{{ rev_delta[0] }}</b>{% endif %} (было {{ '%.0f'|format(rev_prev) }}).</div></a>
 </div>
-<div class="st-note">Крупно — вчерашний день. Ниже — за выбранный период и сравнение с прошлым таким же периодом. Ноль может значить, что данных ещё нет.</div>
+<div class="st-note">В карточках указаны данные за вчера, за выбранный период и за предыдущий период той же длины. Блок «Решения сегодня» всегда показывает текущий день по Москве.</div>
 {% endblock %}

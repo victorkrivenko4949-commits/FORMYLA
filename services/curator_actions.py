@@ -26,8 +26,7 @@ from services.olympiad_scope import is_retired_olympiad
 
 logger = logging.getLogger('formyla.curator_actions')
 
-SUPPORT_HINT = ('Нажми справа от меня на иконку поддержки 💬 и напиши '
-                'свою просьбу или проблему — команда ответит.')
+SUPPORT_HINT = 'Открой вкладку «Поддержка» рядом с чатом и опиши проблему.'
 
 _ACTION_RE = re.compile(r'\[\[\s*ACTION\s*(\{.*?\})\s*\]\]', re.S)
 
@@ -383,12 +382,6 @@ def drop_off_plan_sentences(text: str, daily_count: Optional[int]) -> str:
     return ' '.join(keep).strip()
 
 
-def with_capabilities_hint(text: str) -> str:
-    if not text or 'Могу сам' in text:
-        return text
-    return text.rstrip() + '\n\n' + CAPABILITIES_HINT
-
-
 def state_lines(user_id: int, grade: Optional[int], *, day=None, context=None) -> List[str]:
     """Строки «Данных ученика»: реальный план, уровень, дни и олимпиада."""
     from services.daily_olympiad import daily_context, focus_choices, user_cycle_grade
@@ -473,7 +466,34 @@ def run_actions(user_id: int, actions: List[Dict[str, Any]]) -> List[Dict[str, A
     return results
 
 
-def apply_reply(user_id: int, text: str) -> Tuple[str, List[Dict[str, Any]]]:
+def _requested_change(text: str, action: dict) -> bool:
+    """Only direct requests in this turn can change a setting. Never trust a model tag alone."""
+    value = ' '.join(text.lower().replace('ё', 'е').split()).strip(' .!')
+    value = re.sub(r'^пожалуйста[, ]+|[, ]+пожалуйста$', '', value)
+    change = action.get('type')
+    if change in ('raise_level', 'lower_level'):
+        verb = 'подними|повысь|увеличь' if change == 'raise_level' else 'снизь|понизь|уменьши'
+        direction = 'посложнее|сложнее' if change == 'raise_level' else 'попроще|проще|легче'
+        return bool(re.fullmatch(
+            rf'(?:(?:{verb}) (?:мне )?(?:уровень|сложность)(?: задач(?: дня)?)?(?: на (?:один|1))?'
+            rf'|(?:сделай|дай|хочу) (?:мне )?(?:задачи(?: дня)? )?(?:{direction}))', value))
+    if change == 'set_days':
+        match = re.fullmatch(r'(?:поменяй|измени|поставь|установи|перенеси|настрой) '
+                             r'(?:мне )?(?:дни занятий|занятия|расписание)(?: на)?[ :]+(.+)', value)
+        if not match:
+            return False
+        days = {name: i for i, name in enumerate(WEEKDAYS_RU)}
+        days.update({name.lower(): i for i, name in enumerate(WEEKDAYS_SHORT)})
+        days.update({'среду': 2, 'пятницу': 4, 'субботу': 5})
+        requested = re.split(r'(?:,? и |, *| +)', match[1])
+        target = action.get('days')
+        return (all(d in days for d in requested) and isinstance(target, list)
+                and all(type(day) is int for day in target)
+                and set(target) == {days[d] for d in requested})
+    return False
+
+
+def apply_reply(user_id: int, text: str, *, request_text: Optional[str] = None) -> Tuple[str, List[Dict[str, Any]]]:
     """Ответ модели → (текст для ученика с итогами действий, результаты).
 
     CURATOR_ACTIONS_ALL_V1 (20.11.2026): действия выполняются для всех
@@ -481,6 +501,9 @@ def apply_reply(user_id: int, text: str) -> Tuple[str, List[Dict[str, Any]]]:
     clean, actions = extract_actions(text)
     if not actions:
         return clean, []
+    if request_text is not None and not any(a.get('type') == 'set_olympiad' for a in actions):
+        if len(actions) != 1 or not _requested_change(request_text, actions[0]):
+            return 'Настройки не менялись. Для смены сложности или расписания напиши отдельную просьбу.', []
     results = run_actions(user_id, actions)
     # Текст модели составлен до смены цели и может обещать другую тему или успех при отказе.
     if any(r['type'] == 'set_olympiad' for r in results):

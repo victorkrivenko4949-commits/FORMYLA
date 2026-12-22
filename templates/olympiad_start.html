@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}С чего начать · FORMYLA.net{% endblock %}
+{% block title %}{% if landing_olympiad %}{{ landing_olympiad.title }}{% else %}С чего начать{% endif %} · FORMYLA.net{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/student_start.css') }}?v={{ asset_version }}">
 {% endblock %}
@@ -7,12 +7,17 @@
 {% set ready = guide_student and not need_intake %}
 {% set visitor = not current_user.is_authenticated or current_user.is_guest %}
 {% set initial = 3 if ready and guide_focus else 2 if ready else 1 %}
-<div class="start-guide">
+<div class="start-guide{% if landing_olympiad %} sg-olympiad{% endif %}">
   <div class="sg-intro">
     <div class="sg-lead">
-      <div class="sg-kicker">Формула · помощь ученику</div>
-      <h1>С чего начать<span>.</span></h1>
-      {% if visitor %}
+      <div class="sg-kicker">Формула · {{ 'Математика' if landing_olympiad else 'помощь ученику' }}</div>
+      <h1>{% if landing_olympiad %}{{ landing_olympiad.title }}{% else %}С чего начать<span>.</span>{% endif %}</h1>
+      {% if landing_olympiad %}
+        <p class="sg-focus">{{ landing_olympiad.grades }}</p>
+        <p>Попробуй несколько задач. По твоим ответам куратор подберёт сложность и предложит темы для подготовки.</p>
+        <a class="sg-action" data-track="cta" href="{{ '/login' if visitor else '/intake/' }}">{{ 'Войти и начать подготовку' if visitor else 'Пройти анкету' }} <span aria-hidden="true">→</span></a>
+        <a class="sg-alt" href="/about#warmup">Попробовать разминку без входа</a>
+      {% elif visitor %}
         <p>Попробуй одну задачу с подсказкой. Для разминки вход не нужен. Когда захочешь сохранить прогресс, войди и укажи свой класс.</p>
         <a class="sg-action" data-track="cta" href="/about#warmup">Попробовать без входа <span aria-hidden="true">→</span></a>
         <a class="sg-alt" href="/login">Войти и начать подготовку</a>
@@ -77,7 +82,10 @@
       </details>
       <details>
         <summary>Что делать, если застрял?</summary>
-        <div><p>Запиши, что уже известно, и попробуй один шаг. Если есть «Подсказка к первому шагу», открой её. После проверки сравни свою попытку с разбором.</p></div>
+        <div>
+          <p>Если есть «Подсказка к первому шагу», открой её. Куратору можно написать «Помоги с задачей дня №2». Он увидит условие уже выданной задачи. Чтобы проверить ход решения, прикрепи скриншот своих шагов без личных данных.</p>
+          {% if ready %}<a href="/curator">Спросить куратора</a>{% endif %}
+        </div>
       </details>
       <details>
         <summary>Как поменять олимпиаду?</summary>

@@ -106,11 +106,11 @@
                         background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef4444;
                     {% endif %}">
                     {% if answer.score == 1 %}
-                        ✓ Верно! +1 уровень
+                        ✓ Верно! +1 балл
                     {% elif answer.score == 0 %}
                         ℹ️ 0 баллов — уровень без изменений
                     {% else %}
-                        ✗ Неверно — -1 уровень
+                        ✗ Неверно. −1 балл
                     {% endif %}
                 </div>
             </div>
@@ -132,12 +132,19 @@
             {% if answer.feedback %}
             <div style="background: rgba(59, 130, 246, 0.05); padding: 15px; border-radius: 8px; margin-top: 15px; border: 1px solid rgba(59, 130, 246, 0.2);">
                 <div style="color: var(--accent-2); font-weight: 600; margin-bottom: 8px; font-size: 0.9em;">
-                     Комментарий AI-тьютора:
+                     Что проверить
                 </div>
                 <div class="ai-feedback" style="color: var(--text-main); line-height: 1.6; font-size: 0.95em;">
-                    {{ answer.feedback|replace('\n', '<br>')|safe }}
+                    {{ answer.feedback }}
                 </div>
             </div>
+            {% endif %}
+
+            {% if answer.solution %}
+            <details class="test-reference" style="margin-top: 15px;">
+                <summary style="cursor:pointer;color:var(--accent-2);font-weight:600;">Решение задачи</summary>
+                <div style="margin-top:10px;line-height:1.6;">{{ answer.solution|md_render }}</div>
+            </details>
             {% endif %}
 
             <!-- Решение пользователя -->

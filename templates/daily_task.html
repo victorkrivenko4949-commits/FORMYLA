@@ -299,6 +299,7 @@ async function submitAnswer() {
         }
         
         const data = await response.json();
+        if (response.ok && window.formylaFirstSolve) window.formylaFirstSolve(data);
         
         if (data.success) {
             showFeedback(data);

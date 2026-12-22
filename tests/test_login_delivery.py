@@ -22,16 +22,24 @@ def login(monkeypatch):
     return main.app.test_client()
 
 
-def steps(address):
+@pytest.fixture
+def steps(login):
+    # Другие тесты удаляют временных пользователей. SQLite может выдать их
+    # id повторно, поэтому учитываем все события только с начала этого теста.
     with main.app.app_context():
-        uid = User.query.filter_by(email=address).one().id
-        return [r[0] for r in db.session.execute(text(
-            "SELECT event FROM funnel_events WHERE user_id=:uid AND event LIKE 'login_code_%' ORDER BY id"
-        ), {"uid": uid})]
+        start = db.session.execute(text("SELECT COALESCE(MAX(id), 0) FROM funnel_events")).scalar_one()
+
+    def read(address):
+        with main.app.app_context():
+            uid = User.query.filter_by(email=address).one().id
+            return [r[0] for r in db.session.execute(text(
+                "SELECT event FROM funnel_events WHERE user_id=:uid AND id>:start AND event LIKE 'login_code_%' ORDER BY id"
+            ), {"uid": uid, "start": start})]
+    return read
 
 
 @pytest.mark.parametrize("configured", [False, True])
-def test_mail_outage(login, monkeypatch, configured):
+def test_mail_outage(login, monkeypatch, configured, steps):
     address = f"outage{int(configured)}@example.test"
     monkeypatch.setattr(mail, "is_configured", lambda: configured)
 
@@ -52,7 +60,7 @@ def test_mail_outage(login, monkeypatch, configured):
     assert "Не удалось" not in page and "Проверьте почту" in page
 
 
-def test_repeated_send_and_entry(login, monkeypatch):
+def test_repeated_send_and_entry(login, monkeypatch, steps):
     address = "entry@example.test"
     monkeypatch.setattr(mail, "is_configured", lambda: True)
     sent = []
@@ -84,7 +92,7 @@ def test_no_mail_body_in_diagnostics(monkeypatch, capsys, caplog):
     assert "432100" not in captured.out + captured.err + caplog.text
 
 
-def test_new_code_after_login_cannot_inherit_a_previous_cooldown(login, monkeypatch):
+def test_new_code_after_login_cannot_inherit_a_previous_cooldown(login, monkeypatch, steps):
     address = "retry-after-login@example.test"
     monkeypatch.setattr(mail, "is_configured", lambda: True)
     monkeypatch.setattr('services.email_service.send_welcome_email', lambda *_: None)

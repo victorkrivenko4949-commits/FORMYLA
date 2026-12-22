@@ -129,7 +129,7 @@ def check_solution(
 
     try:
         from services.ai_tutor_review import review_attempt
-        options = {}
+        options = {"test_mode": entity_type} if entity_type in ("srez", "regular") else {}
         if entity_type == "daily_task":
             from services.daily_scalar_answers import compare_daily_scalar
             options["daily_scalar_signal"] = compare_daily_scalar(
@@ -184,6 +184,7 @@ def check_solution(
         "solution": solution_ref or "",
         "correct_answer": correct_answer or "",
         "error_location": result.get("error_location"),
+        "error_kind": result.get("error_kind"),
         "needs_escalation": bool(result.get("needs_escalation")),
         "ocr": ocr_meta,
         "ai_failure": ai_failure,

@@ -27,7 +27,7 @@ except Exception:  # pragma: no cover
 
 # ── Промпты ───────────────────────────────────────────────────────────
 
-SYSTEM_PROMPT_PROOF = (
+_PROOF_RULES = (
     "Ты — проверяющий математических доказательств платформы FORMYLA.net.\n\n"
     "ЗАДАЧА УЧЕНИКА — ДОКАЗАТЬ УТВЕРЖДЕНИЕ.\n\n"
     "═══ ГЛАВНОЕ ПРАВИЛО: ЭТАЛОН — ИСТИНА ═══\n"
@@ -45,6 +45,9 @@ SYSTEM_PROMPT_PROOF = (
     "- Корректное доказательство — answer_correct: true, method_correct: true.\n"
     "- Идея верная, но пробелы — answer_correct: false, method_correct: true.\n"
     "- Грубая ошибка / пустое — answer_correct: false, method_correct: false.\n\n"
+)
+
+SYSTEM_PROMPT_PROOF = _PROOF_RULES + (
     "ФОРМАТ ОТВЕТА — СТРОГО JSON (без markdown):\n"
     '{"answer_correct": true/false, "method_correct": true/false, '
     '"category": "correct|wrong_answer_wrong_method|wrong_answer_good_method|'
@@ -67,7 +70,7 @@ SYSTEM_PROMPT_PROOF = (
 )
 
 
-SYSTEM_PROMPT_NUMERIC = (
+_NUMERIC_RULES = (
     "Ты — проверяющий математических задач платформы FORMYLA.net.\n"
     "У тебя ЕСТЬ правильный ответ из БД. Сравни ответ ученика с каноном.\n\n"
     "═══ ГЛАВНОЕ ПРАВИЛО: ЭТАЛОН — ИСТИНА ═══\n"
@@ -78,6 +81,9 @@ SYSTEM_PROMPT_NUMERIC = (
     "- ЗАПРЕЩЕНО решать заново своим способом.\n"
     "- ЗАПРЕЩЕНО утверждать, что канонический ответ неверен.\n"
     "- Доверяй полю \"Правильный ответ\" — это истина из БД.\n\n"
+)
+
+SYSTEM_PROMPT_NUMERIC = _NUMERIC_RULES + (
     "ФОРМАТ ОТВЕТА — СТРОГО JSON (без markdown):\n"
     '{"answer_correct": true/false, "method_correct": true/false, '
     '"category": "correct|wrong_answer_wrong_method|wrong_answer_good_method|'
@@ -697,6 +703,7 @@ def review_attempt(
     difficulty_level: int = 4,
     sanitize_latex: bool = True,
     daily_scalar_signal: Any = _NOT_DAILY,
+    test_mode: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Полная AI-проверка ответа ученика.
 
@@ -710,6 +717,7 @@ def review_attempt(
         deepseek_client_cls: класс DeepSeekClient (или None — тогда fallback).
         deepseek_available: флаг доступности AI (на случай ImportError).
         max_tokens:       лимит генерации DeepSeek.
+        test_mode:        regular или srez для краткой диагностики ошибки.
         difficulty_level: уровень сложности задачи (1-4, default 4).
                           Влияет на шкалу: correct без обоснования
                           на высоких уровнях снижает балл.
@@ -836,11 +844,16 @@ def review_attempt(
     category = "suspicious"
     confidence = 0.0
     error_location = None
+    error_kind = None
     needs_escalation = False
 
     if deepseek_available and deepseek_client_cls is not None:
         try:
-            system_prompt = get_tutor_prompt(proof_mode=proof_mode)
+            if test_mode:
+                from services.tutor_diagnosis import TEST_FORMAT, diagnose
+                system_prompt = (_PROOF_RULES if proof_mode else _NUMERIC_RULES) + TEST_FORMAT
+            else:
+                system_prompt = get_tutor_prompt(proof_mode=proof_mode)
 
             if proof_mode:
                 etalon = solution_ref[:2000] if solution_ref else "(не загружено)"
@@ -851,7 +864,8 @@ def review_attempt(
                 )
                 if user_solution:
                     user_prompt += f"Подробное решение:\n{user_solution}\n"
-                user_prompt += "\nОцени доказательство и дай фидбек в формате JSON."
+                user_prompt += ("\nОцени доказательство в формате JSON." if test_mode
+                                else "\nОцени доказательство и дай фидбек в формате JSON.")
             else:
                 # Computational: даём sympy/math_equivalent как ПОДСКАЗКУ,
                 # но финальное решение — за моделью.
@@ -893,7 +907,8 @@ def review_attempt(
                     f"Ответ ученика: {user_answer}\n\n"
                     f"Решение ученика: {user_solution if user_solution else 'не предоставлено'}\n"
                     f"{hint_block}\n\n"
-                    f"Оцени решение и дай фидбек в формате JSON."
+                    + ("Оцени решение в формате JSON." if test_mode
+                       else "Оцени решение и дай фидбек в формате JSON.")
                 )
 
             client = deepseek_client_cls()
@@ -906,14 +921,14 @@ def review_attempt(
 
             try:
                 ai_data = _safe_json_parse(ai_response)
-                if daily_scalar_signal is not _NOT_DAILY:
+                if test_mode or daily_scalar_signal is not _NOT_DAILY:
                     # bool("false") даёт True. Не выдаём баллы и не считаем
                     # попытку, если от проверяющего пришёл некорректный JSON.
                     if (not isinstance(ai_data, dict)
                             or type(ai_data.get("answer_correct")) is not bool
                             or type(ai_data.get("method_correct")) is not bool
                             or not 0 <= float(ai_data.get("confidence", 1.0)) <= 1):
-                        raise ValueError("Invalid daily-task verdict")
+                        raise ValueError("Invalid task verdict")
                 # Берём вердикт ИСКЛЮЧИТЕЛЬНО от модели — никаких
                 # forced-override от sympy/math_equivalent.
                 answer_correct = bool(ai_data.get("answer_correct", False))
@@ -932,8 +947,15 @@ def review_attempt(
                     score=score,
                 )
                 confidence = float(ai_data.get("confidence", 1.0))
-                error_location = ai_data.get("error_location") or None
-                feedback = str(ai_data.get("feedback", "Ответ проверен."))
+                if test_mode:
+                    work = user_solution or (user_answer if proof_mode else "")
+                    error_kind, feedback = diagnose(
+                        ai_data, work, answer_correct, method_correct, confidence,
+                    )
+                    error_location = feedback if error_kind else None
+                else:
+                    error_location = ai_data.get("error_location") or None
+                    feedback = str(ai_data.get("feedback", "Ответ проверен."))
                 needs_escalation = (
                     confidence < 0.6 and proof_mode and difficulty_level >= 7
                 )
@@ -973,6 +995,9 @@ def review_attempt(
             + (f"**Решение:**\n{solution_ref[:800]}" if solution_ref else "")
         )
 
+    if test_mode and answer_correct is None:
+        feedback = "Проверка временно недоступна. Уровень не изменился."
+
     # 5) Sanitize feedback (убираем LaTeX-команды, если требуется)
     if sanitize_latex:
         try:
@@ -988,7 +1013,10 @@ def review_attempt(
         answer_correct=answer_correct,
         method_correct=method_correct,
     )
-    if badge.split(":", 1)[0] not in (feedback or "")[:80]:
+    # The five-question test displays the actual level from the probe state.
+    if test_mode != "srez" and badge.split(":", 1)[0] not in (feedback or "")[:80]:
+        if test_mode:
+            badge = badge.split(" (", 1)[0]
         feedback = f"{badge}\n\n{feedback or ''}".strip()
 
     return {
@@ -1002,6 +1030,7 @@ def review_attempt(
         "category": category,
         "confidence": confidence,
         "error_location": error_location,
+        "error_kind": error_kind,
         "needs_escalation": needs_escalation,
     }
 

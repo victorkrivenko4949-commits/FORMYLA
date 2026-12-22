@@ -5,7 +5,7 @@
 * частотные профили олимпиад: популярные темы первыми, затем остальные,
   только классы, где олимпиада реально есть;
 * действия куратора: поднять уровень, поменять дни, сменить олимпиаду;
-  неудача → подсказка про иконку поддержки.
+  неудача → подсказка про вкладку «Поддержка».
 Без LLM: _call_deepseek подменяется.
 """
 from __future__ import annotations
@@ -62,7 +62,7 @@ def test_guide_in_system_prompt(app):
     joined = '\n'.join(m['content'] for m in msgs)
     assert 'Справка FORMYLA' in joined
     assert 'доступны бесплатно' in joined and '₽' not in joined
-    assert 'иконку поддержки' in joined                  # куда отправлять
+    assert 'вкладку «Поддержка»' in joined                  # куда отправлять
     assert 'set_days' in joined and 'raise_level' in joined
 
 
@@ -187,7 +187,7 @@ def test_set_days_without_plan_points_to_support(app):
     uid = _user('adm_nodays@test.ru', plan=None)
     res = ca.set_days(uid, [0, 1, 2])
     assert res['ok'] is False
-    assert 'иконку поддержки' in res['message']
+    assert 'вкладку «Поддержка»' in res['message']
 
 
 def test_set_olympiad_switches_plan(app):
@@ -215,7 +215,7 @@ def test_set_olympiad_wrong_grade(app):
 def test_unknown_action_points_to_support(app):
     uid = _user('adm_unk@test.ru')
     _text, res = ca.apply_reply(uid, 'Ок\n[[ACTION {"type": "refund"}]]')
-    assert res[0]['ok'] is False and 'иконку поддержки' in res[0]['message']
+    assert res[0]['ok'] is False and 'вкладку «Поддержка»' in res[0]['message']
 
 
 def test_generate_reply_runs_action(app, monkeypatch):
@@ -244,7 +244,7 @@ def test_generate_reply_runs_action(app, monkeypatch):
 
 def test_non_admin_curator_same_as_paid(app, monkeypatch):
     """Действия куратора выполняются и у бесплатника, план-правила и
-    подсказка о возможностях — тоже (раньше было только у админов)."""
+    ответ содержит результат действия без повторяющейся рекламы."""
     from services.level_engine import get_state
     uid = _user('kid2@test.ru')
     cs = CuratorState.query.filter_by(user_id=uid).first()
@@ -262,7 +262,7 @@ def test_non_admin_curator_same_as_paid(app, monkeypatch):
     assert 'ЗАПРЕЩЕНО придумывать' in joined and 'raise_level' in joined
     assert get_state(uid)['level'] == 2                       # действие выполнено
     assert '[[ACTION' not in out['content']
-    assert 'Могу сам' in out['content']                       # подсказка о возможностях
+    assert 'Могу сам' not in out['content'] and 'с 1 до 2' in out['content']
 
 
 def test_free_user_daily_count_capped(app, monkeypatch):
@@ -356,17 +356,17 @@ def test_off_plan_reply_rewritten(app, monkeypatch):
         'Реши геометрию и алгебру по 43 задачи в день.',
         'Сегодня — задачи дня по плану, около 40 минут.',
     ])
-    out = curator_chat.generate_reply(uid, 'что мне делать?')
+    out = curator_chat.generate_reply(uid, 'Посоветуй нагрузку при подготовке к олимпиаде')
     assert len(calls) == 2                                     # попросили переписать
     assert '43' not in out['content']
     assert out['content'].startswith('Сегодня — задачи дня по плану')
-    assert ca.CAPABILITIES_HINT in out['content']              # всегда предлагает
+    assert ca.CAPABILITIES_HINT not in out['content']
 
 
 def test_off_plan_reply_cut_if_still_bad(app, monkeypatch):
     uid = _user('adm_plan2@test.ru')
     _fake_seq(monkeypatch, ['Открой задачи дня. Реши по 43 задачи в день.'])
-    out = curator_chat.generate_reply(uid, 'что мне делать?')
+    out = curator_chat.generate_reply(uid, 'Посоветуй нагрузку при подготовке к олимпиаде')
     assert '43' not in out['content']
     assert 'Открой задачи дня.' in out['content']
 
@@ -374,18 +374,21 @@ def test_off_plan_reply_cut_if_still_bad(app, monkeypatch):
 def test_plan_lines_in_context(app, monkeypatch):
     uid = _user('adm_plan3@test.ru')
     calls = _fake_seq(monkeypatch, ['Ок.'])
-    out = curator_chat.generate_reply(uid, 'привет')
-    # первый вызов — классификатор темы (CURATOR_TOPICS_V1), основной
-    # промпт куратора — последний
+    out = curator_chat.generate_reply(uid, 'Объясни, от чего зависит нагрузка')
+    assert len(calls) == 1
     joined = '\n'.join(m['content'] for m in calls[-1])
     assert 'ПЛАН: задач дня сегодня —' in joined
     assert 'ЗАПРЕЩЕНО придумывать' in joined
-    assert out['content'].endswith(ca.CAPABILITIES_HINT)
+    assert out['content'] == 'Ок.'
 
 
-def test_hint_not_duplicated():
-    t = ca.with_capabilities_hint('Привет')
-    assert ca.with_capabilities_hint(t) == t
+def test_old_hint_is_hidden_without_editing_history(app):
+    uid = _user('old-hint@test.ru')
+    original = 'Привет!\n\n' + ca.CAPABILITIES_HINT
+    row = curator_chat.add_message(uid, 'curator', original)
+    db.session.commit()
+    assert curator_chat.get_history(uid)[-1]['content'] == 'Привет!'
+    assert row.content == original
 
 
 def _active_goal(uid, olympiad, grade=9):
@@ -404,7 +407,6 @@ def test_curator_resolves_conflicting_intake_choice_without_rewriting_plan(app, 
     r = _olymp('rosatom', 'Росатом')
     plan = _active_goal(uid, k)
     assert set_daily_focus(uid, r.slug)
-    monkeypatch.setattr(curator_chat, 'classify_topic', lambda _: None)
     monkeypatch.setattr(curator_chat, '_call_deepseek', lambda *a, **kw:
                         'Выбираем цель.\n[[ACTION {"type":"set_olympiad","slug":"kurchatov"}]]')
     reply = curator_chat.generate_reply(uid, 'Хочу готовиться к Курчатову, переключи задачи дня.')
@@ -542,7 +544,6 @@ def test_goal_in_chat_and_dashboard_share_class_selection_and_real_messages(app,
     assert daily_context(uid)['slug'] == 'rosatom'
     assert 'value="rosatom" selected' in client.get('/curator').get_data(as_text=True)
 
-    monkeypatch.setattr(curator_chat, 'classify_topic', lambda _: None)
     monkeypatch.setattr(curator_chat, '_call_deepseek', lambda *a, **kw:
                         'Меняю цель.\n[[ACTION {"type":"set_olympiad","slug":"kurchatov"}]]')
     response = client.post('/api/curator/chat', json={'text': 'Выбираю Курчатова'})
@@ -562,7 +563,6 @@ def test_model_cannot_switch_focus_when_student_asks_for_advice(app, client, mon
     _olymp('kurchatov', 'Курчатов')
     _active_goal(uid, _olymp('rosatom', 'Росатом'))
     _logged_in_chat(client, app, uid)
-    monkeypatch.setattr(curator_chat, 'classify_topic', lambda _: None)
     prompts = []
 
     def wrong_choice(messages, **kwargs):
@@ -665,8 +665,8 @@ def test_explicit_chat_selection_honours_preparation_grade(app, monkeypatch, gra
     other = "rosatom" if slug == "kurchatov" else "kurchatov"
     _olymp(slug, slug)
     _active_goal(uid, _olymp(other, other), grade=grade)
-    monkeypatch.setattr(curator_chat, "classify_topic",
-                        lambda *_: pytest.fail("explicit selection must not call a model"))
+    monkeypatch.setattr(curator_chat, '_call_deepseek',
+                        lambda *a, **kw: pytest.fail("explicit selection must not call a model"))
     reply = curator_chat.generate_reply(uid, message)
     assert reply["actions"][0]["ok"]
     assert daily_context(uid)["slug"] == slug
@@ -684,8 +684,8 @@ def test_retired_chat_goal_preserves_current_goal(app, monkeypatch, message):
 
     uid = _user('goal-retired@test.local', grade=9, plan=None)
     _active_goal(uid, _olymp('kurchatov', 'Курчатов'), grade=9)
-    monkeypatch.setattr(curator_chat, 'classify_topic',
-                        lambda *_: pytest.fail('explicit refusal must not call a model'))
+    monkeypatch.setattr(curator_chat, '_call_deepseek',
+                        lambda *a, **kw: pytest.fail('explicit refusal must not call a model'))
     reply = curator_chat.generate_reply(uid, message)
     assert reply['actions'][0]['type'] == 'set_olympiad'
     assert not reply['actions'][0]['ok']
@@ -728,8 +728,8 @@ def test_grade_mismatch_does_not_change_goal_or_plan(app, monkeypatch):
     uid = _user("goal-mismatch@test.local", grade=10, plan=None)
     _olymp("rosatom", "Росатом")
     _active_goal(uid, _olymp("kurchatov", "Курчатов"), grade=9)
-    monkeypatch.setattr(curator_chat, "classify_topic",
-                        lambda *_: pytest.fail("grade conflict must not call a model"))
+    monkeypatch.setattr(curator_chat, '_call_deepseek',
+                        lambda *a, **kw: pytest.fail("grade conflict must not call a model"))
     reply = curator_chat.generate_reply(uid, "Выбираю Росатом за 10 класс")
     assert not reply["actions"][0]["ok"]
     assert "9 класс" in reply["content"] and "10 класс" in reply["content"]

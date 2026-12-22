@@ -149,12 +149,14 @@ def test_progress_tracks_real_return_to_topic_and_only_prior_openings(app, clien
     assert 'После открытия помощи верно 1 из 1' in page
     assert 'Сравните суммы' not in page
 
-    monkeypatch.setattr('services.curator_chat.classify_topic', lambda _: None)
     monkeypatch.setattr('services.daily_activity.topic_progress', lambda *args: pair)
     seen = []
     monkeypatch.setattr('services.curator_chat._call_deepseek',
                         lambda msgs: seen.extend(msgs) or 'Обсудим прогресс.')
-    generate_reply(uid, 'Какой мой прогресс?', ctx={'grade': 9})
+    direct = generate_reply(uid, 'Какой мой прогресс?', ctx={'grade': 9})
+    assert not seen and '13.12 верно 1 из 2' in direct['content']
+    assert '20.12 — 1 из 1' in direct['content'] and direct['next_step'] == 'progress'
+    generate_reply(uid, 'Сравни мой прогресс, над чем поработать?', ctx={'grade': 9})
     assert any('13.12 верно 1 из 2' in m['content'] for m in seen)
     monkeypatch.setattr(funnel, 'ENABLED', False)
     unknown = topic_progress(uid, 9, end)

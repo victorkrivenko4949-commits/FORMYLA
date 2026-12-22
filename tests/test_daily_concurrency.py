@@ -154,6 +154,33 @@ def parallel(app, action):
         return [f.result(timeout=30) for f in futures]
 
 
+def test_last_chat_slot_cannot_be_used_twice(isolated):
+    from threading import Barrier
+    from models import CuratorChatMessage
+    from services.curator_limits import ChatLimit, reserve_message
+
+    uid = student(isolated)
+    with isolated.app_context():
+        CuratorChatMessage.__table__.create(db.engine, checkfirst=True)
+        db.session.add_all(CuratorChatMessage(user_id=uid, role="user", content="test")
+                           for _ in range(199))
+        db.session.commit()
+
+    barrier = Barrier(2)
+
+    def send(number):
+        barrier.wait(timeout=10)
+        try:
+            reserve_message(uid, "test", image=bool(number))
+        except ChatLimit:
+            return False
+        return True
+
+    assert sorted(parallel(isolated, send)) == [False, True]
+    with isolated.app_context():
+        assert CuratorChatMessage.query.filter_by(user_id=uid).count() == 200
+
+
 DAY = date(2026, 12, 19)
 
 
