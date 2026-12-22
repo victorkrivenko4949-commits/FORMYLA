@@ -52,9 +52,6 @@ def _saved_practice(user_id, today, context, *, read_only=False):
     if not rows:
         return None
     total, answered = len(rows), sum(bool(row[2]) for row in rows)
-    if answered == total:
-        return StudentDay('done', 'Сегодняшняя практика завершена. Можно разобрать ошибки.',
-                          quota=0, answered=answered, has_set=True)
     theme = level = None
     if grade and context.get('status') == 'applied':
         topics = {theme_id_for(grade, sub) or theme_id_for(grade, title)
@@ -63,6 +60,9 @@ def _saved_practice(user_id, today, context, *, read_only=False):
             theme = topics.pop()
         if theme and theme == context.get('theme_id'):
             level = context.get('base_level')
+    if answered == total:
+        return StudentDay('done', 'Сегодняшняя практика завершена. Можно разобрать ошибки.',
+                          quota=0, answered=answered, theme=theme, base_level=level, has_set=True)
     return StudentDay('practice', f'Открыт набор. Ответов уже дано — {answered} из {total}. '
                       f'Осталось — {total - answered}. Продолжай с места остановки.',
                       total, answered, theme, level, has_set=True)

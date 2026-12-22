@@ -85,7 +85,14 @@ html[data-theme="light"] .cur-wrap {
 #curator-page :is(.cur-goal button, .cur-send) { color: #fff !important; box-shadow: none; }
 .cur-goal a { color: var(--cur-accent); text-decoration: underline; }
 .cur-goal p { font-size: 13px; margin: 0; color: var(--cur-muted); }
-.cur-conversation { display: flex; flex-direction: column; height: clamp(200px, 42vh, 500px); }
+.cur-conversation { display: flex; flex-direction: column; height: clamp(176px, calc(100dvh - 550px), 510px); }
+#cur-settings > summary { display: none; }
+#cur-focus { scroll-margin-top: 144px; }
+@media (min-width: 769px) and (max-height: 880px) {
+  .main:has(> #curator-page) { padding-top: 6px; }
+  .cur-head { margin-top: 0; }
+  .cur-conversation { height: clamp(176px, calc(100dvh - 508px), 380px); }
+}
 .cur-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 14px 6px; }
 .cur-msg { display: flex; gap: 10px; margin-bottom: 14px; }
 .cur-msg.user { flex-direction: row-reverse; }
@@ -108,7 +115,33 @@ html[data-theme="light"] .cur-wrap {
 .cur-msg .cur-m-time { display: block; font-size: 12px; color: var(--cur-muted); margin-top: 3px; }
 .cur-composer { padding: 8px 12px 10px; border-top: 1px solid var(--cur-border); background: var(--cur-panel); border-radius: 0 0 15px 15px; }
 #curator-page .cur-input { display: flex; align-items: flex-start; gap: 8px; border: 0; background: none; }
-.cur-input-hint { color: var(--cur-muted); display: block; font-size: 13px; line-height: 1.35; margin: 0 0 6px; }
+.cur-quick-questions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
+#curator-page .cur-quick-questions button {
+  min-height: 44px; padding: 4px !important; border: 1px solid var(--cur-control-border);
+  border-radius: 9px; background: var(--cur-blue); color: var(--cur-accent) !important;
+  font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; box-shadow: none;
+}
+#curator-page .cur-quick-questions button:disabled { opacity: .7; cursor: default; }
+#curator-page :is(#cur-attach, #cur-image-remove) {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 44px; min-height: 44px; padding: 4px 8px !important;
+  border: 1px solid var(--cur-control-border); border-radius: 9px;
+  background: var(--cur-blue); color: var(--cur-accent) !important; box-shadow: none;
+}
+#curator-page #cur-attach { font-size: 19px; }
+#curator-page :is(#cur-attach, #cur-image-remove):disabled { opacity: .7; cursor: default; }
+.cur-image-preview {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin: 0 8px 4px; padding: 0 4px 0 8px; border-radius: 9px;
+  background: var(--cur-panel); color: var(--cur-text); font-size: 13px;
+}
+.cur-image-meta { min-width: 0; }
+.cur-image-meta > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cur-image-meta small { color: var(--cur-muted); font-size: 12px; white-space: normal; line-height: 1.25; }
+.cur-next-step {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px;
+  color: var(--cur-accent); font-size: 14px; font-weight: 700; text-decoration: underline;
+}
 #curator-page .cur-input textarea {
   flex: 1; min-width: 0; resize: vertical; min-height: 44px; max-height: 120px; padding: 10px 12px;
   border-radius: 10px; border: 1px solid var(--cur-control-border); background: var(--cur-field);
@@ -126,34 +159,16 @@ html[data-theme="light"] .cur-wrap {
   border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: cur-rot .8s linear infinite;
 }
 @keyframes cur-rot { to { transform: rotate(360deg); } }
-#curator-page .cur-typing {
-  display: none; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 8px 10px;
-  border: 0; border-radius: 10px; background: var(--cur-blue);
-  color: var(--cur-text); font-size: 14px; font-weight: 700; line-height: 1.3;
+#curator-page .cur-waiting {
+  color: var(--cur-muted); font-size: 13px; line-height: 1.3;
+  margin: 0; overflow-y: auto;
 }
-#curator-page .cur-typing.show { display: flex; }
-.cur-typing .cur-t-ava {
-  width: 28px; height: 28px; border-radius: 50%; flex: none; font-size: 16px;
-  display: flex; align-items: center; justify-content: center; background: var(--cur-panel);
-}
-.cur-typing .cur-t-body { flex: 1; }
-.cur-dots { display: inline-flex; gap: 6px; margin-left: 6px; vertical-align: middle; }
-.cur-dots span {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--cur-accent);
-  animation: cur-bounce 1.2s infinite ease-in-out;
-}
-.cur-dots span:nth-child(2) { animation-delay: .15s; }
-.cur-dots span:nth-child(3) { animation-delay: .3s; }
-@keyframes cur-bounce { 0%, 80%, 100% { transform: scale(.5); opacity: .4; } 40% { transform: scale(1); opacity: 1; } }
-#curator-page .cur-typing-sub { display: block; font-size: 12px; font-weight: 500; color: var(--cur-muted); margin-top: 3px; }
-#curator-page .cur-progress { height: 3px; border-radius: 4px; background: var(--cur-border); margin-top: 5px; overflow: hidden; }
-.cur-progress i { display: block; height: 100%; width: 0; background: var(--cur-accent); transition: width 1s linear; }
+#curator-page .cur-waiting:not(:empty) { padding: 0 12px 6px; }
 .cur-empty { color: var(--cur-muted); text-align: center; padding: 20px 10px; font-size: 14px; line-height: 1.5; }
 .cur-chat-status { color: var(--cur-muted); margin: 0; font-size: 13px; }
 .cur-chat-status:not(:empty) { margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
-  .cur-spin, .cur-dots span { animation: none; }
-  .cur-progress i { transition: none; }
+  .cur-spin { animation: none; }
 }
 
 @media (max-width: 768px) {
@@ -170,20 +185,39 @@ html[data-theme="light"] .cur-wrap {
   #curator-page .cur-goal select { font-size: 16px; padding: 4px 8px; }
   .cur-goal #cur-apply { flex: none; padding-inline: 10px; white-space: nowrap; line-height: 1.15; }
   .cur-goal:first-child { border-radius: 11px 11px 0 0; }
-  .cur-conversation { height: clamp(92px, calc(100dvh - 520px - env(safe-area-inset-bottom, 0px)), 380px); }
+  .cur-conversation { height: clamp(74px, calc(100dvh - 560px - env(safe-area-inset-bottom, 0px)), 380px); }
   #card-support .cur-conversation { height: clamp(96px, calc(100dvh - 310px - env(safe-area-inset-bottom, 0px)), 480px); }
   .cur-msgs { padding: 10px 8px 4px; }
   .cur-msg { gap: 6px; margin-bottom: 12px; }
   .cur-msg .cur-m-ava { width: 26px; height: 26px; font-size: 13px; }
   .cur-bubble { max-width: 94%; padding: 9px 12px; font-size: 15px; line-height: 1.45; }
   .cur-composer { padding: 6px 8px; border-radius: 0 0 11px 11px; }
+  #curator-page .cur-send { padding-inline: 9px !important; }
   .cur-empty { padding: 10px 6px; }
+}
+@media (max-width: 768px) and (max-height: 775px) {
+  #cur-settings > summary {
+    display: list-item; padding: 11px 9px; cursor: pointer; min-height: 44px;
+    box-sizing: border-box; font-weight: 650; color: var(--cur-accent); font-size: 14px;
+    border-bottom: 1px solid var(--cur-border);
+  }
+  #card-curator:has(#cur-settings:not([open])) .cur-conversation {
+    height: clamp(178px, calc(100dvh - 424px - env(safe-area-inset-bottom, 0px)), 360px);
+  }
+  #curator-page .cur-input textarea { padding-inline: 8px; }
 }
 @media (max-width: 768px) and (max-height: 610px) {
   .main:has(> #curator-page) { padding-top: 4px; }
   .cur-head .cur-ava { width: 26px; height: 26px; font-size: 15px; }
   .cur-tabs { padding-block: 2px; }
-  .cur-conversation { height: clamp(74px, calc(100dvh - 494px - env(safe-area-inset-bottom, 0px)), 105px); }
+  .cur-conversation { height: 184px; }
+  #curator-page .cur-head { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  #curator-page .cur-msg .cur-m-ava { display: none; }
+  #curator-page .cur-bubble { font-size: 14px; max-width: 100%; }
+  #curator-page .cur-send { font-size: 13px !important; padding-inline: 7px !important; }
+  .cur-msgs { padding-top: 6px; }
+  .cur-empty { padding-top: 4px; }
+  .cur-conversation:has(#cur-image-preview:not([hidden])) { min-height: 90px; }
 }
 </style>
 {% endblock %}
@@ -201,6 +235,9 @@ html[data-theme="light"] .cur-wrap {
   </div>
 
   <div class="cur-card" id="card-curator">
+    {% if daily_goal or learning_goals %}
+    <details id="cur-settings" open>
+      <summary>Олимпиада и личная цель</summary>
     {% if daily_goal and daily_goal.grade %}
     <form class="cur-goal" method="post" action="{{ url_for('daily_tasks.choose_focus') }}">
       <input type="hidden" name="csrf_token" value="{{ daily_goal.csrf_token }}">
@@ -252,22 +289,36 @@ html[data-theme="light"] .cur-wrap {
       </form>
     </details>
     {% endif %}
+    </details>
+    {% endif %}
     <div class="cur-conversation">
       <div class="cur-msgs" id="msgs" role="log" tabindex="0" aria-label="Сообщения куратора"></div>
-      <div class="cur-typing" id="typing">
-        <div class="cur-t-ava" aria-hidden="true">🎓</div>
-        <div class="cur-t-body">
-          <span role="status">Куратор отвечает</span><span class="cur-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span class="cur-typing-sub">Прошло <span id="typing-sec">0</span> с</span>
-          <div class="cur-progress" aria-hidden="true"><i id="typing-bar"></i></div>
+      <p class="cur-waiting" id="typing" role="status"></p>
+      <p class="cur-waiting" id="cur-chat-status" role="status"></p>
+      {% if current_user.role == 'student' %}
+      <div id="cur-image-preview" class="cur-image-preview" hidden>
+        <div class="cur-image-meta">
+          <strong id="cur-image-name"></strong>
+          <small>Скрой личные данные. Снимок может уйти в DeepSeek для распознавания. В истории чата он не сохранится.</small>
         </div>
+        <button id="cur-image-remove" type="button" aria-label="Убрать скриншот">Убрать</button>
       </div>
+      {% endif %}
     </div>
     <div class="cur-composer">
-      <p id="cur-chat-status" class="cur-chat-status" role="status"></p>
-      <p class="cur-input-hint" id="cur-input-hint">Например, «С чего начать подготовку?»</p>
+      {% if current_user.role == 'student' %}
+      <div id="cur-quick-questions" class="cur-quick-questions" role="group" aria-label="Быстрые вопросы куратору">
+        <button type="button" data-question="Что делать сегодня?">План на день</button>
+        <button type="button" data-question="Почему эта тема?">Почему эта тема?</button>
+        <button type="button" data-question="Какой у меня прогресс?">Мой прогресс</button>
+      </div>
+      {% endif %}
       <div class="cur-input">
-        <textarea id="input-curator" rows="1" aria-label="Сообщение куратору" aria-describedby="cur-input-hint" placeholder="Напиши куратору" maxlength="2000"></textarea>
+        {% if current_user.role == 'student' %}
+        <input id="cur-image-input" type="file" accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" hidden>
+        <button id="cur-attach" type="button" aria-label="Прикрепить скрин задачи" title="Прикрепить или вставить скриншот (JPG, PNG или WebP до 8 МБ)"><span aria-hidden="true">📎</span></button>
+        {% endif %}
+        <textarea id="input-curator" rows="1" aria-label="Сообщение куратору" placeholder="Сообщение" maxlength="2000"></textarea>
         <button class="cur-send" type="button" id="send-curator">Отправить</button>
       </div>
     </div>
@@ -291,12 +342,18 @@ html[data-theme="light"] .cur-wrap {
 (function () {
   var msgsEl = document.getElementById('msgs');
   var typingEl = document.getElementById('typing');
-  var typingSecEl = document.getElementById('typing-sec');
-  var typingBarEl = document.getElementById('typing-bar');
   var inputEl = document.getElementById('input-curator');
   var sendEl = document.getElementById('send-curator');
   var chatStatus = document.getElementById('cur-chat-status');
-  var typingTimer = null;
+  var quickButtons = document.querySelectorAll('#cur-quick-questions button[data-question]');
+  var historyVersion = 0;
+  var imageInput = document.getElementById('cur-image-input');
+  var attachButton = document.getElementById('cur-attach');
+  var removeButton = document.getElementById('cur-image-remove');
+  var imagePreview = document.getElementById('cur-image-preview');
+  var imageName = document.getElementById('cur-image-name');
+  var imageToken = {{ learning_token|default('',true)|tojson }};
+  var attachment = null;
   var focusSelect = document.getElementById('cur-focus');
   var focusApply = document.getElementById('cur-apply');
   var focusNote = document.getElementById('cur-focus-note');
@@ -321,6 +378,16 @@ html[data-theme="light"] .cur-wrap {
   }
 
   var personal = document.getElementById('personal-goal');
+  var settings = document.getElementById('cur-settings');
+  if (settings) {
+    var compact = window.matchMedia('(max-width: 768px) and (max-height: 775px)');
+    function fitSettings() {
+      settings.open = !compact.matches || location.hash === '#personal-goal' || location.hash === '#cur-focus'
+        || settings.contains(document.activeElement);
+    }
+    fitSettings();
+    compact.addEventListener('change', fitSettings);
+  }
   if (personal) {
     if (location.hash === '#personal-goal') personal.open = true;
     var personalChoice = document.getElementById('personal-choice');
@@ -442,89 +509,188 @@ html[data-theme="light"] .cur-wrap {
     row.appendChild(body);
     return row;
   }
+
+  var nextSteps = {
+    daily: ['/daily_tasks/', 'Открыть задачи дня'],
+    progress: ['/prep/coach', 'Посмотреть прогресс'],
+    goal: ['#personal-goal', 'Выбрать личную цель'],
+    focus: ['#cur-focus', 'Выбрать олимпиаду'],
+    help: ['/olympiad-start', 'Открыть гид по подготовке']
+  };
+  function addNextStep(row, step) {
+    if (typeof step !== 'string' || !Object.hasOwn(nextSteps, step)) return;
+    if ((step === 'goal' && !personal) || (step === 'focus' && !focusSelect)) return;
+    var link = document.createElement('a');
+    link.className = 'cur-next-step';
+    link.href = nextSteps[step][0];
+    link.textContent = nextSteps[step][1];
+    if (step === 'goal') {
+      link.addEventListener('click', function () { settings.open = true; personal.open = true; });
+    } else if (step === 'focus') {
+      link.addEventListener('click', function () { settings.open = true; focusSelect.focus({preventScroll: true}); });
+    }
+    row.querySelector('.cur-m-body').appendChild(link);
+  }
+
   function render(list) {
-    msgsEl.innerHTML = '';
+    msgsEl.replaceChildren();
     if (!list || !list.length) {
       var empty = document.createElement('div');
       empty.className = 'cur-empty';
-      empty.textContent = 'Можно обсудить выбор олимпиады, попросить план подготовки или подсказку к задаче.';
+      empty.textContent = quickButtons.length
+        ? 'Куратор видит твои задачи дня. Спроси «Подскажи первый шаг в задаче №2» или пришли скрин задачи.'
+        : 'Куратор поможет разобраться с олимпиадной задачей.';
       msgsEl.appendChild(empty);
       return;
     }
+    var lastReply = list[list.length - 1];
     for (var i = 0; i < list.length; i++) {
-      msgsEl.appendChild(makeRow(list[i].role, list[i].content, list[i].created_at));
+      var message = list[i];
+      var row = makeRow(message.role, message.content, message.created_at);
+      if (message === lastReply && message.role !== 'user') addNextStep(row, message.next_step);
+      msgsEl.appendChild(row);
     }
-    msgsEl.scrollTop = msgsEl.scrollHeight;
+    var lastRow = msgsEl.lastElementChild;
+    msgsEl.scrollTop = lastRow && lastRow.offsetHeight > msgsEl.clientHeight
+      ? msgsEl.scrollHeight - lastRow.offsetHeight - 22 : msgsEl.scrollHeight;
   }
 
   function load() {
+    var version = ++historyVersion;
     fetch('/api/curator/chat/history', { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
-      .then(function (d) { render(d.ok ? d.messages : []); })
-      .catch(function () { render([]); });
+      .then(function (d) {
+        if (version === historyVersion && d.ok && Array.isArray(d.messages)) render(d.messages);
+      })
+      .catch(function () {});
   }
 
-  function startLoading() {
-    var sec = 0;
-    sendEl.disabled = true;
-    sendEl.innerHTML = '<span class="cur-spin"></span>Отправка';
-    typingSecEl.textContent = '0';
-    typingBarEl.style.width = '0';
-    typingEl.classList.add('show');
-    msgsEl.scrollTop = msgsEl.scrollHeight;
-    typingTimer = setInterval(function () {
-      sec++;
-      typingSecEl.textContent = sec;
-      typingBarEl.style.width = Math.min(95, Math.round(sec / 60 * 100)) + '%';
-    }, 1000);
-  }
-  function stopLoading() {
-    clearInterval(typingTimer);
-    typingEl.classList.remove('show');
-    sendEl.disabled = false;
-    sendEl.textContent = 'Отправить';
+  function setSending(sending) {
+    sendEl.disabled = sending;
+    quickButtons.forEach(function (button) { button.disabled = sending; });
+    if (attachButton) attachButton.disabled = removeButton.disabled = sending;
+    typingEl.textContent = sending ? 'Ждём ответ куратора…' : '';
   }
 
-  function send() {
-    var text = inputEl.value.trim();
-    if (!text || sendEl.disabled) return;
-    chatStatus.textContent = '';
-    var empty = msgsEl.querySelector('.cur-empty');
-    if (empty) empty.remove();
-    msgsEl.appendChild(makeRow('user', text, new Date().toISOString()));
-    msgsEl.scrollTop = msgsEl.scrollHeight;
-    inputEl.value = '';
-    startLoading();
-    fetch('/api/curator/chat', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) {
-        render(d.messages);
-        if (d.daily_goal && focusSelect) {
-          if (focusSelect.value === savedFocus) focusSelect.value = d.daily_goal.selected;
-          savedFocus = d.daily_goal.selected;
-          if (personal && 'deadline_fields' in d) {
-            loadDeadline(d.deadline_fields);
-            personalStatus.textContent = (d.deadline_fields && d.deadline_fields.advice) || personalStep();
-          }
-          savedNote = d.daily_goal.stale
-            ? 'Темы изменятся в следующем наборе. Текущие задачи и ответы сохранены.'
-            : 'Олимпиада выбрана. Открой задачи дня, чтобы продолжить.';
-          refreshFocus();
-        }
-      } else { throw new Error('Chat request failed'); }
-    }).catch(function () {
-      if (!inputEl.value) inputEl.value = text;
-      chatStatus.textContent = 'Не удалось получить ответ. Попробуй ещё раз.';
-      load();
-    }).finally(function () {
-      stopLoading();
+  function showAttachment(file) {
+    attachment = file;
+    imageName.textContent = file ? file.name : '';
+    imagePreview.hidden = !file;
+    if (file) {
+      var navigation = document.getElementById('mobileBottomNav');
+      var navTop = navigation && navigation.getBoundingClientRect().top;
+      var inputBottom = inputEl.getBoundingClientRect().bottom;
+      if (navTop > 0 && inputBottom > navTop - 8) {
+        window.scrollBy(0, inputBottom - navTop + 8);
+      }
+    }
+  }
+  function chooseAttachment(files) {
+    var file = files[0];
+    if (!file || sendEl.disabled) return;
+    if (files.length > 1) {
+      chatStatus.textContent = 'Прикрепи один скрин задачи.';
+    } else if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      chatStatus.textContent = 'Прикрепи скрин в формате JPG, PNG или WebP.';
+    } else if (!file.size || file.size > 8 * 1024 * 1024) {
+      chatStatus.textContent = 'Выбери изображение размером до 8 МБ.';
+    } else {
+      chatStatus.textContent = '';
+      showAttachment(file);
+    }
+  }
+  if (imageInput) {
+    attachButton.addEventListener('click', function () { imageInput.click(); });
+    imageInput.addEventListener('change', function () {
+      chooseAttachment(imageInput.files);
+      imageInput.value = '';
+    });
+    removeButton.addEventListener('click', function () {
+      showAttachment(null);
+      chatStatus.textContent = '';
+      attachButton.focus();
+    });
+    inputEl.addEventListener('paste', function (event) {
+      var files = event.clipboardData && Array.from(event.clipboardData.files);
+      if (!files || !files.some(function (file) { return file.type.startsWith('image/'); })) return;
+      event.preventDefault();
+      chooseAttachment(files);
     });
   }
 
-  sendEl.addEventListener('click', send);
+  function send(question) {
+    var draft = inputEl.value;
+    var text = question || draft.trim();
+    var image = question ? null : attachment;
+    if ((!text && !image) || sendEl.disabled) return;
+    // Устаревший запрос истории не должен заменять новую переписку.
+    historyVersion++;
+    chatStatus.textContent = '';
+    var empty = msgsEl.querySelector('.cur-empty');
+    if (empty) empty.remove();
+    var pendingText = image ? (text ? text + '\n' : '') + 'Скрин задачи' : text;
+    var pending = makeRow('user', pendingText, new Date().toISOString());
+    msgsEl.appendChild(pending);
+    setSending(true);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    var headers;
+    var body;
+    if (image) {
+      headers = { 'X-CSRF-Token': imageToken };
+      body = new FormData();
+      body.append('text', text);
+      body.append('image', image);
+    } else {
+      headers = { 'Content-Type': 'application/json' };
+      body = JSON.stringify({ text: text });
+    }
+
+    function showSendError(message) {
+      pending.remove();
+      chatStatus.textContent = message;
+      load();
+    }
+
+    fetch('/api/curator/chat', {
+      method: 'POST', credentials: 'same-origin',
+      headers: headers, body: body
+    }).then(async function (response) {
+      var d = await response.json();
+      if (!response.ok || !d || !d.ok || !Array.isArray(d.messages)) {
+        if (d && typeof d.error === 'string' && d.error) {
+          showSendError(d.error);
+          return;
+        }
+        throw new Error('Unexpected chat response');
+      }
+      render(d.messages);
+      if (d.daily_goal && focusSelect) {
+        if (focusSelect.value === savedFocus) focusSelect.value = d.daily_goal.selected;
+        savedFocus = d.daily_goal.selected;
+        if (personal && 'deadline_fields' in d) {
+          loadDeadline(d.deadline_fields);
+          personalStatus.textContent = (d.deadline_fields && d.deadline_fields.advice) || personalStep();
+        }
+        savedNote = d.daily_goal.stale
+          ? 'Темы изменятся в следующем наборе. Текущие задачи и ответы сохранены.'
+          : 'Олимпиада выбрана. Открой задачи дня, чтобы продолжить.';
+        refreshFocus();
+      }
+      if (!question && inputEl.value === draft) inputEl.value = '';
+      if (image) showAttachment(null);
+    }).catch(function () {
+      showSendError(image
+        ? 'Не удалось прочитать ответ. Если ошибка повторится, прикрепи скрин заново.'
+        : 'Не удалось получить ответ. Попробуй ещё раз.');
+    }).finally(function () {
+      setSending(false);
+    });
+  }
+
+  sendEl.addEventListener('click', function () { send(); });
+  quickButtons.forEach(function (button) {
+    button.addEventListener('click', function () { send(button.dataset.question); });
+  });
   inputEl.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
   });
@@ -600,6 +766,7 @@ html[data-theme="light"] .cur-wrap {
     });
   });
 
+  render([]);
   load();
 })();
 </script>

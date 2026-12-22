@@ -110,53 +110,77 @@ def choose_personal_goal():
 @curator_chat_bp.route('/api/curator/chat/history')
 @login_required
 def chat_history():
-    try:
-        from services.curator_chat import get_history
-        # Ленивый триггер: приветствие на старте + недельный отчёт — НЕ ждём
-        # генерацию (фоновый поток; планировщик также делает это раз в час).
-        try:
-            import threading as _th
-            from services.curator_chat import send_welcome_message, send_week1_message
+    from services.curator_chat import get_history
+    from services.curator_replies import introduction
 
-            def _bg():
-                try:
-                    send_welcome_message(current_user.id)
-                    send_week1_message(current_user.id)
-                except Exception:
-                    pass
-            _th.Thread(target=_bg, daemon=True).start()
-        except Exception:
-            pass
-        return jsonify({'ok': True, 'messages': get_history(current_user.id)})
-    except Exception as e:  # noqa: BLE001
+    try:
+        uid = current_user.id
+        messages = get_history(uid)
+        if not messages and current_user.role == 'student':
+            # A preview, not a stored chat turn. No generation or background request proxy.
+            welcome = introduction(uid)
+            messages.append(dict(id=None, role='curator', content=welcome['content'],
+                                 next_step=welcome.get('next_step'), created_at=None))
+        return jsonify(ok=True, messages=messages)
+    except Exception as e:
         logger.warning('[curator_chat] history failed: %s', e)
-        return jsonify({'ok': False, 'error': 'Не удалось загрузить чат'}), 500
+        return jsonify(ok=False, error='Не удалось загрузить чат'), 500
 
 
 @curator_chat_bp.route('/api/curator/chat', methods=['POST'])
 @login_required
 def chat_send():
-    payload = request.get_json(silent=True) or {}
-    text = payload.get('text') if isinstance(payload, dict) else None
-    if not isinstance(text, str) or not text.strip():
-        return jsonify({'ok': False, 'error': 'Пустое сообщение'}), 400
+    from services.curator_chat import FALLBACK_MESSAGE, add_message, generate_reply, get_history
+    from services.curator_limits import ChatLimit, finish_upload, reserve_message
+
+    uid = current_user.id
+    image = None
+    if request.mimetype == 'multipart/form-data':
+        from services.security import validate_csrf
+        if current_user.role != 'student' or not validate_csrf(request.headers.get('X-CSRF-Token')):
+            return jsonify(ok=False, error='Обнови страницу перед отправкой скриншота.'), 403
+        if (request.content_length or 0) > 9 * 1024 * 1024:
+            return jsonify(ok=False, error='Загрузи одно изображение до 8 МБ.'), 413
+        files = list(request.files.items(multi=True))
+        if len(files) != 1 or files[0][0] != 'image':
+            return jsonify(ok=False, error='Прикрепи один скриншот.'), 400
+        image = files[0][1]
+        text = request.form.get('text', '')
+    else:
+        payload = request.get_json(silent=True) or {}
+        text = payload.get('text') if isinstance(payload, dict) else None
+    if not isinstance(text, str) or (not text.strip() and image is None):
+        return jsonify(ok=False, error='Пустое сообщение'), 400
     text = text.strip()
     if len(text) > 2000:
-        return jsonify({'ok': False, 'error': 'Сократи сообщение до 2000 символов.'}), 400
+        return jsonify(ok=False, error='Сократи сообщение до 2000 символов.'), 400
     try:
-        from services.curator_chat import FALLBACK_MESSAGE, add_message, generate_reply, get_history
-        message = add_message(current_user.id, 'user', text)
-        db.session.commit()
+        if image is not None:
+            from services.curator_image import ScreenshotError, read_screenshot
+        message_id = reserve_message(uid, text, image=image is not None)
+        attachment = {}
+        if image is not None:
+            try:
+                attachment['screenshot'] = read_screenshot(image)
+            except ScreenshotError as exc:
+                finish_upload(uid, message_id)
+                return jsonify(ok=False, error=str(exc)), exc.status
+            except Exception:
+                db.session.rollback()
+                finish_upload(uid, message_id)
+                logger.warning('[curator_chat] screenshot processing failed')
+                return jsonify(ok=False, error='Не удалось прочитать скриншот. Попробуй ещё раз.'), 503
+            finish_upload(uid, message_id, text)
         try:
-            reply = generate_reply(current_user.id, text, current_message_id=message.id)
-        except Exception as e:
-            logger.warning('[curator_chat] generation failed: %s', e)
+            reply = generate_reply(uid, text, current_message_id=message_id, **attachment)
+        except Exception:
+            logger.warning('[curator_chat] generation failed')
             db.session.rollback()
             reply = {'content': FALLBACK_MESSAGE, 'fallback': True}
-        add_message(current_user.id, 'curator', reply['content'],
-                    meta={'fallback': reply.get('fallback', False)})
+        add_message(uid, 'curator', reply['content'],
+                    meta={'fallback': reply.get('fallback', False), 'next_step': reply.get('next_step')})
         db.session.commit()
-        response = {'ok': True, 'messages': get_history(current_user.id)}
+        response = {'ok': True, 'messages': get_history(uid)}
         if any(a.get('type') == 'set_olympiad' and a.get('ok') for a in reply.get('actions', [])):
             goal = _daily_goal()
             if goal and goal.get('grade'):
@@ -168,13 +192,12 @@ def chat_send():
                 except Exception:
                     logger.warning('curator_chat: failed to record olympiad selection')
         return jsonify(response)
-    except Exception as e:  # noqa: BLE001
-        logger.warning('[curator_chat] send failed: %s', e)
-        try:
-            db.session.rollback()
-        except Exception:
-            pass
-        return jsonify({'ok': False, 'error': 'Не удалось сохранить переписку'}), 500
+    except ChatLimit as exc:
+        return jsonify(ok=False, error=str(exc), retry_after=exc.retry_after), 429, {'Retry-After': str(exc.retry_after)}
+    except Exception:
+        logger.warning('[curator_chat] send failed')
+        db.session.rollback()
+        return jsonify(ok=False, error='Не удалось сохранить переписку'), 500
 
 
 @curator_chat_bp.route('/api/curator/support/history')
