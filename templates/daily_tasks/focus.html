@@ -12,7 +12,7 @@
   .dt-focus :focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
 </style>
 <section class="dt-focus" aria-label="Цель занятий">
-  <details>
+  <details id="dt-focus-choice">
     <summary>
       {% if focus.slug %}
         {{ focus.name }} · {{ focus_grade }} класс · <span>Изменить цель</span>
@@ -56,7 +56,7 @@
     </details>
   {% endif %}
   {% if practice_variants %}
-    <details>
+    <details id="dt-practice-papers">
       <summary><span>Решить вариант прошлых лет</span>{% if recommend_mock %} · Пора потренироваться на время{% endif %}</summary>
       <p>Пробник откроется отдельно. Задачи дня и твои ответы сохранятся. После решения ты сам оценишь свою работу по разбору.</p>
       <form method="post" action="{{ url_for('daily_tasks.open_focus_variant') }}">
@@ -76,6 +76,12 @@
         </select>
         <button type="submit">Открыть вариант</button>
       </form>
+    </details>
+  {% elif focus.slug and practice_variants is defined %}
+    <details id="dt-practice-papers">
+      <summary>Есть ли полный вариант?</summary>
+      <p>Для этой олимпиады и класса пока нет полного пробника. Можно продолжить тренировку дня или выбрать другую олимпиаду.</p>
+      <a href="#dt-focus-choice">Посмотреть другие олимпиады</a>
     </details>
   {% endif %}
 </section>

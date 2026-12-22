@@ -889,6 +889,7 @@
     .dt-why p {margin:0 0 6px}
     .dt-why summary:focus-visible {outline:3px solid var(--accent-hi); outline-offset:3px}
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/daily_lesson.css') }}?v={{ asset_version }}">
 {% endblock %}
 
 {% block content %}
@@ -898,14 +899,20 @@
   <h2 style="font-size:26px;font-weight:700;margin-bottom:12px;color:var(--text);">Задачи дня</h2>
 
   {% if data and data.status in ('ready', 'partial') and data.get('items') and not data.assignment and not data.probnik_code and not data.parent_children and (current_user is not defined or current_user.role == 'student') %}
-    <div class="dt-ready-header">
-      <div>
-        <div class="dt-ready-title">Твои задачи<span id="dt-date"></span></div>
+    {% set total = data.get('items')|length %}
+    {% set done = data.get('items')|selectattr('is_answered')|list|length %}
+    <div class="dt-ready-header" id="dt-lesson">
+      <div class="dt-lesson-info">
+        <div class="dt-ready-title">Тренировка<span id="dt-date"></span></div>
         <div class="dt-ready-meta" role="status" aria-atomic="true">
-          Отвечено <span id="dt-progress-summary">0/0</span>
+          Отвечено <span id="dt-progress-summary">{{ done }}/{{ total }}</span>
           <span id="dt-correct-count"></span>
         </div>
+        <progress id="dt-lesson-progress" aria-label="Сколько задач уже с ответом" max="{{ total }}" value="{{ done }}"></progress>
         <div id="dt-today-brief" aria-live="polite"></div>
+        {% if archive_example %}
+        <p id="dt-archive-note"{% if done == total %} hidden{% endif %}>После всех ответов откроется задача прошлых лет{% if archive_ticket %} с разбором{% endif %}.</p>
+        {% endif %}
       </div>
       <div class="dt-ready-actions">
         <button type="button" class="dt-btn-primary dt-hidden" id="dt-next" data-daily-action=""></button>
@@ -922,9 +929,9 @@
         {% if why.level %}{% if why.goal %} · {% endif %}Уровень тренировки {{ why.level }} из 4{% endif %}</p>
       {% endif %}
       {% if why.changed %}<p>Новая цель или дата будет учтена в следующем наборе. Сегодняшние задачи сохранены.</p>{% endif %}
-      {% if why.skill %}<p>Сегодня тренируем приём «{{ why.skill|trim('.') }}».</p>{% endif %}
       <details id="dt-why-detail">
         <summary>Почему эта тема</summary>
+        {% if why.skill %}<p>Сегодня тренируем приём «{{ why.skill|trim('.') }}».</p>{% endif %}
         <p>{{ why.name }} · {{ why.grade }} класс. {% if why.count %}В архиве тема «{{ why.topic }}» встречается в {{ why.count }} из {{ why.total }} заданий с определённой темой.{% else %}Тема «{{ why.topic }}» входит в твой план подготовки.{% endif %}</p>
         {% if why.last_step %}<p>{{ why.last_step }}</p>{% endif %}
         {% if data.status == 'blocked' %}
@@ -933,7 +940,7 @@
         <p id="dt-theme-progress" data-theme-id="{{ why.theme_id }}" aria-live="polite">После каждых 10 проверенных ответов по этой теме пересчитаем уровень.</p>
         {% endif %}
         {% if why.advice %}<p>{{ why.advice }}</p>{% endif %}
-        {% if why.has_archive %}<p>Когда ответишь на все задачи, сможешь попробовать задание прошлого тура и свериться с разбором.</p>{% endif %}
+        <a href="/prep/coach">Моя статистика</a>
       </details>
     </aside>
   {% endif %}
@@ -1031,13 +1038,13 @@
     {% include 'daily_tasks/focus.html' %}
   {% endif %}
 
-  <!-- SUPPORT_V1: баннер «написать в поддержку» — ведёт в чат «Связаться с нами» (/about#contact) -->
-  <a href="/about#contact"
-     style="display:inline-flex;align-items:center;gap:8px;padding:9px 16px;margin:0 0 14px;border-radius:999px;border:1px solid rgba(142,162,255,0.45);background:rgba(142,162,255,0.10);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;"
-     onmouseover="this.style.background='rgba(142,162,255,0.18)'"
-     onmouseout="this.style.background='rgba(142,162,255,0.10)'">
-    💬 Есть вопросы или что-то непонятно? Напишите в поддержку
-  </a>
+  <nav class="dt-help-links" aria-label="Помощь с занятием">
+    {% if current_user is defined and current_user.role == 'student' %}
+      <a href="/olympiad-start">Как заниматься</a>
+      <a href="/curator">Куратор</a>
+    {% endif %}
+    <a href="/about#contact">Поддержка</a>
+  </nav>
   <!-- OLYMPIAD_DAILY_V1: задачи дня — под выбранную олимпиаду.
        Бейдж applied (зелёная плашка с 🏅) удалён по требованию владельца. -->
   <!-- PARENT_CHILDREN_DAILY_V1: родителю — кнопка к задачам дня детей.
@@ -1070,7 +1077,7 @@
   </style>
   <label class="dt-pledge" style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px;margin-bottom:16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:14px;line-height:1.45;cursor:pointer;">
     <input type="checkbox" id="dt-pledge">
-    <span>Согласен: постараюсь заходить как можно чаще, ведь успех — в стабильности.</span>
+    <span>Хочу заниматься регулярно. Эту отметку можно пропустить.</span>
   </label>
   <script>(function(){var c=document.getElementById('dt-pledge'),k='dt_pledge';try{c.checked=localStorage.getItem(k)==='1';c.addEventListener('change',function(){localStorage.setItem(k,c.checked?'1':'0');if(c.checked){try{fetch('/daily_tasks/pledge',{method:'POST',credentials:'include'}).catch(function(){});}catch(e){}}});}catch(e){}})();</script>
 
@@ -1514,6 +1521,17 @@
   'use strict';
 
   function $(id) { return document.getElementById(id); }
+
+  function showGuideSection() {
+    if (location.hash !== '#dt-focus-choice' && location.hash !== '#dt-practice-papers') return;
+    var section = $(location.hash.slice(1)) || $('dt-focus-choice');
+    if (!section) return;
+    section.open = true;
+    section.querySelector('summary').focus({preventScroll:true});
+    section.scrollIntoView({block:'start'});
+  }
+  window.addEventListener('hashchange', showGuideSection);
+  showGuideSection();
 
   var whyDetail = document.getElementById('dt-why-detail');
   var themeProgress = document.getElementById('dt-theme-progress');
@@ -2036,6 +2054,11 @@
     var correct = answered.filter(function(it) { return it.is_correct === true; });
     $('dt-progress-summary').textContent = answered.length + '/' + items.length;
     $('dt-correct-count').textContent = answered.length ? ' · Верно ' + correct.length : '';
+    var progress = $('dt-lesson-progress');
+    progress.max = items.length;
+    progress.value = answered.length;
+    var archiveNote = $('dt-archive-note');
+    if (archiveNote) archiveNote.hidden = answered.length === items.length;
 
     var example = $('dt-archive-example');
     if (example) {

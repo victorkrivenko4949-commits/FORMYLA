@@ -153,6 +153,19 @@
   white-space: nowrap;
 }
 
+/* Keep account actions within reach even with extra links pinned. */
+@media (min-width: 769px) {
+  header.header #navLinks, header.header .nav-pinned { min-width: 0; flex-wrap: wrap; }
+  header.header #navLinks { row-gap: 6px; }
+  header.header > div:last-child { flex-shrink: 0; }
+}
+@media (min-width: 769px) and (max-width: 1180px) {
+  header.header { padding: 10px 20px; flex-wrap: wrap; row-gap: 6px; justify-content: space-between; }
+  header.header .site-logo { width: 156px; height: 44px; }
+  header.header #navLinks { order: 3; flex: 1 0 100%; justify-content: center; gap: 8px; margin: 0; }
+  header.header #navLinks .nav-item { padding-inline: 7px; }
+}
+
 /* Mobile: dropdowns become accordion */
 @media (max-width: 768px) {
   .nav-dropdown {

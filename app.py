@@ -4514,13 +4514,16 @@ def _user_needs_intake() -> bool:
 
 @app.route("/olympiad-start")
 def olympiad_start():
-    """Статья «Как войти в олимпиадную математику» (гайд для новичков).
-
-    Публичная страница: видна и без входа, и без пройденной анкеты —
-    это та самая страница «почитать, что вообще за сайт», на которую
-    ведёт пропуск анкеты.
-    """
-    return render_template("olympiad_start.html", need_intake=_user_needs_intake())
+    """Public orientation. Reading it must never issue a lesson or change a plan."""
+    need_intake = _user_needs_intake()
+    student = (current_user.is_authenticated and not getattr(current_user, 'is_guest', False)
+               and (getattr(current_user, 'role', None) or 'student') == 'student')
+    focus = None
+    if student and not need_intake:
+        from services.daily_olympiad import user_olympiad
+        focus = user_olympiad(current_user.id)
+    return render_template('olympiad_start.html', need_intake=need_intake,
+                           guide_student=student, guide_focus=focus)
 
 
 @app.route("/articles")

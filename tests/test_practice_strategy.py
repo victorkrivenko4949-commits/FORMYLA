@@ -192,6 +192,12 @@ def test_mobile_goal_and_deadline_round_trip(enrolled, client):
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.route('**/*', serve)
             page.goto('https://formyla.invalid/curator#personal-goal')
+            summary = page.locator('#personal-goal[open] > summary')
+            pw.expect(summary).to_be_in_viewport()
+            assert summary.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+            }""")
             goal = page.locator('#personal-choice')
             target = page.locator('#personal-date')
             save = page.locator('#personal-goal button[type=submit]')

@@ -8,11 +8,14 @@
 
   /* ── DRAWER ── */
 
+  var mobileViewport = window.matchMedia('(max-width: 768px)');
+
   function openDrawer() {
     var drawer = document.getElementById('mobileDrawer');
     var overlay = document.getElementById('drawerOverlay');
-    if (!drawer || !overlay) return;
+    if (!drawer || !overlay || !mobileViewport.matches) return;
 
+    drawer.inert = false;
     drawer.classList.add('open');
     overlay.classList.add('open');
     document.body.classList.add('drawer-open');
@@ -23,13 +26,15 @@
       burger.classList.add('active');
       burger.setAttribute('aria-expanded', 'true');
     }
+    drawer.querySelector('.drawer-close').focus();
   }
 
   function closeDrawer() {
     var drawer = document.getElementById('mobileDrawer');
     var overlay = document.getElementById('drawerOverlay');
-    if (!drawer || !overlay) return;
+    if (!drawer || !overlay || !drawer.classList.contains('open')) return;
 
+    var restoreFocus = drawer.contains(document.activeElement);
     drawer.classList.remove('open');
     overlay.classList.remove('open');
     document.body.classList.remove('drawer-open');
@@ -39,7 +44,9 @@
     if (burger) {
       burger.classList.remove('active');
       burger.setAttribute('aria-expanded', 'false');
+      if (restoreFocus && mobileViewport.matches) burger.focus();
     }
+    drawer.inert = true;
   }
 
   function toggleDrawer() {
@@ -57,6 +64,9 @@
 
   function highlightBottomNav() {
     var path = window.location.pathname;
+    // Both reading pages live in «Прочее». The broad /olympiad* pattern
+    // would otherwise highlight the competition tab on the student guide.
+    if (path === '/olympiad-start' || path === '/articles' || path.indexOf('/articles/') === 0) path = '/misc';
     var items = document.querySelectorAll('.bottom-nav-item[data-path]');
 
     items.forEach(function (item) {
@@ -187,6 +197,10 @@
     // Close drawer on Escape
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeDrawer();
+    });
+
+    mobileViewport.addEventListener('change', function (event) {
+      if (!event.matches) closeDrawer();
     });
 
     // Swipe gestures (only on mobile)

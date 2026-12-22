@@ -525,6 +525,14 @@ def test_daily_reason_and_real_progress_on_mobile_and_desktop(course, client):
             page.route("**/*", serve)
             page.goto("https://formyla.invalid/daily_tasks/")
             assert "Победить в олимпиаде" in page.locator(".dt-why").inner_text()
+            progress = page.locator("#dt-lesson-progress")
+            total = DailyTaskItem.query.filter_by(daily_set_id=lesson.id).count()
+            assert progress.get_attribute("max") == str(total)
+            assert progress.get_attribute("value") == "1"
+            assert page.locator("#dt-progress-summary").inner_text() == f"1/{total}"
+            assert "Верно 0" in page.locator("#dt-correct-count").inner_text()
+            assert page.locator("#dt-archive-note").is_visible()
+            pw.expect(page.locator("#dt-next")).to_be_in_viewport()
             page.locator("#dt-why-detail summary").click()
             page.locator("#dt-theme-progress").filter(has_text="9 задач").wait_for()
             assert "6 из 61" in page.locator("#dt-why-detail").inner_text()
@@ -534,5 +542,19 @@ def test_daily_reason_and_real_progress_on_mobile_and_desktop(course, client):
                 box = page.locator(".dt-why").bounding_box()
                 assert 0 <= box["x"] < box["x"] + box["width"] <= width
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            for anchor in ("dt-focus-choice", "dt-practice-papers"):
+                page.goto(f"https://formyla.invalid/daily_tasks/#{anchor}")
+                pw.expect(page.locator(f"#{anchor} > summary")).to_be_focused()
+                pw.expect(page.locator(f"#{anchor}[open] > summary")).to_be_in_viewport()
+            for item in DailyTaskItem.query.filter_by(daily_set_id=lesson.id):
+                item.user_answer = "1"
+                item.is_correct = True
+                item.answered_at = clock.instant.replace(tzinfo=None)
+            db.session.commit()
+            page.reload()
+            assert progress.get_attribute("value") == str(total)
+            assert page.locator("#dt-archive-note").is_hidden()
+            assert page.locator("#dt-archive-example").is_visible()
+            assert page.locator("#dt-next").get_attribute("data-daily-action") == "archive"
         finally:
             browser.close()

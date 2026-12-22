@@ -17,6 +17,8 @@ from unittest.mock import Mock
 from sqlalchemy import Column, Date, Integer, String, UniqueConstraint, create_engine
 from sqlalchemy.orm import declarative_base, scoped_session, sessionmaker
 
+from services import daily_bank_source
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DAY = date(2026, 12, 18)
@@ -134,6 +136,7 @@ class NoSetTests(TestCase):
             "services.security": NS(get_csrf_token=lambda: "fixture"),
             "services.ab": NS(log_limit_shown=lambda user: None),
             "services.daily_activity": NS(recent_daily_activity=lambda uid: {}),
+            "services.daily_bank_source": daily_bank_source,
             "services.daily_debt": NS(refresh_debt_for_user=lambda uid: None),
             "services.daily_olympiad": NS(daily_context=lambda uid: self.context, focus_choices=lambda *args: [],
                                           practice_options=lambda *a: [], user_cycle_grade=lambda uid: self.grade),

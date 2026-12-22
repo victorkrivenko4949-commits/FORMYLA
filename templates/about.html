@@ -105,16 +105,12 @@
   .about2 .hero__cta-note{margin:0 auto;text-align:center}
 }
 
-/* Keep the guest login and navigation reachable between phone and desktop sizes. */
-{% if not current_user.is_authenticated %}
-@media (min-width:769px) and (max-width:1180px){
-  header.header{padding:10px 20px;flex-wrap:wrap;row-gap:6px;justify-content:space-between}
-  header.header .site-logo{width:156px;height:44px}
-  header.header #navLinks{order:3;flex:1 0 100%;min-width:0;justify-content:center;flex-wrap:wrap;gap:8px;margin:0}
-  header.header #navLinks .nav-item{padding-inline:7px}
-}
-{% endif %}
 .about2 .hero__try{display:none}
+.about2 .hero__guide{
+  display:inline-flex;align-items:center;min-height:44px;color:var(--gold);
+  text-underline-offset:4px;text-decoration:underline;font-size:var(--text-sm);
+}
+.about2 #how .hero__guide{margin-top:var(--s5)}
 .about2 .hero__proof{gap:4px 16px}
 .about2 .hero__in{padding-block:clamp(2rem,5vw,4rem);align-items:start}
 .about2 .hero__in>div:first-child{padding-top:var(--s5);min-width:0}
@@ -148,6 +144,24 @@
 .about2 .warmup a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
 .about2 .warmup__source{color:#acbad1;font-size:var(--text-xs);margin-top:6px}
 .about2 .warmup__next{display:block;margin-top:16px;font-weight:600}
+html[data-theme="light"] .about2 #warmup{
+  background:linear-gradient(150deg,#fff,#edf4ff);border-color:#b9c9e2;
+  box-shadow:0 10px 24px #244a8214;color:#142744;
+}
+html[data-theme="light"] #warmup :is(p,.warmup__source){color:#344968!important}
+html[data-theme="light"] #warmup :is(.warmup__label,.warmup__path,summary,a),
+html[data-theme="light"] .about2 :is(.hero__guide,.hero__try){color:#104c9e!important}
+html[data-theme="light"] #warmup .warmup__keys [data-digit]{
+  color:#566682!important;background:#f2f5fb;border-color:#cdd7e6;
+}
+html[data-theme="light"] #warmup .warmup__keys [aria-disabled="false"]{
+  color:#123e82!important;background:#d9ecff;border-color:#2467c5;
+}
+html[data-theme="light"] #warmup .warmup__keys [aria-disabled="false"]:hover{background:#bedcff}
+html[data-theme="light"] #warmup .warmup__keys [aria-current="true"]{
+  color:white!important;background:#214ca7;border-color:#214ca7;
+}
+html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid #164ca6}
 @media (max-width:900px){
   .about2 .hero__in{grid-template-columns:minmax(0,1fr);padding-block:1.25rem}
   .about2 .hero__in>div:first-child{padding-top:0}
@@ -567,25 +581,6 @@
 
   <style>@media (max-width:768px){.about2 .support-section{padding:8px 16px 0;box-sizing:border-box}}</style>
 
-  {# ── 1. Onboarding banner (only after signup) ── #}
-  {% if request.args.get('onboarding') %}
-  <div class="onboarding-banner">
-    <span>🎓 <strong>Добро пожаловать в FORMYLA.net!</strong> Это короткое знакомство — за 30 секунд поймёшь, что тут можно делать.</span>
-    <a href="/intake" class="btn-secondary">Пройти анкету →</a>
-  </div>
-  {% endif %}
-
-  {# ── 1.5. Кнопка «Пройти анкету» для тех, кто читает без анкеты ── #}
-  {% if need_intake %}
-  <div style="text-align:center;background:linear-gradient(135deg,rgba(56,189,248,.14),rgba(139,92,246,.14));border:1px solid rgba(56,189,248,.4);border-radius:20px;padding:26px 24px;margin-bottom:28px;">
-    <div style="color:#eaf0fa;font-size:1.08em;font-weight:700;margin-bottom:6px;">Чтобы начать заниматься — пройди короткую анкету</div>
-    <div style="color:rgba(255,255,255,.7);font-size:.95em;margin-bottom:16px;">Сначала 5 вопросов, затем до 5 задач для подбора сложности.</div>
-    <a href="/intake" data-track="cta" style="display:inline-block;padding:15px 40px;background:linear-gradient(135deg,#38bdf8 0%,#8b5cf6 100%);color:#fff;text-decoration:none;border-radius:12px;font-size:1.08em;font-weight:700;box-shadow:0 6px 20px rgba(56,189,248,.4);">Пройти анкету</a>
-  </div>
-  {% endif %}
-
-
-
   <!-- ═══════════ HERO ═══════════ -->
   <section class="hero">
 
@@ -595,11 +590,22 @@
         <h1 class="hero__title">FORMYLA<span class="tld">.net</span></h1>
         <p class="hero__subtitle">Персональная подготовка к олимпиадам по математике.</p>
         <p class="hero__desc">Выбери олимпиаду вместе с куратором. Задачи дня подстроятся под твой класс, цель и результаты.</p>
-        {% if not current_user.is_authenticated %}
+        {% if need_intake %}
+        <div class="hero__cta-row">
+          <a class="a2btn a2btn--primary" data-track="cta" href="/intake/">Пройти анкету</a>
+          <p class="hero__cta-note">Сначала 5 вопросов, затем до 5 задач для подбора сложности.</p>
+          <a class="hero__guide" href="/olympiad-start">Как проходит первое занятие</a>
+        </div>
+        {% elif not current_user.is_authenticated %}
         <div class="hero__cta-row">
           <a class="a2btn a2btn--primary" href="/login">Начать подготовку</a>
           <p class="hero__cta-note">Войди по коду из письма, чтобы сохранить свой прогресс.</p>
-            <a class="hero__try" href="#warmup">Попробовать без входа ↓</a>
+          <a class="hero__try" href="#warmup">Попробовать без входа ↓</a>
+        </div>
+        {% elif current_user.role == 'student' %}
+        <div class="hero__cta-row">
+          <a class="a2btn a2btn--primary" href="/daily_tasks/">Открыть задачи дня</a>
+          <a class="hero__guide" href="/olympiad-start">Как продолжить подготовку</a>
         </div>
         {% endif %}
         <ul class="hero__proof">
@@ -638,10 +644,11 @@
         <div class="step__num">03<small>ШАГ</small></div>
         <div>
           <h3>Задачи дня</h3>
-          <p>Выбери с куратором олимпиаду. В тренировке дня ты отработаешь один приём. Если в архиве есть подходящий пример, увидишь, как этот приём встречается на олимпиаде.</p>
+          <p>Выбери олимпиаду или начни с общей подготовки. Если видишь тест по теме, пройди его перед тренировкой. Если в архиве есть подходящий пример, увидишь, как этот приём встречается на олимпиаде.</p>
         </div>
       </article>
     </div>
+    <a class="hero__guide" href="/olympiad-start">Пошаговая инструкция и ответы на вопросы →</a>
   </section>
 
   <!-- ═══════════ 02 · УРОВЕНЬ / СЕРИЯ / ДОЛГ / КУРАТОР ═══════════ -->
@@ -919,11 +926,18 @@
   </section>
 
   <!-- ═══════════ FINAL CTA ═══════════ -->
+  {% if not current_user.is_authenticated %}
   <section class="cta" id="start">
     <h2 class="reveal">Готов начать?</h2>
     <p class="reveal">Ответь на пять вопросов и попробуй первые задачи. Куратор поможет выбрать цель и составить план.</p>
     <a class="a2btn a2btn--primary reveal" href="/login">Войти в FORMYLA.net →</a>
   </section>
+  {% elif need_intake or current_user.role == 'student' %}
+  <section class="cta" id="start">
+    <h2 class="reveal">Что дальше?</h2>
+    <a class="a2btn a2btn--primary reveal" href="{{ '/intake/' if need_intake else '/daily_tasks/' }}">{{ 'Начать с анкеты' if need_intake else 'Перейти к занятию' }} →</a>
+  </section>
+  {% endif %}
 
   
 

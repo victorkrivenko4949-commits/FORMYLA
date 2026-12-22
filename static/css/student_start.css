@@ -1,0 +1,102 @@
+/* Getting started shares the paper grid and display typography of daily practice. */
+.start-guide {
+  --sg-text: #edf4ff;
+  --sg-body: #bdcce1;
+  --sg-accent: #87e2ff;
+  --sg-rule: #2b3c58;
+  --sg-surface: #101c31;
+  --sg-soft: #172c45;
+  --sg-ok: #67edd1;
+  --sg-display: 'STIX Two Text', Georgia, serif;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 64px) clamp(16px, 3vw, 36px) 104px;
+  color: var(--sg-text);
+  font: 16px/1.55 'Golos Text', 'Segoe UI', sans-serif;
+  overflow-wrap: anywhere;
+}
+html[data-theme="light"] .start-guide {
+  --sg-text: #132849;
+  --sg-body: #394f6e;
+  --sg-accent: #125391;
+  --sg-rule: #c7d7e9;
+  --sg-surface: #fff;
+  --sg-soft: #e5f1fc;
+  --sg-ok: #086c57;
+}
+.start-guide, .start-guide * { box-sizing: border-box }
+.start-guide :is(h1,h2,p) { margin: 0; color: inherit; text-align: left; background: none; -webkit-text-fill-color: currentColor }
+.start-guide h1, .start-guide h2 { font-family: var(--sg-display); font-weight: 600; letter-spacing: -.025em; line-height: 1.12 }
+.start-guide h1 { font-size: clamp(2.18rem, 5vw, 4.1rem); margin: 16px 0 }
+.start-guide h2 { font-size: clamp(1.38rem, 2.45vw, 1.85rem); margin-bottom: 16px }
+.start-guide p { color: var(--sg-body); max-width: 60ch }
+.start-guide a { color: var(--sg-accent); font-weight: 600; text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 1px }
+.start-guide a:hover { text-decoration-thickness: 2px }
+.start-guide :is(a,summary):focus-visible { outline: 3px solid var(--sg-accent); outline-offset: 3px; border-radius: 5px }
+.sg-intro, .sg-more { display: grid; align-items: start; gap: clamp(26px, 5vw, 68px) }
+.sg-intro {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  background-image: linear-gradient(90deg, transparent, var(--sg-surface)),
+    linear-gradient(var(--sg-rule) 1px, transparent 1px), linear-gradient(90deg, var(--sg-rule) 1px, transparent 1px);
+  background-size: auto, 40px 40px, 40px 40px;
+  background-color: var(--sg-surface);
+  border: 1px solid var(--sg-rule); border-radius: 24px;
+  padding: clamp(20px, 3.4vw, 44px);
+}
+.sg-lead { align-self: center }
+.sg-kicker, .sg-lead h1 span { color: var(--sg-accent) }
+.sg-kicker { font: 600 .76rem/1.35 'Segoe UI', sans-serif; text-transform: uppercase; letter-spacing: .11em }
+.start-guide .sg-focus { color: var(--sg-ok); font-weight: 650; margin-bottom: 6px }
+.sg-lead .sg-action, .sg-lead .sg-alt {
+  display: flex; width: fit-content; max-width: 100%; align-items: center; justify-content: center;
+  font-size: .98rem; line-height: 1.32; text-align: center;
+}
+.sg-lead .sg-action {
+  gap: 16px; margin-top: 24px; padding: 14px 20px; min-height: 50px;
+  color: white; border-radius: 12px; text-decoration: none; background: linear-gradient(110deg,#1957ad,#4a43c8);
+}
+.sg-lead .sg-action:hover { background: #244cb0 }
+.sg-lead .sg-action span { font-size: 1.3em; line-height: 1 }
+.sg-lead .sg-alt { min-height: 44px; margin-top: 4px }
+.sg-steps { background: var(--sg-surface) }
+.start-guide details { margin: 0; border-top: 1px solid var(--sg-rule); padding: 0; scroll-margin-top: 110px }
+.start-guide summary {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 14px 0;
+  cursor: pointer; list-style: none; font-weight: 620; line-height: 1.4; color: var(--sg-text);
+}
+.start-guide summary::-webkit-details-marker { display:none }
+.start-guide summary::after {
+  content: ""; flex: 0 0 8px; height: 8px; margin: -4px 5px 0 auto;
+  border: solid var(--sg-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.start-guide details[open] > summary::after { transform: rotate(225deg); margin-top: 4px }
+.start-guide summary:hover, .start-guide details[open] summary { color: var(--sg-accent) }
+.start-guide details > div { padding: 0 10px 18px 0; font-size: .96rem }
+.start-guide details a { display: inline-block; padding: 10px 0 8px; min-height: 44px }
+.sg-num {
+  display: inline-grid; place-items: center; flex: 0 0 32px; height: 32px;
+  border-radius: 50%; background: var(--sg-soft); color: var(--sg-accent); font-size: .94rem;
+}
+.sg-steps details[open] .sg-num { background: var(--sg-accent); color: var(--sg-surface) }
+.start-guide .sg-steps details > div { padding-left: 44px }
+.start-guide .sg-done { margin-top: 8px; color: var(--sg-ok); font-weight: 600 }
+.sg-more { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); margin: clamp(32px, 5vw, 60px) 0 }
+.sg-more aside { border-left: 2px solid var(--sg-rule); padding-left: clamp(18px, 3vw, 36px) }
+.sg-more aside > p { margin-bottom: 12px }
+.sg-more aside > a { display: block; min-height: 44px; padding: 9px 0 }
+.sg-more aside details { margin-top: 10px }
+@media (max-width: 800px) {
+  .sg-intro, .sg-more { grid-template-columns: minmax(0, 1fr) }
+  .sg-intro { background-image: none; border-radius: 18px; padding: 22px 18px; gap: 22px }
+  .sg-more aside { border: 0; padding: 0 }
+  .sg-lead .sg-action, .sg-lead .sg-alt { width: 100% }
+  .sg-lead .sg-action { margin-top: 18px }
+  .start-guide .sg-steps details > div { padding: 0 0 16px 0 }
+  .start-guide h1 { margin: 10px 0 }
+  .start-guide summary { padding: 12px 0; gap: 10px }
+}
+@media (max-width: 380px) {
+  .start-guide { padding: 16px 12px 96px; font-size: 15px }
+  .sg-intro { padding: 18px 14px }
+  .sg-lead .sg-action { padding: 12px 10px; gap: 8px }
+}

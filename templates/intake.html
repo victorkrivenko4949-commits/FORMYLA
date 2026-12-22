@@ -3,76 +3,101 @@
 
 {% block extra_css %}
 <style>
-  :root {
-    --bg: #0a0e1a;
+  .intake-container {
+    color-scheme: dark;
     --surface: #111827;
     --surface2: #1a2235;
-    --accent: #4c7dff;
-    --accent-hi: #6b9aff;
-    --accent-dim: rgba(76,125,255,0.08);
+    --accent: #3862d6;
+    --accent-hover: #2f53b4;
+    --accent-hi: #a7c2ff;
+    --accent-dim: rgba(76,125,255,0.16);
     --text: #e2e8f0;
     --text-soft: #cbd5e1;
     --muted: #94a3b8;
-    --faint: #64748b;
-    --border: rgba(255,255,255,0.08);
+    --border: #64748b;
     --border-soft: rgba(255,255,255,0.05);
-    --ok: #3ecf8e;
-    --bad: #ef4444;
-    --warn: #E5AC3A;
+    --error: #fca5a5;
     --radius: 12px;
     --radius-sm: 8px;
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    min-height: 100vh;
-  }
-
-  .intake-container {
     max-width: 760px;
     margin: 0 auto;
-    padding: 60px 20px 80px;
+    padding: 40px 20px 64px;
+    color: var(--text);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  html[data-theme="light"] .intake-container {
+    color-scheme: light;
+    --surface: #fff;
+    --surface2: #edf2fb;
+    --accent: #2951bd;
+    --accent-hover: #1e3e96;
+    --accent-hi: #20469f;
+    --accent-dim: #e1eaff;
+    --text: #14213b;
+    --text-soft: #31415b;
+    --muted: #475569;
+    --border: #64748b;
+    --border-soft: #c5d0e0;
+    --error: #9f2424;
+  }
+  .intake-container *, .intake-container { box-sizing: border-box; }
+  .intake-container :focus-visible {
+    outline: 3px solid var(--accent-hi);
+    outline-offset: 3px;
+  }
+  .intake-container [hidden] { display: none; }
+  .intake-skip {
+    font: inherit;
+    font-size: 14px;
+    color: var(--text-soft);
+    background: transparent;
+    border: 0;
+    min-height: 44px;
+    padding: 4px 8px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
   }
 
   .intake-header {
     text-align: center;
-    margin-bottom: 40px;
+    margin-bottom: 20px;
   }
 
   .intake-header h1 {
     font-size: 24px;
     font-weight: 700;
     color: var(--text);
-    margin-bottom: 8px;
+    margin: 0 0 4px;
   }
 
   .intake-header p {
     font-size: 14px;
     color: var(--muted);
+    margin: 0;
   }
 
   /* ── Progress bar ─────────────────────────────── */
   .intake-progress-wrap {
-    margin-bottom: 32px;
+    margin-bottom: 14px;
   }
 
   .intake-progress-label {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
-    font-size: 13px;
-    color: var(--muted);
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+    font-size: 14px;
+    color: var(--text);
   }
 
   .intake-progress-bar {
     width: 100%;
     height: 4px;
-    background: rgba(255,255,255,0.06);
+    background: var(--border-soft);
     border-radius: 2px;
     overflow: hidden;
   }
@@ -96,7 +121,7 @@
     font-size: 18px;
     font-weight: 600;
     color: var(--text);
-    margin-bottom: 24px;
+    margin: 0 0 16px;
     line-height: 1.4;
   }
 
@@ -110,13 +135,14 @@
   .intake-option {
     display: block;
     width: 100%;
+    min-height: 44px;
     text-align: left;
     padding: 14px 18px;
     background: var(--surface2);
-    border: 1px solid var(--border-soft);
+    border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     color: var(--text-soft);
-    font-size: 15px;
+    font: inherit;
     cursor: pointer;
     transition: all 0.2s ease;
   }
@@ -127,15 +153,10 @@
     color: var(--text);
   }
 
-  .intake-option.selected {
-    background: rgba(76,125,255,0.12);
-    border-color: var(--accent);
-    color: var(--accent-hi);
-  }
-
   .intake-option.multi-selected {
-    background: rgba(76,125,255,0.12);
-    border-color: var(--accent);
+    background: var(--accent-dim);
+    border-color: var(--accent-hi);
+    box-shadow: inset 0 0 0 1px var(--accent-hi);
     color: var(--accent-hi);
   }
 
@@ -150,10 +171,6 @@
   @keyframes intakeSpin { to { transform: rotate(360deg); } }
 
   /* ── Anchor section ────────────────────────────── */
-  .intake-anchor-section {
-    margin-bottom: 16px;
-  }
-
   .intake-anchor-statement {
     background: var(--surface2);
     border: 1px solid var(--border-soft);
@@ -211,12 +228,10 @@
     display: block;
   }
 
-  .intake-anchor-label {
-    font-size: 12px;
-    color: var(--accent-hi);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 8px;
+  .intake-step-hint {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 14px;
   }
 
   .intake-answer-input {
@@ -227,7 +242,6 @@
     border-radius: var(--radius-sm);
     color: var(--text);
     font-size: 16px;
-    outline: none;
     transition: border-color 0.2s;
   }
 
@@ -243,9 +257,10 @@
   }
 
   .intake-btn {
+    min-height: 44px;
     padding: 12px 28px;
     border-radius: var(--radius-sm);
-    font-size: 15px;
+    font: inherit;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.25s;
@@ -259,7 +274,7 @@
   }
 
   .intake-btn-primary:hover {
-    background: var(--accent-hi);
+    background: var(--accent-hover);
     transform: translateY(-1px);
     box-shadow: 0 4px 16px rgba(76,125,255,0.25);
   }
@@ -282,34 +297,27 @@
     color: var(--text);
   }
 
-  /* ── Multi-select hint ─────────────────────────── */
-  .intake-multi-hint {
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 12px;
-  }
-
   /* ── Finish screen ─────────────────────────────── */
   .intake-finish {
     text-align: center;
-    padding: 48px 20px;
+    padding: 8px 0;
   }
 
   .intake-finish h2 {
     font-size: 22px;
     color: var(--text);
-    margin-bottom: 12px;
+    margin-bottom: 6px;
   }
 
   .intake-finish p {
     color: var(--text-soft);
     line-height: 1.5;
-    margin: 0 0 12px;
+    margin: 0 0 8px;
   }
   .intake-finish #intake-test-note {
     max-width: 46ch;
-    margin: 14px auto 0;
-    font-size: 15px;
+    margin: 12px auto 0;
+    font-size: 14px;
   }
 
   /* ── Loading spinner ───────────────────────────── */
@@ -317,8 +325,8 @@
     display: inline-block;
     width: 20px;
     height: 20px;
-    border: 2px solid rgba(255,255,255,0.2);
-    border-top: 2px solid #fff;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent-hi);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
     margin-right: 8px;
@@ -336,35 +344,36 @@
     border-radius: var(--radius-sm);
     padding: 12px 16px;
     margin-top: 16px;
-    color: #f87171;
-    font-size: 13px;
+    color: var(--error);
+    font-size: 14px;
   }
 
-  .intake-focus { display:grid; gap:7px; width:min(100%,340px); margin:18px auto 0; text-align:left; }
+  .intake-focus { display:grid; gap:6px; width:min(100%,340px); margin:14px auto 0; text-align:left; }
   .intake-focus label { font-size:15px; font-weight:600; }
   .intake-focus select { display:block; font:inherit; font-size:16px; max-width:100%;
       width:100%; min-width:0; color:var(--text); background:var(--surface2);
       border:1px solid var(--border); border-radius:12px; min-height:46px; padding:8px; }
   .intake-focus small { font-size:13px; color:var(--text-soft); line-height:1.45; }
-  .intake-focus select:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
-  .intake-next { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:20px; }
+  .intake-next { display:flex; flex-direction:column; align-items:center; gap:4px; margin-top:14px; }
   .intake-next a { display:inline-flex; align-items:center; justify-content:center;
     text-decoration:none; min-height:44px; max-width:100%; box-sizing:border-box; }
-  .intake-next a:focus-visible { outline:3px solid var(--accent-hi); outline-offset:3px; }
-  .intake-next .intake-btn-primary { width:min(100%, 340px); }
+  .intake-next .intake-btn-primary { width:min(100%, 340px); color:#fff; }
   .intake-next .intake-later { color:var(--text-soft); font-size:14px; text-decoration:underline; }
 
   @media (max-width: 480px) {
-    .intake-container { padding: 30px 14px 60px; }
-    .intake-card { padding: 24px 18px; }
+    .intake-container { padding: 18px 12px 40px; }
+    .intake-card { padding: 18px 14px; }
     .intake-finish { padding: 0; }
     .intake-finish h2 { font-size: 20px; }
     .intake-card h2 { font-size: 16px; }
-    .intake-option { padding: 12px 14px; font-size: 14px; }
+    .intake-option { padding: 10px 12px; }
     .intake-classes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
     .intake-classes .intake-option { padding:10px 4px; min-height:44px; text-align:center; }
     .intake-classes .intake-option.is-pending::after { display:none; }
-    .intake-btn { padding: 10px 20px; font-size: 14px; }
+    .intake-btn { padding: 9px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .intake-container * { animation: none !important; transition: none !important; }
   }
 </style>
 {% endblock %}
@@ -372,28 +381,26 @@
 {% block content %}
 <div class="intake-container">
   <div class="intake-header">
-    <h1>Анкета</h1>
-    <p>Сначала 5 вопросов, затем до 5 задач для подбора сложности.</p>
-    <p style="margin-top:14px;font-size:13px;">
-      <a href="#" onclick="skipIntake(event)" style="color:var(--muted);text-decoration:underline;text-underline-offset:3px;">Пройти позже и узнать о подготовке</a>
-    </p>
+    <h1>Стартовая анкета</h1>
+    <p id="intake-stage-hint">Ответь на вопросы, затем попробуй до пяти задач для оценки уровня.</p>
+    <button class="intake-skip" type="button" onclick="skipIntake()">Отложить анкету и узнать о подготовке</button>
   </div>
 
   <!-- Progress -->
-  <div class="intake-progress-wrap">
+  <div class="intake-progress-wrap" hidden>
     <div class="intake-progress-label">
-      <span id="intake-progress-text">Вопрос 1 из 5</span>
-      <span id="intake-progress-pct">10%</span>
+      <strong id="intake-stage"></strong>
+      <span id="intake-progress-text"></span>
     </div>
-    <div class="intake-progress-bar">
-      <div class="intake-progress-fill" id="intake-progress-fill" style="width: 10%;"></div>
+    <div class="intake-progress-bar" aria-hidden="true">
+      <div class="intake-progress-fill" id="intake-progress-fill"></div>
     </div>
   </div>
 
   <!-- Dynamic content -->
   <div id="intake-card" class="intake-card">
-    <div style="text-align: center; padding: 40px;">
-      <div class="intake-spinner"></div>
+    <div style="text-align: center; padding: 40px;" role="status">
+      <div class="intake-spinner" aria-hidden="true"></div>
       <span style="color: var(--muted);">Загрузка...</span>
     </div>
   </div>
@@ -417,14 +424,15 @@
 
   function updateProgress(qIndex, total) {
     const anchor = currentState && currentState.anchor;
-    const pct = anchor
-      ? 50 + Math.round(50 * anchor.anchor_idx / anchor.total_anchors)
-      : Math.round(50 * qIndex / total);
-    document.getElementById('intake-progress-text').textContent = anchor
-      ? `Задача ${anchor.anchor_idx} из ${anchor.total_anchors}`
-      : `Вопрос ${qIndex} из ${total}`;
-    document.getElementById('intake-progress-pct').textContent = pct + '%';
-    document.getElementById('intake-progress-fill').style.width = pct + '%';
+    const index = anchor ? anchor.anchor_idx : qIndex;
+    const count = anchor ? anchor.total_anchors : total;
+    document.getElementById('intake-stage').textContent = anchor ? 'Шаг 2 из 2 · Задачи' : 'Шаг 1 из 2 · Вопросы';
+    document.getElementById('intake-progress-text').textContent = `${anchor ? 'Задача' : 'Вопрос'} ${index} из ${count}`;
+    document.getElementById('intake-progress-fill').style.width = `${100 * index / count}%`;
+    document.getElementById('intake-stage-hint').textContent = anchor
+      ? 'По этим задачам подберём стартовый уровень. После них можно открыть «Задачи дня».'
+      : 'После вопросов будет до пяти задач для оценки стартового уровня.';
+    document.querySelector('.intake-progress-wrap').hidden = false;
   }
 
   function renderQuestion(q, qIndex, total) {
@@ -436,10 +444,10 @@
       const keys = String(saved || '').split(',');
       selectedMulti = q.options.filter(opt => keys.includes(opt.key)).map(opt => opt.key);
     }
-    let html = `<h2>${q.text}</h2>`;
+    let html = `<h2 tabindex="-1" aria-describedby="intake-stage intake-progress-text">${q.text}</h2>`;
 
     if (isMulti) {
-      html += '<div class="intake-multi-hint">Можно выбрать несколько вариантов</div>';
+      html += '<p class="intake-step-hint">Когда выберешь ответы, нажми «Далее».</p>';
       html += '<div class="intake-options">';
       for (const opt of q.options) {
         const sel = selectedMulti.includes(opt.key) ? ' multi-selected' : '';
@@ -451,6 +459,7 @@
       html += `<button class="intake-btn intake-btn-primary" id="intake-submit-btn" onclick="submitMulti()">Далее →</button>`;
       html += '</div>';
     } else {
+      html += '<p class="intake-step-hint">Выбери один вариант, чтобы продолжить.</p>';
       html += q.id === 'class' ? '<div class="intake-options intake-classes">' : '<div class="intake-options">';
       for (const opt of q.options) {
         const picked = opt.key === saved ? ' multi-selected' : '';
@@ -464,7 +473,9 @@
       }
     }
 
-    document.getElementById('intake-card').innerHTML = html;
+    const card = document.getElementById('intake-card');
+    card.innerHTML = html;
+    card.querySelector('h2').focus();
   }
 
   function escapeHtml(s) {
@@ -515,18 +526,19 @@
     updateProgress(qIndex, total);
     const figureHtml = anchorFigure(anchor.figure_url, 'Чертёж');
     const html = `
-      <div class="intake-anchor-label">Задача по разделу «${escapeHtml(anchor.section_ru)}» (${anchor.anchor_idx} из ${anchor.total_anchors})</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;">Это не экзамен — ответь, как получится. По этим задачам мы просто подберём тебе стартовый уровень. Если пока не знаешь ответ, нажми «Не знаю».</div>
+      <h2 tabindex="-1" aria-describedby="intake-stage intake-progress-text">Задача по разделу «${escapeHtml(anchor.section_ru)}»</h2>
+      <p class="intake-step-hint">Введи ответ или выбери «Не знаю». Решения появятся в конце анкеты.</p>
       ${figureHtml}
       <div class="intake-anchor-statement">${escapeHtml(anchor.statement).replace(/\n/g, '<br>')}</div>
-      <input type="text" class="intake-answer-input" id="anchor-answer" aria-label="Твой ответ" autocomplete="off" placeholder="Твой ответ..." autofocus>
+      <input type="text" class="intake-answer-input" id="anchor-answer" aria-label="Твой ответ" autocomplete="off" placeholder="Твой ответ">
       <div class="intake-btn-row">
-        <button class="intake-btn intake-btn-back" onclick="submitAnchor(${anchor.task_id}, true)">Не знаю →</button>
-        <button class="intake-btn intake-btn-primary" onclick="submitAnchor(${anchor.task_id})">Проверить</button>
+        <button class="intake-btn intake-btn-back" onclick="submitAnchor(${anchor.task_id}, true)">Не знаю</button>
+        <button class="intake-btn intake-btn-primary" onclick="submitAnchor(${anchor.task_id})">Отправить ответ</button>
       </div>
     `;
-    document.getElementById('intake-card').innerHTML = html;
-    document.getElementById('anchor-answer').focus();
+    const card = document.getElementById('intake-card');
+    card.innerHTML = html;
+    card.querySelector('h2').focus();
     document.getElementById('anchor-answer').addEventListener('keydown', function(e) {
       if (e.key === 'Enter') submitAnchor(anchor.task_id);
     });
@@ -552,15 +564,15 @@
     const select = form.querySelector('select');
     const start = card.querySelector('#intake-daily-start');
     form.querySelector('input[name="csrf_token"]').value = picker.csrf_token;
-    select.add(new Option(picker.selected ? 'Общая подготовка' : 'Пока не знаю', ''));
+    select.add(new Option('Общая подготовка', ''));
     for (const opt of picker.choices) select.add(new Option(opt.name, opt.slug));
     const original = picker.selected || '';
     if (Array.from(select.options).some(opt => opt.value === original)) select.value = original;
     else if (original) return; // Do not silently clear a curator plan.
-    form.querySelector('label').textContent = 'К чему готовишься? · ' + picker.grade + ' класс';
+    form.querySelector('label').textContent = 'Олимпиада · ' + picker.grade + ' класс';
     const later = card.querySelector('#intake-later');
     const note = form.querySelector('#intake-focus-note');
-    const defaultStart = start.textContent;
+    const defaultStart = original ? start.textContent : 'Начать без олимпиады →';
     const defaultLater = later.textContent;
     function update() {
       const changed = select.value !== original;
@@ -585,8 +597,6 @@
       update();
     });
     form.hidden = false;
-    card.querySelector('#intake-start-note').textContent =
-      'Олимпиада определяет темы тренировок. Можно начать и без выбора.';
     update();
   }
 
@@ -656,22 +666,20 @@
       : '';
     card.innerHTML = `
       <div class="intake-finish">
-        <h2 tabindex="-1">Анкета готова</h2>
+        <h2 tabindex="-1">Анкета пройдена</h2>
         ${score}
-        <p id="intake-start-note" style="color:var(--text-soft);line-height:1.55;">
-          В «Задачах дня» ты увидишь план занятия.
-        </p>
         <form id="intake-focus" method="post" action="/daily_tasks/focus" hidden>
           <div class="intake-focus">
-            <label for="intake-focus-select">К чему готовишься?</label>
+            <label for="intake-focus-select">Олимпиада</label>
             <input type="hidden" name="csrf_token">
-            <select id="intake-focus-select" name="slug" aria-describedby="intake-focus-note"></select>
-            <small id="intake-focus-note" hidden></small>
+            <select id="intake-focus-select" name="slug" aria-describedby="intake-focus-hint intake-focus-note"></select>
+            <small id="intake-focus-hint">Выбери олимпиаду или оставь общую подготовку.</small>
+            <small id="intake-focus-note" aria-live="polite" hidden></small>
           </div>
         </form>
         <p id="intake-test-note">
-          ${hasAnchors ? 'Задачи анкеты помогают оценить общий уровень.' : ''}
-          Перед новой темой возможен тест из пяти задач. По нему подберём сложность именно для этой темы.
+          ${hasAnchors ? 'Анкета оценивает общий уровень.' : 'Твой профиль сохранён.'}
+          Если «Задачи дня» начнутся с теста из пяти задач, он поможет подобрать сложность по теме занятия.
         </p>
         <div class="intake-next">
           <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>
@@ -702,6 +710,7 @@
     if (!note) {
       note = document.createElement('p');
       note.id = 'intake-step-error';
+      note.className = 'intake-error';
       note.setAttribute('role', 'alert');
       note.tabIndex = -1;
       card.append(note);
@@ -789,8 +798,7 @@
     return submitStep('/back', { step: currentState.step });
   }
 
-  function skipIntake(e) {
-    if (e) e.preventDefault();
+  function skipIntake() {
     return submitStep('/skip', {});
   }
 
