@@ -19,7 +19,16 @@ def rows(year, grade, stage):
 
 
 def test_papers_link_to_the_matching_published_page():
-    assert len({t["uid"] for t in K}) == len(K) == 358
+    # The shared 2025 qualifier is stored once, under grade 10. Only the
+    # practice picker expands it to grade 11, never the source catalogue.
+    assert len({t["uid"] for t in K}) == len(K) == 364
+    shared = rows(2025, 10, "Отборочный этап")
+    assert sorted(shared) == list(range(1, 7))
+    assert not rows(2025, 11, "Отборочный этап")
+    assert [source_link(shared[i]) for i in sorted(shared)] == [
+        f"https://old.olimpiadakurchatov.ru/upload/files/2025/math_10-11_2025_0.pdf#page={page}"
+        for page in (1, 2, 4, 5, 6, 7)
+    ]
     assert all(t["source"].strip() for t in K)
     for paper, url, pages in (
         (rows(2022, 6, "Отборочный этап"),
