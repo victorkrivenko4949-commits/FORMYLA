@@ -106,20 +106,30 @@ def wrap_problem(problem, history):
     return _HISTORY_MARK + json.dumps({"p": problem, "h": history}, ensure_ascii=False)
 
 
-def wrap_solution(problem, history):
+def wrap_solution(problem, history, drawing=None):
     """Job text of a «full solution» request (same column, different marker)."""
-    return _SOLUTION_MARK + json.dumps({"p": problem, "h": history or []},
-                                       ensure_ascii=False)
+    data = {"p": problem, "h": history or []}
+    if drawing:
+        data["drawing"] = drawing
+    return _SOLUTION_MARK + json.dumps(data, ensure_ascii=False)
 
 
-def unwrap_solution(stored):
+def _solution_request(stored):
     if isinstance(stored, str) and stored.startswith(_SOLUTION_MARK):
         try:
             d = json.loads(stored[len(_SOLUTION_MARK):])
-            return d["p"], (d.get("h") or None)
+            request = {"solution": True, "problem": d["p"], "history": d.get("h") or None}
+            if d.get("drawing"):
+                request["drawing"] = d["drawing"]
+            return request
         except (ValueError, KeyError, TypeError):
-            return stored[len(_SOLUTION_MARK):], None
-    return stored, None
+            stored = stored[len(_SOLUTION_MARK):]
+    return {"solution": True, "problem": stored, "history": None}
+
+
+def unwrap_solution(stored):
+    request = _solution_request(stored)
+    return request["problem"], request["history"]
 
 
 def is_solution_job(stored) -> bool:
@@ -250,14 +260,14 @@ class Queue:
                 problem=wrap_problem(problem, history), with_aux=int(with_aux)))
         return jid
 
-    def submit_solution(self, owner, problem, history=None):
+    def submit_solution(self, owner, problem, history=None, drawing=None):
         """«Полное решение»: те же лимиты и одна незавершённая задача на пользователя."""
         jid = self._admit(owner)
         now = time.time()
         with self.engine.begin() as c:
             c.execute(insert(jobs).values(
                 id=jid, owner=owner, status="queued", created=now,
-                problem=wrap_solution(problem, history), with_aux=2))
+                problem=wrap_solution(problem, history, drawing), with_aux=2))
         return jid
 
     def _admit(self, owner):
@@ -301,8 +311,9 @@ class Queue:
             # возврата на страницу (локальные часы браузера не используются).
             return {"status": row.status, "result": None,
                     "age_sec": round(time.time() - row.created, 1)}
+        from .point_names import align_saved_drawing
         return {"status": row.status,
-                "result": json.loads(row.payload) if row.payload else None}
+                "result": align_saved_drawing(json.loads(row.payload)) if row.payload else None}
 
     def last_done(self, owner):
         """Newest successful DRAWING job of this owner that is still stored
@@ -510,14 +521,13 @@ def _forward_worker_journal(process) -> None:
 def run_generation(problem, with_aux):
     if is_solution_job(problem):
         # «Полное решение»: продолжение того же диалога с экспертом + LaTeX.
-        problem, history = unwrap_solution(problem)
+        request = _solution_request(problem)
         env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                    MKL_NUM_THREADS="1")
         try:
             process = subprocess.run(
                 [sys.executable, "-m", "geoexact.worker"],
-                input=json.dumps({"solution": True, "problem": problem,
-                                  "history": history}),
+                input=json.dumps(request),
                 text=True, capture_output=True, timeout=200, env=env,
             )
             _forward_worker_journal(process)

@@ -9,6 +9,7 @@ import time
 
 from . import llm as L
 from .schema import PlanError
+from ..point_names import additional_segment_points, reference_prompt
 
 TIME_LIMIT = 150.0        # общий срок: решение и оформление в LaTeX
 
@@ -141,7 +142,7 @@ def normalize_math(markdown: str) -> str:
     return md.strip()
 
 
-def generate_solution(problem: str, history: list | None = None) -> dict:
+def generate_solution(problem: str, history: list | None = None, drawing=None) -> dict:
     """Никогда не бросает исключений; результат — payload для очереди."""
     out = {"ok": False, "kind": "solution"}
     if not isinstance(problem, str) or not problem.strip():
@@ -151,13 +152,29 @@ def generate_solution(problem: str, history: list | None = None) -> dict:
     diag: dict = {}
     try:
         L.set_deadline(time.time() + TIME_LIMIT)
-        said = L.expert_text(sess, problem, history, max_out=12000, diag=diag,
-                             messages=L.solution_messages(problem, history))
+        messages = L.solution_messages(problem, history)
+        guidance = reference_prompt(drawing) if drawing else ""
+        if guidance:
+            messages[-1]["content"] += "\n\n" + guidance
+        said = L.expert_text(sess, problem, history, max_out=12000, diag=diag, messages=messages)
         budget = L.Budget(cap=0.10)
-        markdown = normalize_math(L.latex_solution(sess, said, budget))
-        out.update(ok=True, markdown=markdown,
-                   solution_history=L.solution_messages(problem, history)
-                   + [{"role": "assistant", "content": said}])
+        if drawing:
+            labels = drawing["points"]
+            extra = additional_segment_points(said, labels)
+            if extra:
+                guidance += ("\nВ тексте решения встречаются дополнительные буквы: " + ", ".join(sorted(extra))
+                             + ". Если это уже построенная точка, используй её имя с чертежа. "
+                             "Для действительно нового построения сохрани отдельное определение.")
+            markdown = normalize_math(L.latex_solution(sess, said, budget, point_guidance=guidance))
+            remaining = additional_segment_points(markdown, labels)
+            if remaining - extra:  # The editor introduced names absent from the expert's answer.
+                markdown, remaining = normalize_math(said), extra
+            if remaining:
+                markdown += "\n\nНа чертеже не подписаны обозначения из решения: " + ", ".join(sorted(remaining)) + "."
+        else:
+            markdown = normalize_math(L.latex_solution(sess, said, budget))
+        out.update(ok=True, markdown=markdown, solution_history=messages + [
+            {"role": "assistant", "content": markdown if drawing else said}])
     except PlanError as e:
         out.update(reason=e.code, detail=L.safe_detail(str(e), 240))
     except Exception:  # noqa: BLE001 - последняя линия защиты для пользователя

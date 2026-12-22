@@ -73,6 +73,25 @@ def _fake_post(responses):
     return post, calls
 
 
+def test_solution_uses_labels_from_the_saved_svg(client, monkeypatch):
+    queue = client.application.extensions["geoexact"]
+    result = {"ok": True, "problem_text": "Найдите высоту.", "plan": {
+        "constructions": [{"op": "free_point", "out": "C"}, {"op": "foot", "out": "F", "args": list("CAD")}],
+        "draw": {"aux_segments": [list("CF"), list("CK")]}},
+        "svg": "<svg>" + "".join(f'<text data-point="{p}"/>' for p in "CADF") + "</svg>"}
+    monkeypatch.setattr(queue, "get", lambda jid, owner: {"status": "done", "result": result})
+    received = {}
+
+    def submit(owner, problem, history, *, drawing):
+        received.update(drawing)
+        return "b" * 32
+
+    monkeypatch.setattr(queue, "submit_solution", submit, raising=False)
+    response = client.post("/geometry/draw/solution", json={"job_id": "a" * 32})
+    assert response.status_code == 202
+    assert received == {"points": list("CADF"), "definitions": ["F = foot(C, A, D)"], "segments": ["CF"]}
+
+
 def test_recognize_photo_works(client, monkeypatch):
     import requests
     post, calls = _fake_post([(200, {"choices": [{"message": {

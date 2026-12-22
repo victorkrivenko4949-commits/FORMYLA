@@ -22,10 +22,11 @@ from dataclasses import dataclass, field
 
 from .schema import FigurePlan, PlanError, validate_plan
 from . import llm as L
+from ..point_names import align_point_names
 
 CACHE = pathlib.Path(__file__).resolve().parent.parent / "cache"
 CACHE.mkdir(exist_ok=True)
-ENGINE_VERSION = "3.0"   # 3.0: цвета равных отрезков в обоих режимах, середина словами
+ENGINE_VERSION = "3.1"   # The cached diagram and its expert reply share point names.
 
 # «на чертеже нет точки N, названной в условии» — предупреждение теряет силу,
 # когда слой эксперта сам достроил эту точку как доп. построение.
@@ -172,7 +173,7 @@ def _key(text: str, with_aux: bool) -> str:
     return hashlib.sha256(f"{ENGINE_VERSION}|{text}|{int(with_aux)}".encode()).hexdigest()[:20]
 
 
-def _claims_ok(data, coords, why, old=()) -> bool:
+def _claims_ok(data, coords, why, old=(), aliases=None) -> bool:
     """The short description of the drawn construction must agree with the drawing.
 
     The expert's long free text is advisory where it speaks only about the original
@@ -180,16 +181,27 @@ def _claims_ok(data, coords, why, old=()) -> bool:
     exactly built construction, it becomes a note for the user. A claim about a point the
     construction created must hold, otherwise the translation into steps is wrong."""
     from . import auxplan
-    if not auxplan.claims_hold(data.get("idea", "") or "", coords, why):
+    idea = align_point_names(data.get("idea", ""), aliases, coords)
+    if not auxplan.claims_hold(idea, coords, why):
         return False
-    new = set(coords) - set(old)
-    text = data.get("_expert_text", "") or ""
+    new = (set(coords) - set(old)) | set((aliases or {}).values())
+    text = align_point_names(data.get("_expert_text", ""), aliases, coords)
     if new and not auxplan.claims_hold(text, coords, why, involve=new):
         return False
     note: list = []
     if not auxplan.claims_hold(text, coords, note) and note:
         _AUXJOB.claim_note = note[0]
     return True
+
+
+def _checked_aux(plan, coords, data, why):
+    """Resolve point names on this candidate, then check its description."""
+    from .auxplan import apply_aux
+    aliases = {}
+    applied = apply_aux(plan, coords, data, why, point_aliases=aliases)
+    if applied is None or not _claims_ok(data, applied[1], why, coords, aliases):
+        return None, {}
+    return applied, aliases
 
 
 def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
@@ -207,6 +219,9 @@ def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
         model_failed = True
         job = getattr(_AUXJOB, "value", None)
         if job is not None:
+            job.drawing_reply = None
+            _AUXJOB.claim_note = ""
+            _AUXJOB.reject = ""
             answers = job.answers(budget)
             model_failed = not answers
             # A hand-written figure keeps its own auxiliary lines only when the model
@@ -214,9 +229,7 @@ def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
             base = _strip_aux(plan) if getattr(_AUXJOB, "special", False) else plan
             for _name, data in answers:
                 why: list = []
-                applied = auxplan.apply_aux(base, coords, data, why)
-                if applied is not None and not _claims_ok(data, applied[1], why, coords):
-                    applied = None      # the words say one thing, the drawing another
+                applied, aliases = _checked_aux(base, coords, data, why)
                 if applied is None and why and _name == "expert" and data.get("_expert_text") \
                         and time.time() - t_start < TIME_LIMIT - 45:
                     # One corrective round: tell the model why the engine refused and show
@@ -225,9 +238,7 @@ def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
                         fixed = L.aux_plan_repair(sess, text, data["_expert_text"],
                                                   auxplan.describe_figure(base, coords), why, budget)
                         why2: list = []
-                        applied = auxplan.apply_aux(base, coords, fixed, why2)
-                        if applied is not None and not _claims_ok(fixed, applied[1], why2, coords):
-                            applied = None
+                        applied, aliases = _checked_aux(base, coords, fixed, why2)
                         if applied is not None:
                             data, why = fixed, []
                         else:
@@ -242,6 +253,11 @@ def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
                     # a usable answer, or the model's own "nothing to add"
                     model_failed = False
                     if applied is not None:
+                        # Keep the explanation of the accepted candidate for follow-ups.
+                        # A failed expert and the parallel fallback may use different points.
+                        reply = (job.history_out[-1]["content"] if _name == "expert" and job.history_out
+                                 else data.get("idea"))
+                        job.drawing_reply = align_point_names(reply, aliases, applied[1])
                         break
                     plan = base          # "nothing to add": no built-in lines either
                 else:
@@ -250,9 +266,7 @@ def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
             try:
                 data = L.aux_plan(sess, text, auxplan.describe_figure(plan, coords), budget,
                                   deep=False)          # never a long reasoning request here
-                applied = auxplan.apply_aux(plan, coords, data)
-                if applied is not None and not _claims_ok(data, applied[1], [], coords):
-                    applied = None
+                applied, _ = _checked_aux(plan, coords, data, [])
                 # An empty or refused answer is the model's decision ("not needed");
                 # only a failed request or unusable steps fall back to the rules.
                 asked = isinstance(data, dict) and bool(
@@ -267,6 +281,8 @@ def _auxiliary_layer(plan, sol, text, sess, budget, t_start):
             rule = auxplan.trapezoid_diagonals(plan, coords, text)
             if rule:
                 applied = auxplan.apply_aux(plan, coords, rule)
+                if applied is not None and job is not None:
+                    job.drawing_reply = applied[0].notes
         if not applied and not auxplan.has_aux(plan) and auxplan.mentions_construction(plan.notes):
             # the text must not claim a construction that is not on the drawing
             import copy
@@ -303,6 +319,7 @@ class _AuxJob:
         self.sess, self.text, self.deadline = sess, text, deadline
         self.history = history or []
         self.history_out: list = []
+        self.drawing_reply: str | None = None
         self.started = time.time()
         self.slots = {}
         # «Another construction»: only the expert is asked; the quick fallback would
@@ -358,6 +375,22 @@ class _AuxJob:
         detail = L.safe_detail(detail)
         return f"{code}: {detail}" if detail else code
 
+    def attach_explanation(self, result):
+        result.expert_status = self.expert_status()
+        drawn = result.ok and auxplan_has_aux(result)
+        note = getattr(_AUXJOB, "claim_note", "")
+        if note and drawn:
+            result.warnings.append("AUX_CLAIM: " + note.replace(" в тексте не выполняется на чертеже", "")
+                                   + ", но на чертеже это не выполняется. Линии построены точно; проверьте утверждение сами.")
+        reject = getattr(_AUXJOB, "reject", "")
+        if reject and result.expert_status == "OK" and not drawn:
+            result.expert_status = "REJECTED: " + L.safe_detail(reject, 240)
+        if self.drawing_reply and drawn:
+            result.expert_history = L.expert_messages(self.text, self.history) + [
+                {"role": "assistant", "content": self.drawing_reply}]
+        else:
+            result.expert_history = self.history_out
+
     def answers(self, main_budget=None):
         """Usable answers in order of preference: [(name, data)]."""
         stop = min(self.deadline - 4, self.started + self.EXPERT_WAIT)
@@ -393,24 +426,7 @@ def generate(problem: str, with_aux: bool = False, **kwargs) -> Result:
         _AUXJOB.retry = bool(history)
         _AUXJOB.reject = ""
         _AUXJOB.claim_note = ""
-        if with_aux and isinstance(problem, str) and problem.strip():
-            # The production worker passes no session; the job needs its own anyway.
-            _AUXJOB.value = _AuxJob(kwargs.get("sess") or L.make_session(),
-                                    _norm(problem), deadline - 6, history)
-        result = _generate(problem, with_aux, **kwargs)
-        job = _AUXJOB.value
-        if job is not None:
-            result.expert_status = job.expert_status()
-            note = getattr(_AUXJOB, "claim_note", "")
-            if note and result.ok and auxplan_has_aux(result):
-                result.warnings.append("AUX_CLAIM: " + note.replace(" в тексте не выполняется на чертеже", "")
-                                       + ", но на чертеже это не выполняется. Линии построены точно; проверьте утверждение сами.")
-            reject = getattr(_AUXJOB, "reject", "")
-            if reject and result.expert_status == "OK" and not auxplan_has_aux(result):
-                result.expert_status = "REJECTED: " + L.safe_detail(reject, 240)
-            if job.history_out:
-                result.expert_history = job.history_out
-        return result
+        return _generate(problem, with_aux, aux_history=history, **kwargs)
     except (KeyboardInterrupt, SystemExit):
         raise
     except Exception as exc:  # noqa: BLE001 - last line of defence for the user
@@ -494,7 +510,7 @@ def _coerce_formalized(res):
 
 
 def _generate(problem: str, with_aux: bool = False, *, sess=None, budget=None,
-              use_cache: bool = True, n_seeds: int = 24, max_retries: int = 2) -> Result:
+              use_cache: bool = True, n_seeds: int = 24, max_retries: int = 2, aux_history=None) -> Result:
     from . import constructions  # noqa: F401  (регистрация операций)
     from .solver import solve
     from .gates import rank_solutions
@@ -528,15 +544,21 @@ def _generate(problem: str, with_aux: bool = False, *, sess=None, budget=None,
         return sketch
     ck = _key(text, with_aux)
     cf = CACHE / f"{ck}.json"
+    use_cache = use_cache and not aux_history
     if use_cache and cf.exists():
         try:
-            d = json.loads(cf.read_text())
+            d = json.loads(cf.read_text(encoding="utf-8"))
             return Result(**{**d, "from_cache": True, "cost": 0.0, "usage": [],
                              "seconds": time.time() - t_start})
         except (ValueError, TypeError):
             pass  # damaged cache is not a user-facing failure
 
+    if with_aux:
+        _AUXJOB.value = _AuxJob(sess, text, t_start + TIME_LIMIT - 6, aux_history)
+
     def finish(res: Result) -> Result:
+        if with_aux:
+            _AUXJOB.value.attach_explanation(res)
         res.cost = round(budget.spent, 6)
         res.seconds = round(time.time() - t_start, 2)
         res.usage = [vars(u) for u in budget.calls]
@@ -545,7 +567,7 @@ def _generate(problem: str, with_aux: bool = False, *, sess=None, budget=None,
             d = dict(vars(res)); d.pop("from_cache", None)
             fd, temp = tempfile.mkstemp(dir=CACHE, prefix=ck, suffix=".tmp")
             try:
-                with os.fdopen(fd, "w") as f:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(d, f, ensure_ascii=False)
                 os.replace(temp, cf)
             finally:

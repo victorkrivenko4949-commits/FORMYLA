@@ -50,7 +50,7 @@ def main():
     if data.get("solution"):
         # «Полное решение»: тот же диалог с экспертом + оформление LaTeX.
         from .core.solution import generate_solution
-        payload = generate_solution(data["problem"], data.get("history") or None)
+        payload = generate_solution(data["problem"], data.get("history") or None, data.get("drawing"))
         print(json.dumps(payload, ensure_ascii=False))
         return
     try:

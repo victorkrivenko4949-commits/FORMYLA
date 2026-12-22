@@ -20,6 +20,7 @@ import math
 import re
 
 import numpy as np
+from ..point_names import align_point_names
 
 from .constructions import AUX_EXT, AUX_ROOTS, EXT_DOCS, OPS
 from .schema import Construction
@@ -586,7 +587,7 @@ def _mark_has_basis(pts, visible, known, referenced, aux_drawn):
     return False
 
 
-def apply_aux(plan, coords: dict, data, why: list | None = None) -> tuple | None:
+def apply_aux(plan, coords: dict, data, why: list | None = None, *, point_aliases=None) -> tuple | None:
     """Validate and execute an auxiliary plan. Returns (plan, coords) or None.
 
     Every refusal appends a short human-readable reason to `why` (if given): a silent
@@ -629,7 +630,8 @@ def apply_aux(plan, coords: dict, data, why: list | None = None) -> tuple | None
             args = [alias.get(a, a) if isinstance(a, str) else a for a in args]
         if op not in ALLOWED:
             return no(f"операция «{op}» не поддерживается")
-        if not isinstance(out, str) or not _NAME.match(out) or out in known or out in plan.points \
+        if not isinstance(out, str) or not _NAME.fullmatch(out) \
+                or (out in plan.points and out not in known) \
                 or not isinstance(args, list):
             return no(f"имя новой точки «{out}» занято или недопустимо")
         need, needs_value = ALLOWED[op]
@@ -655,6 +657,11 @@ def apply_aux(plan, coords: dict, data, why: list | None = None) -> tuple | None
             return no(f"{op}({', '.join(args)}): построение невозможно на этом чертеже")
         if not np.all(np.isfinite(p)) or float(np.linalg.norm(p - centre)) > 3.0 * span:
             return no(f"точка {out} далеко за пределами чертежа")
+        existing = alias.get(out, out)
+        if existing in known:
+            if float(np.linalg.norm(p - known[existing])) >= 1e-6 * span:
+                return no(f"имя {out} уже занято другой точкой")
+            continue
         same = next((name for name, q in known.items()
                      if float(np.linalg.norm(p - q)) < 1e-6 * span), None)
         if same is not None:
@@ -664,7 +671,7 @@ def apply_aux(plan, coords: dict, data, why: list | None = None) -> tuple | None
         new.append(Construction(op=op, out=out, args=list(args),
                                 value=float(value) if value is not None else None))
 
-    missing = expect - {c.out for c in new}
+    missing = expect - {c.out for c in new} - alias.keys()
     if missing:
         return no("в ответе эксперта названа точка " + ", ".join(sorted(missing))
                   + ", но в шагах она не построена")
@@ -752,7 +759,7 @@ def apply_aux(plan, coords: dict, data, why: list | None = None) -> tuple | None
             have.add(frozenset(s))
     draw.aux_extensions += [e for e in extensions if e not in draw.aux_extensions]
     if data.get("idea") and isinstance(data["idea"], str):
-        plan.notes = data["idea"][:300]     # the text always matches what is drawn
+        plan.notes = align_point_names(data["idea"], alias, known)[:300]
     # Результат построения строго отмечается: числовые длины, которые оно даёт,
     # — только с основанием и только на нарисованных отрезках; неверная или
     # безосновательная подпись отбрасывается с причиной, а не валит весь чертёж.
@@ -814,6 +821,8 @@ def apply_aux(plan, coords: dict, data, why: list | None = None) -> tuple | None
         note = "Точка " + "; ".join(f"{k} совпадает с {v}" for k, v in alias.items()) + "."
         plan.notes = ((plan.notes + " ") if plan.notes else "") + note
     _verified_ticks(plan, known, new)
+    if point_aliases is not None:
+        point_aliases.update(alias)
     return plan, known
 
 

@@ -7,6 +7,7 @@ from flask import Blueprint, abort, current_app, jsonify, redirect, render_templ
 from flask_login import current_user, login_required
 
 from . import deepseek
+from .point_names import drawing_reference
 from .jobs import Queue, QueueFull, clean_history, init_db, make_engine
 
 bp = Blueprint("geoexact", __name__, url_prefix="/geometry/draw",
@@ -217,7 +218,7 @@ def solution():
     history = clean_history(result.get("expert_history"))
     try:
         jid = current_app.extensions["geoexact"].submit_solution(
-            str(current_user.get_id()), problem, history)
+            str(current_user.get_id()), problem, history, drawing=drawing_reference(result))
     except QueueFull as e:
         return jsonify(error=str(e)), 429
     return jsonify(job_id=jid, status="queued"), 202

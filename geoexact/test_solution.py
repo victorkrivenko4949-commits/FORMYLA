@@ -64,6 +64,31 @@ def test_generate_solution_requires_a_condition():
     assert out["ok"] is False and out["reason"] == "INVALID_CONDITION"
 
 
+@pytest.mark.parametrize("expert, formatted, expected", [
+    ("Высоты BH и CK.", "Высоты $BH$ и $CF$.", "Высоты $BH$ и $CF$."),
+    ("Высоты BH и CF.", "Высоты BH и CK.", "Высоты BH и CF."),
+    ("Введём K на AD и проведём CK.", "Введём K на AD и проведём CK.",
+     "Введём K на AD и проведём CK.\n\nНа чертеже не подписаны обозначения из решения: K."),
+])
+def test_solution_stays_with_the_drawn_construction(monkeypatch, expert, formatted, expected):
+    drawing = {"points": list("ABCDHF"), "definitions": ["F = foot(C, A, D)"], "segments": ["BH", "CF"]}
+
+    def solve(*args, messages, **kwargs):
+        assert drawing["definitions"][0] in messages[-1]["content"]
+        return expert
+
+    def edit(session, said, budget, *, point_guidance):
+        assert said == expert and "BH, CF" in point_guidance
+        assert ("дополнительные буквы: K" in point_guidance) == ("CK" in expert)
+        return formatted
+
+    monkeypatch.setattr(llm, "expert_text", solve)
+    monkeypatch.setattr(llm, "latex_solution", edit)
+    out = generate_solution("Найдите высоту.", drawing=drawing)
+    assert out["markdown"] == expected
+    assert out["solution_history"][-1]["content"] == expected
+
+
 def test_latex_solution_strips_markdown_fences(monkeypatch):
     def chat(sess, model, system, user, max_out, stage, budget,
              temperature=0.0, thinking=False, reason=False, json_mode=True):
@@ -84,7 +109,8 @@ def test_solution_job_survives_the_queue_with_its_dialog():
     assert jobs.unwrap_solution("Задача") == ("Задача", None)
 
 
-def test_worker_receives_the_solution_flag(monkeypatch):
+@pytest.mark.parametrize("drawing", [None, {"points": list("AH"), "definitions": [], "segments": ["AH"]}])
+def test_worker_receives_the_solution_flag(monkeypatch, drawing):
     seen = {}
 
     def fake_run(cmd, input, **kw):
@@ -92,8 +118,11 @@ def test_worker_receives_the_solution_flag(monkeypatch):
         return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"ok": True}), stderr="")
     monkeypatch.setattr(subprocess, "run", fake_run)
     hist = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]
-    out = jobs.run_generation(jobs.wrap_solution("Задача", hist), 2)
-    assert seen == {"solution": True, "problem": "Задача", "history": hist}
+    out = jobs.run_generation(jobs.wrap_solution("Задача", hist, drawing), 2)
+    expected = {"solution": True, "problem": "Задача", "history": hist}
+    if drawing is not None:
+        expected["drawing"] = drawing
+    assert seen == expected
     assert out == {"ok": True}
 
 

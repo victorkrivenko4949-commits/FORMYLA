@@ -789,11 +789,13 @@ SYS_LATEX = (
     "- верни только готовый Markdown без пояснений и без ```-ограждений.")
 
 
-def latex_solution(sess, solution: str, budget: Budget, max_out: int = 8000) -> str:
+def latex_solution(sess, solution: str, budget: Budget, max_out: int = 8000, *, point_guidance="") -> str:
     """Полное решение эксперта -> Markdown с LaTeX (DeepSeek, свободный текст)."""
     user = ("Оформи следующее полное решение задачи в Markdown с LaTeX для KaTeX.\n"
             "Не меняй математическое содержание, только оформление.\n\n"
             f"{solution}")
+    if point_guidance:
+        user += "\n\nСверь обозначения в оформленном решении с чертежом.\n" + point_guidance
     txt, _ = _chat(sess, "deepseek-v4-flash", SYS_LATEX, user, max_out,
                    "solution-latex", budget, temperature=0.1, json_mode=False)
     txt = txt.strip()
