@@ -139,7 +139,9 @@ def test_expert_status_reports_why_there_is_no_construction(monkeypatch):
 
 
 def test_expert_http_error_is_reported_with_status_and_body_but_without_keys(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "secretkey")
+    from geoexact.core import difficulty
+    monkeypatch.setattr(difficulty, "ENABLED", False)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
 
     class R:
         status_code = 401
@@ -163,21 +165,13 @@ def test_expert_status_carries_the_reason(monkeypatch):
     assert r.expert_status == "EXPERT_HTTP: HTTP 404 model not found"
 
 
-def test_odirouter_key_wins_and_goes_to_odirouter(monkeypatch):
-    monkeypatch.setenv("ODIROUTER_API_KEY", "odi-key")
-    monkeypatch.setenv("GEMINI_API_KEY", "google-key")
-    monkeypatch.setenv("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta/openai")
-    monkeypatch.delenv("ODIROUTER_BASE_URL", raising=False)
-    assert llm._expert_credentials() == ("odi-key", "https://api.odirouter.ai/v1/chat/completions")
-    monkeypatch.setenv("ODIROUTER_BASE_URL", "https://api.odirouter.ai/v1/")
-    assert llm._expert_credentials()[1] == "https://api.odirouter.ai/v1/chat/completions"
-
-
-def test_without_odirouter_key_the_shared_gemini_pair_is_used(monkeypatch):
-    monkeypatch.delenv("ODIROUTER_API_KEY", raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", "shared")
-    monkeypatch.setenv("GEMINI_API_BASE", "https://router.example/v1")
-    assert llm._expert_credentials() == ("shared", "https://router.example/v1/chat/completions")
+def test_expert_requires_deepseek_even_with_legacy_credentials(monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.setenv("ODIROUTER_API_KEY", "old-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "old-key")
+    with pytest.raises(llm.PlanError) as error:
+        llm.expert_text(object(), "задача")
+    assert error.value.code == "NO_EXPERT_KEY" and "DEEPSEEK_API_KEY" in str(error.value)
 
 
 def test_second_variant_with_bisector_op_is_drawn_and_unknown_points_get_a_reason():
@@ -244,7 +238,7 @@ def test_claim_about_original_figure_is_advice_but_claim_about_new_point_vetoes(
     assert "DG = AB" in r.expert_status
 
 
-def test_expert_timeout_status_says_where_gemini_was_silent():
+def test_expert_timeout_status_says_where_expert_was_silent():
     import time
     from geoexact.core.pipeline import _AuxJob
     slot = {"diag": {}}
@@ -257,30 +251,33 @@ def test_expert_timeout_status_says_where_gemini_was_silent():
     assert "1200" in _AuxJob._diag_text(slot)
 
 
-def test_expert_is_gpt_6_luna_and_falls_back_when_router_does_not_know_it(monkeypatch):
-    monkeypatch.setenv("ODIROUTER_API_KEY", "odi")
-    assert llm.EXPERT_MODEL == "gpt-6-luna" and "gpt-6-sol" in llm.EXPERT_FALLBACKS
+@pytest.mark.parametrize("rating, expected", [
+    (None, ["deepseek-v4-flash", "deepseek-v4-pro"]),
+    (8, ["deepseek-v4-pro", "deepseek-v4-flash"]),
+])
+def test_expert_retries_only_direct_deepseek(monkeypatch, rating, expected):
+    from geoexact.core import difficulty
+    monkeypatch.setattr(difficulty, "rate_difficulty", lambda *args: rating)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "unit-deepseek")
+    monkeypatch.setenv("ODIROUTER_API_KEY", "old-key")
+    monkeypatch.setenv("ODIROUTER_BASE_URL", "https://old.invalid/v1")
     tried = []
 
-    class R:
-        def __init__(self, code):
-            self.status_code, self.text = code, "model not found"
-
-        def iter_lines(self, decode_unicode=True, chunk_size=512):
+    class Response:
+        def iter_lines(self, **kwargs):
             yield 'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}'
 
-    class S:
-        def post(self, url, **kw):
-            tried.append(kw["json"]["model"])
-            return R(404 if kw["json"]["model"] != "gpt-6-luna" else 200)
-    assert llm.expert_text(S(), "задача") == "ok"
-    assert tried == ["gpt-6-luna"]
-    tried.clear()
-    S.post = lambda self, url, **kw: (tried.append(kw["json"]["model"]),
-                                      R(200 if kw["json"]["model"] == "gemini-3.7-flash" else 404))[1]
-    assert llm.expert_text(S(), "задача") == "ok"
-    assert tried == ["gpt-6-luna", "gpt-6-sol", "gemini-3.7-flash-thinking",
-                     "gemini-3.7-flash"]
+    class Session:
+        def post(self, url, **kwargs):
+            assert url == "https://api.deepseek.com/v1/chat/completions"
+            assert kwargs["headers"]["Authorization"] == "Bearer unit-deepseek"
+            tried.append(kwargs["json"]["model"])
+            response = Response()
+            response.status_code = 404 if len(tried) == 1 else 200
+            return response
+
+    assert llm.expert_text(Session(), "задача") == "ok"
+    assert tried == expected
 
 
 def test_steps_in_odd_shapes_are_understood_or_named():

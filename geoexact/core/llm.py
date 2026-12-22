@@ -20,9 +20,8 @@ from dataclasses import dataclass, field
 import requests
 from requests.adapters import HTTPAdapter
 
+from .. import deepseek
 from .schema import FigurePlan, PlanError, plan_json_schema, validate_plan
-
-BASE = "https://api.deepseek.com"
 
 # Verified 2026-09-22: https://api-docs.deepseek.com/quick_start/pricing
 # Off-peak USD / 1M; budget admission ALWAYS uses twice these (peak).
@@ -121,7 +120,7 @@ def _post_limited(sess, payload):
                     time.sleep(delay)
                 _LAST_START = time.monotonic()
             left = _read_timeout()
-            r = _bounded_call(lambda: sess.post(f"{BASE}/chat/completions",
+            r = _bounded_call(lambda: sess.post(deepseek.CHAT_URL,
                                                 timeout=(15, left), json=payload), left)
             if r.status_code != 429 or attempt == 2:
                 return r
@@ -137,8 +136,9 @@ def make_session() -> requests.Session:
     # Production package uses standard requests TLS validation, not sandbox CA.
     s.mount("https://", HTTPAdapter(pool_maxsize=8))
     # Optional deployment environment. Never embed this value in a client bundle.
-    if os.getenv("DEEPSEEK_API_KEY"):
-        s.headers["Authorization"] = "Bearer " + os.environ["DEEPSEEK_API_KEY"]
+    key = deepseek.api_key()
+    if key:
+        s.headers["Authorization"] = "Bearer " + key
     return s
 
 
@@ -656,14 +656,8 @@ def aux_plan(sess, problem: str, figure: str, budget: Budget, deep: bool = False
 
 
 # --------------------------------------------------------------------------
-# Expert: GPT-6 Luna through OdiRouter (OpenAI-compatible, same key/host as the
-# rest of the site: GEMINI_API_KEY / GEMINI_API_BASE). The router answers a
-# plain request with 504 after ~60 s, so the answer is always streamed.
-# Gemini 3.7/3.8 gave trouble (silence / no answer): the expert is GPT-6 Luna.
-# GEOEXACT_EXPERT_MODEL overrides the first choice without a deploy of code; if the router
-# does not know the model (HTTP 400/404/503), the next one is tried.
-EXPERT_MODEL = (os.environ.get("GEOEXACT_EXPERT_MODEL") or "").strip() or "gpt-6-luna"
-EXPERT_FALLBACKS = ("gpt-6-sol", "gemini-3.7-flash-thinking", "gemini-3.7-flash")
+EXPERT_MODEL = deepseek.model_from_env("GEOEXACT_EXPERT_MODEL", deepseek.FLASH)
+EXPERT_FALLBACKS = (deepseek.PRO, deepseek.FLASH)
 
 
 def safe_detail(text, limit: int = 200) -> str:
@@ -672,29 +666,6 @@ def safe_detail(text, limit: int = 200) -> str:
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     t = re.sub(r"(?i)(sk|key|token|bearer)[-_ :=]*[A-Za-z0-9._-]{8,}", r"\1-…", t)
     return t[:limit]
-
-
-def _expert_credentials() -> tuple[str, str]:
-    """(key, chat-completions URL) of the expert.
-
-    ODIROUTER_API_KEY is the OdiRouter key and always goes to OdiRouter (its own base
-    URL or the default). Only without it the shared GEMINI_API_KEY / GEMINI_API_BASE
-    pair of the rest of the site is used.
-    """
-    odi = (os.environ.get("ODIROUTER_API_KEY") or "").strip()
-    if odi:
-        key = odi
-        base = os.environ.get("ODIROUTER_BASE_URL") or "https://api.odirouter.ai/v1"
-    else:
-        key = (os.environ.get("GEMINI_API_KEY") or "").strip()
-        base = (os.environ.get("GEMINI_API_BASE") or os.environ.get("GEMINI_BASE_URL")
-                or os.environ.get("ODIROUTER_BASE_URL") or "https://api.odirouter.ai/v1")
-    base = base.strip().rstrip("/")
-    return key, (base if base.endswith("/chat/completions") else base + "/chat/completions")
-
-
-def _expert_url() -> str:
-    return _expert_credentials()[1]
 
 
 ANOTHER_AUX = "отлично! но давай использовать какое-нибудь другое тоже удобное доп построение"
@@ -736,9 +707,9 @@ def expert_text(sess, problem: str, history: list | None = None, max_out: int = 
     `messages` replaces the built-in prompt pair (problem, history): the
     full-solution request sends its own chat into the same expert channel.
     """
-    key, url = _expert_credentials()
+    key = deepseek.api_key()
     if not key:
-        raise PlanError("NO_EXPERT_KEY", "нет ключа OdiRouter (ODIROUTER_API_KEY / GEMINI_API_KEY)")
+        raise PlanError("NO_EXPERT_KEY", "Для генератора нужен ключ DEEPSEEK_API_KEY")
     t0 = time.time()
     diag = diag if diag is not None else {}
     diag.update(t0=t0, headers=None, first=None, chars=0, lines=0, reasoning=0, model=EXPERT_MODEL)
@@ -747,11 +718,11 @@ def expert_text(sess, problem: str, history: list | None = None, max_out: int = 
         payload = {"model": model, "max_tokens": max_out, "stream": True,
                    "messages": messages if messages is not None else expert_messages(problem, history)}
         diag["model"] = model
-        r = sess.post(url, json=payload, stream=True,
+        r = sess.post(deepseek.CHAT_URL, json=payload, stream=True,
                       headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
                       timeout=(15, _read_timeout()))
         diag["headers"] = round(time.time() - t0, 1)
-        # the router does not know this model name: try the next one, not a failure yet
+        # Retry with the next DeepSeek model on a model or availability error.
         if r.status_code in (400, 404, 503) and i + 1 < len(models):
             continue
         break
@@ -819,7 +790,7 @@ SYS_LATEX = (
 
 
 def latex_solution(sess, solution: str, budget: Budget, max_out: int = 8000) -> str:
-    """Полное решение от Луны -> Markdown с LaTeX (DeepSeek, свободный текст)."""
+    """Полное решение эксперта -> Markdown с LaTeX (DeepSeek, свободный текст)."""
     user = ("Оформи следующее полное решение задачи в Markdown с LaTeX для KaTeX.\n"
             "Не меняй математическое содержание, только оформление.\n\n"
             f"{solution}")

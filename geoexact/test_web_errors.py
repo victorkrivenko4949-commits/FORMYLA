@@ -135,35 +135,21 @@ def test_photo_unreadable_offers_crop_instead_of_backend_error(client, monkeypat
     assert "detail" not in r.get_json()
 
 
-def test_photo_preserves_time_for_gemini(client, monkeypatch, no_local_ocr):
+@pytest.mark.parametrize("key, expected_calls", [("unit-deepseek", 1), ("", 0)])
+def test_photo_only_contacts_deepseek_even_with_legacy_settings(client, monkeypatch, no_local_ocr,
+                                                               key, expected_calls):
     import requests
-    clock = [0.0]
-    monkeypatch.setattr(web, "time", types.SimpleNamespace(time=lambda: 1, monotonic=lambda: clock[0]))
-    monkeypatch.setenv("GEMINI_API_KEY", "unit-gemini")
-    post, calls = _fake_post([(200, _READABLE)])
-
-    def slow(url, **kwargs):
-        if "deepseek.com" in url:
-            clock[0] += sum(kwargs["timeout"])
-            raise requests.Timeout("private exception")
-        return post(url, **kwargs)
-
-    monkeypatch.setattr(requests, "post", slow)
-    r = client.post(_PHOTO, json=_IMAGE)
-    assert r.status_code == 200 and r.get_json()["engine"] == "gemini_vision"
-    assert clock[0] + sum(calls[0]["timeout"]) <= web._PHOTO_BUDGET_SEC
-
-
-def test_photo_uses_existing_odirouter_account_without_gemini_key(client, monkeypatch, no_local_ocr):
-    import requests
-    monkeypatch.setenv("ODIROUTER_API_KEY", "unit-odi")
-    monkeypatch.setenv("GEMINI_API_BASE", "https://other.invalid")
-    monkeypatch.setenv("ODIROUTER_BASE_URL", "https://odi.invalid/v1/chat/completions/")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", key)
+    monkeypatch.setenv("DEEPSEEK_VISION_MODEL", "gemini-3.7-flash")
+    for name in ("ODIROUTER_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(name, "old-key")
     post, calls = _fake_post([(401, "bad key"), (200, _READABLE)])
     monkeypatch.setattr(requests, "post", post)
-    r = client.post(_PHOTO, json=_IMAGE)
-    assert r.status_code == 200 and r.get_json()["engine"] == "gemini_vision"
-    assert calls[1]["url"] == "https://odi.invalid/v1/chat/completions"
+    assert client.post(_PHOTO, json=_IMAGE).status_code == 503
+    assert len(calls) == expected_calls
+    for call in calls:
+        assert call["url"] == "https://api.deepseek.com/v1/chat/completions"
+        assert call["json"]["model"] == "deepseek-v4-flash-vision-exp"
 
 
 @pytest.mark.parametrize("data", [["wrong"], {"image": 42}, {"image": "!!!"}])

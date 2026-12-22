@@ -1,6 +1,6 @@
 """GeoExact core. Этот файл подключает к движку обёртки, не трогая llm.py,
 solver.py и gates.py:
-  * difficulty.install — оценка сложности задачи (Luna/Sol) и сторож первого токена;
+  * difficulty.install — оценка сложности задачи (DeepSeek Flash/Pro) и сторож первого токена;
   * general_position.install — чертёж в общем положении: без случайных равных
     сторон и прямых углов, без слипшихся точек;
   * formalize_rules.install — дополнительные правила формализатора (внешняя

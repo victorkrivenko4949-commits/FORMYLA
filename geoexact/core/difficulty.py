@@ -1,8 +1,8 @@
 """Оценка сложности задачи перед запросом к эксперту и сторож первого токена.
 
 1) deepseek-v4-flash (без рассуждений) отвечает одним числом 1..10. По числу
-   выбирается модель эксперта: 1..5 — обычная (gpt-6-luna), 6..10 — «тяжёлая»
-   (gpt-6-sol). Порог задаётся GEOEXACT_HARD_THRESHOLD (по умолчанию 6).
+   выбирается модель эксперта: 1..5 — обычная (deepseek-v4-flash), 6..10 — «тяжёлая»
+   (deepseek-v4-pro). Порог задаётся GEOEXACT_HARD_THRESHOLD (по умолчанию 6).
 2) Сторож: если после заголовков ответа за FIRST_TOKEN_LIMIT секунд не пришло
    ни символа текста, ни символа рассуждения, соединение закрывается и тот же
    запрос уходит следующей модели из списка. Именно так выглядит зависание
@@ -22,10 +22,10 @@ import time
 
 import requests
 
-BASE = "https://api.deepseek.com"
-RATE_MODEL = (os.environ.get("GEOEXACT_RATE_MODEL") or "").strip() or "deepseek-v4-flash"
-HARD_MODEL = (os.environ.get("GEOEXACT_EXPERT_HARD_MODEL") or "").strip() or "gpt-6-sol"
-# Оценка >= порога уходит в HARD_MODEL. По умолчанию 6: 1..5 -> Луна, 6..10 -> Sol.
+from .. import deepseek
+
+RATE_MODEL = deepseek.model_from_env("GEOEXACT_RATE_MODEL", deepseek.FLASH)
+HARD_MODEL = deepseek.model_from_env("GEOEXACT_EXPERT_HARD_MODEL", deepseek.PRO)
 HARD_THRESHOLD = int(os.environ.get("GEOEXACT_HARD_THRESHOLD", "6"))
 # Секунд на весь этап оценки. Flash обычно отвечает за 1-3 с.
 RATE_TIMEOUT = float(os.environ.get("GEOEXACT_RATE_TIMEOUT", "8"))
@@ -62,9 +62,9 @@ def rate_difficulty(problem: str, diag: dict | None = None, *, session=None,
     """Одно число 1..10 от Flash или None, если оценка не получена.
 
     В diag пишутся difficulty, rate_model, rate_seconds (и rate_error при сбое),
-    чтобы _diag_text мог показать «сложность 7 -> gpt-6-sol».
+    чтобы _diag_text мог показать «сложность 7 -> deepseek-v4-pro».
     """
-    key = os.environ.get("DEEPSEEK_API_KEY")
+    key = deepseek.api_key()
     if not key or not (problem or "").strip():
         return None
     t0 = time.time()
@@ -80,11 +80,11 @@ def rate_difficulty(problem: str, diag: dict | None = None, *, session=None,
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     post = (session or requests).post
     try:
-        r = post(f"{BASE}/v1/chat/completions", headers=headers, json=payload,
+        r = post(deepseek.CHAT_URL, headers=headers, json=payload,
                  timeout=(min(5.0, tmo), tmo))
         if r.status_code == 400 and "thinking" in (r.text or ""):
             payload.pop("thinking", None)
-            r = post(f"{BASE}/v1/chat/completions", headers=headers, json=payload,
+            r = post(deepseek.CHAT_URL, headers=headers, json=payload,
                      timeout=(min(5.0, tmo), tmo))
         r.raise_for_status()
         text = r.json()["choices"][0]["message"]["content"]
@@ -107,7 +107,7 @@ def pick_expert(difficulty: int | None, default: str, fallbacks=()) -> list[str]
     """Порядок моделей эксперта с учётом оценки.
 
     None или ниже порога: [default, *fallbacks]. От порога: [HARD_MODEL, default, *fallbacks]
-    без дубликатов — если Sol молчит, Луна остаётся запасной.
+    без дубликатов — если Pro молчит, Flash остаётся запасной.
     """
     order = [default, *fallbacks]
     if difficulty is not None and difficulty >= HARD_THRESHOLD:
@@ -120,7 +120,7 @@ def pick_expert(difficulty: int | None, default: str, fallbacks=()) -> list[str]
 
 
 def diag_text(diag: dict | None) -> str:
-    """Короткая строка для сообщения пользователю: «сложность 7 -> gpt-6-sol»."""
+    """Короткая строка для сообщения пользователю: «сложность 7 -> deepseek-v4-pro»."""
     if not diag or "difficulty" not in diag:
         return ""
     n = diag.get("difficulty")

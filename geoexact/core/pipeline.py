@@ -28,7 +28,7 @@ CACHE.mkdir(exist_ok=True)
 ENGINE_VERSION = "3.0"   # 3.0: цвета равных отрезков в обоих режимах, середина словами
 
 # «на чертеже нет точки N, названной в условии» — предупреждение теряет силу,
-# когда слой Луны сам достроил эту точку как доп. построение.
+# когда слой эксперта сам достроил эту точку как доп. построение.
 _MISSING_POINT = re.compile(r"на чертеже нет точки ([A-Z](?:_?\d{1,2}|'{1,2})?), названной в условии")
 
 
@@ -291,7 +291,7 @@ _AUXJOB = threading.local()
 class _AuxJob:
     """The auxiliary construction, requested in parallel with the figure.
 
-    Two requests start at once. The expert (GPT-6 Luna, the user's own wording, a
+    Two requests start at once. The expert (DeepSeek, the user's own wording, a
     free-text construction) is turned into checked steps by deepseek-v4-pro; a quick
     deepseek-v4-pro answer is the fallback. The expert answer is used when it arrives
     in time and survives the coordinate checks. Each request has its own small budget
@@ -333,10 +333,10 @@ class _AuxJob:
     def _diag_text(slot) -> str:
         d = slot.get("diag") or {}
         if not d.get("t0"):
-            return "запрос к Луне не начался"
+            return "запрос к DeepSeek не начался"
         spent = round(time.time() - d["t0"], 1)
         if d.get("headers") is None:
-            return f"за {spent} с Луна не ответила даже заголовками (сеть или роутер)"
+            return f"за {spent} с DeepSeek не ответил даже заголовками (сеть или API)"
         if d.get("first") is None:
             return (f"{d.get('model', '')}: заголовки через {d['headers']} с, текст не пошёл за {spent} с "
                     f"(рассуждение {d.get('reasoning', 0)} симв.)")
@@ -403,7 +403,7 @@ def generate(problem: str, with_aux: bool = False, **kwargs) -> Result:
             result.expert_status = job.expert_status()
             note = getattr(_AUXJOB, "claim_note", "")
             if note and result.ok and auxplan_has_aux(result):
-                result.warnings.append("AUX_CLAIM: Луна пишет, что " + note.replace(" в тексте не выполняется на чертеже", "")
+                result.warnings.append("AUX_CLAIM: " + note.replace(" в тексте не выполняется на чертеже", "")
                                        + ", но на чертеже это не выполняется. Линии построены точно; проверьте утверждение сами.")
             reject = getattr(_AUXJOB, "reject", "")
             if reject and result.expert_status == "OK" and not auxplan_has_aux(result):
@@ -925,7 +925,7 @@ def _generate(problem: str, with_aux: bool = False, *, sess=None, budget=None,
             continue                      # a squeezed drawing is worse than the sketch
         if with_aux:
             cplan, csol = _auxiliary_layer(cplan, csol, text, sess, budget, t_start)
-            # Слой Луны мог достроить точку, названную в условии: причина
+            # Слой эксперта мог достроить точку, названную в условии: причина
             # «на чертеже нет точки N» после этого уже не соответствует чертежу.
             reasons = [r for r in reasons if not _stale_missing_point(r, cplan)]
         # The best-effort drawing must keep the statement drawn and marked too.

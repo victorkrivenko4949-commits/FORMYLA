@@ -6,6 +6,7 @@ import time
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request
 from flask_login import current_user, login_required
 
+from . import deepseek
 from .jobs import Queue, QueueFull, clean_history, init_db, make_engine
 
 bp = Blueprint("geoexact", __name__, url_prefix="/geometry/draw",
@@ -191,7 +192,7 @@ def status(jid):
 @bp.post("/solution")
 @login_required
 def solution():
-    """«Полное решение»: тот же диалог с экспертом (Луна) продолжается
+    """«Полное решение»: тот же диалог с экспертом DeepSeek продолжается
     просьбой решить задачу; DeepSeek оформляет ответ в LaTeX."""
     from services.security import validate_csrf
     if not validate_csrf(request.headers.get("X-CSRF-Token", "")):
@@ -259,41 +260,12 @@ def active():
                    with_aux=int(row.with_aux or 0), problem_head=head)
 
 
-def _photo_providers():
-    """Один набор моделей на ключ. Сохраняем пару ключа и адреса его сервиса."""
-    ds_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
-    if ds_key:
-        model = os.getenv("DEEPSEEK_VISION_MODEL", "").strip() or "deepseek-v4-flash-vision-exp"
-        yield "deepseek_vision", "https://api.deepseek.com/v1/chat/completions", ds_key, [model]
-
-    or_key = os.getenv("OPENROUTER_API_KEY", "").strip()
-    if or_key:
-        models = [m.strip() for m in os.getenv("OCR_OPENROUTER_MODEL", "").split(",") if m.strip()]
-        yield "openrouter_gemini", "https://openrouter.ai/api/v1/chat/completions", or_key, (
-            models or ["google/gemini-3-flash-preview", "google/gemini-3.7-flash",
-                       "google/gemini-2.5-flash"])
-
-    key = os.getenv("GEMINI_API_KEY", "").strip()
-    if key:
-        base = os.getenv("GEMINI_API_BASE", "").strip() or os.getenv("GEMINI_BASE_URL", "").strip()
-    else:
-        key = os.getenv("ODIROUTER_API_KEY", "").strip()
-        base = os.getenv("ODIROUTER_BASE_URL", "").strip()
-    if key:
-        base = (base or "https://api.odirouter.ai/v1").rstrip("/")
-        url = base if base.endswith("/chat/completions") else base + "/chat/completions"
-        model = os.getenv("GEMINI_VISION_MODEL", "").strip()
-        yield "gemini_vision", url, key, (
-            [model] if model else ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"])
-
-
 def _vision_timeout(seconds):
     connect = min(5.0, seconds / 4)
     return connect, seconds - connect
 
 
-def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
-                    max_tokens=2048, timeout=(15, 60)):
+def _vision_request(key, model, mime, img_b64, *, timeout):
     """Один OpenAI-совместимый vision-запрос с _VISION_PROMPT.
 
     Возвращает (text, None) при успехе или (None, причина) при отказе —
@@ -301,7 +273,7 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
     было немым (раньше все исключения глушились except: pass).
     """
     import requests as _rq
-    payload = {"model": model, "max_tokens": max_tokens,
+    payload = {"model": model, "max_tokens": 2048,
                "messages": [
                    {"role": "user", "content": [
                        {"type": "text", "text": _VISION_PROMPT},
@@ -310,19 +282,14 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
                    ]},
                ]}
     headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
-    if not thinking_off:
-        payload["temperature"] = 0.1
-    if "openrouter.ai" in url:
-        headers["HTTP-Referer"] = os.environ.get("DOMAIN_URL", "https://formyla.net")
-        headers["X-Title"] = "FORMYLA.net GeoExact OCR"
     # GEOEXACT_THINKING_FIX (см. geoexact/core/llm.py): без отключения
     # «думания» vision-модель DeepSeek рассуждает десятки секунд и упирается
     # в таймаут. При HTTP 400 с упоминанием thinking — повтор без параметра.
-    if thinking_off and model not in _VISION_THINKING_UNSUPPORTED:
+    if model not in _VISION_THINKING_UNSUPPORTED:
         payload["thinking"] = {"type": "disabled"}
     deadline = time.monotonic() + sum(timeout)
     try:
-        r = _rq.post(url, headers=headers, json=payload, timeout=timeout)
+        r = _rq.post(deepseek.CHAT_URL, headers=headers, json=payload, timeout=timeout)
         if r.status_code == 400 and "thinking" in payload \
                 and "thinking" in (r.text or "").lower():
             _VISION_THINKING_UNSUPPORTED.add(model)
@@ -330,7 +297,7 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
             remaining = deadline - time.monotonic()
             if remaining < 1:
                 return None, "timeout"
-            r = _rq.post(url, headers=headers, json=payload, timeout=_vision_timeout(remaining))
+            r = _rq.post(deepseek.CHAT_URL, headers=headers, json=payload, timeout=_vision_timeout(remaining))
         if r.status_code != 200:
             # Не записывать тело ответа провайдера: оно может повторять ключ или фото.
             return None, f"HTTP {r.status_code}"
@@ -354,7 +321,7 @@ def _vision_request(url, key, model, mime, img_b64, *, thinking_off=False,
 def recognize_photo():
     """Распознать текст условия с фото.
 
-    DeepSeek vision → Gemini на OpenRouter и OdiRouter → локальный OCR.
+    Условие распознаёт DeepSeek Vision. При отказе используется локальный OCR.
     Ошибки одной попытки связаны кодом в журнале, без фото и тел ответов.
     Формулы возвращаются в LaTeX: конвейер получает полную версию,
     клиент показывает пользователю её же без LaTeX.
@@ -413,30 +380,17 @@ def recognize_photo():
         budget = _PHOTO_BUDGET_SEC
     deadline = time.monotonic() + budget
 
-    providers = list(_photo_providers())
+    key = deepseek.api_key()
     local_reserve = min(8.0, budget / 5)
+    seconds = deadline - time.monotonic() - local_reserve
     unreadable = False
-    for index, (engine, url, key, models) in enumerate(providers):
-        # Оставить время каждому следующему провайдеру и локальному OCR.
-        remaining = len(providers) - index - 1
-        reserve = local_reserve + remaining * min(10.0, budget / 5)
-        for model in models:
-            seconds = deadline - time.monotonic() - reserve
-            if seconds < 1:
-                break
-            text, reason = _vision_request(
-                url, key, model, mime, img_b64, thinking_off=engine == "deepseek_vision",
-                timeout=_vision_timeout(seconds),
-            )
-            if text:
-                return jsonify(text=text, engine=engine)
-            log.warning("[geoexact photo] id=%s %s %s: %s", error_id, engine, model, reason)
-            if reason == "UNREADABLE":
-                unreadable = True
-                break
-            if reason in ("HTTP 401", "HTTP 402", "HTTP 403", "HTTP 429", "timeout"):
-                # Тот же ключ не нужно пробовать со всеми моделями.
-                break
+    if key and seconds >= 1:
+        model = deepseek.model_from_env("DEEPSEEK_VISION_MODEL", "deepseek-v4-flash-vision-exp")
+        text, reason = _vision_request(key, model, mime, img_b64, timeout=_vision_timeout(seconds))
+        if text:
+            return jsonify(text=text, engine="deepseek_vision")
+        log.warning("[geoexact photo] id=%s deepseek_vision %s: %s", error_id, model, reason)
+        unreadable = reason == "UNREADABLE"
 
     text, reason = printed_ocr.recognize(raw_bytes, timeout=deadline - time.monotonic())
     if text:

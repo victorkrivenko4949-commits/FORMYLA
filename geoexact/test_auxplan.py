@@ -326,14 +326,16 @@ def test_expert_words_that_contradict_the_drawing_are_rejected(monkeypatch):
 
 
 def test_expert_without_key_falls_back_to_quick_answer(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     import pytest as _pt
     with _pt.raises(llm.PlanError):
         llm.expert_text(object(), "задача")
 
 
 def test_expert_stream_is_parsed(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    from geoexact.core import difficulty
+    monkeypatch.setattr(difficulty, "ENABLED", False)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
 
     class R:
         status_code = 200
@@ -374,22 +376,3 @@ def test_parallel_intersect_and_stray_value_are_normalised():
     assert apply_aux(plan, coords, {"idea": "", "steps": [
         {"op": "parallel_point", "out": "P", "args": ["D", "A", "C", 1]}],
         "aux_segments": [["D", "P"]]}) is not None
-
-
-def test_expert_accepts_the_odirouter_key_name(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setenv("ODIROUTER_API_KEY", "odi")
-    seen = {}
-
-    class R:
-        status_code = 200
-
-        def iter_lines(self, decode_unicode=True, chunk_size=512):
-            yield 'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}'
-
-    class S:
-        def post(self, url, **kw):
-            seen.update(url=url, auth=kw["headers"]["Authorization"])
-            return R()
-    assert llm.expert_text(S(), "задача") == "ok"
-    assert seen["auth"] == "Bearer odi" and seen["url"].endswith("/chat/completions")
