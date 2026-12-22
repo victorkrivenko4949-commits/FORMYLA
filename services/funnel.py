@@ -470,6 +470,7 @@ def _wrap_daily_submit(app):
                             and data.get('is_correct') is True and not data.get('already_answered')
                             and data.get('status') not in ('already_answered', 'error')
                             and data.get('success') is not False and not data.get('error')
+                            and not data.get('retryable')
                             and _user_id_or_none() is not None
                             and track('first_task_solved', {'ai': request.path.endswith('/submit_ai')})
                             and _is_student(current_user)):

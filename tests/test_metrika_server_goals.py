@@ -53,6 +53,8 @@ def app(tmp_path, monkeypatch):
             return jsonify(is_correct=True), 409
         if case == 'wrong':
             return jsonify(is_correct=False)
+        if case == 'retry':
+            return jsonify(is_correct=True, retryable=True)
         return jsonify(is_correct=True, solution='private')
 
     with app.app_context():
@@ -130,7 +132,7 @@ def test_only_first_correct_accepted_json_has_conversion(app, endpoint):
     client.post('/authorize/3/login')
     assert 'metrika_goals' not in client.post(f'/daily_tasks/right/{endpoint}').json
     client.post('/authorize/2/login')
-    for case in ('repeat', 'rejected', 'wrong'):
+    for case in ('repeat', 'rejected', 'wrong', 'retry'):
         assert 'metrika_goals' not in client.post(f'/daily_tasks/{case}/{endpoint}').json
     first = client.post(f'/daily_tasks/right/{endpoint}')
     assert first.json == {
@@ -206,7 +208,7 @@ def test_email_registration_after_old_signup_window(tmp_path, monkeypatch, case)
 
     with app.app_context():
         User.__table__.create(db.engine)
-        db.session.add(User(id=1, email='reserved@example.test'))
+        db.session.add(User(email='reserved@example.test'))
         db.session.commit()
     monkeypatch.setattr(funnel, '_tables_ready', False)
     monkeypatch.setattr(funnel, 'ENABLED', True)

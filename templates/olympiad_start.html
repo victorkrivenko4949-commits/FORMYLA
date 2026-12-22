@@ -7,14 +7,14 @@
 {% set ready = guide_student and not need_intake %}
 {% set visitor = not current_user.is_authenticated or current_user.is_guest %}
 {% set initial = 3 if ready and guide_focus else 2 if ready else 1 %}
-<div class="start-guide">
+<div class="start-guide{% if landing_olympiad %} sg-olympiad{% endif %}">
   <div class="sg-intro">
     <div class="sg-lead">
-      <div class="sg-kicker">Формула · помощь ученику</div>
+      <div class="sg-kicker">Формула · {{ 'Математика' if landing_olympiad else 'помощь ученику' }}</div>
       <h1>{% if landing_olympiad %}{{ landing_olympiad.title }}{% else %}С чего начать<span>.</span>{% endif %}</h1>
       {% if landing_olympiad %}
         <p class="sg-focus">{{ landing_olympiad.grades }}</p>
-        <p>Решай задачи по темам олимпиады. По ответам на стартовые задачи подберём начальную сложность.</p>
+        <p>Попробуй несколько задач. По твоим ответам куратор подберёт сложность и предложит темы для подготовки.</p>
         <a class="sg-action" data-track="cta" href="{{ '/login' if visitor else '/intake/' }}">{{ 'Войти и начать подготовку' if visitor else 'Пройти анкету' }} <span aria-hidden="true">→</span></a>
         <a class="sg-alt" href="/about#warmup">Попробовать разминку без входа</a>
       {% elif visitor %}
