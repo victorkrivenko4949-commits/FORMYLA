@@ -718,6 +718,10 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
         <span class="toc__num">07</span><span class="toc__head"><h3>Профиль</h3><span class="toc__leader"></span></span>
         <p>Уровень по разделам и подтемам, серия, календарь решённых задач и личные настройки.</p>
       </a>
+      <a class="toc__row reveal" href="/geometry/draw/">
+        <span class="toc__num">08</span><span class="toc__head"><h3>Генератор чертежей</h3><span class="toc__leader"></span></span>
+        <p>{% if not current_user.is_authenticated or current_user.is_guest %}Войди в аккаунт. {% endif %}Введи условие задачи или загрузи фото, чтобы построить чертёж. Можно добавить вспомогательное построение и посмотреть решение.</p>
+      </a>
     </div>
   </section>
 

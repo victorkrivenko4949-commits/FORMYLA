@@ -312,18 +312,18 @@ class _Student(_User):
     is_admin = False
 
 
-def test_generator_hidden_from_non_admin(monkeypatch):
-    student = _client(monkeypatch, _Student())
+def test_guest_is_sent_to_login(monkeypatch):
+    guest = _Student()
+    guest.is_guest = True
+    student = _client(monkeypatch, guest)
     r = student.get("/geometry/draw/")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
     r = student.post("/geometry/draw/jobs", json={"problem": "В треугольнике ABC найдите угол C."})
-    assert r.status_code == 404
-    assert r.get_json()["error"] == "Раздел недоступен."
+    assert r.status_code == 401
 
 
-def test_generator_can_be_reopened_by_env(monkeypatch):
+def test_student_can_access_jobs_by_default(monkeypatch):
     student = _client(monkeypatch, _Student())
-    monkeypatch.setenv("DRAWING_GENERATOR_PUBLIC", "1")
     r = student.get("/geometry/draw/jobs/" + "0" * 32)
     assert r.status_code == 404
     assert r.get_json()["error"] != "Раздел недоступен."
@@ -368,7 +368,6 @@ def test_public_generator_never_reads_status_for_student(monkeypatch, tmp_path):
     from geoexact import photo_status
     student = _client(monkeypatch, _Student())
     _diagnostic_page(student, monkeypatch, tmp_path)
-    monkeypatch.setenv("DRAWING_GENERATOR_PUBLIC", "1")
     monkeypatch.setattr(photo_status, "recent_errors", lambda: pytest.fail("student read the log"))
     response = student.get("/geometry/draw/")
     assert response.status_code == 200

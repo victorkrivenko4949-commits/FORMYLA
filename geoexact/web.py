@@ -67,14 +67,10 @@ def init_app(app):
 @bp.before_request
 def guard():
     if (not current_user.is_authenticated or getattr(current_user, "is_guest", False)) and request.endpoint != "geoexact.static":
+        if request.endpoint == "geoexact.page":
+            return redirect("/login")
         return jsonify(error="Войдите в аккаунт."), 401
     if request.endpoint != "geoexact.static":
-        # Генератор скрыт с сайта и открыт только в админ-разделе.
-        from services.drawing_access import drawing_generator_allowed
-        if not drawing_generator_allowed(current_user):
-            if request.endpoint == "geoexact.page":
-                return redirect("/")
-            return jsonify(error="Раздел недоступен."), 404
         current_app.extensions["geoexact"].ensure_started()
 
 
