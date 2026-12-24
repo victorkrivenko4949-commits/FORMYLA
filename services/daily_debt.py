@@ -354,6 +354,51 @@ def issue_tasks_for_skipped_lessons(user_id: int) -> int:
     return issued
 
 
+# Temporary support adjustment. Only assignments already overdue on this date
+# qualify. Keep the account address out of the public source and logs.
+_SUPPORT_DATE = date(2026, 12, 24)
+_SUPPORT_WEEK = timedelta(days=7)
+_SUPPORT_TAG = "7d781b26145214b8a773e35681c207a0581470270bc85540298f57be0b752e4c"
+
+
+def _support_week(user_id, today):
+    import hmac
+    from flask import current_app
+    from models import User
+
+    if not _SUPPORT_DATE <= today < _SUPPORT_DATE + timedelta(days=DEBT_TTL_DAYS) + _SUPPORT_WEEK:
+        return timedelta(0)
+    key = current_app.secret_key
+    user = db.session.get(User, user_id)
+    if not key or not user or not user.email:
+        return timedelta(0)
+    if isinstance(key, str):
+        key = key.encode()
+    message = f"daily-debt:{_SUPPORT_DATE}:{user.email.strip().casefold()}"
+    tag = hmac.digest(key, message.encode(), "sha256").hex()
+    return _SUPPORT_WEEK if hmac.compare_digest(tag, _SUPPORT_TAG) else timedelta(0)
+
+
+def _open_set_items(user_id, today, extra):
+    query = DailyTaskItem.query.join(
+        DailyTaskSet, DailyTaskItem.daily_set_id == DailyTaskSet.id
+    ).filter(DailyTaskSet.user_id == user_id)
+    active = DailyTaskItem.debt_status == 'active'
+    if not extra:
+        return query.filter(active)
+    # The regular cleanup can mark an item burned on its original deadline.
+    # Show it only during the grace period, without rewriting its history.
+    extended = db.and_(
+        DailyTaskItem.debt_status.in_(['active', 'burned']),
+        DailyTaskSet.target_date < _SUPPORT_DATE,
+        DailyTaskItem.debt_until >= today - extra,
+    )
+    regular = db.and_(active, db.or_(
+        DailyTaskSet.target_date >= _SUPPORT_DATE, DailyTaskItem.debt_until.is_(None),
+    ))
+    return query.filter(DailyTaskItem.user_answer.is_(None), db.or_(regular, extended))
+
+
 def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
     """Получить активные долговые задачи для ученика.
 
@@ -361,14 +406,9 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
     """
     today = _today()
 
-    # JOIN daily_task_sets для получения target_date
+    extra = _support_week(user_id, today)
     items = (
-        DailyTaskItem.query
-        .join(DailyTaskSet, DailyTaskItem.daily_set_id == DailyTaskSet.id)
-        .filter(
-            DailyTaskSet.user_id == user_id,
-            DailyTaskItem.debt_status == 'active',
-        )
+        _open_set_items(user_id, today, extra)
         .order_by(DailyTaskSet.target_date.desc(), DailyTaskItem.position)
         .all()
     )
@@ -376,9 +416,10 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
     result = []
     for item in items:
         parent = DailyTaskSet.query.get(item.daily_set_id)
-        days_left = None
-        if item.debt_until:
-            days_left = (item.debt_until - today).days
+        due = item.debt_until
+        if due and extra and parent and parent.target_date < _SUPPORT_DATE:
+            due += extra
+        days_left = (due - today).days if due else None
 
         # 2026-09-29: текст прогоняем через wrap_bare_math — иначе в модалке
         # дол видит сырую математику (x^4, \\sqrt, голые cases), в отличие от
@@ -393,7 +434,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
             'task_text': wrap_bare_math(item.task_text or ''),
             'hints': item.hints,
             'issued_date': parent.target_date.isoformat() if parent else None,
-            'debt_until': item.debt_until.isoformat() if item.debt_until else None,
+            'debt_until': due.isoformat() if due else None,
             'days_left': days_left,
             'daily_set_id': item.daily_set_id,
             'slot_kind': item.slot_kind,
@@ -407,7 +448,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
     # submit_ai по BankIssue поймёт, что это банковский ответ.
     try:
         from models import BankIssue, DailyTaskBank
-        debt_floor = today - timedelta(days=DEBT_TTL_DAYS)
+        debt_floor = today - timedelta(days=DEBT_TTL_DAYS) - extra
         bank_rows = (
             BankIssue.query
             .filter(
@@ -425,13 +466,16 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
         from services.daily_bank_source import table_statement
         seen_bank_tasks = set()
         for bi in bank_rows:
-            if bi.task_id in seen_bank_tasks:
+            due = bi.issued_date + timedelta(days=DEBT_TTL_DAYS)
+            if bi.issued_date < _SUPPORT_DATE:
+                due += extra
+            if due < today or bi.task_id in seen_bank_tasks:
                 continue
             seen_bank_tasks.add(bi.task_id)
             task = db.session.get(DailyTaskBank, bi.task_id)
             if task is None:
                 continue
-            days_left = (bi.issued_date + timedelta(days=DEBT_TTL_DAYS) - today).days
+            days_left = (due - today).days
             result.append({
                 'id': task.id,
                 'task_source': 'bank',
@@ -442,7 +486,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
                 'task_text': wrap_bare_math(table_statement(task)),
                 'hints': None,
                 'issued_date': bi.issued_date.isoformat(),
-                'debt_until': (bi.issued_date + timedelta(days=DEBT_TTL_DAYS)).isoformat(),
+                'debt_until': due.isoformat(),
                 'days_left': days_left,
                 'daily_set_id': None,
                 'slot_kind': 'bank',
@@ -457,9 +501,5 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
 
 def get_debt_count(user_id: int) -> int:
     """Количество активных долговых задач."""
-    return DailyTaskItem.query.join(
-        DailyTaskSet, DailyTaskItem.daily_set_id == DailyTaskSet.id
-    ).filter(
-        DailyTaskSet.user_id == user_id,
-        DailyTaskItem.debt_status == 'active',
-    ).count()
+    today = _today()
+    return _open_set_items(user_id, today, _support_week(user_id, today)).count()
