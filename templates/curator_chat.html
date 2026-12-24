@@ -185,8 +185,11 @@ html[data-theme="light"] .cur-wrap {
   #curator-page .cur-goal select { font-size: 16px; padding: 4px 8px; }
   .cur-goal #cur-apply { flex: none; padding-inline: 10px; white-space: nowrap; line-height: 1.15; }
   .cur-goal:first-child { border-radius: 11px 11px 0 0; }
-  .cur-conversation { height: clamp(74px, calc(100dvh - 560px - env(safe-area-inset-bottom, 0px)), 380px); }
-  #card-support .cur-conversation { height: clamp(96px, calc(100dvh - 310px - env(safe-area-inset-bottom, 0px)), 480px); }
+  #card-curator:not([hidden]) { display: flex; flex-direction: column; }
+  #cur-settings { order: 1; }
+  #card-curator .cur-composer { display: flex; flex-direction: column; }
+  .cur-quick-questions { order: 1; margin: 6px 0 0; }
+  .cur-conversation { height: clamp(96px, calc(100dvh - 310px - env(safe-area-inset-bottom, 0px)), 480px); }
   .cur-msgs { padding: 10px 8px 4px; }
   .cur-msg { gap: 6px; margin-bottom: 12px; }
   .cur-msg .cur-m-ava { width: 26px; height: 26px; font-size: 13px; }
@@ -194,15 +197,10 @@ html[data-theme="light"] .cur-wrap {
   .cur-composer { padding: 6px 8px; border-radius: 0 0 11px 11px; }
   #curator-page .cur-send { padding-inline: 9px !important; }
   .cur-empty { padding: 10px 6px; }
-}
-@media (max-width: 768px) and (max-height: 775px) {
   #cur-settings > summary {
     display: list-item; padding: 11px 9px; cursor: pointer; min-height: 44px;
     box-sizing: border-box; font-weight: 650; color: var(--cur-accent); font-size: 14px;
     border-bottom: 1px solid var(--cur-border);
-  }
-  #card-curator:has(#cur-settings:not([open])) .cur-conversation {
-    height: clamp(178px, calc(100dvh - 424px - env(safe-area-inset-bottom, 0px)), 360px);
   }
   #curator-page .cur-input textarea { padding-inline: 8px; }
 }
@@ -210,7 +208,6 @@ html[data-theme="light"] .cur-wrap {
   .main:has(> #curator-page) { padding-top: 4px; }
   .cur-head .cur-ava { width: 26px; height: 26px; font-size: 15px; }
   .cur-tabs { padding-block: 2px; }
-  .cur-conversation { height: 184px; }
   #curator-page .cur-head { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
   #curator-page .cur-msg .cur-m-ava { display: none; }
   #curator-page .cur-bubble { font-size: 14px; max-width: 100%; }
@@ -380,7 +377,7 @@ html[data-theme="light"] .cur-wrap {
   var personal = document.getElementById('personal-goal');
   var settings = document.getElementById('cur-settings');
   if (settings) {
-    var compact = window.matchMedia('(max-width: 768px) and (max-height: 775px)');
+    var compact = window.matchMedia('(max-width: 768px)');
     function fitSettings() {
       settings.open = !compact.matches || location.hash === '#personal-goal' || location.hash === '#cur-focus'
         || settings.contains(document.activeElement);
