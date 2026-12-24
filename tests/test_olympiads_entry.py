@@ -1,4 +1,4 @@
-"""Verify the legacy /olympiads URL renders the two-option menu.
+"""Verify the legacy /olympiads URL renders the three-option menu.
 
 Extract just the route under test so this check does not initialize the
 production database, seeders, or unrelated Flask extensions.
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class OlympiadsEntryTest(unittest.TestCase):
-    def test_entry_renders_calendar_and_methods_only(self):
+    def test_entry_renders_calendar_catalog_and_methods(self):
         app = Flask(__name__, template_folder=str(ROOT / "templates"),
                     static_folder=str(ROOT / "static"))
         for template in ("base.html", "olympiads_menu.html"):
@@ -30,7 +30,7 @@ class OlympiadsEntryTest(unittest.TestCase):
 
         @app.context_processor
         def context():
-            return {"asset_version": "test", "current_user": Anonymous()}
+            return {"catalog_nav": True, "asset_version": "test", "current_user": Anonymous()}
 
         tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8-sig"))
         function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
@@ -39,7 +39,9 @@ class OlympiadsEntryTest(unittest.TestCase):
              {"app": app, "render_template": render_template})
         response = app.test_client().get("/olympiads")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data.count(b'class="olm-card"'), 2)
+        self.assertEqual(response.data.count(b'class="olm-card"'), 3)
+        self.assertIn(b'href="/_stub/olymp_catalog.index" class="olm-card"', response.data)
+        self.assertEqual(response.data.count(b'id="olymp-catalog-nav"'), 1)
         self.assertIn(b'href="/_stub/olympiad_prep.calendar" class="olm-card"', response.data)
         self.assertIn(b'href="/_stub/olympiad.methods" class="olm-card"', response.data)
 

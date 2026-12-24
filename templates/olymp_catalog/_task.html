@@ -16,7 +16,7 @@
     {% if t.fig_missing %}<span class="oc-badge warn" title="файл рисунка отсутствует в static/olymp_figures">▣ рисунок не найден ({{ t.fig_missing }})</span>{% endif %}
     {% if t.garbled %}<span class="oc-badge warn" title="формулы в тексте разрушены при распознавании PDF; тьютор восстановит решение">⚠ формулы повреждены</span>{% endif %}
     <span class="sp"></span>
-    {% if link %}<a class="oc-btn vio sm" href="{{ task_url }}#tutor" title="Открыть задачу с ИИ-тьютором">✦ Тьютор</a>{% endif %}
+    {% if link and catalog_tools %}<a class="oc-btn vio sm" href="{{ task_url }}#tutor" title="Открыть задачу с ИИ-тьютором">✦ Тьютор</a>{% endif %}
   </div>
   <span class="oc-lbl">Условие</span>
   {% if t.adapted_statement %}<span class="oc-src">В редакции «Формулы»</span>{% endif %}
@@ -42,6 +42,7 @@
     <button class="oc-btn sm" data-copy="statement" type="button" title="Скопировать условие">⧉ Условие</button>
     <button class="oc-btn sm" data-copy="task" data-with-sol type="button" title="Скопировать условие, ответ и решение">⧉ Всё</button>
     <button class="oc-btn sm" data-copy="link" data-href="{{ request.host_url.rstrip('/') }}{{ task_url }}" type="button">🔗 Ссылка</button>
+    {% if catalog_tools %}
     <span class="oc-dd"><a class="oc-btn sm" href="#" data-dd>⤓ Скачать ▾</a>
       <div class="oc-dd-menu">
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='md') }}">Markdown (.md)<small>условие, ответ, решение, формулы в $…$</small></a>
@@ -51,6 +52,7 @@
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='txt') }}">Текст (.txt)</a>
         <a href="{{ url_for('olymp_catalog.export_task', slug=slug, uid=short, fmt='json') }}">JSON</a>
       </div></span>
+    {% endif %}
     {% if not link %}<button class="oc-btn sm" type="button" onclick="window.print()">🖨 Печать / PDF</button>{% endif %}
   </div>
 </div>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "olymp_catalog/_task.html" import render_task %}
+{% from "olymp_catalog/_task.html" import render_task with context %}
 {% block title %}{{ t.olymp }} {{ t.year }} — задача {{ t.num }} ({{ t.grade }} кл.) | FORMYLA.net{% endblock %}
 {% block extra_css %}
 {% include "olymp_catalog/_style.html" %}
@@ -24,7 +24,7 @@
   <h1>{{ t.olymp }}, {{ t.year }}</h1>
   <div class="oc-sub">{{ t.round }}{% if t.day %} — День {{ t.day }}{% endif %} — {{ t.grade }} класс — задача {{ t.num }}</div>
 
-  <div class="oc-layout">
+  <div{% if catalog_tools %} class="oc-layout"{% endif %}>
     <div>
       {{ render_task(t, slug, labels, link=False) }}
       <div class="oc-nav">
@@ -33,6 +33,7 @@
       </div>
     </div>
 
+    {% if catalog_tools %}
     <aside class="oc-tutor" id="oc-tutor" data-slug="{{ slug }}" data-uid="{{ t.uid }}" data-model="{{ tutor_model }}" data-api-base="{{ url_for('olymp_catalog.index').rstrip('/') }}" data-garbled="{{ 1 if t.garbled else 0 }}">
       <div class="oc-tutor-hd">
         <div class="av">✦</div>
@@ -65,6 +66,7 @@
         <a href="javascript:void(0)" id="oc-clear" style="color:inherit">Очистить диалог</a> · <a href="javascript:void(0)" id="oc-copychat" style="color:inherit">Скопировать диалог</a> · <a href="javascript:void(0)" id="oc-reprep" style="color:inherit">Переразобрать задачу</a>
       </div>
     </aside>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

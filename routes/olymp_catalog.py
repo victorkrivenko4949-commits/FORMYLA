@@ -17,15 +17,8 @@ Endpoints:
   POST /olymp-catalog/api/tutor/prepare                — v4-pro заранее разбирает задачу (кэш)
   POST /olymp-catalog/api/tutor/chat                   — диалог с тьютором по задаче
 
-Доступ: раздел «Каталог олимпиад» УБРАН с сайта для всех, кроме админ-аккаунта
-(user.is_admin). Ни обычные пользователи, ни Premium, ни белый список по нику
-его не видят: страницы отдают 403, пункт меню не вставляется. Чтобы вернуть
-доступ — OLYMP_CATALOG_USERS="lavrik,victor" (перечисление логинов/email/ников
-через запятую) или OLYMP_CATALOG_USERS="*" (всем авторизованным).
-Пункт меню «🗂 Каталог задач олимпиад» показывается только тем, кому доступен
-сам раздел; OLYMP_CATALOG_NAV=0 отключает его совсем. ИИ-тьютор каталога
-по-прежнему закрыт paywall Premium (method_week/paywall.py) — это отдельная
-от доступа к задачам модель.
+Просмотр задач и рисунков открыт всем. Экспорт, отчёты и API тьютора
+доступны администратору и OLYMP_CATALOG_USERS. Для тьютора также действует Premium.
 Скрытые олимпиады: OLYMP_CATALOG_HIDE (по умолчанию "other"). Чистка данных: OLYMP_CATALOG_CLEAN=0 отключает.
 
 V3.5: «День N» показываем только там, где внутри одного (год, этап) реально больше одного дня
@@ -87,7 +80,7 @@ _CLEAN = os.environ.get("OLYMP_CATALOG_CLEAN", "1").strip() not in ("0", "false"
 # ----------------------------------------------------------------------------
 
 def _allowed_users() -> set:
-    # Дефолт — пусто: каталог видит только админ-аккаунт (user.is_admin).
+    # Дефолт — пусто: расширенные функции доступны только для админ-аккаунт (user.is_admin).
     # "*" — вернуть открытый доступ всем авторизованным пользователям.
     # Явный список логинов/email/ников — белый список (админ виден всегда).
     raw = os.environ.get("OLYMP_CATALOG_USERS", "")
@@ -110,14 +103,7 @@ def _user_identities(user) -> set:
 
 
 def is_catalog_user(user) -> bool:
-    """Кому виден раздел «Каталог олимпиад».
-
-    По умолчанию — только админ-аккаунт (user.is_admin, см. models.User):
-    раздел убран с сайта абсолютно для всех остальных ролей, включая
-    Premium и белый список по нику. Дополнительно можно выдать доступ
-    явным списком OLYMP_CATALOG_USERS="login,email" или открыть всем
-    авторизованным через OLYMP_CATALOG_USERS="*".
-    """
+    """Доступ к дополнительным функциям каталога (не требуется для чтения)."""
     try:
         if not getattr(user, "is_authenticated", False):
             return False
@@ -134,17 +120,8 @@ def is_catalog_user(user) -> bool:
 def catalog_access_required(f):
     @functools.wraps(f)
     def wrapped(*args, **kwargs):
-        wants_json = request.path.startswith(URL_PREFIX + "/api/")
-        if not current_user.is_authenticated:
-            # Анониму тоже 404: раздела на сайте нет, светить его нечем.
-            if wants_json:
-                return jsonify(ok=False, error="not_found"), 404
-            abort(404)
         if not is_catalog_user(current_user):
-            # Раздел убран с сайта для всех, кроме админа: отдаём 404,
-            # чтобы не афишировать существование закрытого каталога.
-            logger.info("[olymp_catalog] hidden for user id=%s", getattr(current_user, "id", "?"))
-            if wants_json:
+            if request.path.startswith(URL_PREFIX + "/api/"):
                 return jsonify(ok=False, error="not_found"), 404
             abort(404)
         return f(*args, **kwargs)
@@ -284,7 +261,6 @@ def _rounds(tasks):
 # ----------------------------------------------------------------------------
 
 @olymp_catalog_bp.route("/")
-@catalog_access_required
 def index():
     meta = _visible_index()
     total = sum(m["count"] for m in meta)
@@ -295,7 +271,6 @@ def index():
 
 
 @olymp_catalog_bp.route("/<slug>")
-@catalog_access_required
 def olympiad(slug):
     if not _slug_ok(slug):
         abort(404)
@@ -324,7 +299,6 @@ def olympiad(slug):
 
 
 @olymp_catalog_bp.route("/<slug>/<uid>")
-@catalog_access_required
 def task(slug, uid):
     t = _find_task(slug, uid)
     if not t:
@@ -429,7 +403,6 @@ def export_olympiad(slug, fmt):
 
 
 @olymp_catalog_bp.route("/figures/<path:subpath>")
-@catalog_access_required
 def figure(subpath):
     return send_from_directory(_FIG_DIR, subpath)
 
@@ -488,37 +461,17 @@ def api_tutor_chat():
     return jsonify(ok=True, reply=reply, model=TUTOR_MODEL, usage=usage)
 
 # ----------------------------------------------------------------------------
-# Пункт меню (инжектор в base.html без правки файла) + регистрация
+# Навигация и доступные действия
 # ----------------------------------------------------------------------------
 
-_NAV_DESKTOP_MARK = "Календарь олимпиад</a>"
-_NAV_DESKTOP_LINK = '<a href="%s/" id="olymp-catalog-nav">🗂 Каталог задач олимпиад</a>' % URL_PREFIX
-_NAV_DRAWER_RE = re.compile(r'(<span class="drawer-link-icon">\U0001F3C6</span>\s*Олимпиады\s*</a>)')
-_NAV_DRAWER_LINK = ('<a href="%s/" class="drawer-link"><span class="drawer-link-icon">🗂</span>'
-                    'Каталог задач олимпиад</a>') % URL_PREFIX
-_NAV_BOTTOM_OLD = 'data-path="/olympiads*,/practice*,/olympiad*"'
-_NAV_BOTTOM_NEW = 'data-path="/olympiads*,/practice*,/olympiad*,%s*"' % URL_PREFIX
+@olymp_catalog_bp.app_context_processor
+def catalog_navigation():
+    return {"catalog_nav": os.environ.get("OLYMP_CATALOG_NAV", "1") != "0"}
 
 
-def _inject_nav(resp):
-    """Добавляет ссылку на каталог в меню «Олимпиады» только пользователям из белого списка."""
-    try:
-        if resp.direct_passthrough or resp.status_code != 200:
-            return resp
-        if "text/html" not in (resp.content_type or "").lower():
-            return resp
-        if not is_catalog_user(current_user):
-            return resp
-        body = resp.get_data(as_text=True)
-        if "olymp-catalog-nav" in body or _NAV_DESKTOP_MARK not in body:
-            return resp
-        body = body.replace(_NAV_DESKTOP_MARK, _NAV_DESKTOP_MARK + _NAV_DESKTOP_LINK, 1)
-        body = _NAV_DRAWER_RE.sub(lambda m: m.group(1) + _NAV_DRAWER_LINK, body, count=1)
-        body = body.replace(_NAV_BOTTOM_OLD, _NAV_BOTTOM_NEW, 1)
-        resp.set_data(body)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("[olymp_catalog] nav inject skipped: %s", exc)
-    return resp
+@olymp_catalog_bp.context_processor
+def catalog_actions():
+    return {"catalog_tools": is_catalog_user(current_user)}
 
 
 def install_olymp_catalog(app) -> None:
@@ -527,6 +480,4 @@ def install_olymp_catalog(app) -> None:
     app._olymp_catalog_installed = True
     if "olymp_catalog" not in app.blueprints:
         app.register_blueprint(olymp_catalog_bp)
-    if os.environ.get("OLYMP_CATALOG_NAV", "1") != "0":
-        app.after_request(_inject_nav)
     logger.info("[olymp_catalog] installed at %s (clean=%s)", URL_PREFIX, _CLEAN)

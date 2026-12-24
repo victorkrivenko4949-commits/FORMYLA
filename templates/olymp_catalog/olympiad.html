@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "olymp_catalog/_task.html" import render_task %}
+{% from "olymp_catalog/_task.html" import render_task with context %}
 {% block title %}{{ meta.name if meta else slug }} — задачи | FORMYLA.net{% endblock %}
 {% block extra_css %}{% include "olymp_catalog/_style.html" %}{% endblock %}
 {% block content %}
@@ -23,6 +23,7 @@
     {% if picked %}
     <select class="oc-select" id="oc-year-jump"><option value="">Перейти к году…</option>{% for y in years %}{% for s in y.sections %}<option value="{{ s.anchor }}">{{ y.year }} — {{ s.round }}{% if s.day %} — день {{ s.day }}{% endif %}</option>{% endfor %}{% endfor %}</select>
     <button class="oc-btn" type="button" data-toggle-sol="open">Раскрыть все решения</button>
+    {% if catalog_tools %}
     <span class="oc-dd"><a class="oc-btn" href="#" data-dd>⤓ Скачать ▾</a>
       <div class="oc-dd-menu">
         <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='md', q=q or None, year=year or None, grade=grade or None, round=round or None) }}">Markdown (.md) — {{ count }} задач<small>с ответами и решениями, текущий фильтр</small></a>
@@ -30,6 +31,7 @@
         <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='md', sol=0, q=q or None, year=year or None, grade=grade or None, round=round or None) }}">Markdown без решений<small>только условия и ответы</small></a>
         <a href="{{ url_for('olymp_catalog.export_olympiad', slug=slug, fmt='json', q=q or None, year=year or None, grade=grade or None, round=round or None) }}">JSON<small>структурированные данные</small></a>
       </div></span>
+    {% endif %}
     {% endif %}
   </div>
 

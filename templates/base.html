@@ -217,6 +217,7 @@
                 <div class="nav-menu">
                     <a href="{{ url_for('olympiad.methods') }}">📚 Каталог методов (102){% with feature='Каталог методов', badge_linked=False %}{% include 'partials/premium_badge.html' %}{% endwith %}</a>
                     <a href="{{ url_for('olympiad_prep.calendar') }}">📅 Календарь олимпиад</a>
+                    {% if catalog_nav %}<a href="{{ url_for('olymp_catalog.index') }}" id="olymp-catalog-nav">🗂 Каталог олимпиад</a>{% endif %}
                 </div>
             </div>
 
@@ -384,6 +385,9 @@
                 <span class="drawer-link-icon">🏆</span>
                 Олимпиады
             </a>
+            {% if catalog_nav %}
+            <a href="{{ url_for('olymp_catalog.index') }}" class="drawer-link"><span class="drawer-link-icon">🗂</span> Каталог олимпиад</a>
+            {% endif %}
 
             <a href="/olympiad-start" class="drawer-link"{% if request.endpoint == 'olympiad_start' %} aria-current="page"{% endif %}>
                 <span class="drawer-link-icon" aria-hidden="true">📖</span>
@@ -455,7 +459,7 @@
             {% endif %}
             {% endif %}
         </a>
-        <a href="{{ url_for('olympiads') }}" class="bottom-nav-item" data-path="/olympiads*,/practice*,/olympiad*">
+        <a href="{{ url_for('olympiads') }}" class="bottom-nav-item" data-path="/olympiads*,/practice*,/olympiad*,/olymp-catalog*">
             <span class="bottom-nav-icon">🏆</span>
             <span class="bottom-nav-label">Олимпиады</span>
         </a>

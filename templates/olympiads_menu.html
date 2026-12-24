@@ -111,6 +111,16 @@
             </span>
             <span class="olm-card-arrow">›</span>
         </a>
+        {% if catalog_nav %}
+        <a href="{{ url_for('olymp_catalog.index') }}" class="olm-card">
+            <span class="olm-card-icon">🗂</span>
+            <span class="olm-card-body">
+                <span class="olm-card-title">Каталог олимпиад</span>
+                <p class="olm-card-sub">Задачи прошлых лет с решениями. Выберите олимпиаду, класс и этап.</p>
+            </span>
+            <span class="olm-card-arrow">›</span>
+        </a>
+        {% endif %}
         <a href="{{ url_for('olympiad.methods') }}" class="olm-card">
             <span class="olm-card-icon">📚</span>
             <span class="olm-card-body">

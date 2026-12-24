@@ -3330,6 +3330,12 @@ def ensure_device_and_session():
             pass
 
 
+_PUBLIC_OLYMPIAD_ENDPOINTS = frozenset({
+    'olympiads', 'olymp_catalog.index', 'olymp_catalog.olympiad',
+    'olymp_catalog.task', 'olymp_catalog.figure',
+})
+
+
 @app.before_request
 def require_registration():
     """Redirect unauthenticated users to login for all non-public pages.
@@ -3337,6 +3343,8 @@ def require_registration():
     Только страницы из _PUBLIC_PATHS доступны без регистрации.
     Для /api/* возвращаем 401 JSON, для остальных — redirect на /login.
     """
+    if request.endpoint in _PUBLIC_OLYMPIAD_ENDPOINTS:
+        return
     path = request.path
 
     # Публичные пути — доступны всем
@@ -3371,6 +3379,8 @@ def force_intake_completion():
     если CuratorState.prep_state.intake.completed отсутствует — редирект на анкету.
     Это переживает перезагрузку страницы/телефона, т.к. состояние хранится в БД.
     """
+    if request.endpoint in _PUBLIC_OLYMPIAD_ENDPOINTS:
+        return
     path = request.path
 
     # Только реальные пользователи
@@ -3468,6 +3478,8 @@ def parent_only_account():
     олимпиады, статистика, чат и т.д.) редиректят в /parent.
     Учитель не затронут — у него по-прежнему полный доступ.
     """
+    if request.endpoint in _PUBLIC_OLYMPIAD_ENDPOINTS:
+        return
     path = request.path
 
     if not (current_user.is_authenticated
@@ -3520,6 +3532,8 @@ def force_schedule_selection():
     (никогда не запираем пользователя из-за сбоя).
     """
     if free_access_enabled():
+        return
+    if request.endpoint in _PUBLIC_OLYMPIAD_ENDPOINTS:
         return
     path = request.path
 

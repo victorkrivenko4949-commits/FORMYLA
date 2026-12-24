@@ -95,7 +95,7 @@ def _install_site_notices(app) -> None:
 
 
 def _install_olymp_catalog(app) -> None:
-    """OLYMP_CATALOG_V3: закрытый каталог олимпиадных задач (/olymp-catalog) + пункт меню."""
+    """OLYMP_CATALOG_V3: общедоступный каталог олимпиадных задач (/olymp-catalog) + пункт меню."""
     if os.environ.get("OLYMP_CATALOG_AUTOREG", "1") == "0":
         return
     if getattr(app, "_olymp_catalog_installed", False):
