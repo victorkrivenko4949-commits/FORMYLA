@@ -316,6 +316,7 @@ def person(d_from: date, d_to: date):
     status = '—' if days_away is None else ('активен' if days_away < 3 else f'не заходил {days_away} дн.')
     blocks = [
         search,
+        {'type': 'tabs', 'items': [{'text': 'Задачи и долги ученика', 'href': f'/admin/preview/{uid}'}]},
         {'type': 'cards', 'items': [
             {'title': 'Пользователь', 'value': info.get('nickname') or 'Без ника', 'small': True,
              'sub': f'#{uid} · регистрация {msk(created)}'},

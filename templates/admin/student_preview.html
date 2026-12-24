@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Просмотр ученика · Формула</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6fa;color:#20263e;font:15px/1.5 system-ui,sans-serif}
+header{background:#1b2141;color:white}
+main,nav{width:min(1060px,92%);margin:auto}
+nav,.line,.search,.heading,.row,summary{display:flex;align-items:center;gap:14px}
+nav{min-height:70px;flex-wrap:wrap;padding:13px 0}
+a{color:#5141b8;text-decoration:none}a:hover{text-decoration:underline}
+nav a{color:white;font-weight:700;font-size:17px}
+nav small{color:#b9c1e4}
+.search{margin-left:auto;gap:6px}
+input,button{border:0;border-radius:9px;padding:11px 14px;font:inherit}input{width:265px;min-width:0}
+button{background:#6d59db;color:white;font-weight:600;cursor:pointer}button:hover{background:#5843c6}
+.heading{margin:32px 0 24px;flex-wrap:wrap}
+.avatar{background:#e4e0fc;color:#5342bc;border-radius:18px;width:62px;height:62px;display:grid;place-items:center;font-size:27px;font-weight:700}
+h1,h2,p{margin:0}h1{font-size:26px;line-height:1.3;letter-spacing:-.6px}h2{font-size:19px;letter-spacing:-.25px}
+.muted,small{color:#606981;font-size:14px}
+.right{margin-left:auto}
+.pill{display:inline-block;color:#5140ac;background:#efedff;font-size:13px;border-radius:7px;padding:4px 9px;font-weight:600;white-space:nowrap}
+.good{color:#087153;background:#def6eb}.warn{background:#fff0db;color:#984706}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+section,.card{background:white;border:1px solid #e0e4ef;border-radius:16px;padding:20px 24px}
+.card b{display:block;font-size:30px;line-height:1.4;letter-spacing:-1px}
+.card:first-child{background:#493b9f;color:white}.card:first-child .muted{color:#e1ddff}
+section{margin-top:20px;padding-bottom:10px}
+.line{justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.row,summary{padding:15px 0;border-top:1px solid #e8ebf2;flex-wrap:wrap}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary:after{content:'＋';font-size:18px;color:#5541bf}details[open]>summary:after{content:'−'}
+.topic{flex:1;min-width:170px;overflow-wrap:anywhere}
+.date{min-width:130px;font-variant-numeric:tabular-nums}
+.content{background:#f6f7fc;padding:14px 18px;margin:0 0 14px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto}
+.empty{margin:20px 0;color:#606981}
+footer{margin:20px 0 40px}
+@media(max-width:700px){.search{width:100%}input{flex:1;width:0}.cards{grid-template-columns:1fr;gap:9px}.heading{margin:20px 0}.heading>div{overflow-wrap:anywhere;max-width:100%}.heading .right{margin:0}.card,section{padding:14px}.card b{font-size:24px}.card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}.card p{flex-basis:100%}.topic{flex-basis:100%}.date{min-width:0}.row,summary{gap:9px}h1{font-size:22px}}
+</style>
+{% if student and not config.PREVIEW_DEMO %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+{% endif %}
+</head>
+<body>
+<header><nav>
+<a href="{{ url_for('admin_support.student_preview') }}">∑ &nbsp; Формула</a><small>Поддержка · Только просмотр</small>
+<form class="search" action="{{ url_for('admin_support.student_preview') }}" method="get">
+<input type="search" name="q" value="{{ query|default('') }}" aria-label="Email, ник или ID" placeholder="Email, ник или ID" maxlength="120" required autocomplete="off">
+<button>Найти</button>
+</form>
+</nav></header>
+<main>
+{% if not student %}
+<section><h1>Просмотр ученика</h1>
+{% if matches %}<p class="empty">Выберите профиль</p>
+{% for m in matches %}<a class="row" href="{{ url_for('admin_support.student_preview', user_id=m.id) }}">#{{ m.id }} · {{ m.nickname or 'Без ника' }} · {{ m.email }}</a>{% endfor %}
+{% elif query %}<p class="empty" role="status">Пользователь не найден. Проверьте email, ник или ID.</p>
+{% else %}<p class="empty">Введите полный email, ник или ID, чтобы увидеть задачи и долги.</p>{% endif %}
+</section>
+{% else %}
+{% set title = student.nickname or student.name or 'Ученик' %}
+<div class="heading">
+<div class="avatar" aria-hidden="true">{{ title[:1]|upper }}</div>
+<div><h1>{{ title }}</h1><div class="muted">ID {{ student.id }} · {{ student.email }}{% if student.preferred_grade %} · {{ student.preferred_grade }} класс{% endif %}</div></div>
+{% if not config.PREVIEW_DEMO %}<a class="right" href="/admin/stats/person?id={{ student.id }}">История активности →</a>
+{% else %}<span class="pill right">Демо · Тестовые данные</span>{% endif %}
+</div>
+<div class="cards">
+<div class="card"><span>Открытые долги</span><b>{{ debts|length }}</b><p class="muted">С продлением — {{ extended }}</p></div>
+<div class="card"><span>Ответов сегодня</span><b>{{ submitted }} из {{ days[0].total }}</b><p class="muted">Верных — {{ days[0].solved }}</p></div>
+<div class="card"><span>Решено за 7 дней</span><b>{{ days|sum(attribute='solved') }} из {{ days|sum(attribute='total') }}</b><p class="muted">{{ days[-1].date.strftime('%d.%m') }} – {{ today.strftime('%d.%m.%Y') }} · МСК</p></div>
+</div>
+<section>
+<div class="line"><h2>Долги</h2><small>Ближайшие сроки вверху · даты включительно</small></div>
+{% for d in debts %}
+<details><summary>
+<strong class="topic">{{ d.topic or 'Математика' }}</strong>
+<span class="muted">Выдано {{ d.issued.strftime('%d.%m') }}</span>
+{% if d.bonus %}<span class="muted"><s>{{ d.before.strftime('%d.%m') }}</s> →</span><span class="pill good">+{{ d.bonus }} дн.</span>{% endif %}
+<b class="date">До {{ d.due.strftime('%d.%m.%Y') if d.due else 'уточнения' }}</b>
+<span class="pill {{ 'warn' if d.left in (0,1) }}">{{ 'Сегодня' if d.left == 0 else 'Завтра' if d.left == 1 else (d.left|string ~ ' дн.') if d.left is not none else 'Без срока' }}</span>
+</summary><p class="content">{{ d.statement or 'Нет текста условия' }}</p></details>
+{% else %}<p class="empty">Нет открытых долгов по выданным задачам.</p>{% endfor %}
+</section>
+<section><div class="line"><h2>Задачи дня</h2><small>За последние 7 дней</small></div>
+{% for day in days %}
+<details {{ 'open' if loop.first }}><summary><strong>{{ 'Сегодня · ' if loop.first }}{{ day.date.strftime('%d.%m.%Y') }}</strong>
+<span class="right muted">{{ 'Верно ' ~ day.solved ~ ' из ' ~ day.total if day.total else 'Нет выдач' }}</span></summary>
+{% for item in day.tasks %}<div class="row"><strong class="topic">{{ item.topic or 'Математика' }}</strong>
+<span class="pill {{ 'good' if item.is_correct else 'warn' if item.is_answered }}">{{ 'Верно' if item.is_correct else 'Неверно' if item.is_correct is sameas false else 'На проверке' if item.is_answered else 'Нет ответа' }}</span></div>
+<div class="content">{{ item.preview or 'Нет текста условия' }}</div>
+{% else %}<p class="empty">Задачи за этот день ещё не выдавались.</p>{% endfor %}
+</details>{% endfor %}</section>
+{% endif %}
+<footer class="muted">Здесь видны только сохранённые выдачи. Просмотр не создаёт заданий и не меняет прогресс ученика.</footer>
+</main><script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.content').forEach(function (node) {
+    if (window.renderMathInElement) {
+      renderMathInElement(node, {throwOnError:false, trust:false, maxExpand:500, maxSize:12,
+        delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},
+                    {left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
+    } else {
+      node.textContent = node.textContent.replace(/\^\{\\circ\}/g,'°').replace(/\^\{2\}/g,'²')
+        .replace(/\^\{3\}/g,'³').replace(/\\\(([^\\]+?)\\\)/g,'$1').replace(/\$([^$\\]+?)\$/g,'$1');
+    }
+  });
+});
+</script>
+</body></html>

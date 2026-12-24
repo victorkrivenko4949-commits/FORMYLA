@@ -140,9 +140,11 @@ def _people(c):
                                                               'href': f"?tab=people&csv=1&q={request.args.get('q') or ''}"}]}]
     blocks.append({'type': 'table', 'left': True, 'nowrap': True,
                    'title': f'Все пользователи — {len(rows)}' + (f' (показаны первые {PEOPLE_LIMIT}, остальные — в CSV)' if len(rows) > PEOPLE_LIMIT else ''),
-                   'header': ['Пользователь', 'ID', 'Имя', 'Email', 'Регистрация', 'Последний вход', 'Входов', 'Решено',
+                   'header': ['Пользователь', 'Задачи и долги', 'ID', 'Имя', 'Email', 'Регистрация', 'Последний вход', 'Входов', 'Решено',
                               'Проверено', 'Уровень', 'XP', 'Время на сайте'],
-                   'rows': [[_person(r['id'], ('🟢 ' if r['online'] else '') + str(r['nickname'])), r['id'], r['name'], r['email'],
+                   'rows': [[_person(r['id'], ('🟢 ' if r['online'] else '') + str(r['nickname'])),
+                             {'text': 'Просмотр', 'href': f"/admin/preview/{r['id']}"},
+                             r['id'], r['name'], r['email'],
                              r['created_at'], r['last_login'], r['login_count'], r['problems'], r['checked'], f"{r['level']}/4",
                              r['xp'], _hours(r['seconds'])] for r in rows[:PEOPLE_LIMIT]],
                    'empty': 'Никого не найдено.'})

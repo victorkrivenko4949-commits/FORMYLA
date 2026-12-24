@@ -1623,3 +1623,23 @@ def users_stats_context() -> dict:
                 feedback_list=feedback_list,
                 feedback_stats=feedback_stats,
                 **extra)
+
+@admin_support_bp.get('/admin/preview')
+@admin_support_bp.get('/admin/preview/<int:user_id>')
+@login_required
+def student_preview(user_id=None):
+    """Read-only support view. Never switch sessions or trigger lesson creation."""
+    if not _is_admin():
+        abort(403)
+    from services.student_preview import preview_context
+    if user_id is not None and not 0 < user_id <= 2147483647:
+        abort(404)
+    query = request.args.get('q', '').strip()[:120]
+    ctx = preview_context(user_id, query)
+    if ctx.get('student'):
+        logger.info("student_preview actor=%s subject=%s", current_user.id, ctx['student'].id)
+    response = current_app.make_response(render_template('admin/student_preview.html', **ctx))
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    return response

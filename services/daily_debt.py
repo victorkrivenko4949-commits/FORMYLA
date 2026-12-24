@@ -379,13 +379,22 @@ def _support_week(user_id, today):
     return _SUPPORT_WEEK if hmac.compare_digest(tag, _SUPPORT_TAG) else timedelta(0)
 
 
-def _open_set_items(user_id, today, extra):
+def _open_set_items(user_id, today, extra, *, preview=False):
     query = DailyTaskItem.query.join(
         DailyTaskSet, DailyTaskItem.daily_set_id == DailyTaskSet.id
     ).filter(DailyTaskSet.user_id == user_id)
     active = DailyTaskItem.debt_status == 'active'
+    pending = False
+    if preview:
+        # Simulate the learner's next refresh without changing any rows.
+        pending = db.and_(
+            DailyTaskSet.target_date < today,
+            DailyTaskSet.target_date >= today - timedelta(days=DEBT_TTL_DAYS) - extra,
+            DailyTaskItem.debt_status.is_(None),
+            DailyTaskItem.user_answer.is_(None),
+        )
     if not extra:
-        return query.filter(active)
+        return query.filter(db.or_(active, pending))
     # The regular cleanup can mark an item burned on its original deadline.
     # Show it only during the grace period, without rewriting its history.
     extended = db.and_(
@@ -396,10 +405,10 @@ def _open_set_items(user_id, today, extra):
     regular = db.and_(active, db.or_(
         DailyTaskSet.target_date >= _SUPPORT_DATE, DailyTaskItem.debt_until.is_(None),
     ))
-    return query.filter(DailyTaskItem.user_answer.is_(None), db.or_(regular, extended))
+    return query.filter(DailyTaskItem.user_answer.is_(None), db.or_(regular, extended, pending))
 
 
-def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
+def get_debt_items(user_id: int, *, preview=False) -> List[Dict[str, Any]]:
     """Получить активные долговые задачи для ученика.
 
     Возвращает список dict, сгруппированных по дате выдачи (свежие сверху).
@@ -407,18 +416,23 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
     today = _today()
 
     extra = _support_week(user_id, today)
+    query = _open_set_items(user_id, today, extra, preview=preview)
     items = (
-        _open_set_items(user_id, today, extra)
-        .order_by(DailyTaskSet.target_date.desc(), DailyTaskItem.position)
+        query.order_by(DailyTaskSet.target_date.desc(), DailyTaskItem.position)
         .all()
     )
 
     result = []
     for item in items:
-        parent = DailyTaskSet.query.get(item.daily_set_id)
+        parent = db.session.get(DailyTaskSet, item.daily_set_id)
         due = item.debt_until
+        if preview and item.debt_status is None:
+            due = parent.target_date + timedelta(days=DEBT_TTL_DAYS)
+        original_due = due
         if due and extra and parent and parent.target_date < _SUPPORT_DATE:
             due += extra
+        if preview and (item.user_answer is not None or (due and due < today)):
+            continue
         days_left = (due - today).days if due else None
 
         # 2026-09-29: текст прогоняем через wrap_bare_math — иначе в модалке
@@ -427,6 +441,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
         result.append({
             'id': item.id,
             'task_source': 'set',
+            **({'original_due': original_due} if preview else {}),
             'position': item.position,
             'subject': item.subject,
             'topic': item.topic,
@@ -467,6 +482,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
         seen_bank_tasks = set()
         for bi in bank_rows:
             due = bi.issued_date + timedelta(days=DEBT_TTL_DAYS)
+            original_due = due
             if bi.issued_date < _SUPPORT_DATE:
                 due += extra
             if due < today or bi.task_id in seen_bank_tasks:
@@ -479,6 +495,7 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
             result.append({
                 'id': task.id,
                 'task_source': 'bank',
+                **({'original_due': original_due} if preview else {}),
                 'position': getattr(task, 'position', None),
                 'subject': 'math',
                 'topic': task.subtopic or task.section,
@@ -494,6 +511,8 @@ def get_debt_items(user_id: int) -> List[Dict[str, Any]]:
                 'from_bank': True,
             })
     except Exception as e:
+        if preview:
+            raise
         logger.warning("get_debt_items: bank debt failed user=%d: %s", user_id, e)
 
     return result
