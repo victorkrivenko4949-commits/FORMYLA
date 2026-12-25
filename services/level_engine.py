@@ -142,6 +142,7 @@ def maybe_weekly_level_up(user_id: int) -> Dict[str, Any]:
     items = (DailyTaskItem.query
              .join(DailyTaskSet, DailyTaskItem.daily_set_id == DailyTaskSet.id)
              .filter(DailyTaskSet.user_id == user_id,
+                     db.or_(DailyTaskSet.triggered_by.is_(None), DailyTaskSet.triggered_by != 'logic_start'),
                      DailyTaskItem.answered_at.isnot(None),
                      DailyTaskItem.answered_at >= week_ago)
              .all())

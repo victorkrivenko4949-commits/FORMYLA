@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Задачи дня · FORMYLA.net{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/logic_start.css') }}?v={{ asset_version }}">
+{% endblock %}
+{% macro fields(action) %}
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% set post = url_for('daily_tasks.logic_action') %}
+{% set home = url_for('daily_tasks.get_daily_tasks') %}
+{% block content %}
+<section class="ls" aria-labelledby="ls-title">
+  <header class="ls-top">
+    <h1 id="ls-title">Задачи дня</h1>
+    {% include 'daily_tasks/theme_switch.html' %}
+  </header>
+  {% if offer %}
+    <section class="ls-panel ls-summary">
+      <span class="ls-tag">Итоги разминки</span>
+      <h2>Решено верно · {{ stats.correct }}</h2>
+      <button class="ls-btn" id="ls-show" type="button">Выбрать следующий шаг</button>
+    </section>
+    <dialog id="ls-offer" aria-labelledby="ls-next" aria-describedby="ls-result ls-message">
+      <div class="ls-up"><span>1</span> ⟶ <strong>2</strong></div>
+      <h2 id="ls-next">Ты готов к уровню 2!</h2>
+      <p id="ls-result">{{ 'Последние ответы' if stats.recent else 'За неделю' }} · верно {{ stats.right }} из {{ stats.count }}</p>
+      <p id="ls-message">Задачи станут сложнее. Новые методы помогут их решать.</p>
+      <form method="post" action="{{ post }}">{{ fields('promote') }}<button class="ls-btn" autofocus>Перейти на уровень 2 →</button></form>
+      <form method="post" action="{{ post }}">{{ fields('later') }}<button class="ls-link">Ещё потренироваться</button></form>
+    </dialog>
+    <noscript><style>#ls-show{display:none}#ls-offer{display:block;position:static}</style></noscript>
+  {% else %}
+    <div class="ls-layout">
+      <section class="ls-panel">
+        <header class="ls-info">
+          <span class="ls-tag">Уровень 1 · Логика</span>
+          <span>Ответов {{ done }} из {{ goal }}</span>
+        </header>
+        <div class="ls-track" aria-hidden="true">
+          {% for t in tasks if t.slot_kind == 'logic_core' %}<i class="{{ 'is-done' if t.is_correct is not none }}"></i>{% endfor %}
+        </div>
+        {% if active %}
+          <div class="ls-content">
+            <h2>{{ 'Задача ' ~ active.position if active.slot_kind == 'logic_core' else 'Дополнительная задача' }}</h2>
+            <p class="ls-question">{{ active.task_text }}</p>
+            {% if active.user_answer is none %}
+              {% if active.status == 'retry' %}
+              <p role="status" class="ls-note">Пока не получилось. Попробуй ещё раз.</p>
+              {% endif %}
+              <details class="ls-clue" {% if active.status == 'retry' %}open{% endif %}>
+                <summary>Подсказка</summary><p>{{ hint }}</p>
+              </details>
+              <form method="post" action="{{ post }}" class="ls-answer">
+                {{ fields('answer') }}
+                <input type="hidden" name="item" value="{{ active.id }}">
+                <input type="hidden" name="retry" value="{{ 1 if active.status == 'retry' else 0 }}">
+                <input aria-label="Ответ числом" placeholder="Введи число" type="text" name="answer" required pattern="[0-9]{1,6}" maxlength="6" title="Целое число от 0 до 999999" inputmode="numeric" autocomplete="off">
+                <button class="ls-btn">Проверить</button>
+              </form>
+            {% else %}
+              <section class="ls-result {{ 'ls-review' if not active.is_correct }}" role="status">
+                <strong>{{ 'Верно!' if active.is_correct else 'Разберём вместе' }} Ответ · {{ active.correct_answer }}</strong>
+                <p>{{ active.solution }}</p>
+              </section>
+              {% if done < goal %}<a class="ls-btn" href="{{ home }}">Следующая задача →</a>{% endif %}
+            {% endif %}
+          </div>
+        {% endif %}
+        {% if done == goal %}
+        <div class="ls-end">
+          <h2>Занятие завершено</h2>
+          <p>Верно {{ solved }} из {{ goal }}. Дополнительные задачи по желанию.</p>
+          {% if can_add %}<form method="post" action="{{ post }}">{{ fields('extra') }}
+            <input type="hidden" name="set" value="{{ daily.id }}"><input type="hidden" name="count" value="{{ tasks|length }}">
+            <button class="ls-btn">Решить ещё одну</button>
+          </form>{% endif %}
+          <a class="ls-link" href="{{ home if active and active.user_answer is not none else '/olympiad-start' }}">{{ 'К итогам' if active and active.user_answer is not none else 'Завершить занятие' }}</a>
+        </div>
+        {% endif %}
+        {% if can_harden %}
+        <form method="post" action="{{ post }}" class="ls-harder">{{ fields('harder') }}
+          <input type="hidden" name="set" value="{{ daily.id }}"><input type="hidden" name="count" value="{{ tasks|length }}">
+          <button class="ls-link">Хочу задачу посложнее ↗</button>
+        </form>
+        {% endif %}
+      </section>
+      <aside class="ls-panel ls-side">
+        <span class="ls-tag">{{ 'День ' ~ stats.day ~ ' из 7' if stats.day <= 7 else 'Продолжаем разминку' }}</span>
+        <h2>{{ 'Первая неделя' if stats.day <= 7 else 'Твой темп' }}</h2>
+        <p>{% if finished %}Следующее занятие пройдёт по основному плану.{% elif stats.day <= 7 %}Начни с коротких задач. Для них хватит логики и простого счёта.{% else %}Можешь ещё потренироваться или вернуться к основному плану.{% endif %}</p>
+        <nav aria-label="Задачи сегодня" class="ls-steps">
+          {% for t in tasks %}
+          <a href="{{ home }}?task={{ t.id }}" {% if t == active %}aria-current="step"{% endif %}>
+            {{ 'Задача ' ~ t.position if t.slot_kind == 'logic_core' else 'Бонус ' ~ (t.position - goal) }}
+            <span class="{{ 'ls-good' if t.is_correct }}">{{ '✓ Верно' if t.is_correct else 'Разбор' if t.is_correct == false else 'Повторить' if t.status == 'retry' else '→' }}</span>
+          </a>
+          {% endfor %}
+        </nav>
+        <p>Верно за разминку · <strong>{{ stats.correct }}</strong></p>
+        {% if can_leave %}<form method="post" action="{{ post }}">{{ fields('leave') }}<button class="ls-link">К основному плану со следующего занятия</button></form>{% endif %}
+        {% if probe and done > 0 and not finished %}<a class="ls-link" href="/prep/probe">Пройти тест по теме</a>{% endif %}
+      </aside>
+    </div>
+  {% endif %}
+  <nav aria-label="Помощь" class="ls-foot"><a href="/schedule">Расписание</a><a href="/curator">Куратор</a><a href="/olympiad-start">Как заниматься</a><a href="/about#contact">Поддержка</a></nav>
+</section>
+{% endblock %}
+{% block extra_js %}
+{% if offer %}
+<script>
+  const promotion = document.getElementById('ls-offer');
+  function openPromotion() {
+    if (promotion.showModal) promotion.showModal();
+    else promotion.setAttribute('open', '');
+  }
+  document.getElementById('ls-show').addEventListener('click', openPromotion);
+  openPromotion();
+</script>
+{% endif %}
+{% endblock %}

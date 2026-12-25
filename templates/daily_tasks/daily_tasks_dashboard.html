@@ -887,6 +887,24 @@
     .dt-why {margin:0 0 16px; max-width:76ch; font-size:15px; line-height:1.55; color:var(--text); overflow-wrap:anywhere}
     .dt-why summary {font-weight:600; color:var(--accent-hi); cursor:pointer; padding:10px 0}
     .dt-why p {margin:0 0 6px}
+    .dt-page-heading {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+    .dt-page-heading h1 {margin:0;font-size:clamp(28px,4vw,38px);letter-spacing:-.03em;color:var(--text)}
+    .dt-page-heading span {border-radius:24px;background:var(--surface-2);padding:7px 14px;color:var(--text)}
+    .dt-schedule {margin:0 0 12px;color:var(--text);border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:0 16px}
+    .dt-schedule summary {font-size:15px;font-weight:650;cursor:pointer;padding:14px 0}
+    .dt-schedule p {max-width:65ch;line-height:1.55}
+    .dt-after {border-top:1px solid var(--border);margin-top:32px;padding-top:18px}
+    .dt-after .dt-help-links {display:flex;flex-wrap:wrap;gap:18px;margin:12px 0 20px}
+    #dt-lesson {background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:clamp(16px,2vw,26px);margin-bottom:14px}
+    #dt-lesson .dt-ready-title {font-size:21px;font-weight:700}
+    #dt-lesson #dt-next {border-radius:12px;background:#364fcd;color:#fff;min-height:48px}
+    .dt-main {min-width:0}
+    .dt-main #dt-task-grid {margin:16px 0;gap:16px}
+    #dt-task-grid .dt-card {border-radius:18px;padding:20px;box-shadow:0 3px 12px #26376908;background:var(--surface);min-width:0}
+    #dt-task-grid .dt-card-preview {font-size:16px;line-height:1.55;overflow-wrap:anywhere;color:var(--text)}
+    #dt-task-grid .dt-card-cta {background:#364fcd;color:white;border-radius:10px}
+    #dt-task-grid .dt-card.dt-done {border-color:#30a681}
+    @media(max-width:520px){ #dt-task-grid .dt-card{padding:16px}.dt-main #dt-task-grid{gap:12px}}
     .dt-why summary:focus-visible {outline:3px solid var(--accent-hi); outline-offset:3px}
   </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/daily_lesson.css') }}?v={{ asset_version }}">
@@ -895,8 +913,20 @@
 {% block content %}
 <div class="page-daily-tasks" data-activity-csrf="{{ focus_csrf or '' }}" data-student="{{ current_user.id if current_user is defined else 0 }}" style="max-width:1200px;margin:0 auto;padding:24px 16px 60px;">
 
-  <!-- Page header -->
-  <h2 style="font-size:26px;font-weight:700;margin-bottom:12px;color:var(--text);">Задачи дня</h2>
+  <header class="dt-page-heading">
+    <h1>Задачи дня</h1>
+    {% include 'daily_tasks/theme_switch.html' %}
+    {% if data.session and data.session.intro_passed %}<span>Уровень 2 · Основной план</span>{% endif %}
+  </header>
+  {% if data.session and data.session.intro_transition and data.session.intro_passed %}
+  <details class="dt-schedule" open>
+    <summary>Первый приём · считай промежутки</summary>
+    <p>Между тремя деревьями в ряд два промежутка. Их всегда на один меньше, чем деревьев. Так же можно считать паузы между ударами часов.</p>
+    <details><summary>У часов прозвучало 6 ударов. Сколько было пауз?</summary>
+      <p>Пять. После последнего удара паузу уже не считаем.</p>
+    </details>
+  </details>
+  {% endif %}
 
   {% if data and data.status in ('ready', 'partial') and data.get('items') and not data.assignment and not data.probnik_code and not data.parent_children and (current_user is not defined or current_user.role == 'student') %}
     {% set total = data.get('items')|length %}
@@ -980,6 +1010,7 @@
     </div>
   </div>
 
+  {% set secondary_tools %}
   {% if daily_activity %}{% include 'daily_tasks/week.html' %}{% endif %}
   {% if archive_example %}
     {% from '_olympiad_statement.html' import statement, diagram_caption %}
@@ -1081,9 +1112,13 @@
   </label>
   <script>(function(){var c=document.getElementById('dt-pledge'),k='dt_pledge';try{c.checked=localStorage.getItem(k)==='1';c.addEventListener('change',function(){localStorage.setItem(k,c.checked?'1':'0');if(c.checked){try{fetch('/daily_tasks/pledge',{method:'POST',credentials:'include'}).catch(function(){});}catch(e){}}});}catch(e){}})();</script>
 
+  {% endset %}
+  {% set regular = data and data.status in ('ready','partial') and not data.assignment and not data.probnik_code %}
+  {% if not regular %}{{ secondary_tools }}{% endif %}
   <!-- SESSION_PLAN_V1: план на 6 занятий (сдвигается ежедневно; пропуски — в долг). Только пилоты -->
   {% if data.session and data.session.active %}
   {% set _s = data.session %}
+  {% if regular %}<details class="dt-schedule"><summary>План занятий</summary>{% endif %}
   <div style="padding:16px;margin-bottom:16px;border-radius:14px;border:1px solid rgba(79,108,255,0.35);background:linear-gradient(135deg,rgba(79,108,255,0.10),rgba(94,234,212,0.08));">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
       <div style="font-weight:800;color:var(--text);font-size:15px;">{% if _s.plan|length == 7 %}План на 7 дней{% else %}План на 6 занятий{% endif %}</div>
@@ -1130,6 +1165,8 @@
           Сегодня изучаешь метод{% if _s.method_name %}: «{{ _s.method_name }}»{% endif %}
         </div>
         <div style="color:var(--muted);font-size:13px;margin-top:2px;">Разбор метода + 3 задачи по нему</div>
+        {% elif _s.intro_transition %}
+        <div>Сегодня — переход к основному плану. На следующем занятии познакомимся с методом.</div>
         {% elif _s.week_one %}
         {# неделя 1 не входит в блок 1-из-6: вместо «занятие 6 из 6» — день диагностики #}
         <div style="font-weight:700;color:var(--text);font-size:15px;">
@@ -1160,6 +1197,7 @@
       {% endif %}
     </div>
   </div>
+  {% if regular %}</details>{% endif %}
   {% endif %}
 
   <!-- P4 DEBT block: кнопка «Открыть долги» всегда доступна (в любой день и даже при 0 долгах) -->
@@ -1336,7 +1374,7 @@
     <div class="dt-empty-card">
       <div class="dt-empty-title">Сегодня — день метода</div>
       <div class="dt-empty-sub" style="color:#e5ac3a;font-weight:700;font-size:14px;">
-        Сначала ОБЯЗАТЕЛЬНО изучи метод — разбор по кнопке, затем реши 3 задачи ниже.
+        {% if _s and _s.intro_passed %}Посмотри разбор приёма, затем попробуй применить его в трёх задачах ниже.{% else %}Сначала ОБЯЗАТЕЛЬНО изучи метод — разбор по кнопке, затем реши 3 задачи ниже.{% endif %}
       </div>
       {% if _s and _s.cta_url %}
       <a href="{{ _s.cta_url }}" style="display:inline-block;margin-top:10px;padding:10px 18px;border-radius:10px;background:linear-gradient(135deg,#4f6cff,#5eead4);color:#fff;font-weight:700;font-size:13px;text-decoration:none;">
@@ -1490,6 +1528,7 @@
     </aside>
 
   </div>{# /.dt-layout #}
+  {% if regular %}<div class="dt-after">{{ secondary_tools }}</div>{% endif %}
 
 </div>
 

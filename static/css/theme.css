@@ -958,3 +958,14 @@ html[data-theme="light"] .opc-details ul.mistakes li::marker { color: #b91c1c; }
 /* Попап «Как работает личная подготовка»: бирюзовые бейдж/номера шагов */
 html[data-theme="light"] .hw-badge { background: rgba(13, 148, 136, .12); color: #0f766e; }
 html[data-theme="light"] .hw-num { background: rgba(13, 148, 136, .12); color: #0f766e; }
+
+/* Daily practice uses the same persisted preference as the profile. */
+.dt-theme {display:inline-flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:24px;background:var(--surface);margin-left:auto}
+body.page-daily-tasks .dt-theme button[data-theme-set] {
+    display:grid;place-items:center;cursor:pointer;padding:0;width:40px;height:40px;
+    background:transparent !important;color:var(--muted) !important;
+    border:none;border-radius:50%;box-shadow:none !important;
+}
+.dt-theme svg {fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.page-daily-tasks .dt-theme button[aria-pressed="true"][data-theme-set] {background:#4058cd !important;color:white !important}
+.dt-theme button:focus-visible {outline:3px solid var(--accent-hi);outline-offset:2px}

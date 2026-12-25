@@ -422,6 +422,10 @@ def _week1_end_date(user_id: int) -> Optional[date]:
     занятий, долгов и отображения — независимо от времени суток
     начала подписки (ревью 28.10.2026).
     """
+    from services.logic_start import plan_bounds
+    _, intro_end = plan_bounds(user_id, _today())
+    if intro_end:
+        return intro_end
     started = _premium_started_at(user_id)
     if not started:
         return None
@@ -439,7 +443,9 @@ def _is_diag_date(user_id: int, d: date) -> bool:
     w1e = _week1_end_date(user_id)
     if not w1e:
         return False
-    start_d = w1e - timedelta(days=7)
+    from services.logic_start import plan_bounds
+    started, _ = plan_bounds(user_id, _today())
+    start_d = started or w1e - timedelta(days=7)
     return start_d <= d < w1e
 
 
@@ -635,6 +641,16 @@ def _advance_stale(user_id: int) -> None:
         return  # урок назначен на сегодня (или дата битая) — синхронизировать нечего
     today = _today()
     missed = (today - assigned).days  # сколько дней прошло с последнего урока
+    # Short introductory lessons never generate missed-day worksheets.
+    from services.logic_start import enrollment
+    intro = enrollment(user_id)
+    intro_until = (intro.finished or today) if intro else None
+    if (intro and last.get('lesson_type') == 'practice'
+            and intro.started <= assigned <= intro_until):
+        db.session.execute(text(
+            f"UPDATE {TABLE_NAME} SET status = 'intro_expired' "
+            f"WHERE user_id = :uid AND status = 'assigned' AND assigned_date = :day"
+        ), {'uid': user_id, 'day': assigned})
     # 1) незакрытый урок прошлого дня — сам становится долгом
     db.session.execute(text(
         f"UPDATE {TABLE_NAME} SET status = 'skipped' "
@@ -658,6 +674,8 @@ def _advance_stale(user_id: int) -> None:
     debt_seq = last['seq']  # seq только по ЗАНЯТИЯМ (выходные не занимают seq)
     for i in range(1, missed):
         day = assigned + timedelta(days=i)
+        if intro and intro.started <= day <= intro_until:
+            continue
         # выходной по выбранному расписанию — пропускаем без долга
         if _chosen and day.weekday() not in _chosen:
             continue
@@ -874,6 +892,8 @@ def maybe_complete_practice(user_id: int, daily_set_id: int) -> bool:
         if s.target_date != _today():
             return False
         items = DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).all()
+        if s.triggered_by == "logic_start":
+            items = [it for it in items if it.slot_kind == "logic_core"]
         if not items:
             return False
         if not all(it.user_answer is not None for it in items):

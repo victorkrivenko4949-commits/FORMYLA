@@ -157,6 +157,7 @@ def _answers(user_id, grade):
         Daily.target_date, Daily.olympiad_context)
         .join(Daily, Daily.id == Item.daily_set_id)
         .filter(Daily.user_id == user_id, Item.user_answer.isnot(None),
+                db.or_(Daily.triggered_by.is_(None), Daily.triggered_by != 'logic_start'),
                 Item.is_correct.isnot(None), Item.is_calibration.isnot(True),
                 Item.is_flagged.isnot(True), Item.status.notin_(('flagged', 'skipped'))))
     for row in saved:

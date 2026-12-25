@@ -280,6 +280,17 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
     first_issue, first_verdict = {}, {}
     first_answer, last_answer = {}, {}
     saved, completed = {}, {}
+    tables = set(inspect(conn).get_table_names())
+    # The first error precedes the final verdict. Include both in time order
+    # when deciding whether the student recovered after a first mistake.
+    retries = """
+        UNION ALL
+        SELECT s.id, 'set', d.generated_at, r.attempted_at, FALSE
+        FROM students s JOIN daily_task_sets d ON d.user_id = s.id
+        JOIN daily_task_items i ON i.daily_set_id = d.id
+        JOIN logic_retries r ON r.item_id = i.id
+        WHERE r.attempted_at >= :lo AND r.attempted_at < :return_stop
+    """ if 'logic_retries' in tables else ''
     for uid, source, issued, answer, ok in rows("""
         SELECT s.id, 'bank', b.created_at, b.answered_at, b.is_correct
         FROM students s JOIN bank_issues b ON b.user_id = s.id
@@ -291,7 +302,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         JOIN daily_task_items i ON i.daily_set_id = d.id
         WHERE (d.generated_at >= :lo AND d.generated_at < :stop)
            OR (i.answered_at >= :lo AND i.answered_at < :return_stop)
-    """):
+    """ + retries):
         if in_window(uid, issued):
             (bank if source == 'bank' else sets).add(uid)
             issued_at = _utc(issued)
@@ -331,7 +342,6 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         'cta_later_among_shown': None,
         'daily_controls_v1': None,
     }
-    tables = set(inspect(conn).get_table_names())
     # services/page_views.py удаляет историю старше 90 дней.
     if 'page_views' in tables and conn.execute(text('SELECT 1 FROM page_views LIMIT 1')).first():
         covered = {uid for uid in mature if signup[uid] >= now - 90 * DAY}

@@ -674,7 +674,7 @@ def top_up_undersized_set_for_paid(user) -> int:
         today = today_in_user_tz()
         s = DailyTaskSet.query.filter_by(
             user_id=user.id, target_date=today).first()
-        if s is None or s.status not in ('ready', 'partial'):
+        if s is None or s.triggered_by == 'logic_start' or s.status not in ('ready', 'partial'):
             return 0
 
         items = (DailyTaskItem.query
@@ -789,6 +789,8 @@ def maybe_upgrade_undersized_sets() -> int:
         today = today_in_user_tz()
         sets = DailyTaskSet.query.filter_by(target_date=today).all()
         for s in sets:
+            if s.triggered_by == "logic_start":
+                continue
             try:
                 items = (DailyTaskItem.query
                         .filter(DailyTaskItem.daily_set_id == s.id)

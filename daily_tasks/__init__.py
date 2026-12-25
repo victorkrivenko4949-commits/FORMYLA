@@ -16,6 +16,7 @@ daily_tasks_bp = Blueprint(
     static_folder='../static',
 )
 
+from . import logic_routes  # noqa: F401
 from . import routes  # noqa: E402, F401
 
 from .intake_probe import attach as _intake_probe_attach

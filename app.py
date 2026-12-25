@@ -2611,7 +2611,8 @@ def daily_quest_deadline_reminder_job():
             for ds in sets_today:
                 unfinished = DailyTaskItem.query.filter(
                     DailyTaskItem.daily_set_id == ds.id,
-                    DailyTaskItem.is_correct.is_(None)
+                    DailyTaskItem.is_correct.is_(None),
+                    db.or_(DailyTaskItem.slot_kind.is_(None), DailyTaskItem.slot_kind != "logic_extra")
                 ).count() > 0
                 if not unfinished:
                     continue  # всё решено — не беспокоим
@@ -12211,6 +12212,13 @@ def api_daily_task():
         return jsonify(tasks=[], count=0, subject='math', shown_date=today_in_user_tz().isoformat(),
                        status=alternative, redirect='/daily_tasks/')
 
+    from services import logic_start as logic
+    if logic.eligible(current_user):
+        intro = logic.enrollment(current_user.id)
+        if (intro and not intro.finished) or (not intro and logic.new_student(current_user.id)):
+            from daily_tasks.services import today_in_user_tz
+            return jsonify(tasks=[], count=0, subject='math', shown_date=today_in_user_tz().isoformat(),
+                           status='logic_start', redirect='/daily_tasks/')
     force_regenerate = request.args.get("regenerate", "").strip() in ("1", "true", "yes")
     result = pick_daily_set(current_user.id, force_regenerate=force_regenerate)
     if result.get("error"):

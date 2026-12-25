@@ -522,8 +522,34 @@
     </a>`;
   }
 
+  let warmupOffered = false;
   function renderAnchor(anchor, qIndex, total) {
     updateProgress(qIndex, total);
+    if (!warmupOffered && anchor.anchor_idx === 1) {
+      warmupOffered = true;
+      const card = document.getElementById('intake-card');
+      card.innerHTML = `
+        <h2 tabindex="-1">Разминка перед тестом</h2>
+        <p class="intake-step-hint">На оценку не влияет.</p>
+        <p class="intake-anchor-statement">В ряд стоят пять ребят. Между каждыми двумя соседями по одному воздушному шарику. Сколько шариков в ряду?</p>
+        <form id="warmup-form">
+          <input class="intake-answer-input" type="text" name="guess" aria-label="Ответ числом" inputmode="numeric" required maxlength="3" pattern="[0-9]+">
+          <button class="intake-btn intake-btn-primary">Проверить</button>
+        </form>
+        <p role="status" class="intake-step-hint"></p>
+        <button class="intake-btn intake-btn-back" id="warmup-skip">Перейти к тесту →</button>`;
+      card.querySelector('h2').focus();
+      card.querySelector('form').onsubmit = function(event) {
+        event.preventDefault();
+        const ok = Number(this.elements.guess.value) === 4;
+        card.querySelector('[role="status"]').textContent = ok
+          ? 'Верно! Между пятью ребятами четыре промежутка.'
+          : 'Подсказка. Первый шарик между первым и вторым. Продолжи считать пары соседей.';
+        if (ok) this.hidden = true;
+      };
+      card.querySelector('#warmup-skip').onclick = () => renderAnchor(anchor, qIndex, total);
+      return;
+    }
     const figureHtml = anchorFigure(anchor.figure_url, 'Чертёж');
     const html = `
       <h2 tabindex="-1" aria-describedby="intake-stage intake-progress-text">Задача по разделу «${escapeHtml(anchor.section_ru)}»</h2>
