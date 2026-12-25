@@ -29,6 +29,13 @@ def _saved_practice(user_id, today, context, *, read_only=False):
                                   DailyTaskItem.task_text, DailyTaskItem.is_flagged)
                  .filter(DailyTaskItem.daily_set_id == daily.id)
                  .order_by(DailyTaskItem.position).all())
+        if daily.triggered_by == 'logic_start':
+            core = daily.items.filter_by(slot_kind='logic_core').all()
+            done = sum(it.is_correct is not None for it in core)
+            return StudentDay('done' if done == len(core) else 'practice',
+                              f'Разминка на логику. Отвечено {done} из {len(core)}. '
+                              'Дополнительные задачи по желанию.',
+                              len(core) if done < len(core) else 0, done, has_set=True)
         if read_only:
             # Do not recompute the cycle during an outage. A legacy set can
             # have more rows than the page shows, so avoid guessing its quota.

@@ -225,6 +225,10 @@ def _delete_related_records(user_id):
         "UPDATE task_solutions SET plan_id = NULL WHERE user_id = :uid",
         {'uid': user_id})
     _delete_in_savepoint(
+        "DELETE FROM logic_retries WHERE item_id IN "
+        "(SELECT i.id FROM daily_task_items i JOIN daily_task_sets s ON s.id = i.daily_set_id "
+        "WHERE s.user_id = :uid)", {'uid': user_id})
+    _delete_in_savepoint(
         "DELETE FROM daily_task_items WHERE daily_set_id IN "
         "(SELECT id FROM daily_task_sets WHERE user_id = :uid)",
         {'uid': user_id})
@@ -247,7 +251,7 @@ def _delete_related_records(user_id):
         'student_diagnostics', 'learning_plans', 'task_attempts',
         'progress_log', 'curator_state', 'subtopic_progress',
         # ── Daily tasks module ──
-        'daily_task_sets', 'user_task_assignments', 'thematic_day_sets',
+        'logic_starts', 'daily_task_sets', 'user_task_assignments', 'thematic_day_sets',
         'pre_gen_queue', 'gen_conveyor', 'bank_issues',
         'daily_generation_jobs',
         # Ответы удаляем до недельных наборов; обе таблицы ссылаются на users.

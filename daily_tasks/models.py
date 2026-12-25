@@ -116,6 +116,7 @@ class DailyTaskItem(db.Model):
     # ── P4 DEBT ─────────────────────────────────────────────────────
     # Задача, не решённая до конца суток выдачи, попадает в долг.
     # debt_status: NULL (не в долге) / 'active' (в долге) / 'burned' (сгорела)
+    # 'intro' and 'optional' are short practice with no debt or deadline.
     # debt_until:   дата сгорания = target_date родительского сета + 7 дней
     debt_status = db.Column(db.String(16), nullable=True, default=None)
     debt_until  = db.Column(db.Date, nullable=True)
@@ -410,3 +411,21 @@ class GenConveyor(db.Model):
             f'day={self.day_index} sub={self.curator_subtopic[:20]} '
             f'status={self.status!r}>'
         )
+
+
+class LogicStart(db.Model):
+    """One introductory period per student, independent of assessed skill."""
+    __tablename__ = 'logic_starts'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    started = db.Column(db.Date, nullable=False)
+    deferred = db.Column(db.Date)
+    finished = db.Column(db.Date)
+    promoted = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class LogicRetry(db.Model):
+    """Timestamp of the first incorrect attempt, without storing the draft answer."""
+    __tablename__ = 'logic_retries'
+    item_id = db.Column(db.Integer, db.ForeignKey('daily_task_items.id', ondelete='CASCADE'),
+                        primary_key=True)
+    attempted_at = db.Column(db.DateTime, nullable=False)

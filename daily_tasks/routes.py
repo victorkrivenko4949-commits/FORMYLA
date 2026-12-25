@@ -995,6 +995,18 @@ def get_daily_tasks():
             data={**data, "session": _session_ctx, "theme_today": real_theme_title, "daily_context": _daily_ctx},
         )
 
+    if _session_ctx.get("active") and not _method_day and not _parent_children:
+        from .logic_routes import start_page
+        intro = start_page(today, _session_ctx, blocked and _test_required)
+        if intro is not None:
+            return intro
+        if current_user.role == 'student' and free_access_enabled():
+            from services.logic_start import enrollment
+            starter = enrollment(user_id)
+            if starter and starter.finished:
+                _session_ctx["intro_passed"] = starter.promoted
+                _session_ctx["intro_transition"] = starter.finished == today
+
     # ── BLOCKED: если в первую неделю срез не пройден — блокируем
     # выдачу задач дня ДО обращения к банку (иначе банк вернёт
     # plan_missing/empty и пользователь не увидит требование среза). ──
@@ -1514,6 +1526,9 @@ def submit_answer(item_id: int):
     daily_set = DailyTaskSet.query.get(item.daily_set_id)
     if not daily_set or daily_set.user_id != current_user.id:
         return jsonify({"success": False, "message": "Задача не принадлежит текущему пользователю"}), 403
+
+    if daily_set.triggered_by == 'logic_start':
+        return jsonify(success=False, message='Открой задачу в разминке.'), 409
 
     # ── проверяем, что задача ещё не отвечена ───────────────────────
     if item.user_answer is not None:
@@ -2150,6 +2165,9 @@ def submit_answer_ai(item_id: int):
             "status": "error",
             "message": "Задача не принадлежит текущему пользователю",
         }), 403
+
+    if daily_set.triggered_by == 'logic_start':
+        return jsonify(status='error', message='Открой задачу в разминке.'), 409
 
     if item.user_answer is not None:
         return jsonify({

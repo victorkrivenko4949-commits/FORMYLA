@@ -229,7 +229,8 @@ def compute_all_correct(daily_set_id: int) -> bool:
     """Return True when every item of the set is answered correctly."""
     from daily_tasks.models import DailyTaskItem
 
-    items = DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).all()
+    items = [t for t in DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).all()
+             if t.slot_kind != 'logic_extra']
     if not items:
         return False
     for it in items:
@@ -244,7 +245,8 @@ def set_is_fully_answered(daily_set_id: int) -> bool:
     """Return True when every item has a non-null user_answer."""
     from daily_tasks.models import DailyTaskItem
 
-    items = DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).all()
+    items = [t for t in DailyTaskItem.query.filter_by(daily_set_id=daily_set_id).all()
+             if t.slot_kind != 'logic_extra']
     if not items:
         return False
     return all(it.user_answer is not None for it in items)
