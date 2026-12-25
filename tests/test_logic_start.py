@@ -172,9 +172,14 @@ def test_layout_and_dialog(student, monkeypatch, tmp_path):
                 tab.set_default_timeout(10000)
                 tab.route('**/*', serve)
                 tab.goto('https://formyla.invalid/' + path, wait_until='domcontentloaded')
+                assert tab.locator('html').get_attribute('data-theme') == 'dark'
+                if path == 'daily_tasks/':
+                    for theme in ('light', 'dark'):
+                        tab.locator(f'.dt-theme [data-theme-set="{theme}"]').click()
+                        assert tab.locator('html').get_attribute('data-theme') == theme
+                        assert tab.evaluate("localStorage.getItem('formyla_theme')") == theme
                 for width in (320, 1280):
                     tab.set_viewport_size({'width': width, 'height': 740})
-                    tab.evaluate("document.documentElement.dataset.theme='light'")
                     assert tab.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     if path == 'offer':
                         pw.expect(tab.locator('dialog[open]')).to_be_in_viewport()
@@ -188,6 +193,6 @@ def test_layout_and_dialog(student, monkeypatch, tmp_path):
                     if os.getenv('LOGIC_PREVIEW'):
                         tab.wait_for_timeout(500)
                         tab.screenshot(path=str(Path(os.environ['LOGIC_PREVIEW']) /
-                                                f'{path.strip("/")}-{width}.png'))
+                                                f'dark-{path.strip("/")}-{width}.png'))
         finally:
             browser.close()

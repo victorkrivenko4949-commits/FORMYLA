@@ -915,6 +915,7 @@
 
   <header class="dt-page-heading">
     <h1>Задачи дня</h1>
+    {% include 'daily_tasks/theme_switch.html' %}
     {% if data.session and data.session.intro_passed %}<span>Уровень 2 · Основной план</span>{% endif %}
   </header>
   {% if data.session and data.session.intro_transition and data.session.intro_passed %}

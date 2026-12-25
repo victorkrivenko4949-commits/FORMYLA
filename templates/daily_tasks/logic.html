@@ -13,7 +13,7 @@
 <section class="ls" aria-labelledby="ls-title">
   <header class="ls-top">
     <h1 id="ls-title">Задачи дня</h1>
-    <a href="/schedule">Расписание ↗</a>
+    {% include 'daily_tasks/theme_switch.html' %}
   </header>
   {% if offer %}
     <section class="ls-panel ls-summary">
@@ -103,7 +103,7 @@
       </aside>
     </div>
   {% endif %}
-  <nav aria-label="Помощь" class="ls-foot"><a href="/curator">Куратор</a><a href="/olympiad-start">Как заниматься</a><a href="/about#contact">Поддержка</a></nav>
+  <nav aria-label="Помощь" class="ls-foot"><a href="/schedule">Расписание</a><a href="/curator">Куратор</a><a href="/olympiad-start">Как заниматься</a><a href="/about#contact">Поддержка</a></nav>
 </section>
 {% endblock %}
 {% block extra_js %}
