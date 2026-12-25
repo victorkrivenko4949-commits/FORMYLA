@@ -1,6 +1,6 @@
 """Fixed, fully observed signup windows for the admin first-lesson page."""
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from threading import Lock
 from time import monotonic
 
@@ -102,5 +102,16 @@ def first_lesson(engine):
                 'latest': _week(conn, now, today - 8 * DAY, returns=True),
                 'previous': _week(conn, now, today - 15 * DAY, returns=True),
             }
+            if 'logic_starts' in schema.get_table_names():
+                raw = conn.exec_driver_sql('SELECT MIN(started) FROM logic_starts').scalar()
+                if raw:
+                    launch = date.fromisoformat(str(raw))
+                    snapshot['launch'] = launch
+                    # Exclude launch day and wait until D7 ends for the entire post-launch week.
+                    if today >= launch + 15 * DAY:
+                        snapshot['change'] = (
+                            _week(conn, now, launch - DAY, returns=True),
+                            _week(conn, now, launch + 7 * DAY, returns=True),
+                        )
         cache.update(day=today, until=monotonic() + CACHE_SECONDS, snapshot=snapshot)
         return snapshot

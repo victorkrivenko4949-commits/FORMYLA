@@ -254,3 +254,18 @@ def test_postgres_transaction_settings_precede_reports():
             "SET LOCAL statement_timeout = '5s'",
         ]
     engine.connect.return_value.__exit__.assert_called_once()
+
+
+def test_intro_comparison_uses_complete_post_launch_week(app):
+    today = NOW.astimezone(lesson.MSK).date()
+    with app.engine.begin() as c:
+        c.exec_driver_sql('CREATE TABLE logic_starts (started DATE)')
+        c.exec_driver_sql('INSERT INTO logic_starts VALUES (?)', ((today-timedelta(days=14)).isoformat(),))
+    with app.app_context():
+        assert 'change' not in lesson.first_lesson(app.engine)
+        app.extensions.pop('admin_first_lesson')
+        with app.engine.begin() as c:
+            c.exec_driver_sql('UPDATE logic_starts SET started = ?', ((today-timedelta(days=15)).isoformat(),))
+        before, after = lesson.first_lesson(app.engine)['change']
+        assert before['dates'].startswith((today-timedelta(days=22)).strftime('%d.%m.%Y'))
+        assert after['dates'].startswith((today-timedelta(days=14)).strftime('%d.%m.%Y'))

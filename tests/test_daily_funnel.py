@@ -375,3 +375,16 @@ def test_console_summary_keeps_small_cohorts_and_unknown_events(snapshot):
     assert 'goal -' in lines[3] and 'test -' in lines[3]
     assert 'answered again D1 ' in lines[5] and 'D7 ' in lines[5]
     assert all(len(line) < 80 for line in lines)
+
+
+def test_logic_retry_preserves_first_miss_and_later_solution(snapshot):
+    with sqlite3.connect(snapshot) as conn:
+        conn.executescript("""
+            ALTER TABLE daily_task_items ADD COLUMN id INTEGER;
+            UPDATE daily_task_items SET id = rowid;
+            CREATE TABLE logic_retries(item_id INTEGER, attempted_at TIMESTAMP);
+            INSERT INTO logic_retries VALUES (2, '2026-12-02 00:15:00');
+        """)
+    first = stats(snapshot)['activation_24h']['first_answer_v1']
+    assert first['correct_among_known']['n'] == 0
+    assert first['solved_after_incorrect']['n'] == 1
