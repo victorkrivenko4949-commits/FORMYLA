@@ -79,6 +79,7 @@ def test_uses_only_saved_material_and_flash_with_thinking(review):
     assert payload["model"] == "deepseek-flash"
     assert payload["thinking"] == {"type": "enabled"} and payload["reasoning_effort"] == "high"
     assert payload["response_format"]["type"] == "json_object"
+    assert payload["messages"][0] == {"role": "system", "content": daily_explanation.SYSTEM_PROMPT}
     assert json.loads(payload["messages"][1]["content"]) == {
         "класс": 7, "тема": "Логика", "условие": item.task_text,
         "решение": item.solution, "эталонный ответ": "8",
@@ -93,6 +94,16 @@ def test_uses_only_saved_material_and_flash_with_thinking(review):
     item.solution = "Исправленный разбор"
     db.session.commit()
     assert post().status_code == 200 and len(calls) == 3
+
+
+def test_explanation_drops_repeated_card_headings_only():
+    material = dict(EXPLANATION, idea="Главная идея — Считай переходы.",
+                    check=r"Итог: \(12 \cdot 3 = 36\) ступенек.")
+    assert daily_explanation._validated(material) == dict(
+        EXPLANATION, idea="Считай переходы.", check=r"\(12 \cdot 3 = 36\) ступенек.")
+    sentence = dict(EXPLANATION, idea="Главная идея решения в том, чтобы считать паузы.",
+                    check="Итоговый результат равен 8 секундам.")
+    assert daily_explanation._validated(sentence) == sentence
 
 
 def test_source_ownership_and_attempt_checked_before_cache(review, auth_client):
@@ -169,6 +180,8 @@ def test_no_solution_or_missing_key(review, monkeypatch):
 @pytest.mark.parametrize("reply, status", [
     (_reply(None), 503), (_reply(EXPLANATION, "length"), 503),
     (_reply(dict(EXPLANATION, steps=[""])), 503),
+    (_reply(dict(EXPLANATION, check="Итог: ")), 503),
+    (_reply(dict(EXPLANATION, idea="Главная идея")), 503),
     (_reply({"error": "unreliable_reference"}), 422),
     (requests.Timeout("private-timeout"), 503),
 ])
