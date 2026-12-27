@@ -57,7 +57,7 @@
         <td>{{ '🎓 ' if n.sender == 'curator' else '💬 ' if n.sender == 'support' else '' }}{{ n.title }}</td>
         <td><div class="ntc-body">{{ n.body }}</div></td>
         <td>{{ n.seen }}</td>
-        <td>{% if n.active %}<span class="ntc-badge on">активно</span>{% else %}<span class="ntc-badge off">выключено</span>{% endif %}</td>
+        <td>{% if n.active %}<span class="ntc-badge on">активно</span>{% else %}<span class="ntc-badge off">выключено</span>{% endif %}{% if n.only_user %}<br><span class="ntc-muted">Видит только {{ n.only_user }}</span>{% endif %}</td>
         <td>{{ n.created_at }}</td>
         <td style="white-space:nowrap">
           <details style="display:inline">
@@ -70,6 +70,7 @@
               <button class="ntc-mini" type="submit" style="margin-top:6px">Сохранить</button>
             </form>
           </details>
+          {% if n.only_user %}<form method="post" action="/admin/notices/{{ n.id }}/show-all" style="display:inline" onsubmit="return confirm('Показать анонс всем пользователям?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ntc-mini" type="submit">Показать всем</button></form>{% endif %}
           <form method="post" action="/admin/notices/{{ n.id }}/toggle" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ntc-mini" type="submit">{{ 'Выключить' if n.active else 'Включить' }}</button></form>
           <form method="post" action="/admin/notices/{{ n.id }}/delete" style="display:inline" onsubmit="return confirm('Удалить уведомление #{{ n.id }}?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ntc-mini danger" type="submit">Удалить</button></form>
         </td>

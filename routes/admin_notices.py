@@ -8,7 +8,7 @@ routes/admin_notices.py — ADMIN_NOTICES_V2 (18.10.2026).
 Отметка «показано» — в site_notice_seen с ключом 'admin:<id>'.
 
 В таблице admin_notices: title = «Поддержка» | «Куратор» (от кого), body = текст.
-Колонки link_url/link_text/targets остались от V1 и больше не заполняются.
+targets = 'user:<ник>' — уведомление видит только этот человек (проверка перед показом всем).
 
 Endpoints:
   GET  /admin/notices                      — страница: форма + список
@@ -30,6 +30,7 @@ from flask import (Blueprint, abort, current_app, jsonify, redirect,
                    render_template, request, session, url_for)
 from flask_login import current_user, login_required
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from models import db
 
@@ -46,6 +47,12 @@ SENDERS = {
     # Крупный анонс по центру экрана: первая строка текста — заголовок.
     'promo': 'Анонс',
 }
+
+FREE_NOTICE_BODY = (
+    'FORMYLA теперь полностью бесплатна\n'
+    'Все учебные инструменты открыты без подписки. Задачи дня обновлены: есть разминка, '
+    'занятия на логику и кнопка «Объяснить проще».'
+)
 
 _table_ready = False
 
@@ -105,6 +112,29 @@ def _ensure_activate_at_column() -> None:
         logger.warning('[admin_notices] activate_at migration failed: %r', e)
 
 
+def _seed_free_notice() -> None:
+    """Один раз создать анонс бесплатного доступа, видимый только victor2.
+
+    Уникальная запись в site_notice_seen не даёт процессам создать дубль, а
+    удалённому анонсу — появиться снова.
+    """
+    try:
+        db.session.execute(text(
+            'INSERT INTO site_notice_seen (user_id, notice_key, seen_at) VALUES (0, :k, :t)'
+        ), {'k': 'seed:free_2026_12', 't': datetime.utcnow()})
+        db.session.execute(text(
+            'INSERT INTO admin_notices (title, body, link_url, link_text, targets, active, created_at) '
+            'VALUES (:t, :b, :lu, :lt, :tg, :a, :ca)'
+        ), {'t': SENDERS['promo'], 'b': FREE_NOTICE_BODY, 'lu': '/daily_tasks',
+            'lt': 'Начать бесплатно', 'tg': 'user:victor2', 'a': True, 'ca': datetime.utcnow()})
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        logger.warning('[admin_notices] seed failed: %r', e)
+
+
 def _ensure_table() -> None:
     global _table_ready
     if _table_ready:
@@ -123,6 +153,8 @@ def _ensure_table() -> None:
         db.session.rollback()
         logger.warning('[admin_notices] ensure_table failed: %r', e)
     _ensure_activate_at_column()
+    if _table_ready and not current_app.testing:
+        _seed_free_notice()
 
 
 def _is_admin() -> bool:
@@ -174,7 +206,7 @@ def admin_page():
         abort(403)
     _ensure_table()
     rows = db.session.execute(text(
-        'SELECT id, title, body, active, activate_at, created_at, link_url, link_text '
+        'SELECT id, title, body, active, activate_at, created_at, link_url, link_text, targets '
         'FROM admin_notices ORDER BY id DESC LIMIT 200'
     )).mappings().all()
     seen_counts = {}
@@ -197,6 +229,8 @@ def admin_page():
         d = dict(r)
         d['seen'] = seen_counts.get(KEY_PREFIX + str(r['id']), 0)
         d['sender'] = _sender_key(r['title'])
+        tg = r['targets'] or ''
+        d['only_user'] = tg[5:] if tg.startswith('user:') else ''
         notices.append(d)
     resp = current_app.make_response(render_template(
         'admin/notices.html', notices=notices, csrf=_csrf_token(),
@@ -301,6 +335,19 @@ def admin_toggle(nid: int):
     return redirect(url_for('admin_notices.admin_page'))
 
 
+@admin_notices_bp.route('/admin/notices/<int:nid>/show-all', methods=['POST'])
+@login_required
+def admin_show_all(nid: int):
+    """Проверенное на одном человеке уведомление показать всем."""
+    if not _is_admin():
+        abort(403)
+    _check_csrf()
+    _ensure_table()
+    db.session.execute(text('UPDATE admin_notices SET targets = NULL WHERE id = :id'), {'id': nid})
+    db.session.commit()
+    return redirect(url_for('admin_notices.admin_page'))
+
+
 @admin_notices_bp.route('/admin/notices/<int:nid>/delete', methods=['POST'])
 @login_required
 def admin_delete(nid: int):
@@ -327,6 +374,7 @@ def api_pending():
         return jsonify({'pending': False})
     from services.free_access import free_access_enabled
     free = free_access_enabled()
+    target = 'user:' + (getattr(current_user, 'nickname', None) or '').strip().lower()
     _ensure_table()
     # 2026-10-23: превью для пилотных аккаунтов — им показываются и
     # запланированные НЕАКТИВНЫЕ анонсы (например, анонс Premium от
@@ -346,11 +394,12 @@ def api_pending():
                 "  OR (:pilot AND n.active = FALSE AND n.activate_at IS NOT NULL)"
                 ") "
                 "AND (NOT :free OR COALESCE(n.link_url, '') NOT LIKE '/subscribe%') "
+                "AND (COALESCE(n.targets, '') NOT LIKE 'user:%' OR n.targets = :target) "
                 "AND NOT EXISTS ("
                 "  SELECT 1 FROM site_notice_seen s "
                 "  WHERE s.user_id = :u AND s.notice_key = 'admin:' || CAST(n.id AS TEXT)) "
                 "ORDER BY CASE WHEN n.title = 'Анонс' THEN 0 ELSE 1 END, n.id ASC LIMIT 1"
-            ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free}).mappings().first()
+            ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free, 'target': target}).mappings().first()
         else:
             row = db.session.execute(text(
                 "SELECT n.id, n.title, n.body, n.link_url, n.link_text FROM admin_notices n "
@@ -359,11 +408,12 @@ def api_pending():
                 "  OR (:pilot AND n.active = 0 AND n.activate_at IS NOT NULL)"
                 ") "
                 "AND (NOT :free OR COALESCE(n.link_url, '') NOT LIKE '/subscribe%') "
+                "AND (COALESCE(n.targets, '') NOT LIKE 'user:%' OR n.targets = :target) "
                 "AND NOT EXISTS ("
                 "  SELECT 1 FROM site_notice_seen s "
                 "  WHERE s.user_id = :u AND s.notice_key = 'admin:' || CAST(n.id AS TEXT)) "
                 "ORDER BY CASE WHEN n.title = 'Анонс' THEN 0 ELSE 1 END, n.id ASC LIMIT 1"
-            ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free,
+            ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free, 'target': target,
                 'now': datetime.utcnow()}).mappings().first()
     except Exception as e:  # noqa: BLE001
         db.session.rollback()
