@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 import secrets
@@ -15,7 +16,7 @@ import time
 from datetime import datetime
 
 from flask import (Blueprint, abort, current_app, jsonify,
-                   render_template_string, request, session, url_for)
+                   render_template, render_template_string, request, session, url_for)
 from flask_login import current_user, login_required
 from itsdangerous import BadSignature, URLSafeSerializer
 from sqlalchemy import text
@@ -174,6 +175,110 @@ def send_batch():
             break
         time.sleep(PAUSE)
     return jsonify(sent=sent, left=len(_recipients()), error=error)
+
+
+# ── Push-анонс: сначала себе, потом всем подписчикам ────────────────────────
+
+PUSH_CAMPAIGN = 'push_free_2026_12'
+PUSH_PAYLOAD = json.dumps({
+    'title': 'FORMYLA теперь бесплатна!',
+    'body': 'Все учебные инструменты открыты без подписки. Нажми и реши первую задачу.',
+    'icon': '/static/android-chrome-192x192.png',
+    'badge': '/static/favicon-32x32.png',
+    'image': '/static/img/push_free.png',
+    'actions': [{'action': 'open', 'title': 'Начать бесплатно'}],
+    'data': {'url': '/daily_tasks', 'type': 'announcement'},
+}, ensure_ascii=False)
+
+
+def _push_to(user_id):
+    """Отправить анонс на все устройства человека. Возвращает (дошло, ошибок)."""
+    from models import PushSubscription
+    from pywebpush import WebPushException, webpush
+    from services.push_broadcast import _vapid_settings
+    key, claims = _vapid_settings()
+    ok = failed = 0
+    for sub in PushSubscription.query.filter_by(user_id=user_id).all():
+        try:
+            webpush(subscription_info={'endpoint': sub.endpoint,
+                                       'keys': {'p256dh': sub.p256dh_key, 'auth': sub.auth_key}},
+                    data=PUSH_PAYLOAD, vapid_private_key=key, vapid_claims=dict(claims),
+                    ttl=3 * 86400, timeout=10)
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            status = getattr(getattr(e, 'response', None), 'status_code', None)
+            if isinstance(e, WebPushException) and status in (404, 410):
+                db.session.delete(sub)  # подписка больше не существует
+            else:
+                logger.warning('[push] user %s: %s %s', user_id, type(e).__name__, status)
+    db.session.commit()
+    return ok, failed
+
+
+def _push_left():
+    return [r[0] for r in db.session.execute(text(
+        'SELECT DISTINCT user_id FROM push_subscriptions WHERE user_id NOT IN '
+        '(SELECT user_id FROM mailing_sent WHERE campaign = :c) '
+        'AND user_id NOT IN (SELECT user_id FROM mailing_optout) ORDER BY user_id'
+    ), {'c': PUSH_CAMPAIGN}).all()]
+
+
+@admin_mailing_bp.route('/admin/push')
+@login_required
+def push_page():
+    # Проверить на себе может и сотрудник поддержки (victor2), отправить всем — только админ.
+    if getattr(current_user, 'can_support_stats', False) is not True:
+        abort(403)
+    _ensure_tables()
+    token = session.setdefault('mailing_csrf', secrets.token_urlsafe(32))
+    return render_template('admin/push.html', csrf=token, payload=json.loads(PUSH_PAYLOAD),
+                           is_admin=getattr(current_user, 'is_admin', False) is True,
+                           left=len(_push_left()))
+
+
+@admin_mailing_bp.route('/admin/push/test', methods=['POST'])
+@login_required
+def push_test():
+    if getattr(current_user, 'can_support_stats', False) is not True:
+        abort(403)
+    _check_csrf()
+    try:
+        ok, failed = _push_to(current_user.id)
+    except RuntimeError:
+        return jsonify(sent=0, error='на сервере не настроен ключ push-уведомлений')
+    error = None if ok else ('сервис уведомлений не принял отправку' if failed
+                             else 'это устройство не подписано')
+    return jsonify(sent=ok, error=error)
+
+
+@admin_mailing_bp.route('/admin/push/send', methods=['POST'])
+@login_required
+def push_send():
+    _require_admin()
+    _check_csrf()
+    _ensure_tables()
+    sent = done = 0
+    for user_id in _push_left()[:BATCH]:
+        try:
+            db.session.execute(text('INSERT INTO mailing_sent (campaign, user_id, sent_at) '
+                                    'VALUES (:c, :u, :t)'),
+                               {'c': PUSH_CAMPAIGN, 'u': user_id, 't': datetime.utcnow()})
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            continue
+        try:
+            ok, _ = _push_to(user_id)
+        except RuntimeError:
+            db.session.execute(text('DELETE FROM mailing_sent WHERE campaign = :c AND user_id = :u'),
+                               {'c': PUSH_CAMPAIGN, 'u': user_id})
+            db.session.commit()
+            return jsonify(sent=sent, done=done, left=len(_push_left()),
+                           error='на сервере не настроен ключ push-уведомлений')
+        done += 1
+        sent += 1 if ok else 0
+    return jsonify(sent=sent, done=done, left=len(_push_left()))
 
 
 @admin_mailing_bp.route('/mailing/unsubscribe/<token>', methods=['GET', 'POST'])

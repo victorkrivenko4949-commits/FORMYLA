@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Push-анонс — FORMYLA{% endblock %}
+{% block content %}
+<main style="max-width:560px;margin:24px auto;padding:0 16px 90px">
+  <h1>Push-анонс</h1>
+  <img src="{{ payload.image }}" alt="FORMYLA бесплатна" style="width:100%;border-radius:16px">
+  <p><strong>{{ payload.title }}</strong><br>{{ payload.body }}</p>
+  <p><button type="button" id="pushMe" style="width:100%;min-height:56px;border:0;border-radius:14px;font:inherit;font-size:18px;font-weight:800;cursor:pointer;background:#ffc247;color:#1a1205">Прислать мне на это устройство</button></p>
+  {% if is_admin %}
+  <p>Осталось подписчиков: <b id="pushLeft">{{ left }}</b></p>
+  <p><button type="button" id="pushAll" style="width:100%;min-height:48px;border:1px solid currentColor;border-radius:14px;font:inherit;cursor:pointer;background:transparent;color:inherit">Отправить всем подписчикам</button></p>
+  {% endif %}
+  <p id="pushLog" role="status"></p>
+</main>
+<script>
+(function () {
+  var csrf = {{ csrf|tojson }};
+  var log = document.getElementById('pushLog');
+  function say(t) { log.textContent = t; }
+  async function post(kind) {
+    var r = await fetch('/admin/push/' + kind, { method: 'POST', body: new URLSearchParams({ csrf: csrf }) });
+    if (!r.ok) throw new Error('сервер ответил ' + r.status);
+    return r.json();
+  }
+  function keyBytes(k) {
+    k = k.replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(k + '='.repeat((4 - k.length % 4) % 4)), function (c) { return c.charCodeAt(0); });
+  }
+  document.getElementById('pushMe').onclick = async function () {
+    this.disabled = true;
+    try {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        say('Этот браузер не поддерживает уведомления. На Android откройте сайт в Chrome, на iPhone сначала добавьте его на экран «Домой».');
+        return;
+      }
+      if (await Notification.requestPermission() !== 'granted') {
+        say('Уведомления запрещены. Откройте настройки сайта в браузере, разрешите уведомления и нажмите ещё раз.');
+        return;
+      }
+      say('Отправляю…');
+      await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      var reg = await navigator.serviceWorker.ready;
+      await reg.update();
+      // Дождаться новой версии: старая не умеет показывать картинку и кнопку.
+      for (var i = 0; i < 40 && (reg.installing || reg.waiting); i++) {
+        await new Promise(function (ok) { setTimeout(ok, 250); });
+      }
+      var key = keyBytes(window.__VAPID_PUBLIC_KEY);
+      var sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options.applicationServerKey) {
+        var cur = new Uint8Array(sub.options.applicationServerKey);
+        if (cur.length !== key.length || !key.every(function (v, j) { return v === cur[j]; })) {
+          await sub.unsubscribe(); sub = null;
+        }
+      }
+      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      var saved = await fetch('/api/push/subscribe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON())
+      });
+      if (!saved.ok) throw new Error('подписка не сохранилась');
+      var d = await post('test');
+      say(d.error ? 'Не отправлено: ' + d.error : 'Отправлено. Уведомление придёт через несколько секунд.');
+    } catch (e) { say('Не получилось: ' + e.message); }
+    finally { this.disabled = false; }
+  };
+  var all = document.getElementById('pushAll');
+  if (all) all.onclick = async function () {
+    if (!confirm('Отправить push всем подписчикам?')) return;
+    all.disabled = true;
+    var total = 0;
+    try {
+      while (true) {
+        var d = await post('send');
+        total += d.sent;
+        document.getElementById('pushLeft').textContent = d.left;
+        say('Отправлено людям: ' + total + (d.error ? '. Остановлено: ' + d.error : ''));
+        if (d.error || !d.left || !d.done) break;
+      }
+    } catch (e) { say('Остановлено: ' + e.message + '. Отправлено людям: ' + total); }
+    finally { all.disabled = false; }
+  };
+})();
+</script>
+{% endblock %}

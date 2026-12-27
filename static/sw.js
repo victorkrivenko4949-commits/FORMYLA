@@ -144,6 +144,9 @@ self.addEventListener('push', function (event) {
     silent: false,
     requireInteraction: true
   };
+  // Анонсы: большая картинка и кнопка (Android и компьютеры; где не поддерживается — игнорируется).
+  if (data.image) options.image = data.image;
+  if (Array.isArray(data.actions)) options.actions = data.actions;
   event.waitUntil(self.registration.showNotification(data.title, options));
 });
 
@@ -151,6 +154,7 @@ self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var targetUrl = event.notification.data && event.notification.data.url;
   if (!targetUrl) return;
+  targetUrl = new URL(targetUrl, self.location.origin).href;
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
       for (var i = 0; i < clientList.length; i++) {
