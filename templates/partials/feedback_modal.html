@@ -1,3 +1,7 @@
+{# Анкета и задачи — без автоматических опросов и анонсов. Опрос готовности
+   тоже подключается только при наличии ft-feedback-overlay (routes/surveys.py).
+   Запросы на привязку остаются доступны ниже. #}
+{% if not request.path.startswith(('/intake', '/daily_tasks')) %}
 {# USERS_STATS_V2: обязательный опрос «Как тебе сайт?» для пользователей,
    которые провели на сайте 25+ минут. Закрывать нельзя — только ответить. #}
 <div id="ft-feedback-overlay" style="display:none;position:fixed;inset:0;z-index:40000;
@@ -53,7 +57,19 @@
   .ft-fb-star.pre { color: #F4B942 !important; }
 </style>
 <script>
-var ftFb = { chosen: 0, shown: false, sending: false };
+var ftFb = {
+  chosen: 0, shown: false, sending: false,
+  // Один автоматический опрос или анонс на страницу. Резервируем место
+  // только перед показом. Остальные ждут следующей страницы без отметки seen.
+  prompted: false,
+  claimPrompt: function () {
+    var link = document.getElementById('ft-linkreq-overlay');
+    if (this.prompted || (link && link.style.display === 'flex') ||
+        document.getElementById('ft-wish-overlay')) return false;
+    this.prompted = true;
+    return true;
+  }
+};
 
 window.ftFbPick = function (n, ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
@@ -80,6 +96,7 @@ window.ftFbShow = function () {
     setTimeout(window.ftFbShow, 1000);
     return;
   }
+  if (!ftFb.claimPrompt()) return;
   ftFb.shown = true;
   var o = document.getElementById('ft-feedback-overlay');
   o.style.display = 'flex';
@@ -152,7 +169,7 @@ window.ftFbSubmit = function (ev) {
 
   // Проверяем раз в минуту — появился ли обязательный вопрос.
   function check() {
-    if (ftFb.shown) return;
+    if (ftFb.prompted) return;
     // Не выскакиваем поверх уведомления о запросах привязки —
     // попробуем снова на следующем тике (см. link_request_modal.html).
     var lr = document.getElementById('ft-linkreq-overlay');
@@ -175,6 +192,7 @@ window.ftFbSubmit = function (ev) {
    пользователей из RETAKE_INTAKE_TARGETS (routes/site_notices.py). Остальным сервер
    отвечает pending=false, и модалка не появляется. #}
 {% include 'partials/retake_intake_notice_modal.html' %}
+{% endif %}
 
 {# CONFIRM_LINK_V1: модальное уведомление ученику о запросах привязки
    (учитель по нику / родитель). Показывается только при наличии запросов. #}

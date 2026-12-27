@@ -77,6 +77,8 @@ def probnik_in_rotation(user_id: Optional[int] = None) -> bool:
 
 # Короткие имена дней недели для полосы «План на 7 дней»
 WEEKDAY_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+MONTH_GENITIVE = ('января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+                  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря')
 TABLE_NAME = 'curator_lessons'
 
 LESSON_LABELS = {
@@ -1266,6 +1268,7 @@ def session_info(user_id: int) -> Dict[str, Any]:
         # «Работяга» — 6 занятий + 1 выходной, «Спокойный» — 3 + 4.
         plan = []
         next_lesson_day = None
+        next_lesson_label = None
         if chosen:
             # Неделя 1 (диагностика) не занимает слоты блока: первый урок
             # после неё — слот 1 (метод). Пока сегодня диагностика, _eff_slot
@@ -1311,6 +1314,7 @@ def session_info(user_id: int) -> Dict[str, Any]:
                 d = _today() + timedelta(days=i)
                 if d.weekday() in chosen:
                     next_lesson_day = WEEKDAY_SHORT[d.weekday()]
+                    next_lesson_label = f'{d.day} {MONTH_GENITIVE[d.month - 1]}, {next_lesson_day.lower()}'
                     break
         else:
             # дни не выбраны (гейт /schedule не пройден) — прежний режим:
@@ -1384,6 +1388,7 @@ def session_info(user_id: int) -> Dict[str, Any]:
             'lessons_per_week': (len(chosen) if chosen else BLOCK_SIZE),
             'rest_days_count': ((7 - len(chosen)) if chosen else 0),
             'next_lesson_day': next_lesson_day,
+            'next_lesson_label': next_lesson_label,
         }
     except Exception as e:  # noqa: BLE001
         logger.warning('[session_plan] session_info failed: %r', e)

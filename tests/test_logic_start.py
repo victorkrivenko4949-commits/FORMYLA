@@ -131,6 +131,88 @@ def test_does_not_replace_existing_practice(student, daily_set_with_items):
     assert logic.enrollment(user.id) is None
 
 
+def test_finish_is_visible_on_the_answer_and_uses_the_next_chosen_day(student, monkeypatch):
+    user, client = student
+    today = services.today_in_user_tz()
+    monkeypatch.setattr(session_plan, '_chosen_days', lambda *_: [today.weekday()])
+    assert 'Занятие завершено' not in page(client)
+    main = logic.history(user.id)
+    first = main[0]
+    send(client, 'answer', item=first.id, answer='999999')
+    retry = page(client)
+    assert 'Попробуй ещё раз' in retry and first.solution not in retry
+    assert 'Бонус посложнее' not in retry
+    for row in main:
+        response = send(client, 'answer', item=row.id, answer=row.correct_answer,
+                        retry=int(row.id == first.id))
+    html = client.get(response.location).get_data(as_text=True)
+    next_day = today + timedelta(days=7)
+    assert 'Занятие завершено' in html and 'Верно 3 из 3' in html
+    assert f'{next_day.day} {session_plan.MONTH_GENITIVE[next_day.month-1]}' in html
+    assert 'К итогам' not in html and 'Завершить занятие' not in html
+    assert 'data-logic-review' in html
+    # The next date is a preview, not a second issued lesson.
+    assert logic.today_set(user.id, next_day) is None
+
+
+def test_harder_never_repeats_the_highest_difficulty_or_changes_the_goal(student):
+    user, client = student
+    page(client)
+    core = logic.history(user.id)
+    for task in core:
+        send(client, 'answer', item=task.id, answer=task.correct_answer)
+    highest = max(t.difficulty_level for t in core)
+    while highest < 3:
+        before = logic.history(user.id)
+        assert 'value="harder"' in page(client)
+        send(client, 'harder', set=core[0].daily_set_id, count=len(before))
+        bonus = logic.history(user.id)[-1]
+        assert bonus.slot_kind == logic.EXTRA and bonus.difficulty_level > highest
+        highest = bonus.difficulty_level
+        send(client, 'answer', item=bonus.id, answer=bonus.correct_answer)
+    size = len(logic.history(user.id))
+    html = page(client)
+    assert 'value="harder"' not in html and 'value="extra"' in html
+    assert 'Верно 3 из 3' in html
+    send(client, 'harder', set=core[0].daily_set_id, count=size)
+    assert len(logic.history(user.id)) == size
+
+
+@pytest.mark.parametrize('corrected', [False, True])
+def test_optional_repeat_after_error_keeps_core_and_uses_new_story(student, monkeypatch, corrected):
+    user, client = student
+    with monkeypatch.context() as m:
+        m.setattr(logic, 'BANK', tuple(p for p in BANK if p.key in ('stairs', 'cake', 'brothers')))
+        page(client)
+    first, *rest = logic.history(user.id)
+    assert first.reason == 'stairs'
+    send(client, 'answer', item=first.id, answer='48')
+    send(client, 'answer', item=first.id, answer='36' if corrected else '24', retry=1)
+    for row in rest:
+        send(client, 'answer', item=row.id, answer=row.correct_answer)
+    day = services.today_in_user_tz()
+    score = logic.view(user.id, day, first.daily_set, None)['stats']
+    for _ in range(2):  # delayed duplicate click
+        send(client, 'extra', set=first.daily_set_id, count=3)
+    rows = logic.history(user.id)
+    assert len(rows) == 4 and rows[-1].slot_kind == logic.EXTRA
+    assert rows[-1].reason == 'lantern' and rows[-1].difficulty_level == first.difficulty_level
+    send(client, 'answer', item=rows[-1].id, answer=rows[-1].correct_answer)
+    assert logic.view(user.id, day, first.daily_set, None)['stats'] == score
+
+
+def test_related_bonus_respects_grade_history_and_first_try_success():
+    from types import SimpleNamespace
+    task = SimpleNamespace(id=1, position=1, reason='hands', is_correct=False, difficulty_level=2)
+    assert logic._related_bonus(5, [task], {'hands'}, set()) is None  # net is for grade 7+
+    assert logic._related_bonus(7, [task], {'hands', 'net'}, set()) is None
+    assert logic._related_bonus(7, [task], {'hands'}, set()).key == 'net'
+    task.is_correct = True
+    assert logic._related_bonus(7, [task], {'hands'}, set()) is None
+    task2 = SimpleNamespace(id=2, position=2, reason='cuts', is_correct=False, difficulty_level=1)
+    assert logic._related_bonus(7, [task, task2], {'hands', 'cuts'}, {1}).key == 'chocolate'
+
+
 def test_layout_and_dialog(student, monkeypatch, tmp_path):
     from pathlib import Path
     from urllib.parse import urlsplit
@@ -196,3 +278,31 @@ def test_layout_and_dialog(student, monkeypatch, tmp_path):
                                                 f'dark-{path.strip("/")}-{width}.png'))
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("class_level", None), ("difficulty_level", None),
+    ("hints", None), ("hints", "[]"), ("hints", "legacy hint"),
+])
+def test_incomplete_saved_lesson_remains_answerable(student, field, value):
+    """Missing optional metadata must not block an already issued lesson."""
+    user, client = student
+    page(client)
+    uid = user.id
+    rows = logic.history(uid)
+    first = rows[0]
+    before = [(t.id, t.task_text, t.correct_answer) for t in rows]
+    setattr(first.daily_set if field == 'class_level' else first, field, value)
+    db.session.commit()
+    body = page(client)
+    assert 'Введи число' in body and first.task_text in body
+    if field != 'hints':
+        assert 'value="harder"' not in body
+        send(client, 'harder', set=first.daily_set_id, count=3)
+        assert len(logic.history(uid)) == 3
+    send(client, 'answer', item=first.id, answer='999999')
+    assert 'Попробуй ещё раз' in page(client)
+    send(client, 'answer', item=first.id, answer=first.correct_answer, retry=1)
+    send(client, 'answer', item=first.id, answer=first.correct_answer, retry=1)
+    assert user.experience_points == 5
+    assert [(t.id, t.task_text, t.correct_answer) for t in logic.history(uid)] == before

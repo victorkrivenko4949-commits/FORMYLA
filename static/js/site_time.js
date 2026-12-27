@@ -119,12 +119,20 @@
   /* ───── Опрос по разделу (102 метода, 15+ минут). Блокирующий, как «Как тебе сайт?» ───── */
   var fbShown = false;
   function showSectionFeedback(sec) {
+    // На учебных страницах продолжаем учитывать время. Опрос подождёт.
+    if (document.body.matches('.page-intake, .page-daily-tasks')) return;
+    if (window.ftFb && window.ftFb.prompted) return;
     if (fbShown || document.getElementById('ft-section-fb')) return;
     fbShown = true;
     fetch('/api/feedback/section/pending', { credentials: 'include' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d || !d.pending) { fbShown = false; return; }
+        if (window.ftFb && (window.ftFb.shown ||
+            (typeof window.ftFb.claimPrompt === 'function' && !window.ftFb.claimPrompt()))) {
+          fbShown = false;
+          return;
+        }
         buildModal(d.section || sec, d.question, d.subtitle);
       }).catch(function () { fbShown = false; });
   }

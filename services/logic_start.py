@@ -8,10 +8,23 @@ from models import BankIssue, db
 from services.daily_bank_link import lock_daily_issuance, claim_set_answer, credit_answer
 from services.free_access import free_access_enabled
 from services.logic_bank import BANK
+from services import logic_practice
 
 SOURCE = 'logic_start'
 CORE = 'logic_core'
 EXTRA = 'logic_extra'
+
+# A different story with the same idea. The order is intentional: stairs
+# leads to streetlights, then clock strikes or book gaps if already seen.
+_IDEAS = (
+    ('stairs', 'lantern', 'clock', 'shelf'),  # intervals
+    ('cuts', 'chocolate'),                   # one cut adds one piece
+    ('queue', 'train'),                      # ranks from opposite ends
+    ('hands', 'net'),                        # each pair counted twice
+    ('pair', 'marble'),                      # worst case before a guarantee
+    ('paper', 'garden'),                     # repeated doubling
+)
+_PEERS = {key: group for group in _IDEAS for key in group}
 
 
 def eligible(user):
@@ -85,6 +98,10 @@ def level_for(prior, lesson, ratio, position):
     return 2 if (prior >= 3 or lesson >= 4) and position % 2 == 0 else 1
 
 
+def _seed(uid, key):
+    return hashlib.sha256(f'{uid}:{key}'.encode()).digest()
+
+
 def choose(uid, grade, used, level, *, first=False):
     # Never increase difficulty to meet a quota. On exhaustion offer the regular plan.
     pool = [p for p in BANK if p.key not in used and p.grade <= max(5, grade)
@@ -94,7 +111,7 @@ def choose(uid, grade, used, level, *, first=False):
         pool = [p for p in pool if p.key in short]
 
     def rank(p):
-        stable = hashlib.sha256(f'{uid}:{p.key}'.encode()).digest()
+        stable = _seed(uid, p.key)
         return (-p.level, stable)
     return min(pool, key=rank, default=None)
 
@@ -109,6 +126,43 @@ def add_puzzle(daily, p, position, kind):
 
 def today_set(uid, day):
     return Daily.query.filter_by(user_id=uid, target_date=day).first()
+
+
+def _outcomes(rows, grade, day):
+    """History is already scoped to this student by history(uid)."""
+    if not grade:
+        return []
+    entries = [r for r in rows if r.daily_set.class_level == grade
+               and day - logic_practice.WINDOW <= r.daily_set.target_date <= day
+               and r.slot_kind in (CORE, EXTRA) and r.reason in logic_practice.AREA
+               and r.answered_at is not None and r.is_correct is not None
+               and r.user_answer is not None and r.difficulty_level in (1, 2, 3)
+               and not r.is_flagged and not r.is_calibration and r.status == 'answered']
+    if not entries:
+        return []
+    ids = [r.id for r in entries]
+    retries = {k for k, in db.session.query(LogicRetry.item_id).filter(LogicRetry.item_id.in_(ids))}
+    ordered = sorted(entries, key=lambda r: (r.daily_set.target_date, r.answered_at, r.id))
+    return [logic_practice.Outcome(
+        r.daily_set.target_date, r.position, r.reason, r.difficulty_level,
+        r.is_correct, r.id in retries, r.slot_kind == EXTRA) for r in ordered]
+
+
+def _focus(uid, grade):
+    from services.daily_task_rotation import _get_onboarding
+    try:
+        form = _get_onboarding(uid)
+    except (AttributeError, TypeError, ValueError):
+        # Older prep_state values may contain serialized non-object JSON.
+        # Missing preferences should never stop the next assignment.
+        return ()
+    if (not isinstance(form, dict) or not form.get('completed') or not form.get('weak_priority')
+            or str(form.get('class_level')) != str(grade)):
+        return ()
+    areas = form.get('weak_sections')
+    if not isinstance(areas, list) or 'dont_know' in areas:
+        return ()
+    return tuple(x for x in areas if isinstance(x, str) and x in logic_practice.AREA.values())
 
 
 def prepare(user, day, session):
@@ -161,6 +215,13 @@ def prepare(user, day, session):
         start.finished = day
         db.session.commit()
         return None
+    if rows:
+        outcomes = _outcomes(rows, grade, day)
+        if outcomes:
+            # Preserve the exact difficulty of each existing slot, even near exhaustion.
+            bank = sorted(BANK, key=lambda p: _seed(uid, p.key))
+            picks = logic_practice.recommend(
+                picks, bank, {r.reason for r in rows}, grade, outcomes, day, _focus(uid, grade))
     daily = Daily(user_id=uid, target_date=day, class_level=grade, status='ready',
                   generated_at=datetime.utcnow(), triggered_by=SOURCE, reason_summary='Задачи на логику')
     db.session.add(daily)
@@ -169,6 +230,49 @@ def prepare(user, day, session):
         add_puzzle(daily, puzzle, i, CORE)
     db.session.commit()
     return daily
+
+
+def _bonus_levels(grade, used, tasks):
+    """Share the same choices between the page and the locked POST."""
+    # An older saved assignment can lack level metadata. Keep its exercises
+    # answerable, but do not guess a grade or a difficulty for a new bonus.
+    if not grade or any(t.difficulty_level not in (1, 2, 3) for t in tasks):
+        return None, None
+    core = max((t.difficulty_level for t in tasks if t.slot_kind == CORE), default=None)
+    if core is None:
+        return None, None
+    levels = {p.level for p in BANK if p.grade <= max(5, grade) and p.key not in used}
+    hardest = max(t.difficulty_level for t in tasks)
+    # A regular bonus stays within the core difficulty. A harder one must
+    # also beat today's previous bonuses, even on a repeated request.
+    regular = max((n for n in levels if n <= core), default=None)
+    harder = min((n for n in levels if n > hardest), default=None)
+    return regular, harder
+
+
+def _related_bonus(grade, tasks, used, retried):
+    """Prefer an unsolved problem, then one corrected on the second try."""
+    available = {p.key: p for p in BANK if p.key not in used and p.grade <= max(5, grade)}
+    for task in sorted(tasks, key=lambda t: (bool(t.is_correct), -t.position)):
+        if task.is_correct and task.id not in retried:
+            continue
+        for key in _PEERS.get(task.reason, ()):
+            p = available.get(key)
+            if p and p.level == task.difficulty_level:
+                return p
+    return None
+
+
+def _first_hint(item):
+    if not item or not item.hints:
+        return None
+    try:
+        hints = json.loads(item.hints)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(hints, list) and hints and isinstance(hints[0], str):
+        return hints[0].strip()
+    return None
 
 
 def view(uid, day, daily, selected):
@@ -183,15 +287,19 @@ def view(uid, day, daily, selected):
         active = next((t for t in tasks if t.user_answer is None), None)
     done = sum(t.is_correct is not None for t in core)
     used = {r.reason for r in rows}
-    can_add = (not offer and not start.finished and len(tasks) - len(core) < 5
-               and not any(t.slot_kind == EXTRA and t.is_correct is None for t in tasks))
-    return dict(stats=stats, offer=offer, tasks=tasks, active=active,
-                hint=json.loads(active.hints)[0] if active else None,
+    pending = next((t for t in tasks if t.slot_kind == EXTRA and t.is_correct is None), None)
+    regular = harder = None
+    if core and not start.finished and not pending and len(tasks) - len(core) < 5:
+        regular, harder = _bonus_levels(daily.class_level, used, tasks)
+    note = None
+    if core and done == len(core):
+        note = logic_practice.recap(_outcomes(rows, daily.class_level, day), day)
+    return dict(stats=stats, offer=offer, tasks=tasks, active=active, practice_note=note,
+                hint=_first_hint(active),
                 goal=len(core), done=done, solved=sum(bool(t.is_correct) for t in core),
                 finished=start.finished, can_leave=stats['day'] > 7 and not start.finished,
-                can_add=can_add and bool(choose(uid, daily.class_level, used, 3)),
-                can_harden=can_add and any(p.level >= 2 and p.grade <= max(5, daily.class_level)
-                                           and p.key not in used for p in BANK))
+                pending_bonus=pending,
+                can_add=regular is not None, can_harden=harder is not None)
 
 
 def decide(uid, day, action):
@@ -227,13 +335,20 @@ def extra(uid, day, sid, harder, expected):
     pending = next((t for t in extras if t.is_correct is None), None)
     if pending:
         return pending.id
-    level = max(t.difficulty_level for t in tasks if t.slot_kind == CORE)
     used = {t.reason for t in rows}
-    p = choose(uid, daily.class_level, used, min(3, level + int(harder)))
-    if harder and (not p or p.level < 2):
-        p = choose(uid, daily.class_level, used, 3)
-    if not p:
-        p = choose(uid, daily.class_level, used, 3)
+    regular, higher = _bonus_levels(daily.class_level, used, tasks)
+    level = higher if harder else regular
+    if level is None:
+        return None
+    p = None
+    # No extra work on page load, on a compulsory problem or on “Посложнее”.
+    if not harder and not extras and all(t.is_correct is not None for t in tasks):
+        ids = [t.id for t in tasks if t.reason in _PEERS]
+        if ids:
+            retried = {r.item_id for r in LogicRetry.query.filter(LogicRetry.item_id.in_(ids))}
+            p = _related_bonus(daily.class_level, tasks, used, retried)
+    if p is None:
+        p = choose(uid, daily.class_level, used, level)
     if not p:
         return None
     add_puzzle(daily, p, len(tasks) + 1, EXTRA)

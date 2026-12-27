@@ -10,6 +10,14 @@
 {% endmacro %}
 {% set post = url_for('daily_tasks.logic_action') %}
 {% set home = url_for('daily_tasks.get_daily_tasks') %}
+{% macro bonus(action, label) %}
+<form method="post" action="{{ post }}">
+  {{ fields(action) }}
+  <input type="hidden" name="set" value="{{ daily.id }}">
+  <input type="hidden" name="count" value="{{ tasks|length }}">
+  <button class="ls-link">{{ label }}</button>
+</form>
+{% endmacro %}
 {% block content %}
 <section class="ls" aria-labelledby="ls-title">
   <header class="ls-top">
@@ -34,24 +42,48 @@
   {% else %}
     <div class="ls-layout">
       <section class="ls-panel">
+        {% if done == goal %}
+        <div class="ls-end" role="status">
+          <div class="ls-info">
+            <span class="ls-tag">Занятие завершено</span>
+            <span>Верно {{ solved }} из {{ goal }}</span>
+          </div>
+          {% if practice_note and (not active or active.slot_kind == 'logic_core') %}
+          <p class="ls-progress-note"><strong>{{ practice_note[0] }}</strong> {{ practice_note[1] }}</p>
+          {% endif %}
+          {% if plan.next_lesson_label %}
+          <p>Следующее занятие — <strong>{{ plan.next_lesson_label }}</strong>.</p>
+          {% endif %}
+        </div>
+        {% else %}
         <header class="ls-info">
-          <span class="ls-tag">Уровень 1 · Логика</span>
+          <span class="ls-tag">Разминка · Логика</span>
+          {% if active and active.slot_kind == 'logic_core' %}
+          <span>Задача {{ active.position }} из {{ goal }}</span>
+          {% else %}
           <span>Ответов {{ done }} из {{ goal }}</span>
+          {% endif %}
         </header>
-        <div class="ls-track" aria-hidden="true">
+        <div class="ls-track" role="progressbar" aria-label="Ответов в разминке" aria-valuenow="{{ done }}" aria-valuemin="0" aria-valuemax="{{ goal }}">
           {% for t in tasks if t.slot_kind == 'logic_core' %}<i class="{{ 'is-done' if t.is_correct is not none }}"></i>{% endfor %}
         </div>
+        {% endif %}
         {% if active %}
           <div class="ls-content">
-            <h2>{{ 'Задача ' ~ active.position if active.slot_kind == 'logic_core' else 'Дополнительная задача' }}</h2>
+            {% if active.slot_kind == 'logic_extra' %}<h2>Бонус по желанию</h2>
+            {% elif done == goal %}<h2>Задача {{ active.position }}</h2>{% endif %}
             <p class="ls-question">{{ active.task_text }}</p>
             {% if active.user_answer is none %}
               {% if active.status == 'retry' %}
-              <p role="status" class="ls-note">Пока не получилось. Попробуй ещё раз.</p>
-              {% endif %}
-              <details class="ls-clue" {% if active.status == 'retry' %}open{% endif %}>
-                <summary>Подсказка</summary><p>{{ hint }}</p>
+              <div class="ls-clue">
+                <p role="status" class="ls-note"><strong>Попробуй ещё раз.</strong>{% if hint %} {{ hint }}{% endif %}</p>
+              </div>
+              {% elif hint %}
+              <details class="ls-clue">
+                <summary>Подсказка</summary>
+                <p>{{ hint }}</p>
               </details>
+              {% endif %}
               <form method="post" action="{{ post }}" class="ls-answer">
                 {{ fields('answer') }}
                 <input type="hidden" name="item" value="{{ active.id }}">
@@ -67,32 +99,29 @@
               {% if active.solution and active.solution.strip() %}
                 <div class="dt-review-actions" data-logic-review="{{ active.id }}" data-csrf="{{ token }}"></div>
               {% endif %}
-              {% if done < goal %}<a class="ls-btn" href="{{ home }}">Следующая задача →</a>{% endif %}
+              {% if done < goal %}<a class="ls-btn" href="{{ home }}">{{ 'Вернуться к разминке' if active.slot_kind == 'logic_extra' else 'Следующая задача →' }}</a>{% endif %}
             {% endif %}
           </div>
         {% endif %}
         {% if done == goal %}
-        <div class="ls-end">
-          <h2>Занятие завершено</h2>
-          <p>Верно {{ solved }} из {{ goal }}. Дополнительные задачи по желанию.</p>
-          {% if can_add %}<form method="post" action="{{ post }}">{{ fields('extra') }}
-            <input type="hidden" name="set" value="{{ daily.id }}"><input type="hidden" name="count" value="{{ tasks|length }}">
-            <button class="ls-btn">Решить ещё одну</button>
-          </form>{% endif %}
-          <a class="ls-link" href="{{ home if active and active.user_answer is not none else '/olympiad-start' }}">{{ 'К итогам' if active and active.user_answer is not none else 'Завершить занятие' }}</a>
-        </div>
-        {% endif %}
-        {% if can_harden %}
-        <form method="post" action="{{ post }}" class="ls-harder">{{ fields('harder') }}
-          <input type="hidden" name="set" value="{{ daily.id }}"><input type="hidden" name="count" value="{{ tasks|length }}">
-          <button class="ls-link">Хочу задачу посложнее ↗</button>
-        </form>
+          {% if can_add or can_harden %}
+          <div class="ls-bonuses" role="group" aria-label="Дополнительные задачи по желанию">
+            {% if can_add %}{{ bonus('extra', 'Ещё одну') }}{% endif %}
+            {% if can_harden %}{{ bonus('harder', 'Посложнее') }}{% endif %}
+          </div>
+          {% elif pending_bonus and pending_bonus != active %}
+            <a class="ls-link" href="{{ home }}?task={{ pending_bonus.id }}">Вернуться к бонусу</a>
+          {% endif %}
+        {% elif active and active.slot_kind == 'logic_extra' and active.user_answer is none %}
+        <a class="ls-link" href="{{ home }}">К задачам разминки</a>
+        {% elif can_harden and active and active.user_answer is none and active.status != 'retry' %}
+        <div class="ls-harder">{{ bonus('harder', 'Бонус посложнее') }}</div>
         {% endif %}
       </section>
       <aside class="ls-panel ls-side">
         <span class="ls-tag">{{ 'День ' ~ stats.day ~ ' из 7' if stats.day <= 7 else 'Продолжаем разминку' }}</span>
         <h2>{{ 'Первая неделя' if stats.day <= 7 else 'Твой темп' }}</h2>
-        <p>{% if finished %}Следующее занятие пройдёт по основному плану.{% elif stats.day <= 7 %}Начни с коротких задач. Для них хватит логики и простого счёта.{% else %}Можешь ещё потренироваться или вернуться к основному плану.{% endif %}</p>
+        <p>{% if finished %}Следующее занятие пройдёт по основному плану.{% elif stats.day <= 7 %}У каждой задачи две попытки. После первой ошибки откроется подсказка.{% else %}Можешь ещё потренироваться или вернуться к основному плану.{% endif %}</p>
         <nav aria-label="Задачи сегодня" class="ls-steps">
           {% for t in tasks %}
           <a href="{{ home }}?task={{ t.id }}" {% if t == active %}aria-current="step"{% endif %}>

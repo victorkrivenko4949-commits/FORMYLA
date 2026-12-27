@@ -223,7 +223,7 @@ def install_surveys(app, register=None):
         elif not getattr(current_user, 'is_guest', False) and 'id="ft-feedback-overlay"' in body:
             if 'id="ft-readiness-script"' not in body:
                 extra += ('<script id="ft-readiness-script" '
-                          'src="/static/js/readiness_survey.js?v=2" defer></script>')
+                          'src="/static/js/readiness_survey.js?v=3" defer></script>')
             # WISH_SURVEY_V1: всем вошедшим, кроме анкеты (там свой поток).
             from services.free_access import free_access_enabled
             if (not free_access_enabled() and 'id="ft-wish-script"' not in body

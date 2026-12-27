@@ -494,6 +494,21 @@ def open_focus_variant():
     return redirect(url_for('olympiad.probnik', code=code), code=303)
 
 
+@daily_tasks_bp.get("/lesson-progress")
+@login_required
+def lesson_progress():
+    """Return only this learner's comparable results. No task text or peer data."""
+    from services.daily_activity import lesson_progress as summarize
+    from services.daily_olympiad import user_cycle_grade
+
+    if current_user.role != 'student' or current_user.is_guest:
+        abort(403)
+    uid = current_user.id
+    response = jsonify(summarize(uid, user_cycle_grade(uid)) or {})
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @daily_tasks_bp.route("/activity", methods=["POST"])
 @login_required
 def record_daily_activity():
