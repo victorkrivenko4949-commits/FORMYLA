@@ -9,7 +9,8 @@
 Данные — funnel_events (services/funnel.py), site_time_sections (services/site_stats.py),
 users, subscriptions, usage_daily, streak_records, geo_drawing_history.
 
-Откат: ADMIN_STATS_ENABLED=0. Доступ — только User.is_admin.
+Откат: ADMIN_STATS_ENABLED=0. Доступ — User.can_support_stats
+(админ или сотрудник поддержки); FULL_ADMIN_ONLY — только User.is_admin.
 Не правит app.py: подключается через routes/__init__.py.
 """
 from __future__ import annotations
@@ -114,6 +115,8 @@ SECTIONS = [
 ]
 GROUP_ORDER = ('Главное', 'Где теряем людей', 'Люди и опросы', 'Откуда приходят', 'Деньги', 'Продукт', 'Система')
 _BY_SLUG = {s['slug']: s for s in SECTIONS}
+# Управление и настройки сервера — только полному админу, не сотруднику поддержки.
+FULL_ADMIN_ONLY = frozenset({'daily_tasks', 'daily_pool', 'env_flags'})
 
 # старые адреса → новые разделы. Включено по умолчанию (05.11.2026); старая страница — по ?embed=1.
 # Выключить: ADMIN_STATS_REDIRECTS=0.
@@ -133,8 +136,10 @@ def _db():
 
 
 def _is_admin() -> bool:
+    """Панель статистики: админ или сотрудник поддержки."""
     try:
-        return getattr(current_user, 'is_admin', False) is True
+        return (getattr(current_user, 'is_admin', False) is True
+                or getattr(current_user, 'can_support_stats', False) is True)
     except Exception:
         return False
 
@@ -202,10 +207,17 @@ def csv_response(rows, header, filename: str) -> Response:
                     headers={'Content-Disposition': f'attachment; filename="{filename}"'})
 
 
+def _visible_sections():
+    if getattr(current_user, 'is_admin', False) is True:
+        return SECTIONS
+    return [s for s in SECTIONS if s['slug'] not in FULL_ADMIN_ONLY]
+
+
 def _nav():
     groups = []
+    visible = _visible_sections()
     for g in GROUP_ORDER:
-        items = [s for s in SECTIONS if s['group'] == g]
+        items = [s for s in visible if s['group'] == g]
         if items:
             groups.append((g, items))
     return groups
@@ -213,7 +225,7 @@ def _nav():
 
 def _render(section, template, **ctx):
     d_from, d_to, label = period_from_request()
-    return render_template(template, nav=_nav(), section=section, sections=SECTIONS,
+    return render_template(template, nav=_nav(), section=section, sections=_visible_sections(),
                            d_from=d_from, d_to=d_to, period=label, **ctx)
 
 
@@ -434,6 +446,8 @@ def section(slug):
     s = _BY_SLUG.get(slug)
     if not s:
         abort(404)
+    if slug in FULL_ADMIN_ONLY and getattr(current_user, 'is_admin', False) is not True:
+        abort(403)
     if s['kind'] == 'embed':
         return _render(s, 'admin/stats_embed.html', target=s['target'])
     if s['kind'] == 'stub' or not s.get('ready'):

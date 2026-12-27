@@ -326,6 +326,18 @@
         </div>
     </div>
 
+    <!-- ── Поддержка и статистика (без остальных админ-прав) ── -->
+    {% if current_user.is_authenticated and current_user.can_support_stats and not current_user.is_admin %}
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 30px;">
+        <a href="/admin/stats" style="padding: 12px 24px; background: rgba(52,211,153,0.15); color: #34d399; border: 1px solid rgba(52,211,153,0.4); border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; display: inline-block;">
+            📈 Статистика
+        </a>
+        <a href="/admin/support" style="padding: 12px 24px; background: rgba(167,139,250,0.15); color: #a78bfa; border: 1px solid rgba(167,139,250,0.4); border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; display: inline-block;">
+            💬 Поддержка
+        </a>
+    </div>
+    {% endif %}
+
     <!-- ── Сменить аккаунт (только администратор) ── -->
     {% set admin_nicks = ['pavelznaka', 'victorkrivenko', 'victor', 'nikolaev', 'lavrik'] %}
     {% set is_admin = current_user.is_authenticated and (current_user.nickname or '')|lower in admin_nicks %}

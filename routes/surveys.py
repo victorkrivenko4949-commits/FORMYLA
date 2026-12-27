@@ -170,7 +170,8 @@ def load_stats():
 @surveys_bp.get('/admin/users/surveys')
 @login_required
 def admin_surveys():
-    if getattr(current_user, 'is_admin', False) is not True:
+    if not (getattr(current_user, 'is_admin', False) is True
+            or getattr(current_user, 'can_support_stats', False) is True):
         abort(403)
     site, readiness = load_stats()
     from routes.wish_survey import load_admin_stats

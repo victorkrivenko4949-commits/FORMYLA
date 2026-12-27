@@ -149,6 +149,12 @@ class User(UserMixin, db.Model):
         return (self.email or '').lower() in admin_emails
 
     @property
+    def can_support_stats(self):
+        """Доступ к поддержке и статистике (админ или сотрудник поддержки)."""
+        from services.staff_access import has_support_stats_access
+        return has_support_stats_access(self)
+
+    @property
     def display_name(self):
         """Отображаемое имя: nickname (если не Гость-*) -> name -> email username -> Аноним"""
         # If user has a real nickname (not auto-generated guest)

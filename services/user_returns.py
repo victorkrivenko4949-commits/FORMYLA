@@ -64,7 +64,9 @@ _cache = {'ts': 0.0, 'key': None, 'events': None, 'sources': None}
 
 
 def _is_admin() -> bool:
-    return getattr(current_user, 'is_admin', False) is True
+    """Здесь только отчёты статистики — их видит и сотрудник поддержки."""
+    return (getattr(current_user, 'is_admin', False) is True
+            or getattr(current_user, 'can_support_stats', False) is True)
 
 
 def _to_dt(v):
