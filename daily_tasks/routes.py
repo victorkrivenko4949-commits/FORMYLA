@@ -7,6 +7,7 @@ Endpoints
 * ``GET    /daily_tasks``           — главная страница / данные сета
 * ``POST   /daily_tasks/<item_id>/submit`` — отправить ответ
 * ``GET    /daily_tasks/<item_id>/hint``    — получить подсказку
+* ``POST   /daily_tasks/<item_id>/explain`` — объяснить открытый разбор проще
 * ``POST   /daily_tasks/regenerate``        — перегенерировать сегодняшний сет
 * ``GET    /daily_tasks/job_status``        — polling статуса генерации
 
@@ -608,13 +609,15 @@ def get_daily_tasks():
                 and _d.get("status") != "teacher"
                 and not _d.get("debt")):
             _attach_debt(_d, user_id)
+        if tpl == "daily_tasks/daily_tasks_dashboard.html" and current_user.role == "student":
+            # The review of an earlier assignment can also open on a mock-exam day.
+            from services.security import get_csrf_token
+            kw['focus_csrf'] = get_csrf_token()
         if (tpl == "daily_tasks/daily_tasks_dashboard.html"
                 and current_user.role == "student" and isinstance(_d, dict)
                 and not _d.get("probnik_code") and _d.get("status") != "probnik_assignment"):
             from services.daily_olympiad import user_cycle_grade, focus_choices
             grade = user_cycle_grade(user_id)
-            from services.security import get_csrf_token
-            kw['focus_csrf'] = get_csrf_token()
             kw['focus_grade'] = grade
             if _d.get('status') in ('ready', 'partial'):
                 from services.daily_activity import recent_daily_activity
@@ -1932,69 +1935,86 @@ def solve_task_preview(item_id: int):
     })
 
 
+def _review_material(item_id, source):
+    """Resolve the same saved attempt for both buttons. Only legacy techniques may omit source."""
+    from services.daily_bank_keys import grade_of_theme
+
+    if source not in (None, 'bank', 'set') or not 1 <= item_id <= 2147483647:
+        return None, (jsonify(status="error", message="Неизвестная задача"), 400)
+    item = None if source == 'bank' else db.session.get(DailyTaskItem, item_id)
+    if not item and source == 'set':
+        return None, (jsonify(status="error", message="Задача не найдена"), 404)
+    if item:
+        daily_set = db.session.get(DailyTaskSet, item.daily_set_id)
+        if not daily_set or daily_set.user_id != current_user.id:
+            return None, (jsonify(status="error", message="Задача недоступна"), 403)
+        if item.user_answer is None:
+            return None, _review_locked()
+        topics = dict.fromkeys(subtopic_title(t) for t in (item.topic, item.subtopic) if t)
+        return dict(statement=item.task_text or "", solution=item.solution or "",
+                    answer=item.correct_answer, grade=daily_set.class_level,
+                    topic=" · ".join(topics),
+                    position=item.position, source="generated"), None
+
+    from models import DailyTaskBank, BankIssue
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+    row = (db.session.query(BankIssue, DailyTaskBank)
+           .join(DailyTaskBank, BankIssue.task_id == DailyTaskBank.id)
+           .filter(BankIssue.user_id == current_user.id, BankIssue.task_id == item_id).first())
+    if not row:
+        return None, (jsonify(status="error", message="Задача не найдена"), 404)
+    issue, task = row
+    if issue.user_answer is None:
+        return None, _review_locked()
+    topic = task.subtopic or task.section
+    if (task.subtopic or "").startswith(PROBNIK_BANK_PREFIX):
+        topic = task.section  # The variant title, not its internal probnik:<code>.
+    return dict(statement=table_statement(task), solution=table_solution(task),
+                answer=table_answer(task), grade=grade_of_theme(task.subtopic),
+                topic=subtopic_title(topic), source="bank"), None
+
+
+@daily_tasks_bp.post("/<int:item_id>/explain")
+@login_required
+def explain_solution(item_id: int):
+    """Only take an assignment ID and source from the client, never its prompt or draft."""
+    from services import daily_explanation, limits
+    from services.daily_olympiad import user_cycle_grade
+    from services.security import validate_csrf
+
+    if current_user.role != "student" or not validate_csrf(request.headers.get("X-CSRF-Token")):
+        return jsonify(status="error", message="Обнови страницу и попробуй снова."), 403
+    material, error = _review_material(item_id, request.args.get("source", ""))
+    if error:
+        return error
+    if not _DEEPSEEK_AVAILABLE:
+        return jsonify(status="error", message="Объяснение временно недоступно."), 503
+
+    user_id = current_user.id
+    grade = material["grade"] or user_cycle_grade(user_id)
+    limited = limits.limits_active(current_user)
+    db.session.rollback()  # Release the read transaction before waiting for DeepSeek.
+    try:
+        explanation = daily_explanation.explain(
+            user_id, grade=grade, topic=material["topic"], statement=material["statement"],
+            solution=material["solution"], answer=material["answer"], limited=limited)
+    except daily_explanation.ExplanationError as exc:
+        return jsonify(status="error", message=str(exc)), exc.status
+    return jsonify(status="success", explanation=explanation)
+
+
 @daily_tasks_bp.route("/<int:item_id>/analyze_techniques", methods=["POST"])
 @login_required
 def analyze_techniques(item_id: int):
-    """TECHNIQUES_V1: определяет, какие из 102 методов использованы в решении.
-
-    Принимает id задачи. Для AI-сгенерированных задач (DailyTaskItem) —
-    проверяет принадлежность пользователю. Для банковских (DailyTaskBank →
-    BankIssue) — тоже через принадлежность issue.
-
-    Отдает DeepSeek-flash условие + решение + список всех 102 методов
-    (только код и название — контент методов не отправляем).
-    Возвращает список подходящих методов с URL для перехода.
-    """
+    """Определяет методы из атласа, использованные в решении."""
     from services import atlas_methods
 
-    # ── Восстанавливаем условие + решение в зависимости от источника ──
-    task_text = ""
-    solution = ""
-    task_label = ""
-
-    # 1) Сгенерированная ежедневная задача
-    requested_source = request.args.get('source')
-    if requested_source not in (None, 'bank', 'set'):
-        return jsonify({"status": "error", "message": "Неизвестный источник задачи"}), 400
-    item = None if requested_source == 'bank' else DailyTaskItem.query.get(item_id)
-    if not item and requested_source == 'set':
-        return jsonify({"status": "error", "message": "Задача не найдена"}), 404
-    if item:
-        daily_set = DailyTaskSet.query.get(item.daily_set_id)
-        if not daily_set or daily_set.user_id != current_user.id:
-            return jsonify({
-                "status": "error",
-                "message": "Задача не принадлежит текущему пользователю",
-            }), 403
-        if item.user_answer is None:
-            return _review_locked()
-        task_text = item.task_text or ""
-        solution = item.solution or ""
-        task_label = f"Задача #{item.position or '—'}"
-        source = "generated"
-    else:
-        # 2) Банковская задача: ищем по BankIssue (user → task)
-        from models import DailyTaskBank, BankIssue
-        issue = BankIssue.query.filter_by(
-            user_id=current_user.id, task_id=item_id,
-        ).first()
-        if not issue:
-            return jsonify({
-                "status": "error",
-                "message": "Задача не найдена или не принадлежит пользователю",
-            }), 404
-        if issue.user_answer is None:
-            return _review_locked()
-        bank_task = db.session.get(DailyTaskBank, item_id)
-        if not bank_task:
-            return jsonify({
-                "status": "error",
-                "message": "Задача не найдена в банке",
-            }), 404
-        task_text = getattr(bank_task, "statement", "") or ""
-        solution = getattr(bank_task, "solution", "") or ""
-        task_label = f"Банковская задача #{item_id}"
-        source = "bank"
+    material, error = _review_material(item_id, request.args.get("source"))
+    if error:
+        return error
+    task_text, solution, source = material["statement"], material["solution"], material["source"]
+    task_label = (f"Банковская задача #{item_id}" if source == "bank"
+                  else f"Задача #{material['position'] or '—'}")
 
     if not solution.strip():
         return jsonify({

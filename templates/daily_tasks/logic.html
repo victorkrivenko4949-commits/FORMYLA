@@ -2,6 +2,7 @@
 {% block title %}Задачи дня · FORMYLA.net{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/logic_start.css') }}?v={{ asset_version }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/daily_explanation.css') }}?v={{ asset_version }}">
 {% endblock %}
 {% macro fields(action) %}
 <input type="hidden" name="csrf_token" value="{{ token }}">
@@ -63,6 +64,9 @@
                 <strong>{{ 'Верно!' if active.is_correct else 'Разберём вместе' }} Ответ · {{ active.correct_answer }}</strong>
                 <p>{{ active.solution }}</p>
               </section>
+              {% if active.solution and active.solution.strip() %}
+                <div class="dt-review-actions" data-logic-review="{{ active.id }}" data-csrf="{{ token }}"></div>
+              {% endif %}
               {% if done < goal %}<a class="ls-btn" href="{{ home }}">Следующая задача →</a>{% endif %}
             {% endif %}
           </div>
@@ -107,6 +111,7 @@
 </section>
 {% endblock %}
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/daily_explanation.js') }}?v={{ asset_version }}"></script>
 {% if offer %}
 <script>
   const promotion = document.getElementById('ls-offer');
