@@ -5,6 +5,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/daily_tasks.css') }}?v={{ asset_version }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/daily_tasks_modal.css') }}?v={{ asset_version }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/daily_explanation.css') }}?v={{ asset_version }}">
 <style>
   /* скрываем названия моделей/подписи в пайплайне */
   .dt-ps-model { display: none !important; }
@@ -1553,6 +1554,7 @@
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/daily_tasks.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='js/daily_tasks_modal.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='js/daily_explanation.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='js/streak_how.js') }}?v={{ asset_version }}"></script>
 
 <script>
@@ -2494,7 +2496,7 @@
 
   function showDailyFeedback(res, it) {
     var ok = it.is_correct === true;
-    var _sol = it.solution || '';
+    var _sol = String(it.solution || '');
     var _feedback = it.ai_feedback || '';
     var details = '';
     var summary = '<div style="color:' + (ok ? '#3ECF8E' : '#E86A62') + ';font-weight:600;">' +
@@ -2512,10 +2514,9 @@
       details += '<div style="margin-top:12px;">Правильный ответ: <b>' +
         escapeHtmlPreserveLatex(String(it.correct_answer)) + '</b></div>';
     }
-    if (_sol) {
-      // TECHNIQUES_V2: кнопка «Изучить техники решения» — над блоком решения.
-      details += '<div style="margin-top:14px;text-align:center;">' +
-        '<button onclick="dtAnalyzeTechniques(' + it.id + ', this)" style="padding:9px 18px;background:rgba(229,172,58,0.14);border:1px solid rgba(229,172,58,0.35);border-radius:8px;color:#E5AC3A;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.background=\'rgba(229,172,58,0.25)\'" onmouseout="this.style.background=\'rgba(229,172,58,0.14)\'">🔬 Изучить техники решения</button>' +
+    if (_sol.trim()) {
+      details += '<div class="dt-review-actions">' +
+        '<button type="button" class="dt-techniques">🔬 Изучить техники решения</button>' +
         '</div>' +
         '<div id="dt-techniques-result" style="margin-top:10px;margin-bottom:10px;display:none;"></div>';
       // Чертёж прикрепляем к решению (если есть).
@@ -2542,6 +2543,16 @@
         (ok ? 'Посмотреть разбор' : 'Сверить с разбором') + '</summary>' + details + '</details>';
     }
     res.innerHTML = summary;
+    var actions = res.querySelector('.dt-review-actions');
+    if (actions) {
+      actions.querySelector('.dt-techniques').addEventListener('click', function() {
+        dtAnalyzeTechniques(it.id, this);
+      });
+      var root = document.querySelector('[data-activity-csrf]');
+      if (window.dtAddExplanation && root) {
+        window.dtAddExplanation(actions, it.task_source, it.id, root.dataset.activityCsrf);
+      }
+    }
     function typeset(part) {
       if (typeof reRenderMath === 'function') reRenderMath(part);
       else if (typeof renderMath === 'function') renderMath(part);

@@ -187,6 +187,40 @@ class DeepSeekClient:
         logger.error(f"All {self.max_retries} retries exhausted")
         raise DeepSeekAPIError(f"Failed after {self.max_retries} attempts")
 
+    def flash_json(self, *, system_prompt: str, prompt: str,
+                   max_tokens: int = 6144, timeout: int = 45) -> dict:
+        """One interactive Flash request. Only a complete final answer may reach the UI."""
+        if not self.api_key.strip():
+            raise DeepSeekAPIError("Missing DeepSeek credentials")
+        # This operation always uses Flash, independently of FIGURE_MODEL.
+        payload = {
+            "model": "deepseek-flash",
+            "thinking": {"type": "enabled"},
+            "reasoning_effort": "high",
+            "response_format": {"type": "json_object"},
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        try:
+            response = requests.post(
+                self.base_url, headers={"Authorization": f"Bearer {self.api_key}"},
+                json=payload, timeout=(5, timeout),
+            )
+            response.raise_for_status()
+            choice = response.json()["choices"][0]
+            if choice.get("finish_reason") != "stop":
+                raise DeepSeekAPIError("Incomplete Flash response")
+            # Never substitute reasoning_content, even when content is empty.
+            result = json.loads(choice["message"]["content"])
+            if not isinstance(result, dict):
+                raise DeepSeekAPIError("Expected a JSON object")
+            return result
+        except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            raise DeepSeekAPIError("Flash request failed") from exc
+
     def generate_with_reasoning(
         self,
         prompt: str,

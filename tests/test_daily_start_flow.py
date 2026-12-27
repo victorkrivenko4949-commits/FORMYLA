@@ -52,6 +52,60 @@ def test_ready_lesson_does_not_repeat_the_test_in_week_plan():
     assert "Тест по теме и практика" not in page
 
 
+def test_explanation_is_opt_in_inside_answered_card():
+    pw = pytest.importorskip("playwright.sync_api")
+    items = [dict(id=1, text="3 + 4", is_answered=False),
+             dict(id=2, text="2 + 2", is_answered=True, is_correct=True,
+                  user_answer="4", solution="Две двойки дают четыре.")]
+    lesson = _render("daily_tasks/daily_tasks_dashboard.html", focus_csrf="test-token",
+                     data=dict(status="ready", session={}, items=items, progress=dict(completed=1, total=2)))
+    calls = []
+
+    def serve(route):
+        req = route.request
+        url = urlsplit(req.url)
+        if url.path == "/daily_tasks/":
+            return route.fulfill(content_type="text/html; charset=utf-8", body=lesson)
+        if url.path.startswith(("/static/css/", "/static/js/")):
+            asset = ROOT / url.path.lstrip("/")
+            if asset.is_file():
+                return route.fulfill(path=asset)
+        if url.path.endswith("/explain"):
+            calls.append((req.method, url.path, url.query, req.headers.get("x-csrf-token")))
+            return route.fulfill(json=dict(status="success", explanation=dict(
+                idea="Сложи две пары.", steps=["<b>2 + 2 = 4</b>"], check="4 − 2 = 2.")))
+        return route.abort()
+
+    with pw.sync_playwright() as driver:
+        if not Path(driver.chromium.executable_path).exists():
+            pytest.skip("No local Chromium")
+        browser = driver.chromium.launch(headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 740})
+            page.route("**/*", serve)
+            page.goto("https://formyla.invalid/daily_tasks/")
+            button = page.locator("#dt-reveal .dt-explain")
+            page.locator('.dt-card[data-item-id="1"]').click()
+            assert not button.count()
+            page.locator("#dt-modal-close").click()
+            page.locator('.dt-card[data-item-id="2"]').click()
+            page.locator("#dt-reveal summary").click()
+            assert page.locator(".dt-review-actions .dt-techniques").is_visible()
+            assert button.is_visible() and not calls
+            button.click()
+            panel = page.locator(".dt-explanation")
+            assert panel.locator("li").text_content() == "<b>2 + 2 = 4</b>"
+            assert not panel.locator("b").count()
+            assert "Две двойки дают четыре." in page.locator("#dt-reveal").text_content()
+            button.click()
+            assert panel.is_hidden()
+            button.click()
+            assert panel.is_visible()
+            assert calls == [("POST", "/daily_tasks/2/explain", "source=bank", "test-token")]
+        finally:
+            browser.close()
+
+
 def test_intake_changed_choice_explains_save_and_leave():
     pw = pytest.importorskip("playwright.sync_api")
     intake = _render("intake.html")
