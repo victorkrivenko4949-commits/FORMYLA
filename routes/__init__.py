@@ -329,7 +329,20 @@ def _install_atlas_text_fixes(app) -> None:
         logger.exception("[atlas_text_fixes] auto-register failed: %r", e)
 
 
+def _install_admin_mailing(app) -> None:
+    """Разовая рассылка писем: /admin/mailing (только админ) и отписка."""
+    if app.extensions.get("admin_mailing_installed"):
+        return
+    app.extensions["admin_mailing_installed"] = True
+    try:
+        from routes.admin_mailing import admin_mailing_bp
+        _ORIG_REGISTER(app, admin_mailing_bp)
+    except Exception as e:  # noqa: BLE001
+        logger.exception("[admin_mailing] auto-register failed: %r", e)
+
+
 def _install(app) -> None:
+    _install_admin_mailing(app)
     _install_probnik_assign(app)
     _install_pwa(app)
     _install_site_notices(app)
@@ -411,7 +424,7 @@ try:
 
         def _patched_register_blueprint(self, blueprint, **options):
             result = _ORIG_REGISTER(self, blueprint, **options)
-            if getattr(blueprint, "name", "") not in ("admin_base", "pwa", "site_notices", "olymp_catalog", "chat_attachments", "surveys", "admin_notices", "stats_page", "billing", "admin_launch", "yookassa_pay"):
+            if getattr(blueprint, "name", "") not in ("admin_base", "pwa", "site_notices", "olymp_catalog", "chat_attachments", "surveys", "admin_notices", "stats_page", "billing", "admin_launch", "yookassa_pay", "admin_mailing"):
                 _install(self)
             return result
 
