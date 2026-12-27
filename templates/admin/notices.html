@@ -34,11 +34,15 @@
       <div class="ntc-senders">
         <label class="ntc-sender"><input type="radio" name="sender" value="support" checked> 💬 Поддержка</label>
         <label class="ntc-sender"><input type="radio" name="sender" value="curator"> 🎓 Куратор</label>
+        <label class="ntc-sender"><input type="radio" name="sender" value="promo"> Крупный анонс</label>
       </div>
       <textarea name="body" maxlength="1000" required placeholder="Текст уведомления…"></textarea>
       <p class="ntc-muted" style="margin-top:10px">Кнопка-ссылка (необязательно): <input name="link_text" placeholder="Посмотреть тарифы" style="background:rgba(255,255,255,.04);color:inherit;border:1px solid #334155;border-radius:8px;padding:8px 10px;width:180px"> → <input name="link_url" placeholder="/subscribe" style="background:rgba(255,255,255,.04);color:inherit;border:1px solid #334155;border-radius:8px;padding:8px 10px;width:180px"></p>
       <p class="ntc-muted" style="margin-top:10px">Показать после (МСК, необязательно): <input type="datetime-local" name="activate_at" style="background:rgba(255,255,255,.04);color:inherit;border:1px solid #334155;border-radius:8px;padding:8px 10px"> — пусто = сразу.</p>
+      <p class="ntc-muted">Крупный анонс: первая строка — заголовок, остальное — текст под ним.</p>
       <button type="submit" class="ntc-btn">Отправить</button>
+      <button type="button" class="ntc-mini" id="ntcFill">Заполнить: FORMYLA бесплатна</button>
+      <button type="button" class="ntc-mini" id="ntcPreview">Предпросмотр</button>
     </form>
   </section>
 
@@ -50,10 +54,10 @@
       {% for n in notices %}
       <tr>
         <td>{{ n.id }}</td>
-        <td>{{ '🎓' if n.sender == 'curator' else '💬' }} {{ n.title }}</td>
+        <td>{{ '🎓 ' if n.sender == 'curator' else '💬 ' if n.sender == 'support' else '' }}{{ n.title }}</td>
         <td><div class="ntc-body">{{ n.body }}</div></td>
         <td>{{ n.seen }}</td>
-        <td>{% if n.active %}<span class="ntc-badge on">активно</span>{% else %}<span class="ntc-badge off">выключено</span>{% endif %}</td>
+        <td>{% if n.active %}<span class="ntc-badge on">активно</span>{% else %}<span class="ntc-badge off">выключено</span>{% endif %}{% if n.only_user %}<br><span class="ntc-muted">Видит только {{ n.only_user }}</span>{% endif %}</td>
         <td>{{ n.created_at }}</td>
         <td style="white-space:nowrap">
           <details style="display:inline">
@@ -66,6 +70,7 @@
               <button class="ntc-mini" type="submit" style="margin-top:6px">Сохранить</button>
             </form>
           </details>
+          {% if n.only_user %}<form method="post" action="/admin/notices/{{ n.id }}/show-all" style="display:inline" onsubmit="return confirm('Показать анонс всем пользователям?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ntc-mini" type="submit">Показать всем</button></form>{% endif %}
           <form method="post" action="/admin/notices/{{ n.id }}/toggle" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ntc-mini" type="submit">{{ 'Выключить' if n.active else 'Включить' }}</button></form>
           <form method="post" action="/admin/notices/{{ n.id }}/delete" style="display:inline" onsubmit="return confirm('Удалить уведомление #{{ n.id }}?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ntc-mini danger" type="submit">Удалить</button></form>
         </td>
@@ -77,4 +82,23 @@
     </table></div>
   </section>
 </main>
+<script>window.__ftNoticePreviewOnly = true;</script>
+<script src="/static/js/admin_notices.js?v=3"></script>
+<script>
+(function () {
+  var f = document.querySelector('.ntc-form');
+  document.getElementById('ntcFill').onclick = function () {
+    f.querySelector('[value="promo"]').checked = true;
+    f.elements.body.value = 'FORMYLA теперь полностью бесплатна\nВсе учебные инструменты открыты без подписки. Задачи дня обновлены: есть разминка, занятия на логику и кнопка «Объяснить проще».';
+    f.elements.link_text.value = 'Начать бесплатно';
+    f.elements.link_url.value = '/daily_tasks';
+  };
+  document.getElementById('ntcPreview').onclick = function () {
+    window.ftPreviewNotice({
+      sender: f.elements.sender.value, body: f.elements.body.value,
+      link_url: f.elements.link_url.value, link_text: f.elements.link_text.value
+    });
+  };
+})();
+</script>
 {% endblock %}
