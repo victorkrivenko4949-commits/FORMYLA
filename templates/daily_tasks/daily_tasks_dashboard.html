@@ -2082,10 +2082,28 @@
     if (!details.open) summary.click();
   }
 
+  // The existing brief stays useful if the optional comparison is unavailable.
+  var lessonComparison = null;
+  var briefRevision = 0;
+  function showLessonComparison(data, brief, revision) {
+    if (!data.target_date || data.assignment || data.probnik_code || (data.parent_children && data.parent_children.length)) return;
+    if (!lessonComparison) {
+      lessonComparison = fetch('/daily_tasks/lesson-progress', {
+        credentials: 'same-origin', cache: 'no-store', headers: {'Accept':'application/json'}
+      }).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; });
+    }
+    lessonComparison.then(function(note) {
+      if (revision === briefRevision && note && note.date === data.target_date && note.text) {
+        brief.textContent = note.text;
+      }
+    });
+  }
+
   function renderNextStep(data, items) {
     var next = $('dt-next');
     if (!next) return;
     next.onclick = null;
+    var revision = ++briefRevision;
     var brief = $('dt-today-brief');
     if (brief) brief.textContent = '';
     next.classList.add('dt-hidden');
@@ -2093,6 +2111,9 @@
 
     var answered = items.filter(function(it) { return it.is_answered; });
     var correct = answered.filter(function(it) { return it.is_correct === true; });
+    if (brief && answered.length === items.length && answered.every(function(it) {
+      return typeof it.is_correct === 'boolean';
+    })) showLessonComparison(data, brief, revision);
     $('dt-progress-summary').textContent = answered.length + '/' + items.length;
     $('dt-correct-count').textContent = answered.length ? ' · Верно ' + correct.length : '';
     var progress = $('dt-lesson-progress');

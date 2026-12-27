@@ -2,9 +2,10 @@
   'use strict';
   if (window.ftReadinessLoaded) return;
   window.ftReadinessLoaded = true;
+  // An old page can still request this script as the deployment changes.
+  if (document.body.matches('.page-intake, .page-daily-tasks')) return;
   var checking = false, answered = false, queued = false, token = '';
   var overlay, previousFocus, previousOverflow, waitingTimer;
-  var intakePage = /^\/intake(?:\/|$)/.test(location.pathname);
 
   function check() {
     if (checking || answered || queued || overlay) return;
@@ -20,12 +21,6 @@
 
   function show() {
     if (!queued || answered || overlay) return;
-    // Do not cover an already visible 25-minute survey.
-    if (window.ftFb && window.ftFb.shown) {
-      clearTimeout(waitingTimer);
-      waitingTimer = setTimeout(show, 300);
-      return;
-    }
     // CONFIRM_LINK_V1: не накрываем уведомление о запросах учителя/родителя —
     // дождёмся, пока ученик ответит на него, и покажем опрос готовности после.
     var lr = document.getElementById('ft-linkreq-overlay');
@@ -34,6 +29,8 @@
       waitingTimer = setTimeout(show, 300);
       return;
     }
+    if (window.ftFb && (window.ftFb.shown ||
+        (typeof window.ftFb.claimPrompt === 'function' && !window.ftFb.claimPrompt()))) return;
     queued = false;
     previousFocus = document.activeElement;
     previousOverflow = document.body.style.overflow;
@@ -113,19 +110,5 @@
     });
   }
 
-  if (intakePage) {
-    var card = document.getElementById('intake-card');
-    // The intake page renders its finish screen without navigation.
-    // Observe that screen; the server independently rejects skipped/unfinished intake.
-    function finished() {
-      if (card && card.querySelector('.intake-finish button[onclick="showDailyTasksConfirm()"]')) check();
-    }
-    if (card) {
-      var observer = new MutationObserver(finished);
-      observer.observe(card, {childList: true, subtree: true});
-      finished();
-    }
-  } else {
-    check();
-  }
+  check();
 })();

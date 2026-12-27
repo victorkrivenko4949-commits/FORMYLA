@@ -88,9 +88,8 @@
 
   window.ftNoticeShow = function (data) {
     if (st.shown || st.closed) return;
-    if (window.ftFb && window.ftFb.shown) return;           // не перекрываем обязательный опрос
     var o = document.getElementById('ft-notice-overlay');
-    if (!o) return;
+    if (!o || (window.ftFb && !window.ftFb.claimPrompt())) return;
     render(data || {});
     st.shown = true;
     o.style.display = 'flex';

@@ -7,7 +7,7 @@ from services.daily_bank_source import theme_id_for
 from services.solved_stats import MSK_UTC_OFFSET, msk_day_start_utc
 
 
-def _comparison(samples, *, help_opened=None, target_grade=None):
+def _comparison(samples, *, help_opened=None, target_grade=None, min_answers=1):
     """Last two comparable days, chosen independently of correct/incorrect outcomes.
 
     Only training bank levels share a scale between the two paths. Ignore a
@@ -38,7 +38,7 @@ def _comparison(samples, *, help_opened=None, target_grade=None):
             row.update(helped=int(used), helped_correct=int(used and correct))
     pairs = []
     for (theme, level), by_day in series.items():
-        dates = sorted(by_day)[-2:]
+        dates = sorted(day for day, row in by_day.items() if row['answered'] >= min_answers)[-2:]
         if len(dates) < 2:
             continue
         pairs.append(dict(
@@ -94,7 +94,30 @@ def progress_context(pair):
             'Данные о помощи неполные. Не делай выводов о самостоятельности и освоении темы.')
 
 
-def _activity(user_id, start, end, size, *, compare_help=False, target_grade=None):
+def lesson_progress(user_id, grade, *, now=None):
+    """Compare two actual lesson days. Do not reuse a stale week or a single lucky guess."""
+    if not grade:
+        return None
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is not None:
+        now = now.astimezone(timezone.utc).replace(tzinfo=None)
+    today = (now + MSK_UTC_OFFSET).date()
+    start = msk_day_start_utc(now) - timedelta(days=27)
+    result = _activity(user_id, start, now, 28, target_grade=grade, on_assignment_day=True)
+    pair = result and result['comparison']
+    if not pair or pair['later']['date'] != today:
+        return None
+    a, b = pair['earlier'], pair['later']
+    return {
+        'date': today.isoformat(),
+        'text': (f"«{pair['title']}», сложность {pair['level']}. "
+                 f"{a['date']:%d.%m} верно {a['correct']} из {a['answered']}, "
+                 f"сегодня на других задачах — {b['correct']} из {b['answered']}."),
+    }
+
+
+def _activity(user_id, start, end, size, *, compare_help=False, target_grade=None,
+              on_assignment_day=False):
     from models import BankIssue, DailyTaskBank, db
     from daily_tasks.models import DailyTaskItem, DailyTaskSet
 
@@ -106,18 +129,25 @@ def _activity(user_id, start, end, size, *, compare_help=False, target_grade=Non
         db.session.query(DailyTaskItem.answered_at, DailyTaskItem.is_correct,
                          DailyTaskSet.class_level, DailyTaskItem.topic, DailyTaskItem.difficulty_level,
                          DailyTaskItem.task_text, DailyTaskItem.slot_kind, DailyTaskItem.is_calibration,
-                         DailyTaskItem.id)
+                         DailyTaskItem.id, DailyTaskSet.target_date)
         .join(DailyTaskSet, DailyTaskSet.id == DailyTaskItem.daily_set_id)
         .filter(DailyTaskSet.user_id == user_id, DailyTaskItem.is_correct.isnot(None),
                 DailyTaskItem.answered_at >= start, DailyTaskItem.answered_at < end)
     )
     direct = (
         db.session.query(BankIssue.answered_at, BankIssue.is_correct, BankIssue.subtopic,
-                         BankIssue.level, DailyTaskBank.statement, BankIssue.id, BankIssue.task_id)
+                         BankIssue.level, DailyTaskBank.statement, BankIssue.id, BankIssue.task_id,
+                         BankIssue.issued_date)
         .outerjoin(DailyTaskBank, DailyTaskBank.id == BankIssue.task_id)
         .filter(BankIssue.user_id == user_id, BankIssue.is_correct.isnot(None),
                 BankIssue.answered_at >= start, BankIssue.answered_at < end)
     )
+    if on_assignment_day:
+        daily = daily.filter(
+            DailyTaskItem.user_answer.isnot(None), DailyTaskItem.is_flagged.isnot(True),
+            DailyTaskItem.status.notin_(('flagged', 'skipped')),
+            DailyTaskItem.slot_kind == 'formyla_bank', DailyTaskItem.is_calibration.isnot(True))
+        direct = direct.filter(BankIssue.user_answer.isnot(None))
     samples = []
     opened = None
     if compare_help:
@@ -130,13 +160,17 @@ def _activity(user_id, start, end, size, *, compare_help=False, target_grade=Non
         day['answered'] += 1
         day['correct'] += int(correct)
 
-    for recorded, correct, grade, topic, level, text, slot, calibration, item_id in daily:
+    for recorded, correct, grade, topic, level, text, slot, calibration, item_id, assigned in daily:
+        if on_assignment_day and (recorded + MSK_UTC_OFFSET).date() != assigned:
+            continue
         record(recorded, correct)
         if slot == "formyla_bank" and not calibration:
             samples.append((recorded, (0, item_id), correct, grade, topic, level, text))
             if opened is not None:
                 help_opened[0, item_id] = opened.get(('set', item_id))
-    for recorded, correct, theme, level, text, issue_id, task_id in direct:
+    for recorded, correct, theme, level, text, issue_id, task_id, assigned in direct:
+        if on_assignment_day and (recorded + MSK_UTC_OFFSET).date() != assigned:
+            continue
         record(recorded, correct)
         samples.append((recorded, (1, issue_id), correct, grade_of_theme(theme), theme, level, text))
         if opened is not None:
@@ -146,4 +180,5 @@ def _activity(user_id, start, end, size, *, compare_help=False, target_grade=Non
         return None
     return dict(days=days, answered=answered, correct=sum(day['correct'] for day in days),
                 active=sum(day['answered'] > 0 for day in days),
-                comparison=_comparison(samples, help_opened=help_opened, target_grade=target_grade))
+                comparison=_comparison(samples, help_opened=help_opened, target_grade=target_grade,
+                                       min_answers=2 if on_assignment_day else 1))

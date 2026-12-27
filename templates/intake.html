@@ -600,14 +600,14 @@
     form.querySelector('label').textContent = 'Олимпиада · ' + picker.grade + ' класс';
     const later = card.querySelector('#intake-later');
     const note = form.querySelector('#intake-focus-note');
-    const defaultStart = original ? start.textContent : 'Начать без олимпиады →';
+    const defaultStart = start.textContent;
     const defaultLater = later.textContent;
     function update() {
       const changed = select.value !== original;
-      start.textContent = changed ? 'Сохранить цель и продолжить →' : defaultStart;
+      start.textContent = changed ? 'Сохранить цель и начать →' : defaultStart;
       later.textContent = changed ? 'На главную без смены цели' : defaultLater;
       note.textContent = changed
-        ? 'Уже выданные задачи и ответы сохранятся. Цель изменит следующий набор.'
+        ? 'Цель влияет на темы основного плана. Выданные задачи и ответы сохранятся.'
         : '';
       note.hidden = !changed;
     }
@@ -701,13 +701,17 @@
             <label for="intake-focus-select">Олимпиада</label>
             <input type="hidden" name="csrf_token">
             <select id="intake-focus-select" name="slug" aria-describedby="intake-focus-hint intake-focus-note"></select>
-            <small id="intake-focus-hint">Выбери олимпиаду или оставь общую подготовку.</small>
+            <small id="intake-focus-hint">Можно оставить общую подготовку.</small>
             <small id="intake-focus-note" aria-live="polite" hidden></small>
           </div>
         </form>
         <p id="intake-test-note">
           ${hasAnchors ? 'Анкета оценивает общий уровень.' : 'Твой профиль сохранён.'}
-          Если «Задачи дня» начнутся с теста из пяти задач, он поможет подобрать сложность по теме занятия.
+          {% if free_access and current_user.role == 'student' %}
+          Разминка для новых учеников начинается с трёх задач на логику.
+          {% else %}
+          Тест из пяти задач помогает подобрать сложность по теме.
+          {% endif %}
         </p>
         <div class="intake-next">
           <a id="intake-daily-start" href="/daily_tasks/" class="intake-btn intake-btn-primary">Открыть задачи дня →</a>

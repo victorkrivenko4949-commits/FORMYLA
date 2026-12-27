@@ -487,7 +487,7 @@ def admin_sections_stats():
 
 
 # ──────────────────────────── register ────────────────────────────
-INJECT_TAG = '<script src="/static/js/site_time.js?v=1" defer></script>'
+INJECT_TAG = '<script src="/static/js/site_time.js?v=2" defer></script>'
 
 
 def register(app):
