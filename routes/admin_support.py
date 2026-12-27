@@ -128,6 +128,10 @@ def _is_admin():
     return getattr(current_user, 'is_admin', False) is True
 
 
+def _can_support():
+    return _is_admin() or getattr(current_user, 'can_support_stats', False) is True
+
+
 # ──────────────────────────────────────────────────────────────────
 # CHAT_V2 helpers: фото-вложения, редактирование, удаление
 # ──────────────────────────────────────────────────────────────────
@@ -214,6 +218,10 @@ def _can_touch_message(msg_ref, row):
     msg_ref: 'orig-<ticket_id>' или 'rep-<reply_id>'.
     row: строка БД (dict) с колонками для проверки владения.
     """
+    if _can_support() and not _is_admin() and not msg_ref.startswith('orig-'):
+        # Сотрудник поддержки правит ответы команды так же, как админ.
+        if (row.get('sender_kind') or 'admin').lower() == 'admin':
+            return True
     if _is_admin():
         # Админ может править/удалять admin-ответы; сообщения юзера — нет.
         if msg_ref.startswith('orig-'):
@@ -232,7 +240,7 @@ def _can_touch_message(msg_ref, row):
 @admin_support_bp.route('/admin/support')
 @login_required
 def admin_support_inbox():
-    if not _is_admin():
+    if not _can_support():
         abort(403)
     ensure_support_replies_table()
 
@@ -333,7 +341,7 @@ def store_admin_reply(msg_id, admin_user_id, reply_text, photo_meta=None):
 @admin_support_bp.route('/admin/support/<int:msg_id>/reply', methods=['POST'])
 @login_required
 def admin_support_reply(msg_id):
-    if not _is_admin():
+    if not _can_support():
         abort(403)
     ensure_support_replies_table()
 
@@ -371,7 +379,7 @@ def admin_support_user_intake(user_id):
     Источник: CuratorState.prep_state.intake. Доступно и аккаунту поддержки
     (Lavrik): путь под разрешённым префиксом /admin/support.
     """
-    if not _is_admin():
+    if not _can_support():
         return jsonify({'error': 'forbidden'}), 403
 
     import json as _json
@@ -427,7 +435,7 @@ def admin_support_user_daily3(user_id):
       - quest_* — старый DailyQuest: решено (completed_count) и кол-во
         неверных попыток (attempts_map).
     """
-    if not _is_admin():
+    if not _can_support():
         return jsonify({'error': 'forbidden'}), 403
 
     import json as _json
@@ -1233,7 +1241,7 @@ def admin_users_stats():
     ADMIN_STATS_USERS_V1 (05.11.2026): расчёт вынесен в users_stats_context() —
     те же данные показывает раздел «Пользователи» панели /admin/stats.
     """
-    if not _is_admin():
+    if not _can_support():
         abort(403)
     ctx = users_stats_context()
     rows, total = ctx.pop('rows'), ctx.pop('total')
@@ -1629,7 +1637,7 @@ def users_stats_context() -> dict:
 @login_required
 def student_preview(user_id=None):
     """Read-only support view. Never switch sessions or trigger lesson creation."""
-    if not _is_admin():
+    if not _can_support():
         abort(403)
     from services.student_preview import preview_context
     if user_id is not None and not 0 < user_id <= 2147483647:

@@ -427,7 +427,7 @@ def drawings_delete(item_id: int):
 @bp.route('/admin/users/sections')
 @login_required
 def admin_sections_stats():
-    if not _is_admin():
+    if not (_is_admin() or getattr(current_user, 'can_support_stats', False) is True):
         abort(403)
     ensure_tables()
     db = _db()
