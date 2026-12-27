@@ -43,6 +43,8 @@ MAX_BODY = 1000
 SENDERS = {
     'support': 'Поддержка',
     'curator': 'Куратор',
+    # Крупный анонс по центру экрана: первая строка текста — заголовок.
+    'promo': 'Анонс',
 }
 
 _table_ready = False
@@ -144,6 +146,8 @@ def _check_csrf() -> None:
 
 def _sender_key(title: str) -> str:
     t = (title or '').strip().lower()
+    if t == 'анонс':
+        return 'promo'
     return 'curator' if t.startswith('куратор') else 'support'
 
 
@@ -345,7 +349,7 @@ def api_pending():
                 "AND NOT EXISTS ("
                 "  SELECT 1 FROM site_notice_seen s "
                 "  WHERE s.user_id = :u AND s.notice_key = 'admin:' || CAST(n.id AS TEXT)) "
-                "ORDER BY n.id ASC LIMIT 1"
+                "ORDER BY CASE WHEN n.title = 'Анонс' THEN 0 ELSE 1 END, n.id ASC LIMIT 1"
             ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free}).mappings().first()
         else:
             row = db.session.execute(text(
@@ -358,7 +362,7 @@ def api_pending():
                 "AND NOT EXISTS ("
                 "  SELECT 1 FROM site_notice_seen s "
                 "  WHERE s.user_id = :u AND s.notice_key = 'admin:' || CAST(n.id AS TEXT)) "
-                "ORDER BY n.id ASC LIMIT 1"
+                "ORDER BY CASE WHEN n.title = 'Анонс' THEN 0 ELSE 1 END, n.id ASC LIMIT 1"
             ), {'u': current_user.id, 'a': True, 'pilot': _pilot, 'free': free,
                 'now': datetime.utcnow()}).mappings().first()
     except Exception as e:  # noqa: BLE001
@@ -417,7 +421,7 @@ _NAV_SCRIPT = (
     '})();</script>'
 )
 
-_USER_SCRIPT = '<script id="ft-admin-notices-script" src="/static/js/admin_notices.js?v=2" defer></script>'
+_USER_SCRIPT = '<script id="ft-admin-notices-script" src="/static/js/admin_notices.js?v=3" defer></script>'
 
 
 def install_admin_notices(app, register=None) -> None:
