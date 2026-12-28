@@ -1341,7 +1341,7 @@ def join_by_code_page():
     """
     if getattr(current_user, 'is_guest', False):
         flash('Гостевым аккаунтам нужно зарегистрироваться, чтобы присоединяться к группам', 'error')
-        return redirect('/register')
+        return redirect('/login')
 
     # INVITE_LINK_V1: код из ссылки (?code=...) — нормализуем как в POST.
     prefill_code = (request.args.get('code', '') or '').strip().upper()
@@ -1393,7 +1393,7 @@ def join_by_code_submit():
     """Обработка введённого кода: группа учителя ИЛИ код родителя."""
     if getattr(current_user, 'is_guest', False):
         flash('Гостевым аккаунтам нужно зарегистрироваться, чтобы присоединяться к группам', 'error')
-        return redirect('/register')
+        return redirect('/login')
 
     code = (request.form.get('invite_code', '') or '').strip().upper()
     if not code:

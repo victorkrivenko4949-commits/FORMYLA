@@ -17,7 +17,7 @@ USER_LAST_SEEN_V1 (18.10.2026): блок «Последний заход — к�
 
 METHODS_AUTH_GATE_V1 (15.11.2026): раздел «102 метода» (/olympiads/methods/* и
 /static/methods/*) открыт только зарегистрированным; анонимов и гостей перекидывает
-на /register. Логика — в services/methods_auth_gate.py.
+на /login. Логика — в services/methods_auth_gate.py.
 Отключение без деплоя кода: env METHODS_GATE_DISABLED=1.
 
 Если когда-нибудь строка

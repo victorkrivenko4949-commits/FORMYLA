@@ -6203,6 +6203,9 @@ def login():
     Если в поле email введён секрет SUPPORT_LOGIN_SECRET (даже когда уже залогинен
     под другим аккаунтом) — сначала разлогиниваемся, затем логиним Лаврика.
     """
+    from services import login_next
+    login_next.remember()
+
     if request.method == "POST":
         email = request.form.get('email', '').strip().lower()
 
@@ -6518,8 +6521,9 @@ def verify_code():
             #      путь — защита от open redirect на внешние сайты)
             #   2) если пользователь ещё не прошёл онбординг — /intake
             #   3) иначе — "О сайте"
-            next_page = request.args.get('next') or ''
-            if next_page.startswith('/') and not next_page.startswith('//'):
+            from services import login_next
+            next_page = login_next.take()
+            if next_page:
                 return redirect(next_page)
             if is_yookassa_test:
                 return redirect('/profile')
@@ -6741,8 +6745,13 @@ def yandex_login():
         session.permanent = True  # Делаем сессию постоянной (30 дней)
         login_user(user, remember=True)
 
-        # Редирект: новым пользователям (onboarded_at IS NULL) — на /intake
-        if getattr(user, 'onboarded_at', None) is None:
+        # Редирект: сначала туда, куда человек шёл до входа (?next=),
+        # иначе новым пользователям (onboarded_at IS NULL) — на /intake
+        from services import login_next
+        next_page = login_next.take()
+        if next_page:
+            redirect_url = next_page
+        elif getattr(user, 'onboarded_at', None) is None:
             redirect_url = url_for('intake.intake_page')
         else:
             redirect_url = '/daily_tasks'

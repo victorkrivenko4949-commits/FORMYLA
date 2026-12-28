@@ -2,7 +2,7 @@
 """METHODS_AUTH_GATE_V1 (15.11.2026) — раздел «102 метода» только для зарегистрированных.
 
 Аноним или гостевой аккаунт (is_guest) при заходе в раздел получает редирект
-на страницу регистрации /register?next=<куда шёл>. Закрыты:
+на страницу входа и регистрации /login?next=<куда шёл>. Закрыты:
   • /olympiads/methods            — страница-обёртка с атласом;
   • /olympiads/methods/atlas.html — сам атлас (iframe);
   • /olympiads/methods/<код>, /olympiads/methods/section/…, /olympiads/methods/task/…;
@@ -19,7 +19,8 @@ from flask import request, redirect, jsonify
 
 _log = logging.getLogger(__name__)
 
-REGISTER_URL = '/register'
+# Отдельной страницы /register нет: вход и регистрация по коду живут на /login.
+REGISTER_URL = '/login'
 METHODS_URL = '/olympiads/methods'
 _PREFIXES = ('/olympiads/methods', '/static/methods')
 
