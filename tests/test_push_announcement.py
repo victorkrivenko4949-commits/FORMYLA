@@ -27,7 +27,7 @@ def test_push_self_then_everyone_once(app, test_user, monkeypatch):
         assert [k['subscription_info']['endpoint'] for k in box] == [f'https://p/{test_user.id}']
         assert box[0]['headers']['Urgency'] == 'high' and box[0]['ttl'] > 0
         data = json.loads(box[0]['data'])
-        assert data['image'] and data['actions'] and data['data']['url'] == '/daily_tasks'
+        assert 'push_free_v3.png' in data['image'] and data['actions'][0]['title'] == 'Перейти на сайт' and data['data']['url'] == '/'
         page = m.push_page()
         assert 'Прислать мне' in page
         assert m.push_send().json == {'sent': 2, 'done': 2, 'left': 0}
