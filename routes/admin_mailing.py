@@ -182,15 +182,14 @@ def send_batch():
 PUSH_TEST_DELAY = 10  # секунд
 PUSH_CAMPAIGN = 'push_free_2026_12'
 PUSH_PAYLOAD = json.dumps({
-    'title': 'Формула теперь бесплатная',
-    'body': ('Подписку мы убрали, платить больше не надо.\n'
-             'Обучение тоже обновили.\n'
-             'Заходи, реши пару задач и посмотри, как тебе.'),
+    'title': 'Формула — обновлённая система обучения',
+    'body': ('Теперь всё бесплатно, подписку мы убрали.\n'
+             'Заходи на сайт — посмотри, как всё обновилось.'),
     'icon': '/static/android-chrome-192x192.png',
     'badge': '/static/favicon-32x32.png',
-    'image': '/static/img/push_free_v2.png',
-    'actions': [{'action': 'open', 'title': 'Открыть задачи'}],
-    'data': {'url': '/daily_tasks', 'type': 'announcement'},
+    'image': '/static/img/push_free_v3.png',
+    'actions': [{'action': 'open', 'title': 'Перейти на сайт'}],
+    'data': {'url': '/', 'type': 'announcement'},
 }, ensure_ascii=False)
 
 
