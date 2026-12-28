@@ -181,12 +181,14 @@ def send_batch():
 
 PUSH_CAMPAIGN = 'push_free_2026_12'
 PUSH_PAYLOAD = json.dumps({
-    'title': 'FORMYLA теперь бесплатна!',
-    'body': 'Все учебные инструменты открыты без подписки. Нажми и реши первую задачу.',
+    'title': 'Формула теперь бесплатная',
+    'body': ('Подписку мы убрали, платить больше не надо.\n'
+             'Обучение тоже обновили.\n'
+             'Заходи, реши пару задач и посмотри, как тебе.'),
     'icon': '/static/android-chrome-192x192.png',
     'badge': '/static/favicon-32x32.png',
-    'image': '/static/img/push_free.png',
-    'actions': [{'action': 'open', 'title': 'Начать бесплатно'}],
+    'image': '/static/img/push_free_v2.png',
+    'actions': [{'action': 'open', 'title': 'Открыть задачи'}],
     'data': {'url': '/daily_tasks', 'type': 'announcement'},
 }, ensure_ascii=False)
 
