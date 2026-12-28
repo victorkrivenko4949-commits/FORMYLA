@@ -139,6 +139,7 @@ function loadInsights() {
                     toggleDetail(it.id);
                 });
                 listEl.appendChild(card);
+                reRenderMath(card.querySelector('.ins-card-title'));
             });
         });
 }
@@ -151,12 +152,7 @@ function toggleDetail(id) {
         .then(function(d){
             det.innerHTML = renderDetail(d);
             det.style.display = 'block';
-            if (window.renderMathInElement) {
-                try { renderMathInElement(det, { delimiters: [
-                    {left: '$$', right: '$$', display: true},
-                    {left: '$', right: '$', display: false}
-                ]}); } catch(e){}
-            }
+            reRenderMath(det);
         });
 }
 
@@ -212,7 +208,12 @@ function checkAnswer(insightId, taskId) {
             fb.textContent += ' \u2014 неточность отработана';
         }
         if (!res.correct && res.correct_answer) {
-            fb.textContent += ' (ответ: ' + res.correct_answer + ')';
+            var answer = String(res.correct_answer);
+            if (/\\[a-zA-Z]+/.test(answer) && !/\$|\\[([]/.test(answer)) {
+                answer = '$' + answer + '$';
+            }
+            fb.textContent += ' (ответ: ' + answer + ')';
+            reRenderMath(fb);
         }
     });
 }

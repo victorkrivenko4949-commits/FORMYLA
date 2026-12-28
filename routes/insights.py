@@ -25,6 +25,7 @@ from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
 
 from models import db
+from services.insight_math import insight_math
 from models_insights import (
     Insight,
     InsightNotification,
@@ -120,7 +121,8 @@ def api_practice_answer(insight_id: int, task_id: int):
 
     data = request.get_json(silent=True) or {}
     user_answer = (data.get("answer") or "").strip()
-    correct = compare_math_answers(user_answer, task.answer or "")
+    expected = insight_math(task.answer, answer=True)
+    correct = compare_math_answers(user_answer, expected or "")
 
     was_correct = bool(task.is_correct)
     # Строки, испорченные старым обработчиком: is_correct стирался повторным
@@ -172,7 +174,7 @@ def api_practice_answer(insight_id: int, task_id: int):
 
     return jsonify({
         "correct": bool(correct),
-        "correct_answer": task.answer,
+        "correct_answer": expected,
         "progress_done": insight.progress_done,
         "progress_total": total,
         "xp_gained": xp_gained,

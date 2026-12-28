@@ -29,6 +29,8 @@ import logging
 import os
 from typing import Dict, List, Optional, Tuple
 
+from services.insight_math import escape_invalid_tex, repair_generated
+
 logger = logging.getLogger(__name__)
 
 # Порог глубины рассуждения. Подбирается по факту (раздел 6 ТЗ); env-переменная
@@ -158,8 +160,8 @@ def _parse_json(raw: str) -> Dict:
     if start != -1 and end != -1 and end > start:
         text = text[start:end + 1]
     try:
-        val = json.loads(text)
-        return val if isinstance(val, dict) else {}
+        val = json.loads(escape_invalid_tex(text))
+        return repair_generated(val) if isinstance(val, dict) else {}
     except (ValueError, TypeError):
         return {}
 
