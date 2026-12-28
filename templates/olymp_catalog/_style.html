@@ -22,7 +22,7 @@
  var DELIMS=[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false},{left:'\\[',right:'\\]',display:true}];
  var IGN=['script','noscript','style','textarea','pre','code'];
  var ENV=/\\(?:begin|end)\{(?:task|solution|problem|proof|answer)\*?\}/g;
- function normText(s){return s.replace(ENV,'').replace(/(^|[^\\])\\\(/g,'$1$').replace(/(^|[^\\])\\\)/g,'$1$').replace(/(^|[^\\])\\\[/g,'$1$$$$').replace(/(^|[^\\])\\\]/g,'$1$$$$').replace(/\\textbf\{\s*Ответ\s*:?\s*\}\s*:?/g,'Ответ:').replace(/\n{3,}/g,'\n\n');}
+ function normText(s){return s.replace(ENV,'').replace(/(\\[)\]])(?=\\[(\[])/g,'$1\u200b').replace(/(^|[^\\])\\\(/g,'$1$').replace(/(^|[^\\])\\\)/g,'$1$').replace(/(^|[^\\])\\\[/g,'$1$$$$').replace(/(^|[^\\])\\\]/g,'$1$$$$').replace(/\\textbf\{\s*Ответ\s*:?\s*\}\s*:?/g,'Ответ:').replace(/\n{3,}/g,'\n\n');}
  function normalize(root){var nodes=(root||document).querySelectorAll('.oc-text,.oc-ans,.oc-sol,.oc-brief .bd');for(var i=0;i<nodes.length;i++){var el=nodes[i];if(el.getAttribute('data-oc-norm'))continue;var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),t;while((t=w.nextNode())){var v=t.nodeValue;if(v&&v.indexOf('\\')>=0){var nv=normText(v);if(nv!==v)t.nodeValue=nv;}}el.setAttribute('data-oc-norm','1');}}
  function run(el){try{renderMathInElement(el||document.body,{delimiters:DELIMS,throwOnError:false,strict:false,ignoredTags:IGN,ignoredClasses:['katex']});}catch(e){console.warn('[oc] KaTeX render error',e);}}
  window.ocNormalizeMath=normalize;window.ocRenderMath=function(el){normalize(el);if(typeof renderMathInElement==='function'){run(el);return true;}return false;};
