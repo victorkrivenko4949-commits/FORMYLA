@@ -19,11 +19,13 @@ def test_push_self_then_everyone_once(app, test_user, monkeypatch):
     monkeypatch.setattr(pywebpush, 'webpush', lambda **k: box.append(k))
     monkeypatch.setattr(User, 'can_support_stats', property(lambda s: True))
     monkeypatch.setattr(m, '_require_admin', lambda: None)
+    monkeypatch.setattr(m, 'PUSH_TEST_DELAY', 0)
     with app.test_request_context('/', method='POST', data={'csrf': 'x'}):
         login_user(test_user)
         session['mailing_csrf'] = 'x'
         assert m.push_test().json['sent'] == 1
         assert [k['subscription_info']['endpoint'] for k in box] == [f'https://p/{test_user.id}']
+        assert box[0]['headers']['Urgency'] == 'high' and box[0]['ttl'] > 0
         data = json.loads(box[0]['data'])
         assert data['image'] and data['actions'] and data['data']['url'] == '/daily_tasks'
         page = m.push_page()

@@ -179,6 +179,7 @@ def send_batch():
 
 # ── Push-анонс: сначала себе, потом всем подписчикам ────────────────────────
 
+PUSH_TEST_DELAY = 10  # секунд
 PUSH_CAMPAIGN = 'push_free_2026_12'
 PUSH_PAYLOAD = json.dumps({
     'title': 'Формула теперь бесплатная',
@@ -205,7 +206,8 @@ def _push_to(user_id):
             webpush(subscription_info={'endpoint': sub.endpoint,
                                        'keys': {'p256dh': sub.p256dh_key, 'auth': sub.auth_key}},
                     data=PUSH_PAYLOAD, vapid_private_key=key, vapid_claims=dict(claims),
-                    ttl=3 * 86400, timeout=10)
+                    ttl=3 * 86400, timeout=10,
+                    headers={'Urgency': 'high'})  # будит спящий телефон
             ok += 1
         except Exception as e:  # noqa: BLE001
             failed += 1
@@ -245,8 +247,11 @@ def push_test():
     if getattr(current_user, 'can_support_stats', False) is not True:
         abort(403)
     _check_csrf()
+    user_id = current_user.id
+    db.session.commit()  # не держать соединение с базой во время паузы
+    time.sleep(PUSH_TEST_DELAY)  # успеть закрыть сайт и увидеть push в шторке
     try:
-        ok, failed = _push_to(current_user.id)
+        ok, failed = _push_to(user_id)
     except RuntimeError:
         return jsonify(sent=0, error='на сервере не настроен ключ push-уведомлений')
     error = None if ok else ('сервис уведомлений не принял отправку' if failed

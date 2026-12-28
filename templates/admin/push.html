@@ -37,7 +37,7 @@
         say('Уведомления запрещены. Откройте настройки сайта в браузере, разрешите уведомления и нажмите ещё раз.');
         return;
       }
-      say('Отправляю…');
+      say('Готовлю отправку…');
       await navigator.serviceWorker.register('/sw.js', { scope: '/' });
       var reg = await navigator.serviceWorker.ready;
       await reg.update();
@@ -58,8 +58,9 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON())
       });
       if (!saved.ok) throw new Error('подписка не сохранилась');
+      say('Сверните браузер или заблокируйте телефон. Push придёт в шторку примерно через 10 секунд.');
       var d = await post('test');
-      say(d.error ? 'Не отправлено: ' + d.error : 'Отправлено. Уведомление придёт через несколько секунд.');
+      say(d.error ? 'Не отправлено: ' + d.error : 'Отправлено. Уведомление в шторке телефона.');
     } catch (e) { say('Не получилось: ' + e.message); }
     finally { this.disabled = false; }
   };
