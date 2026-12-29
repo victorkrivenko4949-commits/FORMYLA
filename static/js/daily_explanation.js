@@ -48,9 +48,12 @@
     catch (_) { /* The text is still readable without math typesetting. */ }
   }
 
-  window.dtAddExplanation = function (actions, source, id, csrf) {
-    if (!actions || !csrf || !['set', 'bank'].includes(source)) return;
-    const url = '/daily_tasks/' + id + '/explain?source=' + source;
+  window.dtAddExplanation = function (actions, source, id, csrf, insightId) {
+    if (!actions || !csrf) return;
+    const practice = source === 'insight' && Number.isInteger(insightId) && insightId > 0;
+    if (!practice && !['set', 'bank'].includes(source)) return;
+    const url = practice ? '/api/insights/' + insightId + '/practice/' + id + '/explain'
+                         : '/daily_tasks/' + id + '/explain?source=' + source;
     const panel = document.createElement('div');
     panel.id = 'dt-explanation-' + source + '-' + id;
     panel.className = 'dt-explanation';

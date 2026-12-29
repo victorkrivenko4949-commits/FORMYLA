@@ -97,7 +97,7 @@ def _existing_tags_for_pick(insight_tags: List[str]) -> List[str]:
     return insight_tags
 
 
-def _bank_tasks_for(insight: Dict[str, Any], difficulty: int) -> List[Dict[str, Any]]:
+def _bank_tasks_for(insight: Dict[str, Any], difficulty: int, *, exclude=()) -> List[Dict[str, Any]]:
     """Подобрать задачи из базы по тегам и уровню ±1 (раздел 5 ТЗ).
 
     Приоритет: daily_task_bank -> task_bank -> adaptive_tasks.
@@ -117,7 +117,12 @@ def _bank_tasks_for(insight: Dict[str, Any], difficulty: int) -> List[Dict[str, 
                     [max(1, difficulty - 1), difficulty, difficulty + 1]
                 )
             )
-        rows = q.limit(30).all()
+        if exclude:
+            q = q.filter(~DailyTaskBank.id.in_(exclude))
+        q = q.filter(DailyTaskBank.answer.isnot(None), DailyTaskBank.answer != "",
+                     DailyTaskBank.needs_figure.isnot(True),
+                     ~DailyTaskBank.subtopic.startswith("probnik:"))
+        rows = q.order_by(DailyTaskBank.id).limit(60).all()
 
         def _to_dict(r):
             return {
@@ -132,7 +137,7 @@ def _bank_tasks_for(insight: Dict[str, Any], difficulty: int) -> List[Dict[str, 
 
         # Проход 1: по пересечению тегов.
         for r in rows:
-            hay = ((r.subtopic or "") + " " + (r.statement or "")).lower()
+            hay = " ".join((r.subtopic or "", r.section or "", r.statement or "")).lower()
             if keywords and not any(k.lower() in hay for k in keywords):
                 continue
             found.append(_to_dict(r))
@@ -297,7 +302,8 @@ def _insert_insight(user_id: int, job, insight_data: Dict[str, Any], is_repeat: 
             bank_task_id=p.get("_bank_task_id"),
         ))
 
-    insight.progress_total = (insight.progress_total or 0) + 3
+    db.session.flush()
+    insight.progress_total = insight.practice_tasks.count()
     db.session.commit()
     return insight, kind
 
@@ -463,13 +469,25 @@ def _process_regenerate(job) -> None:
         "tags": _parse_tags(insight.tags),
     }
 
-    bank_tasks = _bank_tasks_for(insight_data, difficulty)
-    practice = _practice_from_bank(bank_tasks)
-    if practice:
-        _assign_visibility_slots(practice[:3], insight_data)
-    practice = practice[:3]
-
-    for pos, p in enumerate(practice, start=1):
+    previous = insight.practice_tasks.all()
+    seen = {task.statement.strip() for task in previous}
+    exclude = [task.bank_task_id for task in previous if task.bank_task_id]
+    practice = []
+    for candidate in _bank_tasks_for(insight_data, difficulty, exclude=exclude):
+        statement = (candidate.get("statement") or "").strip()
+        if statement and statement not in seen:
+            practice.extend(_practice_from_bank([candidate]))
+            seen.add(statement)
+        if len(practice) == 3:
+            break
+    if not practice:
+        job.status = "skipped"
+        job.skip_reason = "no_new_tasks"
+        db.session.commit()
+        return
+    _assign_visibility_slots(practice, insight_data)
+    last = max((task.position for task in previous), default=0)
+    for pos, p in enumerate(practice, start=last + 1):
         db.session.add(InsightPracticeTask(
             insight_id=insight.id,
             position=pos,
@@ -485,8 +503,9 @@ def _process_regenerate(job) -> None:
             bank_task_id=p.get("_bank_task_id"),
         ))
 
-    insight.progress_total = (insight.progress_total or 0) + len(practice)
-    insight.status = "in_progress"
+    insight.progress_total = len(previous) + len(practice)
+    if insight.status != "dismissed":
+        insight.status = "in_progress"
     job.status = "done"
     db.session.commit()
 
@@ -656,42 +675,23 @@ def enqueue_screen(
 
 
 def enqueue_regenerate(insight) -> int:
-    """Кнопка «Дать ещё 3 задачи» — та же генерация, в фоне, через очередь.
-
-    Ставит deep-задачу с флагом source=regenerate; воркер подберёт 3 задачи
-    (из базы или генерацией) и прикрепит к существующей неточности.
-    """
+    """Поставить подбор дополнительных задач для этой карточки в очередь."""
     from models import db
-    from models_insights import InsightJob, normalize_title
-
-    tags = _parse_tags(insight.tags)
-    insight_data = {
-        "title": insight.title,
-        "type": insight.type,
-        "severity": insight.severity or 2,
-        "canonical_fact": insight.canonical_fact,
-        "tags": tags,
-        "practice": [],  # пусто → воркер доберёт из базы/генерацией
-    }
+    from models_insights import InsightJob
 
     job = InsightJob(
         user_id=insight.user_id,
         stage="deep",
         status="queued",
         source="regenerate",
-        source_task_id=insight.source_task_id,
+        source_task_id=insight.id,
         task_text=insight.what_went_wrong,
         correct_answer="",
         solution_ref="",
         user_solution=insight.better_way,
-        topic=insight.canonical_fact,
+        topic=(insight.canonical_fact or "")[:200],
         difficulty_level=insight.severity,
-        # Признак «прикрепить к существующей неточности» храним в error-поле
-        # временно не будем — используем отдельную функцию-обработчик ниже.
-        etalon_time_sec=None,
     )
-    # Помечаем цель прикрепления через source_task_id = insight.id.
-    job.source_task_id = insight.id
     db.session.add(job)
     db.session.commit()
     return job.id
