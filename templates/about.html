@@ -105,7 +105,8 @@
   .about2 .hero__cta-note{margin:0 auto;text-align:center}
 }
 
-.about2 .hero__try{display:none}
+.about2 .hero__try{display:inline-block;color:var(--gold);text-underline-offset:4px;padding-block:10px;font-size:var(--text-sm)}
+.about2 #warmup:target{outline:2px solid var(--gold);outline-offset:3px}
 .about2 .hero__guide{
   display:inline-flex;align-items:center;min-height:44px;color:var(--gold);
   text-underline-offset:4px;text-decoration:underline;font-size:var(--text-sm);
@@ -138,7 +139,12 @@
 .about2 .warmup__path{font:600 1.6rem/1.3 var(--font-mono);color:var(--gold);letter-spacing:.08em}
 .about2 .warmup__message{margin-top:5px}
 .about2 .warmup__found{font:500 .9rem/1.65 var(--font-mono);color:#a7f3d0;margin-bottom:12px}
+#warmup{scroll-margin-top:90px}
 .about2 .warmup details{border-top:1px solid var(--hair)}
+.about2 .warmup details[open]{background:rgba(100,148,255,.09);border-radius:10px;padding:0 10px 1px}
+.about2 .warmup summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.about2 .warmup__reset{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--hair);background:transparent;color:inherit;cursor:pointer;font:inherit}
+.about2 .warmup__next{padding:12px 14px;border:1px solid currentColor;border-radius:10px;text-align:center}
 .about2 .warmup summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--gold);min-height:44px}
 .about2 .warmup details p,.about2 .warmup details a{display:block;margin:0 0 12px}
 .about2 .warmup a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
@@ -165,7 +171,6 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
 @media (max-width:900px){
   .about2 .hero__in{grid-template-columns:minmax(0,1fr);padding-block:1.25rem}
   .about2 .hero__in>div:first-child{padding-top:0}
-  .about2 .hero__try{display:inline-block;color:var(--gold);text-underline-offset:4px;padding-block:10px;font-size:var(--text-sm)}
   .about2 .hero__title{font-size:clamp(2rem,10vw,4.5rem);margin:0 0 10px}
   .about2 .hero__cta-row{justify-content:center;gap:4px 18px}
   .about2 .hero__proof{display:none}
@@ -588,8 +593,8 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
       <div>
         <p class="hero__eyebrow">Математика · 5–11 классы</p>
         <h1 class="hero__title">FORMYLA<span class="tld">.net</span></h1>
-        <p class="hero__subtitle">Персональная подготовка к олимпиадам по математике.</p>
-        <p class="hero__desc">Выбери олимпиаду вместе с куратором. Задачи дня подстроятся под твой класс, цель и результаты.</p>
+        <p class="hero__subtitle">Готовься к олимпиадам по математике в своём темпе.</p>
+        <p class="hero__desc">Начни с одной задачи. Если застрянешь, открой подсказку. После ответа сравни своё решение с разбором. Следующие задачи подбираются по классу, цели и результатам.</p>
         {% if need_intake %}
         <div class="hero__cta-row">
           <a class="a2btn a2btn--primary" data-track="cta" href="/intake/">Пройти анкету</a>
@@ -598,9 +603,9 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
         </div>
         {% elif not current_user.is_authenticated %}
         <div class="hero__cta-row">
-          <a class="a2btn a2btn--primary" href="/login">Начать подготовку</a>
-          <p class="hero__cta-note">Войди по коду из письма, чтобы сохранить свой прогресс.</p>
-          <a class="hero__try" href="#warmup">Попробовать без входа ↓</a>
+          <a class="a2btn a2btn--primary" href="/login">Подобрать задачи для себя</a>
+          <p class="hero__cta-note">Вход по коду из письма. Твои результаты сохранятся в профиле.</p>
+          <a class="hero__try" href="#warmup">Решить первую задачу без входа ↓</a>
         </div>
         {% elif current_user.role == 'student' %}
         <div class="hero__cta-row">

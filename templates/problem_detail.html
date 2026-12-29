@@ -155,10 +155,10 @@
         <!-- ДЛЯ БАЗОВЫХ ЗАДАЧ: AI-Тьютор -->
         {% if current_user.is_authenticated %}
         <div class="ai-tutor-section" style="margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap;">
-            <button onclick="getAIHint({{ problem.id }})" id="hint-btn-{{ problem.id }}" class="ai-btn hint-btn">
+            <button type="button" onclick="getAIHint({{ problem.id }})" id="hint-btn-{{ problem.id }}" class="ai-btn hint-btn">
                  Получить подсказку от AI
             </button>
-            <button onclick="getAISolution({{ problem.id }})" id="solution-btn-{{ problem.id }}" class="ai-btn solution-btn">
+            <button type="button" onclick="getAISolution({{ problem.id }})" id="solution-btn-{{ problem.id }}" class="ai-btn solution-btn">
                  Сгенерировать решение AI
             </button>
         </div>
@@ -344,7 +344,7 @@
     margin-top:12px; padding:20px 24px; border-radius:10px;
     font-size:15px; line-height:1.8; color:#e2e8f0; animation:fadeIn .25s ease;
 }
-.reveal-content.hidden { display:none; }
+.reveal-content [hidden], .reveal-content.hidden { display:none; }
 #answer-box { background:#0d2218; border:1px solid #166534; }
 #solution-box { background:#0c1a2e; border:1px solid #1e3a5f; }
 .reveal-label {
@@ -461,46 +461,65 @@ function protectAndRenderMarkdown(text){
     return html;
 }
 
-async function getAIHint(problemId){
-    var btn=document.getElementById('hint-btn-'+problemId);
-    var container=document.getElementById('ai-hint-'+problemId);
-    var content=document.getElementById('ai-hint-content-'+problemId);
-    btn.disabled=true; btn.innerHTML='⏳ Генерирую подсказку...';
-    try {
-        var response=await fetch('/api/tutor/hint/'+problemId,{method:'POST',headers:{'Content-Type':'application/json'}});
-        var data=await response.json();
-        if(data.error){ content.innerHTML='<span style="color:#ef4444;">✗ '+data.error+'</span>'; }
-        else { content.innerHTML=protectAndRenderMarkdown(data.hint); if(typeof reRenderMath==='function') reRenderMath(content); }
-        container.classList.remove('hidden');
-        btn.innerHTML='✓ Подсказка получена'; btn.style.background='#10b981';
-    } catch(err){
-        content.innerHTML='<span style="color:#ef4444;">✗ Ошибка связи с сервером</span>';
-        container.classList.remove('hidden'); btn.disabled=false; btn.innerHTML=' Получить подсказку от AI';
-        console.error(err);
-    }
-}
+function getAIHint(id){ return requestHelp(id, 'hint'); }
+function getAISolution(id){ return requestHelp(id, 'solution'); }
 
-async function getAISolution(problemId){
-    var btn=document.getElementById('solution-btn-'+problemId);
-    var container=document.getElementById('ai-solution-'+problemId);
-    var answerDiv=document.getElementById('ai-answer-'+problemId);
-    var content=document.getElementById('ai-solution-content-'+problemId);
-    btn.disabled=true; btn.innerHTML='⏳ Генерирую решение...';
+async function requestHelp(id, kind){
+    const hint = kind === 'hint';
+    const btn = document.getElementById(kind + '-btn-' + id);
+    const panel = document.getElementById('ai-' + kind + '-' + id);
+    const content = document.getElementById('ai-' + kind + '-content-' + id);
+    const answer = hint ? null : document.getElementById('ai-answer-' + id);
+    if (btn.disabled) return;
+    btn.setAttribute('aria-controls', panel.id);
+    const title = hint ? 'подсказку' : 'решение';
+    if (btn.dataset.loaded) {
+        const hidden = panel.classList.toggle('hidden');
+        btn.textContent = (hidden ? 'Показать ' : 'Скрыть ') + title;
+        btn.setAttribute('aria-expanded', String(!hidden));
+        return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Готовлю ' + title + '…';
+    btn.setAttribute('aria-expanded', 'true');
+    panel.setAttribute('role', 'status');
+    panel.classList.remove('hidden');
+    content.textContent = 'Запрос отправлен. Можно продолжать решать задачу.';
+    if (answer) answer.previousElementSibling.hidden = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
     try {
-        var response=await fetch('/api/tutor/solution/'+problemId,{method:'POST',headers:{'Content-Type':'application/json'}});
-        var data=await response.json();
-        if(data.error){ content.innerHTML='<span style="color:#ef4444;">✗ '+data.error+'</span>'; }
-        else {
-            answerDiv.innerHTML=data.answer;
-            content.innerHTML=protectAndRenderMarkdown(data.solution);
-            if(typeof reRenderMath==='function') reRenderMath(container);
+        const response = await fetch('/api/tutor/' + kind + '/' + id, {
+            method: 'POST', headers: {'Content-Type':'application/json', Accept:'application/json'},
+            body: '{}', signal: controller.signal
+        });
+        if (response.redirected || response.status === 401) throw Error('Войди в аккаунт и повтори запрос.');
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data || data.error || typeof data[kind] !== 'string' || !data[kind].trim()) {
+            throw Error(data?.message || data?.detail || data?.error ||
+                (response.status === 429 ? 'Слишком много запросов. Попробуй позже.' : 'Не удалось получить ' + title + '. Попробуй снова.'));
         }
-        container.classList.remove('hidden');
-        btn.innerHTML='✓ Решение получено'; btn.style.background='#10b981';
-    } catch(err){
-        content.innerHTML='<span style="color:#ef4444;">✗ Ошибка связи с сервером</span>';
-        container.classList.remove('hidden'); btn.disabled=false; btn.innerHTML=' Сгенерировать решение AI';
-        console.error(err);
+        content.style.whiteSpace = 'pre-wrap';
+        content.style.overflowWrap = 'anywhere';
+        content.textContent = data[kind];
+        if (window.marked && window.DOMPurify) {
+            try { content.innerHTML = DOMPurify.sanitize(protectAndRenderMarkdown(data[kind])); }
+            catch (_) { /* Keep the plain text. */ }
+        }
+        if (answer) {
+            answer.textContent = data.answer ?? '';
+            answer.previousElementSibling.hidden = !answer.textContent;
+        }
+        btn.dataset.loaded = 'true';
+        btn.textContent = 'Скрыть ' + title;
+        try { window.reRenderMath?.(panel); } catch (_) {}
+    } catch(err) {
+        content.textContent = err.name === 'AbortError' ? 'Время ожидания истекло. Попробуй снова.' :
+            err instanceof TypeError ? 'Проверь соединение и повтори запрос.' : err.message;
+        btn.textContent = 'Запросить ' + title + ' ещё раз';
+    } finally {
+        clearTimeout(timer);
+        btn.disabled = false;
     }
 }
 </script>
