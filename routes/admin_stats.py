@@ -100,7 +100,8 @@ SECTIONS = [
     dict(slug='founders', title='Основатели', group='Деньги', kind='view', ready=True,
          note='Предложение для основателей: клики, годовые оплаты, дни до конца акции.'),
     # Продукт
-    dict(slug='daily_tasks', title='Задачи дня', group='Продукт', kind='embed', target='/admin/daily_tasks/dashboard', ready=True),
+    dict(slug='daily_tasks', title='Задачи дня', group='Продукт', kind='view', ready=True),
+    dict(slug='daily_generation', title='Генерация задач дня', group='Продукт', kind='embed', target='/admin/daily_tasks/dashboard', ready=True),
     dict(slug='daily_pool', title='Запас задач дня', group='Продукт', kind='embed', target='/admin/daily_pool', ready=True),
     dict(slug='sections', title='Время по разделам сайта', group='Продукт', kind='embed', target='/admin/users/sections', ready=True),
     dict(slug='streaks', title='Серии дней подряд', group='Продукт', kind='view', ready=True,
@@ -116,7 +117,7 @@ SECTIONS = [
 GROUP_ORDER = ('Главное', 'Где теряем людей', 'Люди и опросы', 'Откуда приходят', 'Деньги', 'Продукт', 'Система')
 _BY_SLUG = {s['slug']: s for s in SECTIONS}
 # Управление и настройки сервера — только полному админу, не сотруднику поддержки.
-FULL_ADMIN_ONLY = frozenset({'daily_tasks', 'daily_pool', 'env_flags'})
+FULL_ADMIN_ONLY = frozenset({'daily_tasks', 'daily_generation', 'daily_pool', 'env_flags'})
 
 # старые адреса → новые разделы. Включено по умолчанию (05.11.2026); старая страница — по ?embed=1.
 # Выключить: ADMIN_STATS_REDIRECTS=0.
@@ -504,6 +505,60 @@ def _delta(cur, prev):
         return None
     pct = round(100.0 * (cur - prev) / prev)
     return (f'{pct:+d}%', 'up' if pct > 0 else ('down' if pct < 0 else 'flat'))
+
+
+def _daily_answer_week(day):
+    """Seven Moscow dates, including dates without graded answers."""
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+
+    days = [day - timedelta(days=i) for i in range(7)]
+    start, end = _utc_bounds(days[-1], day)
+    stamp = _day_expr('answered_at')
+    result = _db().session.execute(text(f"""
+        SELECT {stamp} AS answer_day, COUNT(DISTINCT user_id), COUNT(*),
+               SUM(CASE WHEN is_correct THEN 1 ELSE 0 END)
+        FROM (
+            SELECT s.user_id, i.answered_at, i.is_correct
+              FROM daily_task_items i JOIN daily_task_sets s ON s.id = i.daily_set_id
+             WHERE i.answered_at >= :start AND i.answered_at < :end
+               AND i.is_correct IS NOT NULL
+            UNION ALL
+            SELECT user_id, answered_at, is_correct FROM bank_issues
+             WHERE answered_at >= :start AND answered_at < :end
+               AND is_correct IS NOT NULL AND subtopic NOT LIKE :paper
+        ) AS answers GROUP BY 1
+    """), dict(start=start, end=end, paper=PROBNIK_BANK_PREFIX + '%'))
+    counts = {str(d): (people, total, correct) for d, people, total, correct in result}
+    rows = []
+    for d in days:
+        people, total, correct = counts.get(d.isoformat(), (0, 0, 0))
+        rows.append(dict(day=d, people=people, total=total, correct=correct,
+                         wrong=total - correct,
+                         percent=round(100 * correct / total, 1) if total else None))
+    return rows
+
+
+def view_daily_tasks(s):
+    today = msk_today()
+    try:
+        day = date.fromisoformat(request.args.get('day', ''))
+        if not date(2000, 1, 1) <= day <= today:
+            day = today
+    except ValueError:
+        day = today
+    try:
+        rows = _daily_answer_week(day)
+    except Exception as exc:
+        _db().session.rollback()
+        logger.warning('Daily answers unavailable (%s)', type(exc).__name__)
+        rows = None
+    response = Response(_render(
+        s, 'admin/stats_daily_answers.html', rows=rows, day=day, today=today,
+        previous=day - timedelta(days=1), following=day + timedelta(days=1),
+    ))
+    response.cache_control.no_store = True
+    response.cache_control.private = True
+    return response
 
 
 def view_overview(s):

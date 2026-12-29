@@ -149,3 +149,23 @@ def test_same_task_in_test_once_per_section(overview, test_user):
     data = solved_today(start, end)
     assert data["people"] == 1 and data["tasks"] == 2
     assert {s["title"] for s in data["sections"]} == {"Тест по теме", "Адаптивный тест"}
+
+
+def test_daily_answers_page(overview, auth_client, test_user, monkeypatch):
+    url = "/admin/stats/daily_tasks?day=2026-01-01"
+    monkeypatch.setattr(User, "is_admin", property(lambda self: False))
+    assert auth_client.get(url).status_code == 403
+    monkeypatch.setattr(User, "is_admin", property(lambda self: True))
+    start = datetime(2025, 12, 31, 21)
+    sample(test_user.id, start)
+    rows = admin_stats._daily_answer_week(datetime(2026, 1, 1).date())
+    assert len(rows) == 7 and rows[1]["total"] == 0
+    assert rows[0] == dict(day=datetime(2026, 1, 1).date(), people=1, total=3,
+                           correct=2, wrong=1, percent=66.7)
+    response = auth_client.get(url)
+    assert response.status_code == 200 and response.cache_control.no_store
+    body = response.get_data(as_text=True)
+    assert 'id="daily-total">3<' in body and '66,7%' in body
+    assert '?day=2025-12-31' in body
+    before = auth_client.get("/admin/stats/daily_tasks?day=2025-12-31")
+    assert 'id="daily-total">0<' in before.get_data(as_text=True)
