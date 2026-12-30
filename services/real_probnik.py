@@ -950,6 +950,9 @@ def figures_for_variant(probnik_code: str) -> Dict[str, Dict[str, list]]:
         if code == current_code:
             if prior:
                 indexed = {task['uid']: task for task in variant['tasks']}
+                # A corrected grade may move an older task out of the current paper.
+                if not set(prior['tasks'].values()).issubset(indexed):
+                    indexed.update({t['uid']: t for t in _load_catalog(info['slug']) or []})
                 numbered = [(n, indexed[uid]) for n, uid in prior['tasks'].items() if uid in indexed]
             else:
                 numbered = _variant_task_numbers(variant['tasks'])

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360" role="img" aria-label="Сетка 6 на 6 с числовыми подсказками слева, справа и снизу">
+<rect width="360" height="360" rx="8" fill="white"/>
+<path d="M60 60H300 M60 60V300 M60 100H300 M100 60V300 M60 140H300 M140 60V300 M60 180H300 M180 60V300 M60 220H300 M220 60V300 M60 260H300 M260 60V300 M60 300H300 M300 60V300" fill="none" stroke="#253d5b" stroke-width="1.4"/>
+<g fill="#152b48" font-family="Arial,sans-serif" font-size="21" text-anchor="middle">
+<text x="35" y="87">2</text>
+<text x="325" y="87">2</text>
+<text x="80" y="332">1</text>
+<text x="80" y="42">?</text>
+<text x="35" y="127">5</text>
+<text x="325" y="127">0</text>
+<text x="120" y="332">2</text>
+<text x="120" y="42">?</text>
+<text x="35" y="167">1</text>
+<text x="325" y="167">1</text>
+<text x="160" y="332">5</text>
+<text x="160" y="42">?</text>
+<text x="35" y="207">1</text>
+<text x="325" y="207">1</text>
+<text x="200" y="332">3</text>
+<text x="200" y="42">?</text>
+<text x="35" y="247">0</text>
+<text x="325" y="247">5</text>
+<text x="240" y="332">0</text>
+<text x="240" y="42">?</text>
+<text x="35" y="287">4</text>
+<text x="325" y="287">1</text>
+<text x="280" y="332">4</text>
+<text x="280" y="42">?</text>
+</g></svg>

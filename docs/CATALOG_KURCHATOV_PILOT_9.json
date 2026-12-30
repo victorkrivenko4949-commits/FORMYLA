@@ -673,7 +673,7 @@
     "answer": "61.",
     "math_check": "Период делит НОД(2019,9)=3. По условию 100−19−20=61.",
     "text_sha256": "b8115077c71c3e24876ce37e9d99c9d8f35551a9ec4966149d44474fdb7b23ea",
-    "solution_sha256": "82c783d1a9d830e0c904851320244ba5969c7c47b9b552984c66158715a818a5",
+    "solution_sha256": "42303d436920cf427d0d436cc9a3c4c8b3c440f9aaef441974fb5cdfcdb99720",
     "changes": [
       "source"
     ]

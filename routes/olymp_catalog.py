@@ -226,7 +226,8 @@ def _find_task(slug: str, uid: str):
         return None
     match = None
     for task in _load(slug) or []:
-        if task["uid"].startswith(uid):
+        if (task["uid"].startswith(uid)
+                or any(previous.startswith(uid) for previous in task.get("previous_uids", ()))):
             if match is not None:
                 # Неоднозначная короткая ссылка не должна открывать чужую карточку.
                 return None
