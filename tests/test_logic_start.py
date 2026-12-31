@@ -43,6 +43,51 @@ def test_bank_and_ramp():
     assert logic.level_for(4, 4, 1, 2) == 3
 
 
+@pytest.mark.parametrize('second_answer', ['2', '5'])
+def test_open_cups_card_uses_new_wording_without_resetting_attempts(student, second_answer):
+    user, client = student
+    page(client)
+    item = logic.history(user.id)[0]
+    cups = next(p for p in BANK if p.key == 'cups')
+    old = 'В ряд стоят 3 полных стакана, затем 3 пустых. Стаканы не двигай.'
+    item.reason, item.difficulty_level, item.correct_answer = cups.key, cups.level, '2'
+    item.task_text, item.hints, item.solution = old, '["Старая подсказка"]', 'Старое решение'
+    db.session.commit()
+    before = page(client)
+    assert cups.text in before and cups.hint in before and old not in before
+    assert before.count('class="ls-glasses"') == 1 and cups.solution not in before
+    assert item.task_text == old  # Opening the page does not change the saved assignment.
+    send(client, 'answer', item=item.id, answer='5')
+    retry = page(client)
+    assert cups.hint in retry and 'Попробуй ещё раз' in retry and cups.solution not in retry
+    assert retry.count('class="ls-glasses"') == 1
+    response = send(client, 'answer', item=item.id, answer=second_answer, retry=1)
+    result = client.get(response.location).get_data(as_text=True)
+    assert result.count('class="ls-glasses"') == 2 and cups.solution in result
+    assert item.task_text == cups.text and item.solution == cups.solution
+    assert item.is_correct == (second_answer == '2')
+    send(client, 'answer', item=item.id, answer='2', retry=1)
+    assert item.user_answer == second_answer
+    assert user.experience_points == (5 if second_answer == '2' else 0)
+
+
+def test_saved_variant_and_completed_work_keep_their_own_text(student):
+    user, client = student
+    page(client)
+    item = logic.history(user.id)[0]
+    item.reason, item.difficulty_level, item.correct_answer = 'cups', 2, '5'
+    item.task_text = 'В какой стакан налили воду?'
+    db.session.commit()
+    body = page(client)
+    assert item.task_text in body and 'class="ls-glasses"' not in body
+    item.correct_answer = item.user_answer = '2'
+    item.task_text = 'Уже решённая задача'
+    item.status, item.is_correct = 'answered', True
+    db.session.commit()
+    body = client.get(f'/daily_tasks/?task={item.id}').get_data(as_text=True)
+    assert item.task_text in body and 'class="ls-glasses"' not in body
+
+
 def test_intro(student):
     user, client = student
     body = page(client)

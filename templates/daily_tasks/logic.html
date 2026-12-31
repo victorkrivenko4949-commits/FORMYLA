@@ -8,6 +8,21 @@
 <input type="hidden" name="csrf_token" value="{{ token }}">
 <input type="hidden" name="action" value="{{ action }}">
 {% endmacro %}
+{% macro glasses(full) %}
+<div class="ls-glasses" aria-hidden="true">
+  {% for n in range(1, 7) %}
+  <span>
+    <svg viewBox="0 0 32 38" width="32" height="38" focusable="false">
+      {% if n in full %}
+      <path d="M3 7 Q9 5 16 7 T29 7 L26 33 Q26 36 23 36 H9 Q6 36 6 33Z" fill="var(--blue)"/>
+      {% endif %}
+      <path d="M2 2 L6 33 Q6 36 9 36 H23 Q26 36 26 33 L30 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    {{ n }}
+  </span>
+  {% endfor %}
+</div>
+{% endmacro %}
 {% set post = url_for('daily_tasks.logic_action') %}
 {% set home = url_for('daily_tasks.get_daily_tasks') %}
 {% macro bonus(action, label) %}
@@ -72,7 +87,9 @@
           <div class="ls-content">
             {% if active.slot_kind == 'logic_extra' %}<h2>Бонус по желанию</h2>
             {% elif done == goal %}<h2>Задача {{ active.position }}</h2>{% endif %}
-            <p class="ls-question">{{ active.task_text }}</p>
+            {% set pouring = puzzle and puzzle.key == 'cups' %}
+            {% if pouring %}{{ glasses([1, 2, 3]) }}{% endif %}
+            <p class="ls-question">{{ puzzle.text if puzzle else active.task_text }}</p>
             {% if active.user_answer is none %}
               {% if active.status == 'retry' %}
               <div class="ls-clue">
@@ -88,13 +105,16 @@
                 {{ fields('answer') }}
                 <input type="hidden" name="item" value="{{ active.id }}">
                 <input type="hidden" name="retry" value="{{ 1 if active.status == 'retry' else 0 }}">
-                <input aria-label="Ответ числом" placeholder="Введи число" type="text" name="answer" required pattern="[0-9]{1,6}" maxlength="6" title="Целое число от 0 до 999999" inputmode="numeric" autocomplete="off">
+                <input aria-label="{{ 'Номер стакана, который опустеет' if pouring else 'Ответ числом' }}"
+                       placeholder="{{ 'Номер стакана' if pouring else 'Введи число' }}" type="text" name="answer"
+                       required pattern="[0-9]{1,6}" maxlength="6" title="Целое число от 0 до 999999" inputmode="numeric" autocomplete="off">
                 <button class="ls-btn">Проверить</button>
               </form>
             {% else %}
               <section class="ls-result {{ 'ls-review' if not active.is_correct }}" role="status">
                 <strong>{{ 'Верно!' if active.is_correct else 'Разберём вместе' }} Ответ · {{ active.correct_answer }}</strong>
                 <p>{{ active.solution }}</p>
+                {% if pouring %}{{ glasses([1, 3, 5]) }}{% endif %}
               </section>
               {% if active.solution and active.solution.strip() %}
                 <div class="dt-review-actions" data-logic-review="{{ active.id }}" data-csrf="{{ token }}"></div>
