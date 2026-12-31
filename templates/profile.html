@@ -2,9 +2,89 @@
 
 {% block title %}Профиль - FORMYLA.net{% endblock %}
 
+{# Telegram creates a local identifier for accounts without a mailbox. #}
+{% set email = (user.email or '')|trim %}
+{% set telegram_alias = (email|lower).endswith('@telegram.formyla.local') %}
+{% set telegram_login = telegram_alias and user.telegram_id %}
+{% block drawer_user_email %}{% if telegram_login %}Вход через Telegram{% elif not telegram_alias %}{{ email }}{% endif %}{% endblock %}
+
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/mastery.css') }}?v=1">
 <style>
+.profile-page {
+    max-width: 800px;
+    margin: 50px auto;
+    padding: 0 20px;
+    overflow-wrap: anywhere;
+}
+.drawer-user-info { overflow-wrap: anywhere; }
+.profile-heading { text-align: center; margin-bottom: 30px; }
+.profile-heading h1 { margin: 0; font-size: 2.5em; color: var(--text-main); }
+.profile-account {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    padding: clamp(16px, 4vw, 30px);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 8px 32px var(--theme-shadow);
+    margin-bottom: 24px;
+}
+.profile-account h2 { color: var(--accent-2); margin: 0 0 8px; font-size: 1.5em; }
+.profile-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 14px 0;
+    line-height: 1.45;
+}
+.profile-field + .profile-field { border-top: 1px solid var(--border-soft); }
+.profile-field:last-child { padding-bottom: 0; }
+.profile-label { color: var(--text-muted); flex: none; }
+.profile-value { min-width: 0; color: var(--text-main); text-align: right; }
+#nickname-display { display: flex; align-items: center; gap: 12px; width: 100%; }
+#nickname-display .profile-field { flex: 1; min-width: 0; padding: 0; }
+#nickname-display .profile-value { color: var(--accent-2); font-weight: 600; }
+#nickname-display button {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    color: var(--accent-2);
+    cursor: pointer;
+    font-size: 15px;
+}
+#nickname-display button:hover { background: rgba(56, 189, 248, 0.18); }
+#nickname-form { width: 100%; min-width: 0; }
+.profile-shortcuts { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 30px; }
+.profile-shortcuts a {
+    padding: 12px 24px;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+}
+.profile-stats { color: #34d399; background: rgba(52,211,153,.15); border: 1px solid rgba(52,211,153,.4); }
+.profile-support { color: #a78bfa; background: rgba(167,139,250,.15); border: 1px solid rgba(167,139,250,.4); }
+html[data-theme="light"] .profile-stats { color: #065f46; }
+html[data-theme="light"] .profile-support { color: #5b21b6; }
+html[data-theme="light"] .profile-account h2,
+html[data-theme="light"] #nickname-display .profile-value { color: #0369a1; }
+@media (max-width: 600px) {
+    .profile-page { margin: 0 auto 32px; }
+    .profile-heading { margin-bottom: 20px; }
+    .profile-field { flex-direction: column; align-items: stretch; padding: 12px 0; }
+    .profile-label { font-size: 14px; }
+    .profile-value { text-align: left; }
+    #nickname-form button { flex: 1 1 auto; }
+    .profile-shortcuts { gap: 8px; margin-bottom: 20px; }
+    .profile-shortcuts a { flex: 1 1 130px; padding: 12px 6px; }
+}
+
 /* ===== Progress Modal & Button ===== */
 .progress-btn {
     display: inline-flex;
@@ -165,18 +245,15 @@
 
 {% block content %}
 {% include 'partials/upgrade_banner.html' %}
-<div class="container" style="max-width: 800px; margin: 50px auto; padding: 0 20px;">
+<div class="container profile-page">
     
-    <div style="text-align: center; margin-bottom: 40px;">
-        <h1 style="font-size: 2.5em; color: var(--text-main); margin-bottom: 10px;">
+    <div class="profile-heading">
+        <h1>
              Мой профиль
              {% if user.is_founder %}
              <span title="Аккаунт создан до 01.11.2026" style="display: inline-block; vertical-align: middle; font-size: 0.4em; padding: 4px 12px; border-radius: 12px; background: linear-gradient(135deg, #f4b942, #d99a1f); color: #0b1020; font-weight: 800; letter-spacing: 0.5px;">★ Основатель</span>
              {% endif %}
         </h1>
-        <p style="font-size: 1.1em; color: var(--text-soft);">
-            {{ user.email }}
-        </p>
     </div>
 
     <!-- Входящие запросы на привязку от родителя -->
@@ -268,28 +345,25 @@
     {% endif %}
 
     <!-- Информация об аккаунте -->
-    <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: 30px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); margin-bottom: 30px;">
-        <h2 style="color: var(--accent-2); margin-bottom: 20px; font-size: 1.5em;">
-             Информация об аккаунте
-        </h2>
-        
-        <div style="display: grid; gap: 15px;">
+    <div class="profile-account">
+        <h2>Информация об аккаунте</h2>
+        <div>
             <!-- Никнейм с возможностью редактирования -->
-            <div style="padding: 12px 0; border-bottom: 1px solid var(--border-soft);">
-                <div id="nickname-display" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                    <span style="color: var(--text-muted);">Никнейм:</span>
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <span id="nickname-current-value" style="color: var(--accent-2); font-weight: 600; word-break: break-word; max-width: 60vw;">
-                            {% if user.nickname %}@{{ user.nickname }}{% if user.has_diamond %} <span title="Алмазный статус FORMYLA" style="filter:drop-shadow(0 0 6px rgba(56,189,248,0.65));">💎</span>{% endif %}{% else %}Не установлен{% endif %}
+            <div class="profile-field">
+                <div id="nickname-display">
+                    <div class="profile-field">
+                        <span class="profile-label">Никнейм</span>
+                        <span class="profile-value">
+                            <span id="nickname-current-value">{% if user.nickname %}@{{ user.nickname }}{% else %}Не установлен{% endif %}</span>
+                            {% if user.nickname and user.has_diamond %}<span title="Алмазный статус FORMYLA" style="filter:drop-shadow(0 0 6px rgba(56,189,248,0.65));">💎</span>{% endif %}
                         </span>
-                        <button type="button" onclick="showNicknameForm()" aria-label="Изменить никнейм"
-                                style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); color: var(--accent-2); cursor: pointer; font-size: 15px; padding: 8px 12px; min-width: 40px; min-height: 40px; border-radius: 8px; transition: transform 0.2s, background 0.2s;"
-                                onmouseover="this.style.background='rgba(56, 189, 248, 0.18)'" onmouseout="this.style.background='rgba(56, 189, 248, 0.08)'">
-                            ✏️
-                        </button>
                     </div>
+                    <button type="button" onclick="showNicknameForm()" aria-label="Изменить никнейм">
+                        ✏️
+                    </button>
                 </div>
                 <form id="nickname-form" action="/update_nickname" method="POST" style="display: none;" onsubmit="return submitNicknameAjax(event)">
+                    <label class="profile-label" for="nickname-input">Никнейм</label>
                     <div style="display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
                         <input type="text" id="nickname-input" name="nickname" value="{{ user.nickname or '' }}"
                                placeholder="Например: anna_2010 или Łukasz" required autofocus
@@ -307,20 +381,25 @@
                 </form>
             </div>
             
-            <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border-soft);">
-                <span style="color: var(--text-muted);">Почта:</span>
-                <span style="color: var(--text-main); font-weight: 500;">{{ user.email }}</span>
+            <div class="profile-field">
+                {% if telegram_login %}
+                <span class="profile-label">Способ входа</span>
+                <span class="profile-value">Telegram</span>
+                {% else %}
+                <span class="profile-label">Почта</span>
+                <span class="profile-value">{{ email if email and not telegram_alias else 'Не указана' }}</span>
+                {% endif %}
             </div>
-            
-            <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border-soft);">
-                <span style="color: var(--text-muted);">Дата регистрации:</span>
-                <span style="color: var(--text-main);">{{ user.created_at.strftime('%d.%m.%Y') if user.created_at else 'Н/Д' }}</span>
+
+            <div class="profile-field">
+                <span class="profile-label">Дата регистрации</span>
+                <span class="profile-value">{{ user.created_at.strftime('%d.%m.%Y') if user.created_at else 'Н/Д' }}</span>
             </div>
             
             {% if user.last_login %}
-            <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border-soft);">
-                <span style="color: var(--text-muted);">Последний вход:</span>
-                <span style="color: var(--text-main);">{{ user.last_login.strftime('%d.%m.%Y %H:%M') }}</span>
+            <div class="profile-field">
+                <span class="profile-label">Последний вход</span>
+                <span class="profile-value">{{ user.last_login.strftime('%d.%m.%Y %H:%M') }}</span>
             </div>
             {% endif %}
         </div>
@@ -328,13 +407,9 @@
 
     <!-- ── Поддержка и статистика (без остальных админ-прав) ── -->
     {% if current_user.is_authenticated and current_user.can_support_stats and not current_user.is_admin %}
-    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 30px;">
-        <a href="/admin/stats" style="padding: 12px 24px; background: rgba(52,211,153,0.15); color: #34d399; border: 1px solid rgba(52,211,153,0.4); border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; display: inline-block;">
-            📈 Статистика
-        </a>
-        <a href="/admin/support" style="padding: 12px 24px; background: rgba(167,139,250,0.15); color: #a78bfa; border: 1px solid rgba(167,139,250,0.4); border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; display: inline-block;">
-            💬 Поддержка
-        </a>
+    <div class="profile-shortcuts">
+        <a class="profile-stats" href="/admin/stats">📈 Статистика</a>
+        <a class="profile-support" href="/admin/support">💬 Поддержка</a>
     </div>
     {% endif %}
 
