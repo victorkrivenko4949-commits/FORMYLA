@@ -278,12 +278,21 @@ def test_journey_steps_stuck_and_intake_questions(app):
     _event(app, a, 'first_task_solved')
     _event(app, b, 'intake_answer', {'qid': 'goal'}, ago_min=30)
     _event(app, b, 'intake_answer', {'qid': 'grade'}, ago_min=20)
+    other = _user(app, 'another-pending')
+    _event(app, other, 'intake_answer', {'qid': 'goal'}, ago_min=10)
+    _event(app, other, 'intake_answer', {'qid': 'class'}, ago_min=5)
     cl = _admin_client(app)
     html = cl.get('/admin/stats/journey?p=today').get_data(as_text=True)
-    assert 'Путь когорты' in html and 'Прошли анкету' in html
-    assert 'На каком вопросе бросают анкету' in html and '>grade<' in html     # b остановился на grade
+    assert 'Действия новых аккаунтов' in html and 'Прошли анкету' in html
+    assert 'Без следующего шага' in html and 'Последние ответы в анкетах без отметки о завершении' in html
+    # The last answer is known, but the next question may never have been shown.
+    # Unknown question IDs must not be printed as arbitrary raw strings.
+    assert '>Вопрос неизвестен<' in html and '>grade<' not in html
+    assert '>1. Кто ты (класс)<' in html and '>2. Цель<' not in html
     stuck = cl.get('/admin/stats/journey?p=today&stop=intake_start').get_data(as_text=True)
-    assert 'quit' in stuck and 'done' not in stuck.split('Остановились на шаге')[1]
+    detail = stuck.split('без отметки «Прошли анкету»')[1]
+    assert '>quit<' in detail and '>another-pending<' in detail
+    assert '>done<' not in detail and '>idle<' not in detail
 
 
 def test_survey_behavior_groups(app):

@@ -192,7 +192,7 @@ def journey(d_from: date, d_to: date):
         stuck_ids = sorted(reach[stop] - reach[nxt], key=lambda u: info[u][1] or datetime.min, reverse=True)
         pages = _last_pages(stuck_ids[:STUCK_LIMIT])
         blocks.append({'type': 'table', 'left': True,
-                       'title': f'Есть шаг «{STEP_TITLES[stop]}», нет шага «{STEP_TITLES[nxt]}»',
+                       'title': f'«{STEP_TITLES[stop]}» без отметки «{STEP_TITLES[nxt]}»',
                        'header': ['Пользователь', 'ID', 'Зарегистрировался', 'Последняя страница'],
                        'rows': [[{'text': info[u][0] or 'Без ника', 'href': f'/admin/stats/person?id={u}'}, u,
                                  info[u][1].strftime('%d.%m.%Y %H:%M') if info[u][1] else '—', pages.get(u, '—')]
