@@ -104,6 +104,51 @@ def test_cutoff_and_fallback_without_optional_tables(engine):
     assert intake_report(engine, START, END, END)['entry']['finished'] == 2
 
 
+def test_code_page_observation_is_ordered_and_browser_is_an_independent_count(engine):
+    before = intake_report(engine, START, END, NOW)['entry']
+    with engine.begin() as conn:
+        # Old snapshots do not contain session markers or the enhanced form signal.
+        conn.execute(text("INSERT INTO funnel_events VALUES (300,9,'login_code_view_v1',:ts,'{}')"),
+                     {'ts': START})
+    old = intake_report(engine, START, END, NOW)['entry']
+    assert old['mail'] == {'requested': 1, 'browser': 0, 'browser_success': 0,
+                           'accepted': 0, 'code_form': 0, 'code_success': 0}
+    assert old['without_action'] == before['without_action']
+    assert next(g['n'] for g in old['groups'] if g['key'] == 'accepted_view') == 1
+
+    events = {
+        30: ['browser', 'request', 'accepted', 'view', 'view'],
+        31: ['request', 'accepted', 'request', 'failed', 'view'],
+        32: ['request', 'accepted', 'request', 'cooldown', 'view'],
+        33: ['view', 'request', 'accepted'],
+        34: ['request', 'accepted', 'view', 'rejected'],
+        35: ['browser', 'request', 'failed', 'browser', 'request', 'accepted', 'view', 'success'],
+        36: ['request', 'accepted', 'view'],
+        37: ['request', 'accepted', 'view'],
+        38: ['browser', 'request', 'accepted', 'view'],
+    }
+    with engine.begin() as conn:
+        conn.exec_driver_sql('ALTER TABLE funnel_events ADD COLUMN anon_id TEXT')
+        conn.execute(text("INSERT INTO users VALUES (:uid,:ts,NULL,:role,FALSE,NULL)"), [
+            dict(uid=uid, ts=START, role='teacher' if uid == 38 else 'student') for uid in events
+        ])
+        conn.execute(text("INSERT INTO funnel_events VALUES (:id,:uid,:event,:ts,'{}',:marker)"), [
+            dict(id=uid*100+i, uid=uid, event=f'login_code_{event}_v1',
+                 ts=NOW if uid == 37 and event == 'view' else START,
+                 marker='another-marker' if uid == 36 and event == 'view' else 'private-marker')
+            for uid, steps in events.items() for i, event in enumerate(steps)
+        ])
+    data = intake_report(engine, START, END, NOW)['entry']
+    groups = {g['key']: g['n'] for g in data['groups']}
+    assert groups['accepted_view'] == 3  # 9, 30, 32
+    assert groups['accepted'] == 4  # 31, 33, 36, 37
+    assert groups['rejected'] == 2 and groups['login'] == 3 and groups['adult'] == 3
+    assert data['mail'] == {'requested': 9, 'browser': 2, 'browser_success': 1,
+                            'accepted': 8, 'code_form': 4, 'code_success': 1}
+    assert sum(groups.values()) == data['without_action'] == before['without_action'] + len(events)
+    assert 'private-marker' not in repr(data) and 'another-marker' not in repr(data)
+
+
 def test_missing_retry_table_and_empty_range(engine):
     with engine.begin() as conn:
         conn.exec_driver_sql('DROP TABLE logic_retries')

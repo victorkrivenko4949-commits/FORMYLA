@@ -1,0 +1,47 @@
+<style>
+.code-shell { max-width: 460px; margin: clamp(24px, 7vh, 68px) auto; padding: 0 16px; }
+.code-card { padding: clamp(18px, 5vw, 36px); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--bg-card); text-align: center; }
+.code-card * { box-sizing: border-box; }
+.code-card h1 { font-size: clamp(24px, 6vw, 32px); line-height: 1.18; margin: 0 0 14px; color: var(--text-main); }
+.code-card p { color: var(--text-soft); margin: 10px 0; line-height: 1.5; overflow-wrap: anywhere; }
+.code-card strong { color: var(--text-main); }
+.code-card input[type=text] { padding: 12px 4px; background: transparent; border: 2px solid var(--border-mid); border-radius: 12px; font: 600 clamp(22px,6vw,30px) monospace; color: var(--text-main); text-align: center; letter-spacing: .24em; width: 100%; margin: 10px 0 14px; }
+.code-card input:focus { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.code-card button { font: inherit; font-weight: 600; cursor: pointer; min-height: 46px; padding: 10px; border-radius: 12px; border: 1px solid var(--border-mid); width: 100%; color: var(--text-main); background: transparent; }
+.code-card button.primary { color: #fff; background: #5046cd; border-color: #5046cd; }
+html[data-theme="light"] .code-card button.primary { color: white !important; }
+html[data-theme="light"] .code-card p { color: var(--text-soft) !important; }
+.code-card button:disabled { opacity: .7; cursor: default; }
+.code-card a { color: var(--text-soft); display: inline-block; padding: 14px 6px 0; text-decoration: underline; }
+.code-card .error { border-left: 3px solid #e34f54; text-align: left; padding: 10px; background: rgba(224,74,87,.09); }
+.code-card .help { font-size: .92em; margin: 14px 0; }
+.code-card label { min-width: 0; }
+.code-card :is(input,button,a) { scroll-margin-block: 80px; }
+.code-card :is(button,a):focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+@media (max-height: 720px) {
+  .code-shell { margin: 0 auto 20px; padding-inline: 12px; }
+  .code-card { padding: 12px; }
+  .code-card h1 { margin-bottom: 6px; }
+  .code-card p, .code-card .help { margin: 6px 0; line-height: 1.35; }
+  .code-card input[type=text] { margin: 8px 0; }
+  .code-card a { padding-block: 10px; min-height: 44px; }
+}
+.code-shell [hidden], .login-shell[hidden], .login-shell [hidden] { display:none !important; }
+.code-card form { margin:0; }
+.code-card .help { min-height:1.5em; }
+.code-card .help:empty { display:none; }
+.code-card .error { overflow-wrap:anywhere; color:var(--text-main); }
+.code-card #send-again { margin-top:6px; }
+.code-card .code-caption { margin:0 0 10px; }
+.code-card #code-status { margin-bottom:0; }
+.code-card a { color:var(--accent-2); text-underline-offset:3px; }
+html[data-theme="light"] .code-card a { color:#104c9e; }
+.code-card .mail-address { overflow-wrap:anywhere; direction:ltr; unicode-bidi:isolate; }
+.code-card #code:invalid:not(:focus) { box-shadow:none; }
+@media (max-height: 630px) {
+  .code-card:has([data-login-flash].error) #code-status,
+  .code-card:has([data-login-flash].error) .code-caption br { display:none; }
+  .code-card .error { padding:6px 9px; font-size:15px; }
+  .code-card[data-state="failed"] .help, .code-card[data-state="unavailable"] .help { font-size:14px; }
+}
+</style>
