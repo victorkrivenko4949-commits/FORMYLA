@@ -1,5 +1,5 @@
-<section class="warmup" id="warmup" aria-labelledby="warmup-title" tabindex="-1">
-  <p class="warmup__label">Разминка без входа</p>
+<section class="warmup" id="{{ 'number-game' if guest_start else 'warmup' }}" data-number-practice aria-labelledby="warmup-title" tabindex="-1">
+  <p class="warmup__label">{{ 'Задача с цифрами' if guest_start else 'Разминка' }}</p>
   <h2 id="warmup-title">Сколько разных трёхзначных чисел можно набрать?</h2>
   <p>Первая цифра — 1. Ещё дважды нажми соседнюю по стороне клавишу. По диагонали ходить нельзя. Вернуться на 1 можно.</p>
   <div class="warmup__game" hidden>
@@ -15,6 +15,11 @@
   </div>
   <p class="warmup__fallback">Клавиши расположены в три ряда сверху вниз — 123, 456, 789.</p>
   <p class="warmup__found" hidden></p>
+  {% if guest_start %}
+  <a class="warmup__next" href="/login" hidden>Войти за новыми задачами →</a>
+  {% elif current_user.role == 'student' %}
+  <a class="warmup__next" href="{{ '/intake/' if need_intake else '/daily_tasks/' }}" hidden>{{ 'Указать класс' if need_intake else 'Продолжить занятие' }} →</a>
+  {% endif %}
   <button class="warmup__reset" type="button" hidden>Начать заново</button>
   <details class="warmup__hint">
     <summary>Подсказка</summary>
@@ -32,10 +37,5 @@
     <p>У чисел из разных групп вторая цифра разная, поэтому совпадений нет. Складываем 3 + 3 и получаем 6.</p>
   </details>
   <p class="warmup__source">По мотивам задачи А. А. Теслера. «Формула Единства», финал 2023/24, 9 класс, № 1.</p>
-  {% if not current_user.is_authenticated %}
-  <a class="warmup__next" href="/login" hidden>Подобрать задачи для моего класса →</a>
-  {% elif current_user.role == 'student' %}
-  <a class="warmup__next" href="{{ '/intake/' if need_intake else '/daily_tasks/' }}" hidden>{{ 'Подобрать задачи' if need_intake else 'Открыть задачи дня' }} →</a>
-  {% endif %}
 </section>
-<script defer src="{{ url_for('static', filename='js/about_practice.js') }}?v=2"></script>
+<script defer src="{{ url_for('static', filename='js/about_practice.js') }}?v={{ asset_version }}-4"></script>

@@ -965,7 +965,7 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     _mk_olympiad(app, 'kurchatov', 'Курчатов')
     _mk_olympiad(app, 'rosatom', 'Росатом')
     _mk_olympiad(app, 'unlisted-olympiad', 'Без профиля')
-    # Load the actual onboarding bank through the normal first visit.
+    # Resume a student who already started the full questionnaire before quick start.
     reference = {row["section"]: row for line in (_ROOT / "data/anchors.jsonl").read_text(
         encoding="utf-8").splitlines() if line.strip() and (row := json.loads(line))["grade"] == grade}
     assert len(reference) == 5
@@ -983,9 +983,18 @@ def test_new_student_intake_to_graded_attempt(app, client, monkeypatch, grade, s
     for bad in [True, [], "a", -1, 0, 3.4, "1"*50]:
         assert client.post("/intake/anchor", json={"task_id": bad, "answer": "4"}).status_code == 400
     assert client.post("/intake/answer", json={"qid": "class", "key": "4"}).status_code == 400
-    for question, key in [("class", str(grade)), ("goal", "region"),
-                          ("experience", "participated"), ("weak_sections", "geometry"),
-                          ("commitment", "yes")]:
+    assert result["question"]["id"] == "class" and result["total_questions"] == 1
+    from models_curator import CuratorState
+    from services.intake_service import _prep_state_dict
+    cs = CuratorState.query.filter_by(user_id=uid).one()
+    state = _prep_state_dict(cs)
+    state["_intake_session"].update(step="q2", answers={"class": str(grade)})
+    cs.prep_state = state
+    db.session.commit()
+    result = post("start")
+    assert result["quick_grade"] == str(grade)
+    for question, key in [("goal", "region"), ("experience", "participated"),
+                          ("weak_sections", "geometry")]:
         assert result["question"]["id"] == question
         result = post("answer", qid=question, key=key)
         if question == "goal":

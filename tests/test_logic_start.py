@@ -119,6 +119,35 @@ def test_intro(student):
     assert not any(x.debt_status == 'active' for x in rows)
 
 
+def test_intro_counts_only_one_server_confirmed_solve(student, monkeypatch):
+    from services import funnel
+
+    monkeypatch.setattr(funnel, 'ENABLED', True)
+    monkeypatch.setattr(funnel, '_tables_ready', False)
+    funnel.ensure_tables()
+    user, client = student
+
+    def solves():
+        return db.session.execute(db.text(
+            "SELECT COUNT(*) FROM funnel_events WHERE user_id=:uid AND event='first_task_solved'"
+        ), {'uid': user.id}).scalar()
+
+    assert 'data-practice-start="first"' in page(client)
+    first, second, third = logic.history(user.id)
+    wrong = str(int(first.correct_answer) + 1)
+    send(client, 'answer', item=first.id, answer=wrong)
+    assert 'data-practice-start' not in page(client)
+    send(client, 'answer', item=first.id, answer=wrong, retry=1)
+    assert solves() == 0
+    send(client, 'answer', item=second.id, answer=str(int(second.correct_answer) + 1))
+    assert solves() == 0
+    send(client, 'answer', item=second.id, answer=second.correct_answer, retry=1)
+    assert solves() == 1
+    send(client, 'answer', item=second.id, answer=second.correct_answer, retry=1)
+    send(client, 'answer', item=third.id, answer=third.correct_answer)
+    assert solves() == 1
+
+
 def move_day(monkeypatch, day):
     monkeypatch.setattr(services, 'today_in_user_tz', lambda: day)
     monkeypatch.setattr('daily_tasks.routes.today_in_user_tz', lambda: day)

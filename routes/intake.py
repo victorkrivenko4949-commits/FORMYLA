@@ -4,6 +4,7 @@ routes/intake.py — Blueprint новой анкеты входа (P9 Intake).
 
 Endpoints:
   GET  /intake           — страница анкеты (HTML)
+  GET/POST /intake/preferences — добровольные настройки после выбора класса
   POST /intake/start     — начать анкету (JSON)
   POST /intake/answer    — записать ответ (JSON)
   POST /intake/anchor    — проверить якорь (JSON)
@@ -17,7 +18,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict
 
-from flask import Blueprint, jsonify, redirect, render_template, request, session
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 logger = logging.getLogger(__name__)
@@ -39,40 +40,91 @@ def intake_page():
     # Анкету всегда рендерим: если она уже пройдена, фронтенд через
     # POST /intake/start получит сохранённый результат (решения переживают
     # перезагрузку страницы), а не редирект на главную.
-    return render_template('intake.html')
+    from services.security import get_csrf_token
+    return render_template('intake.html', token=get_csrf_token())
 
 
 # ══════════════════════════════════════════════════════════════════════
 # POST /intake/start
 # ══════════════════════════════════════════════════════════════════════
 
+def _daily_focus_picker():
+    """A compatible landing-page choice is only a suggestion until confirmed."""
+    try:
+        from services.daily_olympiad import focus_choices, user_cycle_grade, user_olympiad
+        from services.olympiad_landing import LANDING_FOCUS_SESSION_KEY
+        from services.security import get_csrf_token
+        grade = user_cycle_grade(current_user.id)
+        choices = focus_choices(grade, current_user.id)
+        if choices:
+            current = user_olympiad(current_user.id) or {}
+            selected = current.get('slug')
+            slugs = {o['slug'] for o in choices}
+            picker = dict(grade=grade, choices=choices,
+                          selected=selected if selected in slugs else None,
+                          csrf_token=get_csrf_token())
+            suggested = session.get(LANDING_FOCUS_SESSION_KEY)
+            if not selected and suggested in slugs:
+                picker['suggested'] = suggested
+            return picker
+    except Exception:
+        logger.exception('Could not offer daily focus after intake')
+    return None
+
+
 def _intake_response(payload):
-    """Offer a real olympiad before opening the first daily set."""
+    """Skip catalog work during a direct transition to the first exercise."""
     result = payload.get('result')
     if (payload.get('done') and isinstance(result, dict)
-            and current_user.role == 'student'):
-        try:
-            from services.daily_olympiad import focus_choices, user_cycle_grade, user_olympiad
-            from services.olympiad_landing import LANDING_FOCUS_SESSION_KEY
-            from services.security import get_csrf_token
-            grade = user_cycle_grade(current_user.id)
-            choices = focus_choices(grade, current_user.id)
-            if choices:
-                current = user_olympiad(current_user.id) or {}
-                selected = current.get('slug')
-                result['daily_focus_picker'] = {
-                    'grade': grade,
-                    'choices': choices,
-                    'selected': selected if any(o['slug'] == selected for o in choices) else None,
-                    'csrf_token': get_csrf_token(),
-                }
-                suggested = session.get(LANDING_FOCUS_SESSION_KEY)
-                if not selected and any(o['slug'] == suggested for o in choices):
-                    result['daily_focus_picker']['suggested'] = suggested
-        except Exception:
-            # The completed questionnaire must survive missing catalog data.
-            logger.exception('Could not offer daily focus after intake')
+            and current_user.role == 'student' and not payload.get('redirect_url')):
+        picker = _daily_focus_picker()
+        if picker:
+            result['daily_focus_picker'] = picker
     return jsonify(payload), 200
+
+
+def _valid_token(token):
+    from services.security import validate_csrf
+    return isinstance(token, str) and token.isascii() and validate_csrf(token)
+
+
+@intake_bp.route('/preferences', methods=['GET', 'POST'])
+@login_required
+def preferences():
+    """One voluntary profile answer at a time, separate from the diagnostic."""
+    from services import intake_service
+    from services.olympiad_landing import LANDING_FOCUS_SESSION_KEY
+    from services.security import get_csrf_token
+    if current_user.role != 'student' or current_user.is_guest:
+        abort(403)
+    post = request.method == 'POST'
+    if post and not _valid_token(request.form.get('csrf_token')):
+        abort(403)
+    step = request.form.get('qid') if post else request.args.get('step')
+    if (post or step is not None) and step not in intake_service.PREFERENCES:
+        abort(400)
+    settings = intake_service.preferences(current_user.id, step)
+    if not settings:
+        return redirect('/intake/', code=303)
+    error = None
+    if post:
+        try:
+            if not intake_service.save_preference(current_user.id, step, request.form.getlist('key')):
+                return redirect('/intake/', code=303)
+        except ValueError as exc:
+            error = str(exc)
+        else:
+            if settings['following'] and request.form.get('next') == 'continue':
+                return redirect(url_for('intake.preferences', step=settings['following']), code=303)
+            return redirect('/daily_tasks/', code=303)
+
+    suggestion = None
+    if settings['index'] == 1 and session.get(LANDING_FOCUS_SESSION_KEY):
+        picker = _daily_focus_picker()
+        if picker and picker.get('suggested'):
+            suggestion = next(o for o in picker['choices'] if o['slug'] == picker['suggested'])
+    return render_template('intake.html', settings=settings, token=get_csrf_token(),
+                           error=error, suggestion=suggestion), 400 if error else 200
 
 
 @intake_bp.route('/start', methods=['POST'])
@@ -103,6 +155,9 @@ def answer_intake():
 
     if not qid or not key:
         return jsonify({'done': False, 'error': 'qid и key обязательны.'}), 400
+
+    if qid == 'quick_start' and not _valid_token(data.get('csrf_token')):
+        return jsonify(done=False, error='Обнови страницу и повтори попытку.'), 403
 
     from services.intake_service import answer
     result = answer(current_user.id, qid, key)

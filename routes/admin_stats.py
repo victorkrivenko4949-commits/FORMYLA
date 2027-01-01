@@ -66,6 +66,7 @@ SECTIONS = [
     dict(slug='person', title='Путь человека', group='Главное', kind='view', ready=True,
          note='Всё об одном человеке: откуда пришёл, как входит, что делал и почему, скорее всего, ушёл.'),
     # Где теряем людей
+    dict(slug='intake', title='Анкета по вопросам', group='Где теряем людей', kind='view', ready=True),
     dict(slug='journey', title='Путь после регистрации', group='Где теряем людей', kind='view', ready=True,
          note='Сколько новых людей дошли до анкеты, первой задачи, возврата и оплаты — и кто где остановился.'),
     dict(slug='lost_users', title='Ушли и не вернулись', group='Где теряем людей', kind='view', ready=True,
@@ -158,6 +159,12 @@ def period_from_request():
     """(date_from, date_to, label) в МСК. ?p=today|7|30|custom&from=&to=."""
     p = (request.args.get('p') or '7').strip()
     today = msk_today()
+    if (request.view_args or {}).get('slug') == 'intake':
+        monday = today - timedelta(days=today.weekday())
+        if 'p' not in request.args or p == 'week':
+            return monday, today, 'week'
+        if p == 'last_week':
+            return monday - timedelta(days=7), monday - timedelta(days=1), 'last_week'
     if p == 'today':
         return today, today, 'today'
     if p == '30':
@@ -508,14 +515,28 @@ def _delta(cur, prev):
 
 
 def _daily_answer_week(day):
-    """Seven Moscow dates, including dates without graded answers."""
+    """Count people who tried, people with final answers and people who solved.
+
+    A first miss in the intro has its own timestamp and no final grade.
+    """
+    from sqlalchemy import inspect
     from services.probnik_daily import PROBNIK_BANK_PREFIX
 
     days = [day - timedelta(days=i) for i in range(7)]
     start, end = _utc_bounds(days[-1], day)
     stamp = _day_expr('answered_at')
+    retries = """
+            UNION ALL
+            SELECT s.user_id, r.attempted_at, NULL
+              FROM logic_retries r JOIN daily_task_items i ON i.id = r.item_id
+              JOIN daily_task_sets s ON s.id = i.daily_set_id
+             WHERE r.attempted_at >= :start AND r.attempted_at < :end
+    """ if inspect(_db().session.connection()).has_table('logic_retries') else ''
     result = _db().session.execute(text(f"""
-        SELECT {stamp} AS answer_day, COUNT(DISTINCT user_id), COUNT(*),
+        SELECT {stamp} AS answer_day, COUNT(DISTINCT user_id),
+               COUNT(DISTINCT CASE WHEN is_correct IS NOT NULL THEN user_id END),
+               COUNT(DISTINCT CASE WHEN is_correct THEN user_id END),
+               COUNT(is_correct),
                SUM(CASE WHEN is_correct THEN 1 ELSE 0 END)
         FROM (
             SELECT s.user_id, i.answered_at, i.is_correct
@@ -525,14 +546,16 @@ def _daily_answer_week(day):
             UNION ALL
             SELECT user_id, answered_at, is_correct FROM bank_issues
              WHERE answered_at >= :start AND answered_at < :end
-               AND is_correct IS NOT NULL AND subtopic NOT LIKE :paper
+               AND is_correct IS NOT NULL AND COALESCE(subtopic,'') NOT LIKE :paper
+            {retries}
         ) AS answers GROUP BY 1
     """), dict(start=start, end=end, paper=PROBNIK_BANK_PREFIX + '%'))
-    counts = {str(d): (people, total, correct) for d, people, total, correct in result}
+    counts = {str(d): values for d, *values in result}
     rows = []
     for d in days:
-        people, total, correct = counts.get(d.isoformat(), (0, 0, 0))
-        rows.append(dict(day=d, people=people, total=total, correct=correct,
+        tried, people, solved, total, correct = counts.get(d.isoformat(), (0, 0, 0, 0, 0))
+        rows.append(dict(day=d, tried=tried, people=people, solved=solved,
+                         total=total, correct=correct,
                          wrong=total - correct,
                          percent=round(100 * correct / total, 1) if total else None))
     return rows
@@ -598,6 +621,25 @@ def view_overview(s):
         rev_delta=_delta(rev_p, rev_prev), prev_from=prev_from, prev_to=prev_to,
         yesterday=yesterday, today=today, premium=premium_users(), app_users=app_users(), solves=solves,
     ))
+    response.cache_control.no_store = True
+    response.cache_control.private = True
+    return response
+
+
+def view_intake(s):
+    from services.admin_intake import intake_report
+
+    failed = False
+    report = None
+    try:
+        start, end, _ = period_from_request()
+        lo, hi = _utc_bounds(start, end)
+        report = intake_report(_db().engine, lo, hi, datetime.utcnow())
+    except Exception as exc:
+        logger.warning('Intake report unavailable (%s)', type(exc).__name__)
+        failed = True
+    response = Response(_render(s, 'admin/stats_intake.html', report=report, failed=failed),
+                        status=503 if failed else 200)
     response.cache_control.no_store = True
     response.cache_control.private = True
     return response

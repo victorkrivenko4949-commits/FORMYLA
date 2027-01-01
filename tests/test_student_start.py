@@ -10,7 +10,7 @@ from flask_login import login_user
 @pytest.mark.parametrize("role,needs_intake,chosen,first,step", [
     (None, False, False, "/about#warmup", 1),
     ("student", True, False, "/intake/", 1),
-    ("student", False, False, "/curator", 2),
+    ("student", False, False, "/daily_tasks/", 3),
     ("student", False, True, "/daily_tasks/", 3),
     ("teacher", False, False, "/about#warmup", 1),
 ])
@@ -59,6 +59,6 @@ def test_return_from_signup_has_one_current_action(monkeypatch, needs_intake):
         login_user(User(id=42424, role="student", nickname="guide-test"))
         html = render_template("about.html", need_intake=needs_intake)
         hero = html.split('<div class="about2"', 1)[1].split('id="how"', 1)[0]
-        assert hero.count("Пройти анкету") == int(needs_intake)
+        assert hero.count("Выбрать класс") == int(needs_intake)
         assert hero.count("Открыть задачи дня") == int(not needs_intake)
         assert '/olympiad-start' in hero

@@ -1,0 +1,152 @@
+{% extends "admin/stats_base.html" %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+.iq-cards{margin:14px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.iq-cards .st-card{min-width:0;overflow-wrap:anywhere}
+.iq-cards .iq-paused .v,.iq-drop{color:#fdba74}
+.iq-rows .iq-count{font-size:16px;color:#93c5fd}
+.iq-rows .st-muted{display:block}
+.iq-rows th[scope=col]{vertical-align:bottom;white-space:normal}
+.iq-rows td:first-child{width:33%;white-space:normal}
+.iq-entry{margin:14px 0 20px;padding:0 15px;background:#101a2e;border:1px solid #35496a;border-radius:12px}
+.iq-entry summary{cursor:pointer;padding:14px 0;color:#bfdbfe;font-size:15px;line-height:1.5}
+.iq-entry summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.iq-entry summary strong{color:#fff}
+.iq-entry h3{margin:16px 0 8px;color:#e2e8f0;font-size:16px}
+.iq-entry dl{margin:0 0 14px}
+.iq-entry dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;padding:9px 0;border-top:1px solid #263854;color:#cbd5e1}
+.iq-entry dd{margin:0;font-weight:700;color:#f8fafc;font-variant-numeric:tabular-nums}
+.iq-entry p{margin:4px 0 14px}
+.iq-entry .iq-task{color:#b0e7d4;font-size:14px;line-height:1.6}
+@media(min-width:601px) and (max-width:1024px){
+  table.st.iq-rows td,table.st.iq-rows th{padding:10px 7px}
+}
+@media(max-width:1100px){.iq-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+  .iq-cards{gap:8px}
+  .iq-cards .st-card{padding:12px}
+  table.st.st-m.iq-rows td:first-child{width:100%;display:block}
+  table.st.st-m.iq-rows td::before{flex-basis:65%}
+}
+</style>
+{% endblock %}
+
+{% macro steps(rows, tasks=False) %}
+<table class="st iq-rows" aria-label="{{ 'Стартовые задачи' if tasks else 'Вопросы анкеты' }}">
+  <thead><tr>
+    <th scope="col">{{ 'Задача' if tasks else 'Вопрос' }}</th>
+    <th scope="col">{{ 'Получили задачу' if tasks else 'Получили вопрос' }}</th>
+    <th scope="col">Ответили</th>
+    {% if tasks %}<th scope="col">Пропустили</th>{% endif %}
+    <th scope="col">Остановились до ответа</th>
+    <th scope="col">Остановились после ответа</th>
+  </tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.label }}{% if r.retired %}<span class="st-muted">В прежней анкете</span>{% endif %}</td>
+      <td>{{ r.issued if r.issued is not none else '—' }}</td>
+      <td><strong class="iq-count">{{ r.answered }}</strong></td>
+      {% if tasks %}<td>{{ r.skipped }}</td>{% endif %}
+      <td{% if r.before %} class="iq-drop"{% endif %}>{{ r.before if r.before is not none else '—' }}</td>
+      <td{% if r.after %} class="iq-drop"{% endif %}>{{ r.after }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% block stats_content %}
+{% if failed %}
+  <p class="st-note" role="alert">Отчёт временно недоступен. Попробуйте ещё раз позже.</p>
+{% elif report is none %}
+  <p class="st-note">Для этого периода недостаточно данных о шагах анкеты.</p>
+{% else %}
+{% if report.people %}
+  <div class="st-cards iq-cards">
+    <div class="st-card"><div class="t">Участвовали</div><div class="v">{{ report.people }}</div>
+      <div class="s">Ответили хотя бы раз · {{ report.responded }}</div></div>
+    <div class="st-card green"><div class="t">Завершили</div><div class="v">{{ report.finished }}</div>
+      <div class="s">Включая быстрый старт</div></div>
+    <div class="st-card iq-paused"><div class="t">Остановились</div><div class="v">{{ report.stopped }}</div>
+      <div class="s">Без нового шага от 24 часов</div></div>
+    <div class="st-card"><div class="t">Ещё нет суток</div><div class="v">{{ report.recent }}</div>
+      <div class="s">Пока ждём продолжения</div></div>
+  </div>
+{% endif %}
+{% set entry = report.entry %}
+{% if entry and entry.accounts %}
+  <details class="iq-entry" id="entry"{% if not report.people %} open{% endif %}>
+    <summary>Без действий в анкете · <strong>{{ entry.without_action }} из {{ entry.accounts }}</strong> новых аккаунтов</summary>
+    <p class="st-muted">Запись о новом аккаунте появляется ещё до отправки кода. Здесь собраны все роли. Действием считаем ответ, пропуск или завершение анкеты.</p>
+    {% if entry.groups %}
+    <h3>Что успели сделать до первого ответа</h3>
+    <dl>
+      {% for group in entry.groups %}
+      <div><dt>{{ group.label }}</dt><dd>{{ group.n }}</dd></div>
+      {% endfor %}
+    </dl>
+    <p class="st-muted">Каждый аккаунт попадает в одну строку, включая недавние визиты. Приём письма почтовым сервисом не гарантирует доставку. Роль и отметку о незавершённой регистрации берём из текущего профиля.</p>
+    {% endif %}
+    <h3>Новые ученические аккаунты · {{ entry.students }}</h3>
+    {% if entry.students %}
+    <dl>
+      <div><dt>Вход зафиксирован</dt><dd>{{ entry.login }}</dd></div>
+      <div><dt>Есть ответ, пропуск или завершение анкеты</dt><dd>{{ entry.acted }}</dd></div>
+      <div><dt>Есть отметка о завершении</dt><dd>{{ entry.finished }}</dd></div>
+      {% if entry.tasks %}
+      <div><dt>Пробовали решать задачи дня</dt><dd>{{ entry.tasks.tried }}</dd></div>
+      <div><dt>Решили хотя бы одну</dt><dd>{{ entry.tasks.solved }}</dd></div>
+      {% endif %}
+    </dl>
+    {% if entry.tasks %}
+    {% if entry.tasks.untracked %}<p class="iq-task">У {{ entry.tasks.untracked }} есть верное решение в задачах дня без события «Первая задача».</p>{% endif %}
+    <p class="st-muted">Попытки считаем по сохранённым ответам, включая первую ошибку в задаче на логику. Гостевую разминку и пробники исключаем.</p>
+    {% else %}
+    <p class="st-muted">Нет полных данных о задачах дня.</p>
+    {% endif %}
+    <p class="st-muted">Каждую строку считаем отдельно до конца выбранного периода. Если нет события входа и последний вход был позже, прошлый вход мог не попасть в отчёт.</p>
+    {% endif %}
+  </details>
+{% elif entry is none %}
+  <p class="st-muted">Сведения о новых аккаунтах временно недоступны.</p>
+{% endif %}
+{% if report.people %}
+  <p class="st-muted">Отложили анкету или остановились на пропуске задачи · {{ report.deferred }}.
+    Учитываем их отдельно. Статус определяем по последнему шагу на конец периода или на текущий момент.</p>
+  <h2 class="st-h3">На каких вопросах останавливаются</h2>
+  <p class="st-muted">Каждый ученик учитывается один раз на вопрос. В короткой анкете достаточно выбрать класс.</p>
+  {{ steps(report.questions) }}
+  <p class="st-muted">Считаем выдачу и ответы по их собственным датам. Если вопрос был выдан раньше, ответивших может быть больше, чем получивших вопрос за период.</p>
+  <p class="st-muted">«До ответа» означает, что сервер выдал вопрос и следующего действия не было.
+    «После ответа» означает, что ответ записан, но следующий шаг неизвестен.
+    Один человек попадает только в одну из этих групп и только на одном шаге.</p>
+  {% if report.legacy %}
+  <p class="st-note">Ответы из прежней версии есть у {{ report.legacy }} учеников. Тогда записывали ответы, но не выдачу вопросов и отдельных задач. Прочерк означает, что выдача не зафиксирована.</p>
+  {% else %}
+  <p class="st-muted">Прочерк означает, что за этот период нет записи о выдаче вопроса.</p>
+  {% endif %}
+  {% if report.unidentified %}
+  <p class="st-note">Остановились на неизвестном вопросе · {{ report.unidentified }}. Они включены в общий итог.</p>
+  {% endif %}
+  {% if report.tasks %}
+  <h2 class="st-h3">Стартовые задачи в полной анкете</h2>
+  {{ steps(report.tasks, True) }}
+  <p class="st-muted">Считаем попытку независимо от правильности. Если при повторном прохождении ученик и пропускал задачу, и отвечал на неё, он есть в обеих колонках.</p>
+  {% endif %}
+{% else %}
+  <p class="st-note">За выбранный период шагов ученической анкеты не зафиксировано.</p>
+{% endif %}
+{% if report.preferences %}
+  <h2 class="st-h3">Ответы в добровольных настройках</h2>
+  <table class="st" aria-label="Добровольные настройки">
+    <thead><tr><th scope="col">Вопрос</th><th scope="col">Сохранили ответ</th></tr></thead>
+    <tbody>{% for r in report.preferences %}<tr><td>{{ r.label }}</td><td>{{ r.count }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p class="st-muted">Пропуск необязательных настроек не влияет на завершение анкеты.</p>
+{% endif %}
+<p class="st-muted">Считаем учеников с действиями в выбранные даты независимо от даты регистрации. Просмотр страницы сам по себе не подтверждает выдачу вопроса. Учителя и родители учитываются отдельно · {{ report.other_roles }}.</p>
+{% endif %}
+{% endblock %}

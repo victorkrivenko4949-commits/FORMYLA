@@ -17,6 +17,7 @@
 .fl-table thead th{vertical-align:bottom}
 .fl-table thead th:not(:first-child){color:#bfdbfe}
 .fl-table tbody tr:last-child td{border-bottom:0}
+table.st.fl-guests td{white-space:normal}
 @media(max-width:600px){
   .fl-kpis{grid-template-columns:1fr}
   .fl-kpis .st-card{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -43,12 +44,12 @@
   </span>
 {%- endmacro %}
 
-{% macro measures(title, rows, weeks) %}
+{% macro measures(title, rows, weeks, dates=None) %}
 <h3 class="st-h3">{{ title }}</h3>
 <table class="st fl-table" aria-label="{{ title }}">
   <thead><tr>
     <th scope="col">Показатель</th>
-    {% for week in weeks %}<th scope="col">{{ week.dates }}</th>{% endfor %}
+    {% for week in weeks %}<th scope="col">{{ dates or week.dates }}</th>{% endfor %}
   </tr></thead>
   <tbody>
     {% for key, label, base in rows %}
@@ -85,14 +86,14 @@
     ('attempt_after_click', 'Впервые ответили после нажатия', 'Из нажавших с выданной задачей'),
     ('path_solved', 'Решили задачу за сутки', 'Из ответивших на предыдущем шаге')
 ] %}
-<p class="st-muted">Отчёт на <time datetime="{{ snapshot.as_of.isoformat() }}">{{ snapshot.as_of.strftime('%d.%m.%Y в %H:%M') }}</time> по Москве. Даты обозначают дни регистрации учеников.</p>
+<p class="st-muted">Отчёт на <time datetime="{{ snapshot.as_of.isoformat() }}">{{ snapshot.as_of.strftime('%d.%m.%Y в %H:%M') }}</time> по Москве. Даты у групп учеников обозначают дни создания аккаунтов.</p>
 
 {% if not (recent.login[1] or snapshot.latest.login[1] or snapshot.previous.login[1]) %}
 <p class="st-note">В трёх группах пока нет регистраций учеников.</p>
 {% endif %}
 <h2 class="fl-heading">Первые 24 часа <time>{{ recent.dates }}</time></h2>
-<p>Вход отмечен у <strong>{{ recent.login[0] }} из {{ recent.login[1] }}</strong> зарегистрировавшихся.</p>
-<p class="st-muted">У всех в группе прошло не меньше суток с регистрации. Попыткой считаем сохранённый ответ. Решить задачу можно с первой попытки или позже, в том числе другую задачу.</p>
+<p>К моменту отчёта вход отмечен у <strong>{{ recent.login[0] }} из {{ recent.login[1] }}</strong> новых учеников.</p>
+<p class="st-muted">С создания каждого аккаунта прошло не меньше суток. Считаем ответы на задачи дня за первые 24 часа, включая первую ошибку. Гостевая разминка и тест из анкеты сюда не входят.</p>
 <div class="st-cards fl-kpis">
   {% for key, label, base in results %}
   <div class="st-card">
@@ -103,11 +104,57 @@
 </div>
 <p class="st-muted">«Нет группы» означает, что нет учеников для расчёта доли. «Нет данных» означает, что нет наблюдений. При неполном сборе доли могут быть занижены.</p>
 {{ measures('Что было после первого ответа', followup, [recent]) }}
+<h2 class="fl-heading">Как ученики доходят до задач <time>{{ recent.dates }}</time></h2>
+<p class="st-muted">Гостевые действия считаем по дням, когда они произошли. Для новых аккаунтов смотрим на первые 24 часа после регистрации.</p>
+<h3 class="st-h3">Разминка без входа</h3>
+{% if recent.guests %}
+<p class="st-muted">Каждый сеанс браузера учитываем один раз на строку. Действия могли попасть в разные недели. Эти числа нельзя складывать с числом учеников.</p>
+<table class="st st-nowrap fl-guests" aria-label="Разминка без входа">
+  <thead><tr><th scope="col">Действие</th><th scope="col">Сеансы</th></tr></thead>
+  <tbody>
+    {% for key, label in [
+        ('shown', 'Увидели первую задачу'), ('attempt', 'Выбрали ответ'),
+        ('done', 'Разобрали три задачи'), ('save', 'Запросили сохранение'),
+        ('saved', 'Сохранили результат в аккаунте')
+    ] %}
+      <tr><td>{{ label }}</td><td>{{ recent.guests[key] }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="st-muted">Нет данных о гостевой разминке за эту неделю.</p>
+{% endif %}
+
+{% if recent.email %}
+{{ measures('Вход по коду из письма', [
+    ('requested', 'Запросили код', 'Из всех новых ученических аккаунтов'),
+    ('provider_accepted', 'Почтовый сервис принял письмо', 'Из запросивших код'),
+    ('viewed_in_sending_session', 'Запросили страницу ввода кода', 'Из тех, у кого письмо принято и известен сеанс отправки'),
+    ('signed_in_after_view', 'Ввели верный код в том же сеансе', 'Из запросивших страницу в сеансе отправки'),
+    ('signed_in_among_requesters', 'Вошли по коду в любом сеансе', 'Из запросивших код'),
+    ('had_send_failure', 'Была ошибка отправки', 'Из запросивших код, включая успешные повторы')
+], [recent.email], recent.dates) }}
+<p class="st-muted">Письмо может не дойти до входящих, даже если сервис его принял. Повторный запрос учитываем у того же ученика.
+{% if recent.missing_marker %}Аккаунтов без метки сеанса — {{ recent.missing_marker }}. Для них часть действий нельзя связать между собой.{% endif %}</p>
+{% else %}
+<p class="st-muted">Нет данных о запросах кода за первые сутки.</p>
+{% endif %}
+
+{% if recent.quick %}
+{{ measures('Быстрый старт после выбора класса', [
+    ('selected_class', 'Закончили быстрый старт', 'Из вошедших'),
+    ('issued', 'Получили хотя бы одну задачу', 'Из закончивших быстрый старт'),
+    ('answered', 'Впервые ответили после выбора класса', 'Из получивших задачу'),
+    ('solved', 'Решили хотя бы одну задачу', 'Из ответивших на предыдущем шаге')
+], [recent.quick], recent.dates) }}
+{% else %}
+<p class="st-muted">Нет данных о быстром старте за первые сутки.</p>
+{% endif %}
 {{ measures('От показа кнопки до решения за 24 часа', path, [recent]) }}
-<p class="st-muted">Задачи могут быть готовы заранее. На шаге первой попытки учитываем ответ после клика, когда уже была выдача. Прямые переходы без клика входят в общие результаты выше.</p>
+<p class="st-muted">После быстрого выбора класса задачи открываются автоматически. Такие переходы входят в общие результаты без показа и нажатия кнопки. В обоих путях задачи могут быть готовы заранее.</p>
 
 {% if snapshot.launch %}
-<h2 class="fl-heading">До и после запуска разминки</h2>
+<h2 class="fl-heading">До и после запуска разминки в задачах дня</h2>
 <p class="st-muted">Первая выдача — {{ snapshot.launch.strftime('%d.%m.%Y') }}. Сравниваем регистрации за семь дней до и семь дней после этой даты. Вторая попытка учитывается отдельно от первой ошибки. На результат могут влиять и другие изменения.</p>
 {% if snapshot.change %}
 {{ measures('Первое занятие и возвращение', results + [

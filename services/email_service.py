@@ -107,10 +107,19 @@ def _strip_html(html: str) -> str:
 
 # ─────────────────────────── Pre-built templates ───────────────────────────
 
+def queue_welcome_email(user) -> None:
+    """Snapshot the recipient before leaving the request's ORM session."""
+    from threading import Thread
+    from types import SimpleNamespace
+    recipient = SimpleNamespace(email=user.email, nickname=getattr(user, "nickname", None),
+                                display_name=getattr(user, "display_name", None))
+    Thread(target=send_welcome_email, args=(recipient,), daemon=True).start()
+
+
 def send_welcome_email(user) -> bool:
     """Welcome a new user right after registration.
 
-    `user` is a SQLAlchemy User row with .email and (optionally) .nickname.
+    `user` has .email and (optionally) .nickname.
     """
     email = getattr(user, "email", None)
     if not email:
@@ -121,9 +130,9 @@ def send_welcome_email(user) -> bool:
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f2937;">
       <h1 style="color:#7c3aed;margin:0 0 12px;">Привет, {name}!</h1>
       <p>Спасибо, что зарегистрировался в <strong>FORMYLA.net</strong> — платформе подготовки к математическим олимпиадам.</p>
-      <p>Что ты можешь сделать прямо сейчас:</p>
+      <p>Для первого занятия достаточно выбрать класс.</p>
       <ul>
-        <li>Пройти <a href="https://formyla.net/intake/" style="color:#0ea5e9;">короткую анкету</a> — 6 вопросов и 5 задач, подберём стартовый уровень.</li>
+        <li><a href="https://formyla.net/intake/" style="color:#0ea5e9;">Выбрать класс</a> и начать с задач на логику.</li>
         <li>Решить <a href="https://formyla.net/daily_tasks" style="color:#0ea5e9;">задачи дня</a> — каждый день новая подборка.</li>
         <li>Выбрать свою олимпиаду в <a href="https://formyla.net/olympiads/menu" style="color:#0ea5e9;">каталоге олимпиад</a>.</li>
       </ul>
@@ -148,12 +157,11 @@ def send_onboarding_nudge(user) -> bool:
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f2937;">
       <h1 style="color:#7c3aed;margin:0 0 12px;">Доброе утро, {name}!</h1>
-      <p>Вчера ты зарегистрировался в <strong>FORMYLA.net</strong>, но не дошёл до первых задач. Это займёт меньше 10 минут:</p>
+      <p>В <strong>FORMYLA.net</strong> можно начать с одной задачи. Если застрянешь, открой подсказку.</p>
       <ul>
-        <li><a href="https://formyla.net/intake/" style="color:#0ea5e9;">Пройди короткую анкету</a> — 6 вопросов, и мы подберём тебе уровень.</li>
-        <li>Сразу после анкеты откроются <a href="https://formyla.net/daily_tasks" style="color:#0ea5e9;">задачи дня</a> — уровень уже подобран под тебя.</li>
+        <li><a href="https://formyla.net/intake/" style="color:#0ea5e9;">Выбери свой класс</a>, если ещё не успел.</li>
+        <li>Если класс уже выбран, <a href="https://formyla.net/daily_tasks/" style="color:#0ea5e9;">переходи к задачам дня</a>.</li>
       </ul>
-      <p>Если анкета уже пройдена — можешь сразу открыть <a href="https://formyla.net/daily_tasks" style="color:#0ea5e9;">задачи дня</a>.</p>
       <p style="color:#6b7280;font-size:13px;margin-top:32px;">Это автоматическое напоминание, отвечать не нужно.</p>
     </div>
     """

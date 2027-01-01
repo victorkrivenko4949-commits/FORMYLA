@@ -1,5 +1,5 @@
 (() => {
-  const box = document.getElementById('warmup');
+  const box = document.querySelector('[data-number-practice]');
   if (!box) return;
   const keys = Array.from(box.querySelectorAll('[data-digit]'));
   const found = box.querySelector('.warmup__found');
@@ -60,6 +60,14 @@
         return;
       }
       numbers.add(result);
+      if (numbers.size === 1) {
+        if (next) next.hidden = false;
+        const note = window.formylaPracticeNote?.('example');
+        if (note) {
+          show(result + ' подходит! ' + note);
+          return;
+        }
+      }
       if (numbers.size === 6) {
         show('Получилось! Все 6 чисел найдены.');
         box.querySelector('.warmup__solution').open = true;

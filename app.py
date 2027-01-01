@@ -2308,7 +2308,7 @@ except Exception as _e:
     print(f"[BP] curator_bp NOT registered: {_e}")
     print(_tb.format_exc())
 
-# /intake/* — P9 Intake: новая анкета входа (5 вопросов + 5 якорей).
+# /intake/* — выбор класса, необязательные настройки и диагностика.
 try:
     from routes.intake import intake_bp
     app.register_blueprint(intake_bp)
@@ -2317,6 +2317,9 @@ except Exception as _e:
     import traceback as _tb
     print(f"[BP] intake_bp NOT registered: {_e}")
     print(_tb.format_exc())
+
+from services.guest_start import install as install_guest_start
+install_guest_start(app)
 
 # ── T10: parent/teacher blueprint ──
 try:
@@ -3347,6 +3350,16 @@ def require_registration():
     if request.endpoint in _PUBLIC_OLYMPIAD_ENDPOINTS:
         return
     path = request.path
+
+    if request.method == 'POST' and path in ('/intake/guest-save', '/api/ev'):
+        return
+    if (request.method == 'GET' and path in ('/daily_tasks', '/daily_tasks/')
+            and not request.is_json
+            and (not current_user.is_authenticated or getattr(current_user, 'is_guest', False))):
+        from services.guest_start import landing_url
+        target = landing_url(daily=True)
+        if target:
+            return redirect(target)
 
     # Публичные пути — доступны всем
     for _p in _PUBLIC_PATHS:
@@ -4675,15 +4688,11 @@ except Exception as _e_sig:
 
 @app.route("/welcome")
 def welcome():
-    """Маркетинговая посадка для холодного трафика.
-
-    WELCOME_REDIRECT_V1: раньше тут был лендинг с CTA — теперь по требованию
-    владельца клик по рекламе сразу ведёт на регистрацию (/login), а после
-    входа новый пользователь автоматически попадает на анкету (/intake)
-    через next=/intake и встроенный редирект "onboarded_at is None -> /intake".
-    Логику логина после регистрации НЕ трогаем — у залогиненных всё как было.
-    """
-    return redirect('/login?next=/intake')
+    """Дать попробовать задачу до регистрации, сохранив атрибуцию визита."""
+    if current_user.is_authenticated and not getattr(current_user, 'is_guest', False):
+        return redirect('/')
+    from services.guest_start import landing_url
+    return redirect(landing_url())
 
 
 @app.route("/")
@@ -4693,11 +4702,12 @@ def index():
     # у ученика (задачи дня, куратор, олимпиады, профиль), а их собственный
     # раздел («Мои ученики» / «Мои гении») доступен из навигации. Раньше их
     # сразу редиректило в /teacher или /parent — теперь главная общая.
-    if current_user.is_authenticated:
+    if current_user.is_authenticated and not getattr(current_user, 'is_guest', False):
         return redirect(url_for('prep.coach'))
     # Гость приходит по ссылке/объявлению — сначала показываем страницу
     # «О проекте», а не сразу страницу входа.
-    return redirect('/about')
+    from services.guest_start import landing_url
+    return redirect(landing_url(warmup=False))
 
 
 @app.route("/leaderboard")
@@ -6490,12 +6500,8 @@ def verify_code():
             # Welcome email через Brevo для первого входа
             if _is_new_user:
                 try:
-                    from services.email_service import send_welcome_email
-                    threading.Thread(
-                        target=send_welcome_email,
-                        args=(user,),
-                        daemon=True,
-                    ).start()
+                    from services.email_service import queue_welcome_email
+                    queue_welcome_email(user)
                 except Exception as _we_err:
                     app.logger.warning(f"Welcome email failed: {_we_err}")
 
@@ -6516,15 +6522,20 @@ def verify_code():
             # Редирект:
             #   1) если есть next — туда (SECURITY FIX: только относительный
             #      путь — защита от open redirect на внешние сайты)
-            #   2) если пользователь ещё не прошёл онбординг — /intake
-            #   3) иначе — "О сайте"
+            #   2) учащийся без законченной анкеты выбирает класс
+            #   3) после разминки открываем занятие
             next_page = request.args.get('next') or ''
             if next_page.startswith('/') and not next_page.startswith('//'):
                 return redirect(next_page)
             if is_yookassa_test:
                 return redirect('/profile')
-            if getattr(user, 'onboarded_at', None) is None:
+            # onboarded_at also records a visit to /about after deferring the survey.
+            if _user_needs_intake():
                 return redirect(url_for('intake.intake_page'))
+            if user.role in ('teacher', 'parent'):
+                return redirect('/' + user.role)
+            if session.get('guest_start_v1'):
+                return redirect('/daily_tasks/')
             return redirect('/about')
         
         # SECURITY FIX: неверная попытка — инкремент СЕРВЕРНОГО счётчика
@@ -6728,12 +6739,8 @@ def yandex_login():
         # Welcome email через Brevo — только для впервые созданных пользователей
         if _yandex_is_new_user:
             try:
-                from services.email_service import send_welcome_email
-                threading.Thread(
-                    target=send_welcome_email,
-                    args=(user,),
-                    daemon=True,
-                ).start()
+                from services.email_service import queue_welcome_email
+                queue_welcome_email(user)
             except Exception as _we_err:
                 app.logger.warning(f"Welcome email failed (yandex): {_we_err}")
         
@@ -6741,9 +6748,11 @@ def yandex_login():
         session.permanent = True  # Делаем сессию постоянной (30 дней)
         login_user(user, remember=True)
 
-        # Редирект: новым пользователям (onboarded_at IS NULL) — на /intake
-        if getattr(user, 'onboarded_at', None) is None:
+        # Use the same completion check for both sign-in methods.
+        if _user_needs_intake():
             redirect_url = url_for('intake.intake_page')
+        elif user.role in ('teacher', 'parent'):
+            redirect_url = '/' + user.role
         else:
             redirect_url = '/daily_tasks'
 

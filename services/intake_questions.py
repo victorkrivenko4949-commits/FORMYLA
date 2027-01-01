@@ -1,26 +1,14 @@
 # -*- coding: utf-8 -*-
-"""
-services/intake_questions.py — Новая анкета входа (P9 Intake).
-5 вопросов, затем 5 якорей (без изменений механизма).
+"""Подбор стартовой сложности по тем данным, которые ученик сообщил сам.
 
-Вопросы (ровно в этом порядке):
-  1) класс ученика: 5, 6, 7, 8, 9, 10, 11
-  2) цель
-  3) опыт олимпиад
-  4) сколько времени в день готов уделять
-  5) слабые разделы (можно выбрать несколько)
-
-Правила обработки:
-  - цель "не знаю" -> авто-назначение по классу + опыту (таблица)
-  - время -> дневная норма задач: 15мин->5, 30мин->10, час->15, >часа->20
-  - слабые разделы -> приоритет при подборе, не ломая разнообразие
-  - "не знаю" в слабых разделах -> приоритет не применяется
+Для быстрого старта достаточно класса. Ответы для настройки можно добавить
+позже. Полная диагностика остаётся при повторном прохождении и для учеников,
+которые уже начали её до появления быстрого старта.
 """
 
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
-from datetime import date, datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 # ══════════════════════════════════════════════════════════════════════
 # ВОПРОС 1: КЛАСС / РОЛЬ
@@ -28,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 Q1_CLASS = {
     "id": "class",
-    "text": "Кто ты?",
+    "text": "В каком ты классе?",
     "options": [
         {"key": "teacher", "label": "Я учитель",     "value": "teacher", "role": "teacher"},
         {"key": "parent",  "label": "Я родитель",     "value": "parent",  "role": "parent"},
@@ -50,9 +38,9 @@ Q2_GOAL = {
     "id": "goal",
     "text": "Какая у тебя цель?",
     "options": [
-        {"key": "school_muni",   "label": "Победить в школьном или муниципальном этапе"},
+        {"key": "school_muni",   "label": "Победить на школьном или муниципальном этапе"},
         {"key": "region",        "label": "Выйти на региональный этап"},
-        {"key": "region_prize",  "label": "Взять призёра регионального"},
+        {"key": "region_prize",  "label": "Стать призёром регионального этапа"},
         {"key": "perechnevye",   "label": "Готовиться к перечневым олимпиадам"},
         {"key": "just_grow",     "label": "Просто регулярно решать и расти"},
         {"key": "dont_know",     "label": "Не знаю"},
@@ -69,7 +57,7 @@ Q3_EXPERIENCE = {
     "options": [
         {"key": "none",          "label": "Не участвовал"},
         {"key": "participated",  "label": "Участвовал, без результатов"},
-        {"key": "school_prize",  "label": "Есть призовые места в школьном или муниципальном"},
+        {"key": "school_prize",  "label": "Есть призовые места на школьном или муниципальном этапе"},
         {"key": "region_plus",   "label": "Есть результаты на региональном и выше"},
     ],
 }
@@ -110,67 +98,6 @@ Q5_WEAK_SECTIONS = {
 }
 
 # ══════════════════════════════════════════════════════════════════════
-# ВОПРОС 6: ГОТОВНОСТЬ ЗАНИМАТЬСЯ РЕГУЛЯРНО
-# ══════════════════════════════════════════════════════════════════════
-
-Q6_COMMITMENT = {
-    "id": "commitment",
-    "text": "В олимпиадах без регулярности никак. Готов заниматься хотя бы 30 минут в день?",
-    "options": [
-        {"key": "yes", "label": "Да, готов"},
-        {"key": "no",  "label": "Нет"},
-    ],
-}
-
-# ══════════════════════════════════════════════════════════════════════
-# ТАБЛИЦА АВТО-НАЗНАЧЕНИЯ ЦЕЛИ (когда цель = "не знаю")
-# ══════════════════════════════════════════════════════════════════════
-
-# Формат: (min_class, max_class, experience) -> goal_key
-# Логика:
-#   - Младшие классы (5-6) без опыта -> "just_grow"
-#   - Средние классы (7-8) без опыта -> "school_muni"
-#   - Старшие (9-11) без опыта -> "region"
-#   - С опытом любого уровня -> на ступень выше базы
-AUTO_GOAL_TABLE: List[Tuple[int, int, str, str]] = [
-    # (min_class, max_class, experience_key, assigned_goal)
-    # 5-6 класс
-    (5, 6, "none",           "just_grow"),
-    (5, 6, "participated",   "school_muni"),
-    (5, 6, "school_prize",   "region"),
-    (5, 6, "region_plus",    "region_prize"),
-    # 7-8 класс
-    (7, 8, "none",           "school_muni"),
-    (7, 8, "participated",   "region"),
-    (7, 8, "school_prize",   "region_prize"),
-    (7, 8, "region_plus",    "perechnevye"),
-    # 9 класс
-    (9, 9, "none",           "region"),
-    (9, 9, "participated",   "region_prize"),
-    (9, 9, "school_prize",   "perechnevye"),
-    (9, 9, "region_plus",    "perechnevye"),
-    # 10-11 класс
-    (10, 11, "none",           "region"),
-    (10, 11, "participated",   "region_prize"),
-    (10, 11, "school_prize",   "perechnevye"),
-    (10, 11, "region_plus",    "perechnevye"),
-]
-
-
-def assign_goal(class_level: int, experience: str) -> Tuple[str, bool]:
-    """Авто-назначить цель по классу и опыту.
-    
-    Returns:
-        (goal_key, auto_assigned: True)
-    """
-    for min_c, max_c, exp_key, goal_key in AUTO_GOAL_TABLE:
-        if min_c <= class_level <= max_c and exp_key == experience:
-            return goal_key, True
-    # Fallback (не должно случаться)
-    return "just_grow", True
-
-
-# ══════════════════════════════════════════════════════════════════════
 # ЯКОРНЫЙ ПЛАН (без изменений из P4)
 # ══════════════════════════════════════════════════════════════════════
 
@@ -201,10 +128,10 @@ SECTION_RU = {
 class IntakeResult:
     """Результат новой анкеты входа."""
     class_level: int                    # 5..11
-    goal: str                           # ключ цели (school_muni/region/...)
+    goal: Optional[str]                 # None, пока нет выбранной цели
     goal_auto: bool                     # True если цель назначена автоматически
-    experience: str                     # ключ опыта
-    daily_tasks: int                    # дневная норма (5/10/15/20)
+    experience: Optional[str]           # None, пока не спрашивали об опыте
+    daily_tasks: int                    # норма основного плана
     weak_sections: List[str]            # список слабых разделов (может быть пустым)
     weak_priority: bool                 # True если приоритет слабых применяется
     prior_mu: float                     # ожидаемый уровень (из якорей)
@@ -242,21 +169,20 @@ def compute_prior(answers: Dict[str, Any], anchors: List[Dict]) -> IntakeResult:
     # ── Класс ─────────────────────────────────────────────────────
     class_level = int(answers.get("class", 9))
 
-    # ── Цель ──────────────────────────────────────────────────────
-    goal = answers.get("goal", "dont_know")
-    goal_auto = False
+    # «Не знаю» и пропуск не означают согласия с автоматически выбранной целью.
+    goal = answers.get("goal")
     if goal == "dont_know":
-        exp_for_goal = answers.get("experience", "none")
-        goal, goal_auto = assign_goal(class_level, exp_for_goal)
+        goal = None
+    exp_key = answers.get("experience")
+    exp_opt = EXPERIENCE_PRIOR.get(exp_key)
+    # Середина шкалы 1–4 с высокой неопределённостью. Уровень первого
+    # задания на логику всегда 1 и не зависит от этой оценки.
+    mu = exp_opt["mu"] if exp_opt else 2.5
+    sigma = 1.35 if exp_opt and exp_opt["w"] >= 0.8 else 1.9
 
-    # ── Опыт -> prior mu/sigma ─────────────────────────────────────
-    exp_key = answers.get("experience", "none")
-    exp_opt = EXPERIENCE_PRIOR.get(exp_key, EXPERIENCE_PRIOR["none"])
-    mu = exp_opt["mu"]
-    sigma = 1.35 if exp_opt["w"] >= 0.8 else 1.9
-
-    declared = mu
     for a in anchors:
+        if a.get("skipped"):
+            continue
         ok = a.get("correct", False)
         mu += ANCHOR_PLAN["mu_shift_correct"] if ok else ANCHOR_PLAN["mu_shift_wrong"]
         sigma = max(0.45, sigma - ANCHOR_PLAN["sigma_gain"])
@@ -287,7 +213,7 @@ def compute_prior(answers: Dict[str, Any], anchors: List[Dict]) -> IntakeResult:
     return IntakeResult(
         class_level=class_level,
         goal=goal,
-        goal_auto=goal_auto,
+        goal_auto=False,
         experience=exp_key,
         daily_tasks=daily_tasks,
         weak_sections=weak_sections,

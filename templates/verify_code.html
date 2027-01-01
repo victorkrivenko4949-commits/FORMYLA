@@ -14,10 +14,23 @@
 .code-card input:focus { outline: 2px solid var(--accent-2); outline-offset: 3px; }
 .code-card button { font: inherit; font-weight: 600; cursor: pointer; min-height: 46px; padding: 10px; border-radius: 12px; border: 1px solid var(--border-mid); width: 100%; color: var(--text-main); background: transparent; }
 .code-card button.primary { color: #fff; background: #5046cd; border-color: #5046cd; }
+html[data-theme="light"] .code-card button.primary { color: white !important; }
+html[data-theme="light"] .code-card p { color: var(--text-soft) !important; }
 .code-card button:disabled { opacity: .7; cursor: default; }
 .code-card a { color: var(--text-soft); display: inline-block; padding: 14px 6px 0; text-decoration: underline; }
 .code-card .error { border-left: 3px solid #e34f54; text-align: left; padding: 10px; background: rgba(224,74,87,.09); }
 .code-card .help { font-size: .92em; margin: 14px 0; }
+.code-card label { min-width: 0; }
+.code-card :is(input,button,a) { scroll-margin-block: 80px; }
+.code-card :is(button,a):focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+@media (max-height: 720px) {
+  .code-shell { margin: 0 auto 20px; padding-inline: 12px; }
+  .code-card { padding: 12px; }
+  .code-card h1 { margin-bottom: 6px; }
+  .code-card p, .code-card .help { margin: 6px 0; line-height: 1.35; }
+  .code-card input[type=text] { margin: 8px 0; }
+  .code-card a { padding-block: 10px; min-height: 44px; }
+}
 </style>
 <div class="code-shell">
   <div class="code-card">
@@ -41,7 +54,7 @@
       <button class="primary" type="submit">Войти</button>
     </form>
     {% if failed %}</details>{% elif delivery %}
-      <p class="help" id="code-help">Проверьте папку «Спам». Код действует 10 минут с момента создания. Повторное письмо может содержать тот же код.</p>
+      <p class="help" id="code-help">Проверьте «Спам». Код действует 10 минут. Повторно может прийти тот же код.</p>
       <form method="post" action="{{ url_for('login') }}">
         <input type="hidden" name="email" value="{{ email }}">
         <button id="send-again" type="submit">Отправить код ещё раз</button>

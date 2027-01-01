@@ -922,6 +922,9 @@
     {% include 'daily_tasks/theme_switch.html' %}
     {% if data.session and data.session.intro_passed %}<span>Уровень 2 · Основной план</span>{% endif %}
   </header>
+  {% if warmup_just_saved %}
+  <p class="warmup-saved" role="status">Первая разминка сохранена. <a href="/profile#first-warmup">Мой результат</a></p>
+  {% endif %}
   {% if data.session and data.session.intro_transition and data.session.intro_passed %}
   <details class="dt-schedule" open>
     <summary>Первый приём · считай промежутки</summary>
@@ -935,6 +938,9 @@
   {% if data and data.status in ('ready', 'partial') and data.get('items') and not data.assignment and not data.probnik_code and not data.parent_children and (current_user is not defined or current_user.role == 'student') %}
     {% set total = data.get('items')|length %}
     {% set done = data.get('items')|selectattr('is_answered')|list|length %}
+    {% if next_preference and done == total and total %}
+    <p class="warmup-saved"><a href="/intake/preferences?step={{ next_preference }}">Настроить подготовку по желанию</a></p>
+    {% endif %}
     <div class="dt-ready-header" id="dt-lesson">
       <div class="dt-lesson-info">
         <div class="dt-ready-title">Тренировка<span id="dt-date"></span></div>
@@ -944,6 +950,10 @@
         </div>
         <progress id="dt-lesson-progress" aria-label="Сколько задач уже с ответом" max="{{ total }}" value="{{ done }}"></progress>
         <div id="dt-today-brief" aria-live="polite"></div>
+        {% if not done and current_user is defined and current_user.role == 'student' and not current_user.is_guest %}
+        <p id="dt-start-note" data-practice-start="{{ 'yesterday' if daily_activity and daily_activity.days and daily_activity.days[-1].answered else 'daily' }}" hidden></p>
+        <script defer src="{{ url_for('static', filename='js/practice_note.js') }}?v={{ asset_version }}"></script>
+        {% endif %}
         {% if archive_example %}
         <p id="dt-archive-note"{% if done == total %} hidden{% endif %}>После всех ответов откроется задача прошлых лет{% if archive_ticket %} с разбором{% endif %}.</p>
         {% endif %}
@@ -2113,6 +2123,8 @@
     if (!items.length || (data.status !== 'ready' && data.status !== 'partial')) return;
 
     var answered = items.filter(function(it) { return it.is_answered; });
+    var startNote = $('dt-start-note');
+    if (startNote && (answered.length || pendingChecks.size || failedChecks.size)) startNote.remove();
     var correct = answered.filter(function(it) { return it.is_correct === true; });
     if (brief && answered.length === items.length && answered.every(function(it) {
       return typeof it.is_correct === 'boolean';

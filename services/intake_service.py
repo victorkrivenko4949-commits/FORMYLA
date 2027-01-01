@@ -25,7 +25,6 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from services.intake_questions import (
     Q1_CLASS, Q2_GOAL, Q3_EXPERIENCE, Q5_WEAK_SECTIONS,
-    Q6_COMMITMENT,
     compute_prior, IntakeResult,
 )
 from services.anchors import pick_anchors
@@ -33,15 +32,16 @@ from services.anchors import check_intake_answer as check_anchor_answer
 
 logger = logging.getLogger(__name__)
 
-# Идентификаторы шагов сохранены для незаконченных анкет. Старый q4 снят.
+# Идентификаторы шагов сохранены для незаконченных анкет. Старые q4 и q6 сняты.
 QUESTIONS = {
     'q1': Q1_CLASS,
     'q2': Q2_GOAL,
     'q3': Q3_EXPERIENCE,
     'q5': Q5_WEAK_SECTIONS,
-    'q6': Q6_COMMITMENT,
 }
 ACTIVE_STEPS = tuple(QUESTIONS)
+PREFERENCES = {q["id"]: q for q in (Q2_GOAL, Q3_EXPERIENCE, Q5_WEAK_SECTIONS)}
+GRADES = frozenset(str(g) for g in range(5, 12))
 
 
 # Ключи ролей, которые могут быть выбраны в Q1
@@ -78,6 +78,107 @@ def _prep_state_dict(cs: Any) -> Dict:
     return {}
 
 
+def _completed(intake):
+    # The site gate also rejects old records carrying both completed and skipped.
+    return isinstance(intake, dict) and bool(intake.get('completed')) and not intake.get('skipped')
+
+
+def _allow_quick_start(user, ps):
+    # This is derived from the current account, never from client data.
+    intake = ps.get('intake')
+    return (user.role == 'student' and not user.is_guest
+            and not ps.get('intake_retakes')
+            and not _completed(intake))
+
+
+def _records(raw):
+    return [row for row in raw if isinstance(row, dict)] if isinstance(raw, list) else []
+
+
+def _usable_anchor(task):
+    if not isinstance(task, dict) or not task.get('statement') or task.get('answer') is None:
+        return False
+    # The answer endpoint requires a positive numeric task ID.
+    task_id = str(task.get('db_id'))
+    return (task_id.isascii() and task_id.isdecimal() and len(task_id) <= 20
+            and int(task_id) > 0 and isinstance(task.get('section', ''), str))
+
+
+def _resume_snapshot(state):
+    """Repair incomplete old drafts in memory. Never infer a grade from a missing answer."""
+    if not isinstance(state, dict) or not state:
+        return None
+    answers = state.get('answers')
+    if not isinstance(answers, dict):
+        answers = state['answers'] = {}
+    if not isinstance(answers.get('experience'), str):
+        answers.pop('experience', None)
+    if not isinstance(answers.get('weak_sections'), (str, list)):
+        answers.pop('weak_sections', None)
+    step = state.get('step')
+    grade = str(answers.get('class', ''))
+    if grade not in GRADES:
+        answers.pop('class', None)
+    if grade not in GRADES or step not in (*ACTIVE_STEPS, 'q4', 'q6', 'anchors'):
+        # Unknown steps and orphaned follow-up questions must still offer a way in.
+        state['step'] = 'q1'
+
+    if state['step'] == 'anchors':
+        tasks = state.get('anchor_tasks')
+        results = _records(state.get('anchor_results'))
+        if (isinstance(tasks, list) and (tasks or state.get('anchors_unavailable'))
+                and all(_usable_anchor(t) for t in tasks)
+                and len(results) <= len(tasks)):
+            state['anchor_results'] = results
+            state['current_anchor_idx'] = len(results)
+            return state
+        # A missing task bank cannot be resumed, nor does it count as a finished test.
+        state['step'] = 'q1'
+    state['anchor_tasks'] = []
+    state['anchor_results'] = []
+    state['current_anchor_idx'] = 0
+    return state
+
+
+def _committed(event, **props):
+    """Pass a receipt to the funnel wrapper for this request only, never to JSON."""
+    from flask import has_request_context, request
+    if has_request_context():
+        try:
+            request.environ.setdefault('formyla.intake_commits', []).append((event, props))
+        except Exception:
+            logger.debug('Intake measurement unavailable')
+
+
+def _record_advance(previous, state):
+    """Use the previous step read under the row lock, so retries are not answers."""
+    if not isinstance(previous, dict):
+        return
+    step = previous.get('step')
+    if step == 'anchors' and state.get('step') == 'anchors':
+        index = state.get('current_anchor_idx')
+        rows = state.get('anchor_results')
+        if (type(index) is int and 1 <= index <= 5
+                and previous.get('current_anchor_idx') == index - 1
+                and isinstance(rows, list) and len(rows) == index and isinstance(rows[-1], dict)):
+            skipped = rows[-1].get('skipped')
+            _committed('intake_anchor_skip_v1' if skipped else 'intake_anchor_answer_v1',
+                       qid=f'anchor_{index}', track='full')
+    elif step == 'q6' and state.get('step') == 'anchors':
+        # A page opened before the release can still submit a real last answer.
+        # Automatically resuming an old survey must never invent one.
+        if ((state.get('answers') or {}).get('commitment') in ('yes', 'no')
+                and 'commitment' not in (previous.get('answers') or {})):
+            _committed('intake_answer', qid='commitment', track='full')
+    elif step in ACTIVE_STEPS:
+        # After Back the learner may confirm the same option. The committed
+        # forward transition distinguishes this from an unchanged retry.
+        following = (ACTIVE_STEPS + ('anchors',))[ACTIVE_STEPS.index(step) + 1]
+        qid = QUESTIONS[step]['id']
+        if state.get('step') == following and qid in (state.get('answers') or {}):
+            _committed('intake_answer', qid=qid, track='full')
+
+
 def _get_session_state() -> Optional[Dict]:
     """Получить состояние анкеты из CuratorState (БД).
 
@@ -92,7 +193,11 @@ def _get_session_state() -> Optional[Dict]:
         if current_user and current_user.is_authenticated:
             cs = CuratorState.query.filter_by(user_id=current_user.id).first()
             if cs:
-                return _prep_state_dict(cs).get('_intake_session', None)
+                ps = _prep_state_dict(cs)
+                state = _resume_snapshot(ps.get('_intake_session'))
+                if state:
+                    state['allow_quick'] = _allow_quick_start(current_user, ps)
+                return state
     except Exception as exc:
         from werkzeug.exceptions import ServiceUnavailable
         from models import db
@@ -109,15 +214,23 @@ def _save_session_state(state: Dict) -> None:
     связанные с ним «зависания» анкеты. CuratorState — единственный источник.
     """
     from flask_login import current_user
+    previous = None
     try:
         from models_curator import CuratorState
         from models import db
         if current_user and current_user.is_authenticated:
-            cs = CuratorState.query.filter_by(user_id=current_user.id).first()
+            cs = (CuratorState.query.filter_by(user_id=current_user.id)
+                  .populate_existing().with_for_update().first())
             if not cs:
                 cs = CuratorState(user_id=current_user.id, prep_state={})
                 db.session.add(cs)
             ps = _prep_state_dict(cs)
+            if _completed(ps.get('intake')):
+                return  # A different tab has already finished.
+            state['allow_quick'] = _allow_quick_start(current_user, ps)
+            if state.get('step') == 'q1' and state['allow_quick']:
+                state['total_questions'] = 1
+            previous = ps.get('_intake_session')
             ps['_intake_session'] = state
             cs.prep_state = ps
             db.session.commit()
@@ -127,6 +240,11 @@ def _save_session_state(state: Dict) -> None:
         db.session.rollback()
         logger.exception("Could not save intake step")
         raise ServiceUnavailable("Не удалось сохранить ответ. Повтори попытку.") from exc
+    # A malformed older snapshot cannot invalidate an already committed answer.
+    try:
+        _record_advance(previous, state)
+    except Exception:
+        logger.debug('Could not measure intake transition')
 
 
 def _mark_intake_skipped(user_id: int) -> None:
@@ -146,7 +264,7 @@ def _mark_intake_skipped(user_id: int) -> None:
     intake = ps.get('intake', {})
     if not isinstance(intake, dict):
         intake = {}
-    if intake.get('completed'):
+    if _completed(intake):
         return
     intake['skipped'] = True
     # НЕ completed: теперь гейт пропускает только реально пройденную анкету —
@@ -275,9 +393,17 @@ def _save_non_student_role(user_id: int, role: str) -> None:
         if not user.onboarded_at:
             user.onboarded_at = _dt.utcnow()
         db.session.commit()
+        _committed('intake_finish_v1', track='role')
         logger.info(
             f"intake: user={user_id} set role={role}, onboarded_at set"
         )
+
+
+def _quick_grade(state):
+    grade = str(state.get('answers', {}).get('class') or '')
+    if state.get('allow_quick') and grade in GRADES and state.get('step') != 'q1':
+        return grade
+    return None
 
 
 def _question_payload(state: Dict) -> Dict[str, Any]:
@@ -291,7 +417,8 @@ def _question_payload(state: Dict) -> Dict[str, Any]:
         "question": _format_question(question),
         "step": step,
         "q_index": ACTIVE_STEPS.index(step) + 1,
-        "total_questions": len(ACTIVE_STEPS),
+        "total_questions": 1 if step == "q1" and state.get("allow_quick") else len(ACTIVE_STEPS),
+        "quick_grade": _quick_grade(state),
         "saved_answer": saved,
         "anchor": None,
     }
@@ -299,17 +426,19 @@ def _question_payload(state: Dict) -> Dict[str, Any]:
 
 def _move_to(state: Dict, step: str) -> Dict[str, Any]:
     state["step"] = step
-    payload = _question_payload(state)
-    state["q_index"] = payload["q_index"]
-    state["total_questions"] = payload["total_questions"]
+    state["q_index"] = ACTIVE_STEPS.index(step) + 1
+    state["total_questions"] = len(ACTIVE_STEPS)
     _save_session_state(state)
-    return payload
+    # Saving the first step also determines whether this is a manual retake.
+    return _question_payload(state)
 
 
 def _resume_state(user_id: int, state: Dict[str, Any]) -> Dict[str, Any]:
     step = state.get("step")
     if step == "q4":
         return _move_to(state, "q5")
+    if step == "q6":
+        return _begin_anchors(user_id, state)
     if step in QUESTIONS:
         return _question_payload(state)
     if step == "anchors":
@@ -328,6 +457,8 @@ def back(user_id: int, step: Optional[str] = None) -> Dict[str, Any]:
     current = state.get("step")
     if step and step != current:
         return _resume_state(user_id, state)
+    if current == "q6":
+        return _move_to(state, "q5")
     if current == "q4":
         return _move_to(state, "q3")
     if current not in ACTIVE_STEPS or current == ACTIVE_STEPS[0]:
@@ -344,6 +475,10 @@ def _valid_choice(question: Dict, key: str) -> bool:
             and ("dont_know" not in values or len(values) == 1))
 
 
+def _attempt_count(rows):
+    return sum(1 for row in rows if isinstance(row, dict) and not row.get('skipped'))
+
+
 def _get_completed_result(user_id: int) -> Optional[Dict[str, Any]]:
     """Вернуть сохранённый результат пройденной анкеты (для показа после refresh)."""
     try:
@@ -352,10 +487,12 @@ def _get_completed_result(user_id: int) -> Optional[Dict[str, Any]]:
         if cs:
             ps = _prep_state_dict(cs)
             intake = ps.get('intake', {})
-            if isinstance(intake, dict) and intake.get('completed') and not intake.get('skipped'):
+            if _completed(intake):
+                rows = _records(intake.get('anchor_results'))
                 return {
                     'done': True,
                     'result': {
+                        'quick_start': bool(intake.get('quick_start')),
                         'class_level': intake.get('class_level'),
                         'goal': intake.get('goal'),
                         'goal_auto': intake.get('goal_auto'),
@@ -365,12 +502,11 @@ def _get_completed_result(user_id: int) -> Optional[Dict[str, Any]]:
                         'weak_priority': intake.get('weak_priority'),
                         'prior_mu': intake.get('prior_mu'),
                         'prior_sigma': intake.get('prior_sigma'),
-                        'anchors_count': len(intake.get('anchor_results', [])),
+                        'anchors_count': _attempt_count(rows),
                         'anchors_correct': sum(
-                            1 for a in intake.get('anchor_results', [])
-                            if isinstance(a, dict) and a.get('correct')
+                            1 for a in rows if not a.get('skipped') and a.get('correct')
                         ),
-                        'anchor_solutions': intake.get('anchor_solutions', []),
+                        'anchor_solutions': _records(intake.get('anchor_solutions')),
                     },
                 }
     except Exception:
@@ -416,9 +552,20 @@ def answer(user_id: int, qid: str, key: str) -> Dict[str, Any]:
     """Записать ответ на вопрос и вернуть следующий шаг."""
     state = _get_session_state()
     if not state:
-        return _get_completed_result(user_id) or {'done': True, 'error': 'Сессия истекла. Начните заново.'}
+        # Retrying the same action after a lost response must not award XP again.
+        result = _get_completed_result(user_id)
+        if result and result['result'].get('quick_start') and qid in ('class', 'quick_start'):
+            result['redirect_url'] = '/daily_tasks/'
+        return result or {'done': True, 'error': 'Сессия истекла. Начните заново.'}
 
     current_step = state['step']
+    if qid == 'quick_start':
+        if key != _quick_grade(state):
+            return {'done': False, 'error': 'Обнови страницу и проверь класс.'}
+        return _finish_quick(user_id, state)
+    if current_step == 'q6' and qid == 'commitment' and key in ('yes', 'no'):
+        # The pre-deploy page might still be open. Keep its answer and continue.
+        state['answers'][qid] = key
     question = QUESTIONS.get(current_step)
     if not question or qid != question["id"]:
         # Опоздавший ответ (например, после потери связи) не меняет следующий шаг.
@@ -447,10 +594,25 @@ def answer(user_id: int, qid: str, key: str) -> Dict[str, Any]:
             ),
         }
 
+    if current_step == 'q1' and state.get('allow_quick'):
+        return _finish_quick(user_id, state)
+
     next_index = ACTIVE_STEPS.index(current_step) + 1
     if next_index < len(ACTIVE_STEPS):
         return _move_to(state, ACTIVE_STEPS[next_index])
 
+    return _begin_anchors(user_id, state)
+
+
+def _finish_quick(user_id, state):
+    # Keep previously submitted answers without inventing missing ones.
+    payload = finish(user_id, dict(state, quick_start=True))
+    if payload.get('result'):
+        payload['redirect_url'] = '/daily_tasks/'
+    return payload
+
+
+def _begin_anchors(user_id, state):
     grade = int(state['answers'].get('class', 9))
 
     state['step'] = 'anchors'
@@ -531,6 +693,7 @@ def _format_anchor_response(state: Dict, idx: int) -> Dict[str, Any]:
         'done': False,
         'question': None,
         'step': 'anchors',
+        'quick_grade': _quick_grade(state),
         'q_index': len(ACTIVE_STEPS) + idx + 1,
         'total_questions': len(ACTIVE_STEPS) + len(state['anchor_tasks']),
         'anchor': {
@@ -571,14 +734,12 @@ def finish(user_id: int, state: Optional[Dict] = None) -> Dict[str, Any]:
     # Вычисляем результат
     result = compute_prior(state.get('answers', {}), state.get('anchor_results', []))
 
-    # Собираем решения всех 5 якорей для финального показа
+    # Решения только тех заданий, которые ученик уже прошёл.
     anchor_solutions = []
     anchor_tasks = state.get('anchor_tasks', [])
     anchor_results = state.get('anchor_results', [])
-    for i, task in enumerate(anchor_tasks):
-        user_correct = None
-        if i < len(anchor_results):
-            user_correct = anchor_results[i].get('correct')
+    for task, response in zip(anchor_tasks, anchor_results):
+        user_correct = response.get('correct')
         anchor_solutions.append({
             'section': task.get('section', ''),
             'section_ru': {
@@ -592,11 +753,12 @@ def finish(user_id: int, state: Optional[Dict] = None) -> Dict[str, Any]:
             'answer': task.get('answer', ''),
             'solution': task.get('solution', ''),
             'correct': user_correct,
-            'skipped': bool(i < len(anchor_results) and anchor_results[i].get('skipped')),
+            'skipped': bool(response.get('skipped')),
             'figure_url': task.get('figure_url'),
         })
 
     result_payload = {
+        'quick_start': bool(state.get('quick_start')),
         'class_level': result.class_level,
         'goal': result.goal,
         'goal_auto': result.goal_auto,
@@ -606,8 +768,8 @@ def finish(user_id: int, state: Optional[Dict] = None) -> Dict[str, Any]:
         'weak_priority': result.weak_priority,
         'prior_mu': result.prior_mu,
         'prior_sigma': result.prior_sigma,
-        'anchors_count': len(result.anchors),
-        'anchors_correct': sum(1 for a in result.anchors if a.get('correct')),
+        'anchors_count': _attempt_count(result.anchors),
+        'anchors_correct': sum(1 for a in result.anchors if not a.get('skipped') and a.get('correct')),
         'anchor_solutions': anchor_solutions,
     }
 
@@ -615,9 +777,7 @@ def finish(user_id: int, state: Optional[Dict] = None) -> Dict[str, Any]:
     if not _save_intake_to_db(user_id, result, state, anchor_solutions):
         return _get_completed_result(user_id) or {"done": True, "error": "Загрузи анкету ещё раз."}
 
-    # Создаём месячный цикл подготовки сразу после анкеты, чтобы
-    # /daily_tasks увидел активный цикл и показал «пройди утренний срез»
-    # вместо «Задач пока нет». Без этого get_cycle_info вернёт active=False.
+    # До открытия задач дня у ученика уже должен быть активный цикл.
     try:
         from curator.monthly_cycle import build_or_get_cycle
         _grade = int(result.class_level) if result.class_level else 9
@@ -644,17 +804,22 @@ def _save_intake_to_db(user_id: int, result: IntakeResult, state: Dict, anchor_s
 
     prep_state = _prep_state_dict(cs)
     existing = prep_state.get('intake')
-    if isinstance(existing, dict) and existing.get('completed'):
+    if _completed(existing):
         return False
 
     # Перепрохождение (после restart()): XP не начисляем повторно,
     # класс из анкеты перезаписывает профильный.
     is_retake = int(prep_state.get('intake_retakes') or 0) > 0
 
+    quick = bool(state.get('quick_start'))
+    if quick and is_retake:
+        return False  # The user restarted the diagnostic from another tab.
+
     prep_state['intake'] = {
+        'quick_start': quick,
         'completed': True,
         'completed_at': datetime.utcnow().isoformat(),
-        'skip_probe': bool(state.get('anchors_unavailable')),  # срез пройден в анкете
+        'skip_probe': quick or bool(state.get('anchors_unavailable')),
         'retake': is_retake,
         'class_level': result.class_level,
         'goal': result.goal,
@@ -681,15 +846,103 @@ def _save_intake_to_db(user_id: int, result: IntakeResult, state: Dict, anchor_s
     if user:
         if result.class_level:
             user.preferred_grade = int(result.class_level)
+        if quick and user.onboarded_at is None:
+            user.onboarded_at = datetime.utcnow()
         if not is_retake:
             user.experience_points = (user.experience_points or 0) + 20
     cs.grade = result.class_level
-    apply_prior(cs, result.prior_mu, result.prior_sigma)
+    if quick and (cs.level_mu is not None or cs.level_by_section or cs.level_by_theme):
+        # Old accounts can have practice history even with an unfinished survey.
+        cs.onboarding_done = True
+    else:
+        apply_prior(cs, result.prior_mu, result.prior_sigma)
     db.session.commit()
+    if quick and state.get('step') == 'q1':
+        _committed('intake_answer', qid='class', track='quick')
+    _committed('intake_finish_v1', track='quick' if quick else 'full')
     logger.info(
         f"intake saved: user={user_id} class={result.class_level} "
         f"goal={result.goal} auto={result.goal_auto} "
         f"daily={result.daily_tasks} weak={result.weak_sections} "
         f"mu={result.prior_mu} sigma={result.prior_sigma} retake={is_retake}"
     )
+    return True
+
+
+def _completed_profile(user_id, *, lock=False):
+    """Read the student's latest survey. Lock its JSON row before merging an edit."""
+    from models_curator import CuratorState
+    query = CuratorState.query.filter_by(user_id=user_id)
+    if lock:
+        query = query.populate_existing().with_for_update()
+    cs = query.first()
+    ps = _prep_state_dict(cs)
+    intake = ps.get('intake')
+    if not _completed(intake):
+        return None, None
+    return cs, ps
+
+
+def next_preference(user_id):
+    """First unanswered optional setting, only for a student who started quickly."""
+    _, ps = _completed_profile(user_id)
+    return next_preference_from_intake(ps['intake'] if ps else None)
+
+
+def next_preference_from_intake(intake):
+    """Callers with an already loaded profile do not need a second query."""
+    if not _completed(intake) or not intake.get('quick_start'):
+        return None
+    answers = intake.get('answers') or {}
+    if not isinstance(answers, dict):
+        return None
+    return next((key for key in PREFERENCES if key not in answers), None)
+
+
+def preferences(user_id, step=None):
+    _, ps = _completed_profile(user_id)
+    if not ps:
+        return None
+    answers = ps['intake'].get('answers') or {}
+    steps = list(PREFERENCES)
+    if not step:
+        step = next((key for key in steps if key not in answers), steps[0])
+    index = steps.index(step)
+    selected = answers.get(step) or []
+    if isinstance(selected, str):
+        selected = selected.split(',')
+    return dict(question=PREFERENCES[step], selected=selected,
+                previous=steps[index - 1] if index else None,
+                following=steps[index + 1] if index + 1 < len(steps) else None,
+                index=index + 1, total=len(steps))
+
+
+def save_preference(user_id, qid, keys):
+    """Change only this answer. Never rerun intake, issue XP or reseed difficulty."""
+    from models import db
+    question = PREFERENCES.get(qid)
+    if (not question or not keys or (not question.get('multi') and len(keys) != 1)
+            or any(',' in key for key in keys)
+            or not _valid_choice(question, ','.join(keys))):
+        raise ValueError('Выбери один из предложенных вариантов.')
+    cs, ps = _completed_profile(user_id, lock=True)
+    if not ps:
+        return False
+    intake = ps['intake']
+    answers = dict(intake.get('answers') or {})
+    answers[qid] = ','.join(keys)
+    intake['answers'] = answers
+    if qid == 'goal':
+        intake['goal'] = None if keys == ['dont_know'] else keys[0]
+        intake['goal_auto'] = False
+    elif qid == 'experience':
+        intake['experience'] = keys[0]
+    else:
+        intake['weak_sections'] = [key for key in keys if key != 'dont_know']
+        intake['weak_priority'] = bool(intake['weak_sections'])
+    cs.prep_state = ps
+    changed = db.session.is_modified(cs, include_collections=False)
+    db.session.commit()
+    if changed:
+        _committed('intake_preference_v1', qid=question['id'])
     return True

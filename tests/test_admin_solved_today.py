@@ -160,7 +160,7 @@ def test_daily_answers_page(overview, auth_client, test_user, monkeypatch):
     sample(test_user.id, start)
     rows = admin_stats._daily_answer_week(datetime(2026, 1, 1).date())
     assert len(rows) == 7 and rows[1]["total"] == 0
-    assert rows[0] == dict(day=datetime(2026, 1, 1).date(), people=1, total=3,
+    assert rows[0] == dict(day=datetime(2026, 1, 1).date(), tried=1, people=1, solved=1, total=3,
                            correct=2, wrong=1, percent=66.7)
     response = auth_client.get(url)
     assert response.status_code == 200 and response.cache_control.no_store

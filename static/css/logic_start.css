@@ -29,6 +29,7 @@
 .ls-track {display:flex;gap:6px;margin:20px 0 32px}
 .ls-track i {flex:1;height:6px;border-radius:5px;background:var(--line)}
 .ls-track .is-done {background:#22af88}
+.ls .ls-start-note {font-size:15px;color:var(--sub);line-height:1.4;overflow-wrap:anywhere}
 .ls-content .ls-question {font-size:clamp(19px,2.3vw,23px);margin:16px 0 24px;line-height:1.5}
 .ls-glasses {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;max-width:360px;margin:12px auto;color:var(--ink)}
 .ls-glasses span {display:grid;justify-items:center;gap:4px;font-size:15px;line-height:1.2;font-weight:650}
@@ -144,3 +145,6 @@ body.page-daily-tasks .ls .ls-answer input {color:var(--ink) !important;backgrou
   overflow-wrap:anywhere;
 }
 .ls .ls-end .ls-progress-note strong {display:block;color:var(--good);white-space:normal}
+
+.ls .warmup-saved { margin: 0 0 14px; font-size: 15px; line-height: 1.5; }
+.ls .warmup-saved a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
