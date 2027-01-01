@@ -131,8 +131,92 @@ def test_guest_entry_point_is_before_the_feature_list(login):
     response = login.get("/", follow_redirects=True)
     assert response.status_code == 200 and response.request.path == "/about"
     body = response.get_data(as_text=True)
-    hero = body.split('class="hero__in"', 1)[1].split('class="hero__figure"', 1)[0]
+    hero = body.split('class="hero__in"', 1)[1].split('id="how"', 1)[0]
     assert hero.index('href="/login"') < hero.index('class="hero__proof"')
-    assert "Начать подготовку" in hero and "по коду из письма" in hero
+    assert 'id="warmup"' in hero and 'Разминка без входа' in hero
+    assert hero.count('data-guest-choice') == 3
+    assert 'action="/intake/guest-save"' in hero and 'по коду из письма' in hero
     assert "10 новых задач" not in hero and "серия не прерывается" not in hero
     assert login.get("/login").status_code == 200
+
+
+def test_first_round_survives_email_and_class_selection(login, monkeypatch):
+    from services.guest_start import KEY
+    from services.intake_service import _prep_state_dict
+    from models_curator import CuratorState
+
+    sent = []
+    monkeypatch.setattr(mail, 'is_configured', lambda: True)
+    monkeypatch.setattr(main, 'send_auth_email', lambda recipient, code: sent.append(code))
+    monkeypatch.setattr('services.email_service.send_welcome_email', lambda *_: None)
+    monkeypatch.setattr('curator.monthly_cycle.build_or_get_cycle', lambda *args: None)
+    assert login.get('/welcome').location.endswith('/about#warmup')
+    assert login.get('/about').status_code == 200
+    with login.session_transaction() as state:
+        token = state['_csrf_token']
+    response = login.post('/intake/guest-save', data={
+        'csrf_token': token, 'answers': '[[1,2],[4],[8,12]]',
+    }, follow_redirects=True)
+    assert 'Верно 2 из 3' in response.get_data(as_text=True)
+    address = 'guest-lesson@example.test'
+    login.post('/login', data={'email': address}, follow_redirects=True)
+    assert login.post('/verify-code', data={'code': sent[0]}).location.endswith('/intake/')
+    assert login.post('/intake/start', json={}).json['total_questions'] == 1
+    result = login.post('/intake/answer', json={'qid': 'class', 'key': '8'})
+    assert result.json['redirect_url'] == '/daily_tasks/'
+    with main.app.app_context():
+        user = User.query.filter_by(email=address).one()
+        data = _prep_state_dict(CuratorState.query.filter_by(user_id=user.id).one())
+        assert data[KEY] == {'solved': 2, 'first': 1}
+        assert data['intake']['quick_start'] and user.preferred_grade == 8
+
+
+@pytest.mark.parametrize('path', ['/daily_tasks/', '/daily_tasks', '/welcome', '/'])
+@pytest.mark.parametrize('tags', ['yclid=123456789', 'utm_source=yandex&utm_medium=cpc'])
+def test_campaign_entry_starts_with_a_guest_task(login, path, tags):
+    from urllib.parse import urlsplit, parse_qs
+    response = login.get(path + '?' + tags)
+    target = urlsplit(response.location)
+    assert response.status_code == 302 and target.path == '/about' and not target.netloc
+    assert parse_qs(target.query) == parse_qs(tags)
+    assert target.fragment == ('' if path == '/' else 'warmup')
+    html = login.get(target.path + '?' + target.query).get_data(as_text=True)
+    assert 'Разминка без входа' in html
+    with login.session_transaction() as state:
+        assert state['acq']['source'] == 'yandex_direct'
+
+
+def test_campaign_does_not_replace_an_explicit_lesson_or_a_return_destination(login):
+    from services.guest_start import landing_url
+    for extra in ('task=99', 'date=2027-01-01', 'olympiad=demo', 'next=%2Fprofile'):
+        with main.app.test_request_context('/daily_tasks/?yclid=123&' + extra):
+            assert landing_url(daily=True) is None
+    assert login.get('/welcome?next=ignored&ref=u_123').location == '/about?ref=u_123#warmup'
+
+
+@pytest.mark.parametrize('role,completed,onboarded,target', [
+    ('student', False, True, '/intake/'),
+    ('student', True, False, '/about'),
+    ('teacher', False, False, '/teacher'),
+    ('parent', False, False, '/parent'),
+])
+def test_email_signin_checks_actual_intake(login, monkeypatch, role, completed, onboarded, target):
+    from datetime import datetime
+    from models_curator import CuratorState
+
+    address = f'resume-{role}-{int(completed)}@example.test'
+    sent = []
+    monkeypatch.setattr(mail, 'is_configured', lambda: True)
+    monkeypatch.setattr(main, 'send_auth_email', lambda recipient, code: sent.append(code))
+    monkeypatch.setattr('services.email_service.send_welcome_email', lambda *_: None)
+    with main.app.app_context():
+        user = User(email=address, role=role, onboarded_at=datetime.utcnow() if onboarded else None)
+        db.session.add(user)
+        db.session.flush()
+        state = CuratorState(user_id=user.id, prep_state={'intake': {
+            'completed': completed, 'skipped': not completed, 'class_level': 8}})
+        db.session.add(state)
+        db.session.commit()
+    login.post('/login', data={'email': address})
+    response = login.post('/verify-code', data={'code': sent[0]})
+    assert response.status_code == 302 and response.location == target

@@ -405,6 +405,22 @@ html[data-theme="light"] #nickname-display .profile-value { color: #0369a1; }
         </div>
     </div>
 
+    {% if saved_warmup or quick_start %}
+    <section id="first-warmup" class="profile-account" style="scroll-margin-top:100px">
+        <h2>{{ 'Первая разминка' if saved_warmup else 'Моя подготовка' }}</h2>
+        {% if saved_warmup %}
+        <p>
+            {% if saved_warmup.solved %}Верно {{ saved_warmup.solved }} из 3{% else %}Разобраны все три задачи{% endif %}
+            {% if saved_warmup.first %}<br>С первой попытки {{ saved_warmup.first }}{% endif %}
+        </p>
+        <p class="profile-label">Разминка до входа хранится отдельно от задач дня и серии.</p>
+        {% endif %}
+        {% if quick_start %}
+        <a style="color:var(--accent-2)" href="/intake/preferences">Настроить цель, опыт и темы</a>
+        {% endif %}
+    </section>
+    {% endif %}
+
     <!-- ── Поддержка и статистика (без остальных админ-прав) ── -->
     {% if current_user.is_authenticated and current_user.can_support_stats and not current_user.is_admin %}
     <div class="profile-shortcuts">

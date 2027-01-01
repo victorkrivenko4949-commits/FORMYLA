@@ -204,6 +204,11 @@ def prepare(user, day, session):
     lesson = 1 + len({r.daily_set_id for r in rows})
     goal = (3, 3, 4, 5)[min(lesson, 4) - 1]
     used = {r.reason for r in rows}
+    # The guest round already used this exact idea. Keep assigned sets intact.
+    if lesson == 1 and getattr(user, 'curator_state', None) is not None:
+        from services.intake_service import _prep_state_dict
+        if 'guest_start_v1' in _prep_state_dict(user.curator_state):
+            used.add('race')
     picks = []
     for pos in range(1, goal + 1):
         level = level_for(prior, lesson, stats['ratio'], pos)
@@ -408,4 +413,8 @@ def answer(uid, day, item_id, raw, retry):
         from services.streak_service import credit_streak_day
         credit_streak_day(uid, day)
         db.session.commit()
+        # /logic redirects instead of returning the JSON used by the usual
+        # submission hook. Only the server can record a solve, once per user.
+        from services import funnel
+        funnel.track('first_task_solved', {'ai': False, 'source': SOURCE}, user_id=uid)
     return True

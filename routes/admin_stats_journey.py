@@ -20,17 +20,17 @@ from datetime import date, datetime, timedelta
 from flask import request
 
 from routes.admin_stats_sections import (
-    _fmt_pct, _has_table, _json_get, _pct, _q, _utc_bounds,
+    _fmt_pct, _has_table, _pct, _q, _utc_bounds,
 )
 
 logger = logging.getLogger(__name__)
 
 STEPS = (
-    ('signup', 'Зарегистрировались'),
-    ('intake_start', 'Начали анкету'),
+    ('signup', 'Созданы записи аккаунтов'),
+    ('intake_start', 'Есть ответ, пропуск или завершение анкеты'),
     ('intake_done', 'Прошли анкету'),
-    ('readiness', 'Ответили «готов ли заниматься»'),
-    ('first_task', 'Решили первую задачу'),
+    ('readiness', 'Ответили на отдельный опрос о занятиях'),
+    ('first_task', 'Записано событие первого решения'),
     ('returned', 'Вернулись в другой день'),
     ('paywall', 'Увидели лимит или оплату'),
     ('paid', 'Оплатили'),
@@ -155,33 +155,36 @@ def journey(d_from: date, d_to: date):
         stuck = len(reach[key] - reach[nxt]) if nxt else None
         stuck_cell = ({'text': stuck, 'href': f'?stop={key}&p=custom&from={d_from}&to={d_to}'}
                       if stuck else (stuck if stuck is not None else '—'))
-        rows.append([title, n, _fmt_pct(_pct(n, n0)), _fmt_pct(_pct(n, prev)) if prev is not None else '—', stuck_cell])
-        prev = n
+        shared = _fmt_pct(_pct(len(reach[key] & prev), len(prev))) if prev else '—'
+        rows.append([title, n, _fmt_pct(_pct(n, n0)), shared, stuck_cell])
+        prev = reach[key]
     blocks = [
-        {'type': 'note', 'text': f'Когорта: {n0} пользователей, зарегистрированных {d_from.strftime("%d.%m")}–{d_to.strftime("%d.%m.%Y")} (МСК). '
-         'Шаги не обязаны идти строго по порядку (анкету можно пропустить), поэтому «% от предыдущего» может быть больше 100%. '
-         '«Остановились» — дошли до шага, но не до следующего; число открывает список этих людей.'},
-        {'type': 'table', 'title': 'Путь когорты', 'header': ['Шаг', 'Дошли', '% от регистраций', '% от предыдущего', 'Остановились'],
+        {'type': 'note', 'text': f'За {d_from.strftime("%d.%m")}–{d_to.strftime("%d.%m.%Y")} (МСК) создано записей аккаунтов — {n0}. '
+         'Здесь учтены все роли и незавершённые входы. Запись создаётся ещё до отправки кода. '
+         'Действия проверяем по сегодняшний день, даже после выбранного периода. '
+         'Шаги могут быть необязательными или идти в другом порядке. Доля от предыдущего шага показывает, '
+         'у скольких аккаунтов из предыдущей строки есть и это действие. Отсутствие следующего шага не означает уход.'},
+        {'type': 'table', 'title': 'Действия новых аккаунтов', 'header': ['Шаг', 'Аккаунтов', '% от всех', '% от предыдущего шага', 'Без следующего шага'],
          'rows': rows},
     ]
 
     # где бросают анкету: последний отвеченный вопрос у начавших и не закончивших
-    qid = _json_get('props', 'qid')
     started_only = reach['intake_start'] - reach['intake_done']
     if started_only:
+        from services.admin_intake import _props
+        from routes.admin_stats_labels import INTAKE_QUESTIONS
         last_q = {}
-        for uid, q, _t in _q(f"SELECT user_id, {qid}, created_at FROM funnel_events WHERE event = 'intake_answer' "
-                             f"AND user_id IN ({_in(started_only)}) ORDER BY created_at") or []:
-            if q:
-                last_q[int(uid)] = str(q)
-        from routes.admin_stats_labels import question_title
-        cnt = Counter(question_title(last_q[u]) if u in last_q else '— (только открыли или пропустили)' for u in started_only)
-        blocks.append({'type': 'table', 'title': 'На каком вопросе бросают анкету',
+        for uid, raw in _q("SELECT user_id, props FROM funnel_events WHERE event = 'intake_answer' "
+                           f"AND user_id IN ({_in(started_only)}) ORDER BY created_at, id") or []:
+            qid = _props(raw).get('qid')
+            last_q[int(uid)] = INTAKE_QUESTIONS.get(qid if isinstance(qid, str) else '', 'Вопрос неизвестен')
+        cnt = Counter(last_q.get(u, 'Нет записи об ответе') for u in started_only)
+        blocks.append({'type': 'table', 'title': 'Последние ответы в анкетах без отметки о завершении',
                        'header': ['Последний отвеченный вопрос', 'Людей', 'Доля'],
                        'rows': [[q, n, _fmt_pct(_pct(n, len(started_only)))] for q, n in cnt.most_common(30)],
                        'empty': 'Нет данных.'})
-        blocks.append({'type': 'note', 'text': 'Ответы на вопросы анкеты записываются с 05.11.2026 — у более ранних людей '
-                       'будет «только открыли или пропустили».'})
+        blocks.append({'type': 'note', 'text': 'Ответы записываются с 05.11.2026. По последнему ответу нельзя определить, '
+                       'какой вопрос показали дальше. В эту таблицу могут входить те, кто отложил анкету или выбрал другую роль.'})
 
     stop = request.args.get('stop')
     if stop in reach and stop != STEPS[-1][0]:
@@ -189,7 +192,7 @@ def journey(d_from: date, d_to: date):
         stuck_ids = sorted(reach[stop] - reach[nxt], key=lambda u: info[u][1] or datetime.min, reverse=True)
         pages = _last_pages(stuck_ids[:STUCK_LIMIT])
         blocks.append({'type': 'table', 'left': True,
-                       'title': f'Остановились на шаге «{STEP_TITLES[stop]}» (не дошли до «{STEP_TITLES[nxt]}»)',
+                       'title': f'Есть шаг «{STEP_TITLES[stop]}», нет шага «{STEP_TITLES[nxt]}»',
                        'header': ['Пользователь', 'ID', 'Зарегистрировался', 'Последняя страница'],
                        'rows': [[{'text': info[u][0] or 'Без ника', 'href': f'/admin/stats/person?id={u}'}, u,
                                  info[u][1].strftime('%d.%m.%Y %H:%M') if info[u][1] else '—', pages.get(u, '—')]

@@ -50,7 +50,7 @@ html[data-theme="light"] .page-daily-tasks #dt-lesson {
 html[data-theme="light"] #dt-lesson-progress { background: #cddbf1; --accent: #244fb6; }
 html[data-theme="light"] .page-daily-tasks :is(.dt-why summary, .dt-focus summary span, .dt-help-links a, #dt-why-detail a, #dt-practice-papers a) { color: #104c9e !important; }
 #dt-lesson #dt-today-brief:not(:empty) { margin-top: 12px; }
-#dt-archive-note { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 5px 0 0; }
+#dt-archive-note, #dt-start-note { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 5px 0 0; }
 .page-daily-tasks .dt-why summary { min-height: 44px; box-sizing: border-box; }
 #dt-focus-choice, #dt-practice-papers { scroll-margin-top: 128px; }
 @media (max-width: 768px) {
@@ -68,3 +68,6 @@ html[data-theme="light"] .page-daily-tasks :is(.dt-why summary, .dt-focus summar
   #dt-lesson .dt-ready-actions, #dt-lesson #dt-next { width: 100%; }
   #dt-lesson .dt-ready-title { font-size: 22px !important; }
 }
+
+.page-daily-tasks .warmup-saved { margin: 0 0 14px; font-size: 15px; line-height: 1.5; }
+.page-daily-tasks .warmup-saved a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
