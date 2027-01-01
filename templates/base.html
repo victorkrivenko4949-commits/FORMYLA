@@ -17,15 +17,24 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}?v={{ asset_version }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_features.css') }}?v={{ asset_version }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/errors.css') }}?v={{ asset_version }}">
+    {% set email_entry = request.path in ('/login', '/verify-code') %}
+    {% if email_entry %}
+    {# Формы должны открываться, даже если внешний шрифт и библиотеки для задач недоступны. #}
+    <style>body { font-family: system-ui, -apple-system, sans-serif; }</style>
+    {% else %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/formyla_dark.css') }}?v={{ asset_version }}">
+    {% endif %}
     <!-- Светлые переопределения цветов из CSS страниц (генерируется скриптом) -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-compat.css') }}?v={{ asset_version }}">
     <!-- Тёмная тема по умолчанию и стили для светлой -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v={{ asset_version }}">
+    {% if not email_entry %}
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    {% endif %}
     {% block extra_css %}{% endblock %}
-    
+
+    {% if not email_entry %}
     <!-- KaTeX for math rendering — синхронная загрузка + скрытие до рендера,
          чтобы не было «вспышки» сырого $LaTeX$ перед заменой на формулы. -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -133,6 +142,7 @@
     
     <!-- Marked.js for Markdown rendering -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    {% endif %}
 
     {% if config.PLAUSIBLE_DOMAIN %}
     <!-- Plausible Analytics (cookieless, GDPR-friendly) -->

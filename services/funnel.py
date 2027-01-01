@@ -231,7 +231,7 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
             props, referrer, rf = {}, None, None
             # Autofill or a cached login form may submit before the first
             # tracked GET. Give that request and its redirect one marker.
-            if event == "login_code_request_v1" and request and not session.get("anon_id"):
+            if event in ("login_code_request_v1", "login_code_browser_v1") and request and not session.get("anon_id"):
                 session["anon_id"] = str(uuid.uuid4())
         anon_id = session.get('anon_id') if session else None
         if event.startswith('guest_start_'):

@@ -6050,47 +6050,29 @@ def send_auth_email(recipient_email, code):
     Gmail SMTP больше не используется (после 2026-05 Google отклоняет
     App Passwords для этой учётки — см. инцидент SMTPAuthenticationError 535).
     """
+    subject = 'Код для входа в Формулу · FORMYLA.net'
+    instructions = 'Вернитесь во вкладку Формулы и введите шесть цифр из письма.'
+    safety = ('Код действует 10 минут с момента создания. При повторном запросе он может остаться прежним. '
+              'Никому не сообщайте код. Если вы его не запрашивали, просто удалите письмо.')
+    plain = f"FORMYLA.net\n\nКод для входа\n{code}\n\n{instructions}\n\n{safety}"
     html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; background: #ffffff; border-radius: 10px;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #4F46E5; margin: 0;">FORMYLA.net</h1>
-            <p style="color: #666; font-size: 14px; margin-top: 5px;">Образовательная платформа по математике</p>
-        </div>
-        
-        <p style="color: #333; font-size: 16px; line-height: 1.6;">
-            Здравствуйте!<br><br>
-            Вы запросили код для входа на образовательную платформу FORMYLA.net.
-        </p>
-        
-        <div style="text-align: center; margin: 30px 0;">
-            <p style="color: #666; font-size: 14px; margin-bottom: 10px;">Ваш проверочный код:</p>
-            <div style="font-size: 36px; font-weight: bold; letter-spacing: 10px; color: #4F46E5; padding: 20px; background: #F3F4F6; border-radius: 10px; display: inline-block;">
-                {code}
-            </div>
-        </div>
-        
-        <p style="color: #666; font-size: 14px; line-height: 1.6; margin-top: 30px;">
-            Код действует 10 минут с момента создания. Повторное письмо может содержать тот же код. Никому его не сообщайте.
-        </p>
-        
-        <p style="color: #999; font-size: 13px; line-height: 1.6; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            Если вы не запрашивали этот код, просто проигнорируйте это письмо. Ваш аккаунт в безопасности.
-        </p>
-        
-        <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            <p style="color: #666; font-size: 14px; margin: 0;">С уважением,</p>
-            <p style="color: #4F46E5; font-size: 16px; font-weight: 600; margin: 5px 0;">Команда FORMYLA.net</p>
-        </div>
+    <div lang="ru" style="max-width:440px;margin:0 auto;padding:20px;background:#fff;color:#172342;
+                          font:16px/1.5 Arial,sans-serif">
+      <div style="font-size:14px;font-weight:bold;color:#4f46bd">FORMYLA.net</div>
+      <h1 style="font-size:22px;margin:12px 0">Код для входа</h1>
+      <div dir="ltr" style="padding:12px 0;text-align:center;border-radius:12px;background:#f0f1ff;
+                            font:bold 32px/1.4 monospace;color:#3323ad;letter-spacing:5px;
+                            white-space:nowrap;user-select:all">{code}</div>
+      <p>{instructions}</p>
+      <p style="font-size:14px;color:#495574">{safety}</p>
     </div>
     """
-
-    subject = 'Код подтверждения для доступа к платформе FORMYLA.net'
 
     # ─── Path 1: Resend HTTP API ────────────────────────────────────────
     from utils.mail import send_email as resend_send, is_configured as resend_ready
     if resend_ready():
         try:
-            result = resend_send(recipient_email, subject, html)
+            result = resend_send(recipient_email, subject, html, text=plain)
             # ``utils.mail.send_email`` now guarantees that a returned dict
             # contains ``id`` (it raises otherwise). Still gate explicitly so
             # this function never returns truthy on a hidden failure.
@@ -6136,6 +6118,7 @@ def send_auth_email(recipient_email, code):
         msg['Subject'] = Header(subject, 'utf-8')
         msg['From'] = sender
         msg['To'] = recipient_email
+        msg.attach(MIMEText(plain, 'plain', 'utf-8'))
         msg.attach(MIMEText(html, 'html', 'utf-8'))
 
         server.sendmail(sender, [recipient_email], msg.as_bytes())
@@ -6213,6 +6196,7 @@ def login():
     Если в поле email введён секрет SUPPORT_LOGIN_SECRET (даже когда уже залогинен
     под другим аккаунтом) — сначала разлогиниваемся, затем логиним Лаврика.
     """
+    inline = request.headers.get('X-Formyla-Login') == 'inline-v1'
     if request.method == "POST":
         email = request.form.get('email', '').strip().lower()
 
@@ -6225,6 +6209,8 @@ def login():
         if not _auth_rate_ok(request.remote_addr or 'unknown', 'login'):
             app.logger.warning(
                 f"[RATE LIMIT] POST /login отклонён для IP {request.remote_addr}")
+            if inline:
+                return jsonify(error='limit'), 429
             flash('Слишком много запросов кода. Подождите немного и попробуйте снова.', 'error')
             return render_template('login.html'), 429
 
@@ -6338,6 +6324,8 @@ def login():
         # вида «501 Bad recipient address syntax».
         import re as _re
         if not _re.fullmatch(r'[^@\sа-яА-Я]+@[^@\sа-яА-Я]+\.[^@\sа-яА-Я]+', email):
+            if inline:
+                return jsonify(error='address'), 400
             flash('Проверьте адрес почты: похоже, в нём опечатка', 'error')
             return render_template('login.html')
 
@@ -6368,8 +6356,10 @@ def login():
         # атаке это громкий шум, а легитимный пользователь сразу
         # разблокируется).
         _blocked = int(getattr(user, 'failed_code_attempts', 0) or 0) >= 5
+        resume = request.form.get('intent') == 'continue'
+        margin = _td(0) if resume and user.code_sent_at else _td(minutes=1)
         _reused = False
-        if _existing and _expires and _expires > _dt.utcnow() + _td(minutes=1) and not _blocked:
+        if _existing and _expires and _expires > _dt.utcnow() + margin and not _blocked:
             code = _existing
             _reused = True
         else:
@@ -6385,11 +6375,16 @@ def login():
         from utils.mail import is_configured as resend_ready
 
         uid = user.id
+        if inline:
+            # Identifies the enhanced form, not proof that the user saw a screen.
+            _record_login_step('browser', uid)
         _record_login_step('request', uid)
         sent_at = user.code_sent_at
         expires = user.code_expires
         ready = resend_ready() or (app.config.get('MAIL_USERNAME') and app.config.get('MAIL_PASSWORD'))
-        if _reused and sent_at and (_dt.utcnow() - sent_at).total_seconds() < 60:
+        # A browser that lost the response can continue with the same
+        # accepted code, without extending its lifetime or sending twice.
+        if _reused and sent_at and (resume or (_dt.utcnow() - sent_at).total_seconds() < 60):
             outcome = 'cooldown'
         elif not ready:
             outcome = 'unavailable'
@@ -6420,7 +6415,11 @@ def login():
         session['code_attempts'] = 0
         return redirect(url_for('verify_code'))
     
-    return render_template('login.html')
+    from time import time
+    delivery = session.get('login_delivery') or {}
+    can_resume = (session.get('verify_email') and delivery.get('until', 0) > time()
+                  and delivery.get('state') in ('accepted', 'cooldown'))
+    return render_template('login.html', can_resume=bool(can_resume))
 
 
 @app.route("/verify-code", methods=["GET", "POST"])
@@ -6429,8 +6428,11 @@ def verify_code():
     if current_user.is_authenticated and not current_user.is_guest:
         return redirect('/daily_tasks')
     
+    inline = request.method == 'GET' and request.headers.get('X-Formyla-Login') == 'inline-v1'
     email = session.get('verify_email')
     if not email:
+        if inline:
+            return jsonify(error='session'), 409
         flash('Сначала введите email', 'error')
         return redirect(url_for('login'))
     
@@ -6443,8 +6445,19 @@ def verify_code():
     uid = delivery.get('uid')
     if request.method == 'GET' and uid:
         _record_login_step('view', uid)
+        if inline:
+            # Only answer after the browser returned the session cookie on
+            # the redirected GET. Do not expose uid or verification data.
+            from time import time
+            return jsonify(state=delivery['state'], until=delivery['until'],
+                           resend_at=delivery['resend_at'], server_time=int(time()))
 
     if request.method == "POST":
+        # Another tab may have started a different login. The address is
+        # only a consistency check. Verification always uses the session.
+        if 'for_email' in request.form and request.form['for_email'].strip().lower() != email:
+            flash('В другой вкладке изменился адрес. Укажи почту, на которую пришёл код.', 'error')
+            return redirect(url_for('login'))
         code = request.form.get('code', '').strip()
 
         if not code:
@@ -6474,6 +6487,7 @@ def verify_code():
 
         _server_attempts = int(getattr(user, 'failed_code_attempts', 0) or 0)
         if _server_attempts >= 5:
+            session.pop('login_delivery', None)
             flash('Слишком много неверных попыток для этого email. Запросите новый код.', 'error')
             return redirect(url_for('login'))
 
@@ -6547,6 +6561,7 @@ def verify_code():
         if _left > 0:
             flash(f'Неверный или просроченный код. Осталось попыток: {_left}', 'error')
         else:
+            session.pop('login_delivery', None)
             flash('Слишком много неверных попыток. Запросите новый код.', 'error')
             return redirect(url_for('login'))
         return verification_form()

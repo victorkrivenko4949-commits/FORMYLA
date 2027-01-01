@@ -3,6 +3,7 @@
 {% block title %}Вход - FORMYLA.net{% endblock %}
 
 {% block extra_css %}
+{% include "partials/login_code_style.html" %}
 <style>
 .login-shell { max-width:500px; margin:clamp(24px,6vh,70px) auto; padding:0 16px; overflow-wrap:anywhere; }
 .login-intro { text-align:center; margin-bottom:40px; }
@@ -40,7 +41,7 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
             {% if pending_warmup.solved %}Верно {{ pending_warmup.solved }} из 3.{% else %}Разобраны все три задачи.{% endif %}
             Войди, чтобы сохранить первую разминку в профиле ученика.
             {% else %}
-            Получите код на почту, чтобы сохранить свой прогресс.
+            Пришлём на почту 6 цифр для входа. Пароль не нужен.
             {% endif %}
         </p>
     </div>
@@ -57,7 +58,11 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
             {% endif %}
         {% endwith %}
 
-        <form method="POST" action="{{ url_for('login') }}" id="login-form" onsubmit="return handleLoginSubmit(event)">
+        {% if can_resume %}
+        <p class="login-warmup" style="margin:0 0 10px"><a href="{{ url_for('verify_code') }}">Вернуться к вводу кода</a></p>
+        {% endif %}
+        <p role="alert" id="login-error" hidden style="margin:0 0 12px;line-height:1.5"></p>
+        <form method="POST" action="{{ url_for('login') }}" id="login-form">
             
             <div class="login-email">
                 <label for="email" style="display: block; color: var(--text-soft); margin-bottom: 8px; font-weight: 500; font-size: 1.1em;">
@@ -69,7 +74,7 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
                     id="email"
                     name="email"
                     required
-                    placeholder="your@email.com"
+                    placeholder="name@example.com"
                     autofocus
                     style="width: 100%; box-sizing: border-box; padding: 15px; background: transparent; border: 1px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 18px; color: var(--text-main); caret-color: var(--accent-2); transition: all 0.3s;"
                     onfocus="this.style.borderColor='var(--accent-2)'; this.style.boxShadow='0 0 0 3px rgba(56, 189, 248, 0.1)'"
@@ -85,9 +90,10 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
                 onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(56, 189, 248, 0.3)'"
             >
                 <span id="btn-text"> Получить код</span>
-                <span id="btn-spinner" style="display: none; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
             </button>
 
+            <button type="submit" name="intent" value="continue" id="resume-code" hidden
+                    style="width:100%;min-height:44px;border:0;background:none;color:var(--text-main);text-decoration:underline;cursor:pointer">У меня уже есть код</button>
         </form>
         {% if pending_warmup %}
         <script>
@@ -143,42 +149,14 @@ input::placeholder {
 }
 </style>
 
+{% with delivery={}, email='', server_time=0, pending=true %}
+<template id="inline-code">{% include "partials/login_code_card.html" %}</template>
+{% endwith %}
+<script src="{{ url_for('static', filename='js/login_code.js') }}?v={{ asset_version }}" async></script>
 {% if config.YANDEX_CLIENT_ID %}
 <script defer src="https://yastatic.net/s3/passport-sdk/autofill/v1/sdk-suggest-with-polyfills-latest.js"></script>
 {% endif %}
 <script>
-// Защита от двойного клика на кнопке "Получить код"
-let isSubmitting = false;
-
-function handleLoginSubmit(event) {
-    if (isSubmitting) {
-        event.preventDefault();
-        return false;
-    }
-    
-    isSubmitting = true;
-    const btn = document.getElementById('submit-btn');
-    const btnText = document.getElementById('btn-text');
-    const btnSpinner = document.getElementById('btn-spinner');
-    
-    btn.disabled = true;
-    btn.style.opacity = '0.7';
-    btn.style.cursor = 'not-allowed';
-    btnText.textContent = 'Отправка...';
-    btnSpinner.style.display = 'inline-block';
-    
-    return true;
-}
-
-window.addEventListener('pageshow', () => {
-    isSubmitting = false;
-    const btn = document.getElementById('submit-btn');
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.style.cursor = 'pointer';
-    document.getElementById('btn-text').textContent = 'Получить код';
-    document.getElementById('btn-spinner').style.display = 'none';
-});
 {% if config.YANDEX_CLIENT_ID %}
 window.addEventListener('DOMContentLoaded', () => {
     const loading = document.getElementById('yandex-loading');

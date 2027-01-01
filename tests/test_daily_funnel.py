@@ -79,6 +79,37 @@ def stats(snapshot, **kwargs):
                       as_of=datetime(2026, 12, 9, 6, tzinfo=timezone.utc), **kwargs)
 
 
+@pytest.mark.parametrize('steps,expected', [
+    ('accepted view request', (0, 0, 0, 0, 0, 0)),
+    ('success request accepted view', (1, 1, 0, 0, 0, 0)),
+    ('request accepted request failed view', (1, 0, 0, 0, 1, 0)),
+    ('request accepted request unavailable view', (1, 0, 0, 0, 1, 0)),
+    ('request accepted request view', (1, 0, 0, 0, 0, 0)),
+    ('request accepted request cooldown view success', (1, 1, 1, 1, 0, 1)),
+    ('request failed view request accepted view success', (1, 1, 1, 1, 1, 0)),
+    ('request accepted view request accepted success', (1, 1, 0, 1, 0, 0)),
+    ('request accepted view:other success:other', (1, 0, 0, 1, 0, 0)),
+    ('request accepted request:other failed:other view success', (1, 1, 1, 1, 1, 0)),
+    ('request cooldown view', (0, 0, 0, 0, 0, 1)),
+])
+def test_mail_request_outcomes_and_same_session_order(snapshot, steps, expected):
+    with sqlite3.connect(snapshot) as db:
+        db.execute('ALTER TABLE funnel_events ADD COLUMN anon_id TEXT')
+        for item in steps.split():
+            name, _, marker = item.partition(':')
+            # Equal timestamps use insertion order (event id).
+            db.execute("INSERT INTO funnel_events(user_id,event,created_at,anon_id) "
+                       "VALUES (2,?,'2026-11-30 22:00:00',?)",
+                       (f'login_code_{name}_v1', marker or 'main'))
+    mail = stats(snapshot)['activation_24h']['email_code_24h_v1']
+    assert mail['requested']['n'] == 1
+    assert tuple(mail[k]['n'] for k in (
+        'provider_accepted', 'viewed_in_sending_session', 'signed_in_after_view',
+        'signed_in_among_requesters', 'had_send_failure', 'had_cooldown')) == expected
+    assert mail['viewed_in_sending_session']['eligible'] == expected[0]
+    assert mail['signed_in_after_view']['eligible'] == expected[1]
+
+
 def test_unrelated_site_activity_does_not_confirm_tracking(snapshot):
     with sqlite3.connect(snapshot) as db:
         db.executescript("""

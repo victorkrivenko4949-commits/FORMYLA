@@ -182,7 +182,10 @@ def _observed_paths(events, accounts, now):
     logged_in = {uid for uid, _, login in accounts if login}
     requests, accepted, errors, cooldown = set(), set(), set(), set()
     viewed, entered, after_view = set(), set(), set()
-    accepted_sessions, viewed_sessions = set(), set()
+    measurable = set()
+    # Cumulative account totals and the current delivery are different.
+    # A failed resend can lead to a GET of the error page in the same session.
+    pending, active = set(), {}
     no_session = set()
     help_users = {'daily_hint_open_v1': set(), 'daily_solution_open_v1': set()}
     shown, opened, reviewed = set(), set(), set()
@@ -190,28 +193,41 @@ def _observed_paths(events, accounts, now):
         if uid not in eligible or not eligible[uid] <= _utc(stamp) < eligible[uid] + DAY:
             continue
         if name.startswith('login_code_'):
-            key = (uid, session_id)
+            key = (uid, session_id or None)
             if name == 'login_code_request_v1':
                 requests.add(uid)
+                pending.add(key)
                 if not session_id:
                     no_session.add(uid)
             elif name == 'login_code_accepted_v1':
+                active.pop(key, None)
+                if key not in pending:
+                    continue
+                pending.remove(key)
                 accepted.add(uid)
-                if session_id:
-                    accepted_sessions.add(key)
-                else:
+                if not session_id:
                     no_session.add(uid)
+                    continue
+                measurable.add(uid)
+                active[key] = 'accepted'
             elif name in ('login_code_unavailable_v1', 'login_code_failed_v1'):
-                errors.add(uid)
+                active.pop(key, None)
+                if key in pending:
+                    pending.remove(key)
+                    errors.add(uid)
             elif name == 'login_code_cooldown_v1':
-                cooldown.add(uid)
-            elif name == 'login_code_view_v1' and key in accepted_sessions:
+                # No new letter was sent. The previously accepted code still works.
+                if key in pending:
+                    pending.remove(key)
+                    cooldown.add(uid)
+            elif name == 'login_code_view_v1' and key in active and key not in pending:
                 viewed.add(uid)
-                viewed_sessions.add(key)
-            elif name == 'login_code_success_v1' and uid in logged_in:
+                active[key] = 'viewed'
+            elif name == 'login_code_success_v1' and uid in logged_in and uid in requests:
                 entered.add(uid)
-                if key in viewed_sessions:
+                if active.pop(key, None) == 'viewed' and key not in pending:
                     after_view.add(uid)
+                pending.discard(key)
             continue
         if uid not in logged_in:
             continue
@@ -239,16 +255,15 @@ def _observed_paths(events, accounts, now):
             reviewed.add(exercise)
     result = {}
     if requests:
-        measurable = requests & {uid for uid, _ in accepted_sessions}
         result['email_code_24h_v1'] = {
             'requested': _rate(len(requests), len(eligible)),
-            'provider_accepted': _rate(len(accepted & requests), len(requests)),
-            'had_send_failure': _rate(len(errors & requests), len(requests)),
-            'had_cooldown': _rate(len(cooldown & requests), len(requests)),
+            'provider_accepted': _rate(len(accepted), len(requests)),
+            'had_send_failure': _rate(len(errors), len(requests)),
+            'had_cooldown': _rate(len(cooldown), len(requests)),
             'missing_session_marker': len(no_session),
-            'viewed_in_sending_session': _rate(len(viewed & requests), len(measurable)),
-            'signed_in_after_view': _rate(len(after_view & requests), len(viewed & requests)),
-            'signed_in_among_requesters': _rate(len(entered & requests), len(requests)),
+            'viewed_in_sending_session': _rate(len(viewed), len(measurable)),
+            'signed_in_after_view': _rate(len(after_view), len(viewed)),
+            'signed_in_among_requesters': _rate(len(entered), len(requests)),
         }
     if shown or any(help_users.values()):
         count = lambda records: len({row[0] for row in records})

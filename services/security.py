@@ -60,6 +60,11 @@ def sanitize_json_payload(payload: Any, max_len: int = 10000) -> Any:
 
 def _security_headers(response):
     """Attach a conservative set of security headers to every response."""
+    if request.path in ('/login', '/verify-code'):
+        response.cache_control.no_store = True
+        response.cache_control.private = True
+        response.vary.add('Cookie')
+        response.vary.add('X-Formyla-Login')
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
