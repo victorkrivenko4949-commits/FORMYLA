@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "olymp_catalog/_task.html" import render_task with context %}
-{% block title %}{{ t.olymp }} {{ t.year }} — задача {{ t.num }} ({{ t.grade }} кл.) | FORMYLA.net{% endblock %}
+{% block title %}{{ t.olymp }} {{ t.year }} — задача {{ t.num }}{% if t.variant %}, вариант {{ t.variant }}{% endif %} ({{ t.grade }} кл.) | FORMYLA.net{% endblock %}
 {% block extra_css %}
 {% include "olymp_catalog/_style.html" %}
 <style>
@@ -22,16 +22,16 @@
 {% endblock %}
 {% block content %}
 <div class="oc-wrap">
-  <div class="oc-crumbs"><a href="{{ url_for('olymp_catalog.index') }}">Каталог задач олимпиад</a><span class="sep">/</span><a href="{{ url_for('olymp_catalog.olympiad', slug=slug) }}">{{ t.olymp }}</a><span class="sep">/</span><a href="{{ url_for('olymp_catalog.olympiad', slug=slug, year=t.year) }}">{{ t.year }}</a><span class="sep">/</span><span>{{ t.grade }} класс · задача {{ t.num }}</span></div>
+  <div class="oc-crumbs"><a href="{{ url_for('olymp_catalog.index') }}">Каталог задач олимпиад</a><span class="sep">/</span><a href="{{ url_for('olymp_catalog.olympiad', slug=slug) }}">{{ t.olymp }}</a><span class="sep">/</span><a href="{{ url_for('olymp_catalog.olympiad', slug=slug, year=t.year) }}">{{ t.year }}</a><span class="sep">/</span><span>{{ t.grade }} класс · задача {{ t.num }}{% if t.variant %}, вариант {{ t.variant }}{% endif %}</span></div>
   <h1>{{ t.olymp }}, {{ t.year }}</h1>
-  <div class="oc-sub">{{ t.round }}{% if t.day %} — День {{ t.day }}{% endif %} — {{ t.grade }} класс — задача {{ t.num }}</div>
+  <div class="oc-sub">{{ t.round }}{% if t.day %} — День {{ t.day }}{% endif %} — {{ t.grade }} класс — задача {{ t.num }}{% if t.variant %}, вариант {{ t.variant }}{% endif %}</div>
 
   <div{% if catalog_tools %} class="oc-layout"{% endif %}>
     <div>
       {{ render_task(t, slug, labels, link=False) }}
       <div class="oc-nav">
-        {% if prev_t %}<a href="{{ url_for('olymp_catalog.task', slug=slug, uid=prev_t.uid[:12]) }}"><small>← предыдущая</small>{{ prev_t.year }} · {{ prev_t.round }}{% if prev_t.day %} д.{{ prev_t.day }}{% endif %} · {{ prev_t.grade }} кл. · №{{ prev_t.num }}</a>{% else %}<span></span>{% endif %}
-        {% if next_t %}<a class="next" href="{{ url_for('olymp_catalog.task', slug=slug, uid=next_t.uid[:12]) }}"><small>следующая →</small>{{ next_t.year }} · {{ next_t.round }}{% if next_t.day %} д.{{ next_t.day }}{% endif %} · {{ next_t.grade }} кл. · №{{ next_t.num }}</a>{% endif %}
+        {% if prev_t %}<a href="{{ url_for('olymp_catalog.task', slug=slug, uid=prev_t.uid[:12]) }}"><small>← предыдущая</small>{{ prev_t.year }} · {{ prev_t.round }}{% if prev_t.day %} д.{{ prev_t.day }}{% endif %} · {{ prev_t.grade }} кл. · №{{ prev_t.num }}{% if prev_t.variant %}, вариант {{ prev_t.variant }}{% endif %}</a>{% else %}<span></span>{% endif %}
+        {% if next_t %}<a class="next" href="{{ url_for('olymp_catalog.task', slug=slug, uid=next_t.uid[:12]) }}"><small>следующая →</small>{{ next_t.year }} · {{ next_t.round }}{% if next_t.day %} д.{{ next_t.day }}{% endif %} · {{ next_t.grade }} кл. · №{{ next_t.num }}{% if next_t.variant %}, вариант {{ next_t.variant }}{% endif %}</a>{% endif %}
       </div>
     </div>
 

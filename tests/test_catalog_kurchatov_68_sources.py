@@ -21,7 +21,7 @@ def rows(year, grade, stage):
 def test_papers_link_to_the_matching_published_page():
     # The shared 2025 qualifier is stored once, under grade 10. Only the
     # practice picker expands it to grade 11, never the source catalogue.
-    assert len({t["uid"] for t in K}) == len(K) == 364
+    assert len({t["uid"] for t in K}) == len(K) == 655
     shared = rows(2025, 10, "Отборочный этап")
     assert sorted(shared) == list(range(1, 7))
     assert not rows(2025, 11, "Отборочный этап")
@@ -91,7 +91,7 @@ def test_calculator_includes_two_operations():
 
 def test_grade_eight_correct_round_and_no_second_assignment():
     old = "real-kurchatov-2015-qual9x7vf1-g8"
-    new = "real-kurchatov-2015-finalpg9vf1-g8"
+    new = "real-kurchatov-2015-finalpg9lh7-g8"
     live = dict(real.variant_codes("kurchatov", 8))
     assert old not in live and new in live
     assert real._is_used(new, {old}, {real._code_key(old)})

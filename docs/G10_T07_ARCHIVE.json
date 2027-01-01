@@ -341,7 +341,7 @@
     "year": 2019,
     "num": "1 (вар. СНГ-1)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2019__14211318-tasks-math-10-final-19-20.pdf",
+    "source": "https://mephi.ru/content/public/uploads/files/entrants/imported/events/olimpiads/rosatom/2019-2020/%D0%A0%D0%BE%D1%81%D0%B0%D1%82%D0%BE%D0%BC_2019-20_%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0_10_2.pdf#page=1",
     "method": "Выразить время каждого пловца через расстояние, пройденное первым на лодке. Найти минимум большей из двух линейных функций на допустимом отрезке.",
     "coverage": "core",
     "bank_lines": [
@@ -355,7 +355,7 @@
     "year": 2019,
     "num": "1 (вар. СНГ-2)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2019__14211318-tasks-math-10-final-19-20.pdf",
+    "source": "https://mephi.ru/content/public/uploads/files/entrants/imported/events/olimpiads/rosatom/2019-2020/%D0%A0%D0%BE%D1%81%D0%B0%D1%82%D0%BE%D0%BC_2019-20_%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0_10_2.pdf#page=7",
     "method": "Выразить время каждого пловца через расстояние, пройденное первым на лодке. Найти минимум большей из двух линейных функций на допустимом отрезке.",
     "coverage": "core",
     "bank_lines": [
@@ -369,7 +369,7 @@
     "year": 2019,
     "num": "1 (вар. СНГ-3)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2019__14211318-tasks-math-10-final-19-20.pdf",
+    "source": "https://mephi.ru/content/public/uploads/files/entrants/imported/events/olimpiads/rosatom/2019-2020/%D0%A0%D0%BE%D1%81%D0%B0%D1%82%D0%BE%D0%BC_2019-20_%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0_10_2.pdf#page=8",
     "method": "Выразить время каждого пловца через расстояние, пройденное первым на лодке. Найти минимум большей из двух линейных функций на допустимом отрезке.",
     "coverage": "core",
     "bank_lines": [
@@ -383,7 +383,7 @@
     "year": 2019,
     "num": "1 (вар. СНГ-4)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2019__14211318-tasks-math-10-final-19-20.pdf",
+    "source": "https://mephi.ru/content/public/uploads/files/entrants/imported/events/olimpiads/rosatom/2019-2020/%D0%A0%D0%BE%D1%81%D0%B0%D1%82%D0%BE%D0%BC_2019-20_%D0%9C%D0%B0%D1%82%D0%B5%D0%BC%D0%B0%D1%82%D0%B8%D0%BA%D0%B0_10_2.pdf#page=9",
     "method": "Выразить время каждого пловца через расстояние, пройденное первым на лодке. Найти минимум большей из двух линейных функций на допустимом отрезке.",
     "coverage": "core",
     "bank_lines": [
@@ -853,7 +853,7 @@
     "year": 2024,
     "num": "4 (вар. 1)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2024__411-tasks-math-10-final-24-25.pdf",
+    "source": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/3e/3e46e639a6587e8f3f7d57b14a4b3f2346522a3ccc722b8ab49cc842b80ba524.pdf#page=1",
     "method": "Равенство в неравенстве Коши даёт коллинеарность векторов. Экстремум линейной формы на окружности задаёт координаты.",
     "coverage": "core",
     "bank_lines": [
@@ -869,7 +869,7 @@
     "year": 2024,
     "num": "4 (вар. 3)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2024__411-tasks-math-10-final-24-25.pdf",
+    "source": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/3e/3e46e639a6587e8f3f7d57b14a4b3f2346522a3ccc722b8ab49cc842b80ba524.pdf#page=5",
     "method": "Равенство в неравенстве Коши даёт коллинеарность векторов. Экстремум линейной формы на окружности задаёт координаты.",
     "coverage": "core",
     "bank_lines": [
@@ -885,7 +885,7 @@
     "year": 2024,
     "num": "4 (вар. 4)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2024__411-tasks-math-10-final-24-25.pdf",
+    "source": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/3e/3e46e639a6587e8f3f7d57b14a4b3f2346522a3ccc722b8ab49cc842b80ba524.pdf#page=6",
     "method": "Равенство в неравенстве Коши даёт коллинеарность векторов. Экстремум линейной формы на окружности задаёт координаты.",
     "coverage": "core",
     "bank_lines": [
@@ -901,7 +901,7 @@
     "year": 2024,
     "num": "4 (вар. 2)",
     "round": "Заключительный этап",
-    "source": "olimpiada.ru/activity/411#411__2024__411-tasks-math-10-final-24-25.pdf",
+    "source": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/3e/3e46e639a6587e8f3f7d57b14a4b3f2346522a3ccc722b8ab49cc842b80ba524.pdf#page=5",
     "method": "По неравенству Коши — Буняковского произведение длин равно 4 и не может быть меньше модуля скалярного произведения 6. Условие несовместно.",
     "coverage": "partial",
     "bank_lines": [

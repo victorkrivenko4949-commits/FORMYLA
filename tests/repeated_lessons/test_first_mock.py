@@ -15,7 +15,7 @@ FIRST = [
     ("spbgu", 8, 2024, FINAL, 6, "real-spbgu-2024-finalpg9zo8-g8"),
     ("mmo", 10, 2025, FINAL, 6, "real-mmo-2025-finalpg9rub-g10"),
     ("matprazdnik", 6, 2011, FINAL, 6, "real-matprazdnik-2011-finalpg98il-g6"),
-    ("formula-unity", 9, 2024, "Отборочный этап", 5, "real-formula-unity-2024-qual9x7lty-g9"),
+    ("formula-unity", 9, 2024, "Отборочный этап", 7, "real-formula-unity-2024-qual9x7lty-g9"),
     ("mmo", 9, 2025, FINAL, 6, "real-mmo-2025-finalpg9xzx-g9"),
     ("vsosh", 10, 2024, "Школьный этап", 8, "real-vsosh-2024-school9wginb-g10"),
     ("spbgu", 9, 2024, FINAL, 6, "real-spbgu-2024-finalpg921e-g9"),
@@ -84,7 +84,8 @@ def test_complete_paper_requires_exact_review_and_keeps_old_attempts(
     assert papers.ensure_real_probnik(papers._variant_code(slug, wrong), wrong, slug) is None
     if prior:
         assert papers._code_key(code) == papers._code_key(prior)
-        assert papers._prior_variants()[prior]["tasks"] == {t["num"]: t["uid"] for t in tasks}
+        # Найденные последние номера тура не меняют задачи ранее выданной работы.
+        assert papers._prior_variants()[prior]["tasks"].items() <= {t["num"]: t["uid"] for t in tasks}.items()
         assert papers.ensure_real_probnik(prior, entry["variant"], slug) is None
         old = Probnik(code=prior, competition="Архив", title="Сохранённая работа",
                       type="stage", number=91, grade=grade, season_year=year)

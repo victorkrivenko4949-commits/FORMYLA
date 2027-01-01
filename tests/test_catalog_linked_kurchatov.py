@@ -240,4 +240,4 @@ def test_archive_links_go_to_the_statement_page():
     for prefix in ("16680820", "d4c0b771", "64f06185"):
         row = card(prefix)
         assert row["grade"] == "11" and row["year"] == 2021
-        assert not row["answer"] and len(row["solution"]) > 300
+        assert row["answer"] == "ч.т.д." and len(row["solution"]) > 300

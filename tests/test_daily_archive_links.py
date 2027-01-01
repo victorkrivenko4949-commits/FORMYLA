@@ -20,12 +20,13 @@ def read(path):
 
 
 @pytest.mark.parametrize("slug,grade,count", [
-    ("kurchatov", 9, 13), ("kurchatov", 10, 14), ("rosatom", 10, 62),
+    ("kurchatov", 9, 27), ("kurchatov", 10, 27), ("rosatom", 10, 79),
 ])
 def test_reviewed_papers_with_and_without_images(slug, grade, count):
     options = daily.practice_options(slug, grade)
     assert len({o["code"] for o in options}) == len({o["label"] for o in options}) == count
-    assert all(o["count"] >= 5 and str(o["year"]) in o["label"] for o in options)
+    # В варианте СтатГрада 2017 года по четыре задачи.
+    assert all(o["count"] >= (4 if o["year"] == 2017 else 5) and str(o["year"]) in o["label"] for o in options)
     assert any(o["images"] for o in options)
     assert any(not o["images"] for o in options)
     for paper in daily.practice_variants(slug, grade):

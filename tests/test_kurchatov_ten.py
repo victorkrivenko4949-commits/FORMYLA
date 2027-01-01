@@ -258,17 +258,17 @@ def test_previously_issued_variants_keep_their_own_numbers_and_do_not_repeat():
 
     previous = real._prior_variants()
     live = dict(real.variant_codes("kurchatov", 10))
-    assert len(live) == 14
+    assert len(live) == 27
     assert len(live["real-kurchatov-2025-qual9x7551-g10"]["tasks"]) == 6
     legacy = {key: data for key, data in previous.items()
               if key.startswith("real-kurchatov-") and key.endswith("-g10")}
-    assert len(legacy) == 3
+    assert len(legacy) == 5
     for old, data in legacy.items():
         new = data["current"]
         assert old not in live and new in live
         assert real._is_used(new, {old}, {real._code_key(old)})
         assert not real._is_used(new, set(), set())
-        assert len(data["tasks"]) == (5 if "2015" in old else 4)
+        assert len(data["tasks"]) == (4 if "-qual" in new else 5)
         source = real.figures_for_variant(old)
         actual = real.figures_for_variant(new)
         original_numbers = {task["uid"]: n for n, task in real._variant_task_numbers(live[new]["tasks"])}

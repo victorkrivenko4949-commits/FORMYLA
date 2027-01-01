@@ -13,7 +13,7 @@ QUAL = "Отборочный этап"
 PAPERS = [
     *(("formula-unity", 2019, QUAL, grade, 7) for grade in (8, 10, 11)),
     *(("vysshaya-proba", 2015, FINAL, grade, 6) for grade in (9, 10)),
-    ("lomonosov", 2010, QUAL, 9, 10),
+    ("lomonosov", 2011, QUAL, 9, 10),
     ("lomonosov", 2011, FINAL, 7, 7),
     ("lomonosov", 2012, FINAL, 11, 8),
     ("lomonosov", 2016, FINAL, 8, 6),
@@ -57,11 +57,12 @@ def test_a_valid_prefix_or_individual_cannot_mask_a_missing_last_task():
     catalog = papers._load_catalog(slug)
     def gap(rows):
         return [v for v in summarize(slug, slug, rows)["gaps"]
-                if v["year"] == 2010 and v["round"] == QUAL and v["grade"] == "9"]
+                if v["year"] == 2011 and v["round"] == QUAL and v["grade"] == "9"]
 
     assert not gap(catalog)
-    rest = [t for t in catalog if t["year"] != 2010]
-    group = [t for t in catalog if t["year"] == 2010]
+    group = sorted((t for t in catalog if (t["year"], t["round"], t["grade"]) == (2011, QUAL, "9")),
+                   key=lambda t: int(t["num"]))
+    rest = [t for t in catalog if t not in group]
     assert gap(rest)[0]["missing"] == list(range(1, 11))
     short = rest + group[:-1]
     assert gap(short)[0]["missing"] == [10]

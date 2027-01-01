@@ -12,13 +12,17 @@ from services.olymp_solution_origin import solution_status
 from services.real_probnik import statement_image_url
 
 
+def _number(t):
+    return "%s, вариант %s" % (t["num"], t["variant"]) if t.get("variant") else t["num"]
+
+
 def _fig_url(f: str) -> str:
     return request.host_url.rstrip("/") + url_for("olymp_catalog.figure", subpath=f)
 
 
 def _md_statement(t: dict, *, student: bool = False) -> list[str]:
     title = "%s %s — %s%s — %s класс — задача %s" % (
-        t["olymp"], t["year"], t["round"], (" — день %s" % t["day"]) if t.get("day") else "", t["grade"], t["num"])
+        t["olymp"], t["year"], t["round"], (" — день %s" % t["day"]) if t.get("day") else "", t["grade"], _number(t))
     out = ["## " + title, "", "**Условие.** " + t["text"].strip(), ""]
     for f in t.get("fig_statement") or []:
         url = url_for("static", filename="olymp_figures/" + f, _external=True) if student else _fig_url(f)
@@ -68,7 +72,7 @@ def tex_escape_text(s: str) -> str:
 
 def task_tex(t: dict) -> str:
     title = "%s %s. %s%s. %s класс, задача %s" % (
-        t["olymp"], t["year"], t["round"], (", день %s" % t["day"]) if t.get("day") else "", t["grade"], t["num"])
+        t["olymp"], t["year"], t["round"], (", день %s" % t["day"]) if t.get("day") else "", t["grade"], _number(t))
     body = ["\\documentclass[12pt,a4paper]{article}",
             "\\usepackage[utf8]{inputenc}", "\\usepackage[T2A]{fontenc}", "\\usepackage[russian]{babel}",
             "\\usepackage{amsmath,amssymb,amsthm}", "\\usepackage{graphicx}", "\\usepackage[margin=2cm]{geometry}",
@@ -91,7 +95,7 @@ def task_tex(t: dict) -> str:
 
 def task_txt(t: dict) -> str:
     out = ["%s %s — %s%s — %s класс — задача %s" % (
-        t["olymp"], t["year"], t["round"], (" — день %s" % t["day"]) if t.get("day") else "", t["grade"], t["num"]),
+        t["olymp"], t["year"], t["round"], (" — день %s" % t["day"]) if t.get("day") else "", t["grade"], _number(t)),
         "", "УСЛОВИЕ", t["text"].strip(), ""]
     if t.get("answer"):
         out += ["ОТВЕТ", str(t["answer"]).strip(), ""]

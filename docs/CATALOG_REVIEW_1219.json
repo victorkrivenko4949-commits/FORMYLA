@@ -38,7 +38,7 @@
   "7c9574ff": {
     "uid": "7c9574ffdc1ea05465528b81e30b7207b662c848701454e3e407c1bc00223f57",
     "answer": "\\(w_{max}=4\\) при \\(x=\\frac12,\\ y=1\\)",
-    "source": "olimpiada.ru/activity/411#411__2023__411-taskssol-math-11-otbor-23-24",
+    "source": "https://olymp.mephi.ru/content/public/uploads/files/rosatom/2023_region/11_math_reg.pdf#page=1",
     "check_note": "Ошибка в печатном ответе. Из 1/x²=y/x=4 при x=1/2 получаем y=2, а не 1. Проверка: при x=1/2, y=1 числа равны 4, 2, 6, минимум 2, а не 4. Верный ответ: w_max=4 при x=1/2, y=2."
   },
   "ce0d496e": {

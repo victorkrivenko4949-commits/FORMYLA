@@ -28,6 +28,8 @@ OVERRIDES = read(FRAGMENT)["rosatom"]["10"]
 with (ROOT / "docs/ROSATOM_GRADE10_EVIDENCE.tsv").open(encoding="utf-8", newline="") as stream:
     EVIDENCE = list(csv.DictReader(stream, delimiter="\t"))
 SOURCE = [t for t in read(ROOT / "data/olymp_catalog/rosatom.json") if str(t["grade"]) == "10"]
+# Тему каждой из этих задач определили вручную. Новые карточки ждут разметки.
+SOURCE = [t for t in SOURCE if t["uid"] in OVERRIDES]
 FINAL = {t["uid"]: t for t in SOURCE}
 
 
@@ -64,7 +66,7 @@ def test_exact_uid_coverage_and_field_integrity():
 
 def test_service_exposes_only_complete_variants_and_all_assets_exist():
     tickets=probnik.variant_codes("rosatom",10)
-    assert len(tickets)==len(dict(tickets))==62
+    assert len(tickets)==len(dict(tickets))==79
     actual={}
     for code,variant in tickets:
         assert sorted(int(t["num"]) for t in variant["tasks"])==[1,2,3,4,5]
@@ -72,6 +74,8 @@ def test_service_exposes_only_complete_variants_and_all_assets_exist():
             assert t["uid"] not in actual and t["status"]!="needs_review"
             assert t["text"].strip() and t["solution"].strip()
             actual[t["uid"]]=code
+    assert len(actual)==395
+    actual={uid:code for uid,code in actual.items() if uid in FINAL}
     assert len(actual)==310
     assert actual=={e["uid"]:e["variant"] for e in EVIDENCE if e["variant"]}
     for uid,t in FINAL.items():

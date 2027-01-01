@@ -40,18 +40,18 @@
     "year": 2024,
     "round": "Отборочный этап",
     "grade": 9,
-    "size": 5,
-    "code": "real-formula-unity-2024-qual9x7o52-g9",
-    "digest": "89d06b1badadc21e487197a6435d705b5c6adf42234a71c91c34ce26eec6206d"
+    "size": 7,
+    "code": "real-formula-unity-2024-qual9x70q0-g9",
+    "digest": "97605627b2da171b75207eac70d179723fddabc5e3db3548d5483bfeacacf5c3"
   },
   {
     "slug": "lomonosov",
-    "year": 2010,
+    "year": 2011,
     "round": "Отборочный этап",
     "grade": 9,
     "size": 10,
-    "code": "real-lomonosov-2010-qual9x7jay-g9",
-    "digest": "4eef4d50193eddbc8e3394ae2315cd302a6042f918afb3b7d55fae6b01829b23"
+    "code": "real-lomonosov-2011-qual9x7jay-g9",
+    "digest": "d31a6b13464f86631d6ea6a17355facaebe9ca698f4d9ae35d4cc6a65b6340e3"
   },
   {
     "slug": "lomonosov",
@@ -69,7 +69,7 @@
     "grade": 11,
     "size": 8,
     "code": "real-lomonosov-2012-finalpg9f4z-g11",
-    "digest": "3a14c5a7b027192bd0e553b8ce202a171a40a62cef14793fd94431d509be3253"
+    "digest": "6460ef1db875a3a90bdecc1452230bc7254c6ee4eadf83011dab9e16bb62bc1e"
   },
   {
     "slug": "lomonosov",
@@ -174,7 +174,7 @@
     "grade": 11,
     "size": 8,
     "code": "real-lomonosov-2025-finalpg9azn-g11",
-    "digest": "c64d9d976d31b8e566d458341c826ee1fefd9d3e02b630a008e7896fc9b371a6",
+    "digest": "9a6b2607de88c551283549ad0674de45d3eb577a76c4be2099a0bc45f57d7c33",
     "document": "11-.pdf"
   },
   {
@@ -220,7 +220,7 @@
     "grade": 8,
     "size": 6,
     "code": "real-spbgu-2024-finalpg9cht-g8",
-    "digest": "00486feaf9d2bd2bcf6cbbd7a25f35ecf949170e8289081bdfdabe0ca5612737"
+    "digest": "83effccc9345bd2f8ee7dedc38bae0d8e526f5eaac8ebcd091adeb9d9e216919"
   },
   {
     "slug": "spbgu",
@@ -229,7 +229,7 @@
     "grade": 9,
     "size": 6,
     "code": "real-spbgu-2024-finalpg9mbv-g9",
-    "digest": "28709efd89a2ec57db7b10613b162d677cc37e23f925061b1671446d56481b6d"
+    "digest": "e35afb60825a93028afe543b468379bcd2230411a1175bcbdec58a1448656558"
   },
   {
     "slug": "vsosh",
