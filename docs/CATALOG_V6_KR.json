@@ -491,7 +491,7 @@
     "day": 0,
     "source": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/b1/b14f0432d8cca01c571fb5f3a175be1db60e1fc56e2378c4aec6134608e8765e.pdf",
     "link": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/b1/b14f0432d8cca01c571fb5f3a175be1db60e1fc56e2378c4aec6134608e8765e.pdf#page=2",
-    "text_sha256": "7950cd5d21de932ec832ffa5be475d4163c3aed1bc2d0e69362905ae6b79077f"
+    "text_sha256": "610ad18b9c95f92d1e17bf7f95c355bf529fd24a66ef0611a264617bbc7f6412"
   },
   {
     "uid": "79e5d78cd56488d88a112ba406280f5df3ce196870b61478955bd25cd7583885",
@@ -508,7 +508,7 @@
     "round": "Заключительный этап",
     "num": "4 (вар. 1)",
     "day": 0,
-    "source": "olimpiada.ru/activity/411#411__2024__411-tasks-math-10-final-24-25.pdf",
+    "source": "https://olymp.mephi.ru/content/public/portal-media/olymp-source/3e/3e46e639a6587e8f3f7d57b14a4b3f2346522a3ccc722b8ab49cc842b80ba524.pdf#page=1",
     "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2024/411-tasks-math-10-final-24-25.pdf#page=1",
     "text_sha256": "cf81fa4649e59bccdf30a91e97e0df583a18db1ad8231385c3f7d88115fdff3f"
   },
@@ -527,7 +527,7 @@
     "round": "Заключительный этап",
     "num": "4 (вар. Москва-1)",
     "day": 0,
-    "source": "olimpiada.ru/activity/411#411__2023__411-tasks-math-11-final-23-24.pdf",
+    "source": "https://olymp.mephi.ru/content/public/uploads/files/rosatom/2023/final/11_klass_zakl_2024_msk.pdf#page=1",
     "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2023/411-tasks-math-11-final-23-24.pdf#page=4",
     "text_sha256": "a06b585a9cc6679436d2e48c5c6d0b85c63f4e99881abbca6a1f6d659b8e4887"
   },
@@ -565,7 +565,7 @@
     "round": "Заключительный этап",
     "num": "1 (вар. выезд 1)",
     "day": 0,
-    "source": "olimpiada.ru/activity/411#411__2022__411-tasks-math-11-final-22-23.pdf",
+    "source": "https://olymp.mephi.ru/content/public/uploads/files/rosatom/2023/rosatom_2022-23_math_11_2.pdf#page=1",
     "link": "https://tasks.olimpiada.ru/upload/files/tasks/411/2022/411-tasks-math-11-final-22-23.pdf#page=3",
     "text_sha256": "79577ac80a211cdedcc17f16324df161a03d1b6119825ff4412bcb61081ea2f9"
   },

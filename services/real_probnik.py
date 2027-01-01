@@ -373,7 +373,45 @@ def usable_variant(slug: str, year: int, rnd: str, grade: int,
     return True
 
 
-def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str], Dict[int, list]]:
+# С 2013 года 11 класс ММО пишет два дня. Старые двухдневные туры ещё не сверены.
+_DAY_SPLIT_FROM = 2013
+
+
+def _split_by_day(tasks: List[Dict[str, Any]], by_doc: Dict[str, list]) -> Dict[str, list]:
+    """Два дня тура с одинаковыми номерами: {'день 1': [...], 'день 2': [...]}.
+
+    Если у каждого дня свой документ, остаётся обычное разделение по документам.
+    Повтор номера внутри дня означает параллельные комплекты, день тут не поможет.
+    """
+    days: Dict[str, list] = {}
+    for t in tasks:
+        day = _as_int(t.get('day'))
+        if not day:
+            return {}
+        days.setdefault(f'день {day}', []).append(t)
+    if len(days) < 2 or any(len({str(t.get('num')) for t in vt}) != len(vt) for vt in days.values()):
+        return {}
+    by_uid = [{frozenset(id(t) for t in vt) for vt in split.values()} for split in (days, by_doc)]
+    return {} if by_uid[0] == by_uid[1] else days
+
+
+def _split_by_variant(tasks: List[Dict[str, Any]]) -> Dict[str, list]:
+    """Параллельные варианты одного документа: {'': [...], 'вариант 2': [...]}.
+
+    Задачи без поля variant — ранее выданный комплект, он сохраняет свой состав.
+    """
+    split: Dict[str, list] = {}
+    for t in tasks:
+        value = str(t.get('variant') or '').strip()
+        if value and not re.fullmatch(r'[0-9А-Яа-яЁё ]{1,30}', value):
+            return {}
+        split.setdefault(f'вариант {value}' if value else '', []).append(t)
+    if len(split) < 2 or any(len({str(t.get('num')) for t in vt}) != len(vt) for vt in split.values()):
+        return {}
+    return split
+
+
+def _grouped_variants(tasks: List[Dict[str, Any]], slug: str = '') -> Dict[Tuple[int, str, str], Dict[int, list]]:
     """(год, этап, документ) → {класс: [задачи]}.
 
     Если внутри (год, этап, класс) есть задачи с ОДИНАКОВЫМИ номерами —
@@ -402,6 +440,12 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
                 # номера уникальны — один комплект, документ не нужен
                 groups.setdefault((year, rnd, ''), {}).setdefault(grade, []).extend(vt)
                 continue
+            # Билеты «Физтеха» дальше делит ordered_variants.
+            split = {} if _file_slug(slug) == 'phystech' else _split_by_variant(vt)
+            if split:
+                for label, label_tasks in split.items():
+                    groups.setdefault((year, rnd, label), {}).setdefault(grade, []).extend(label_tasks)
+                continue
             # дубликаты номеров: разбиваем по исходному документу
             by_doc: Dict[str, list] = {}
             no_src: list = []
@@ -415,7 +459,8 @@ def _grouped_variants(tasks: List[Dict[str, Any]]) -> Dict[Tuple[int, str, str],
                 # единственный документ — приписываем безsource-задачи к нему
                 only = next(iter(by_doc))
                 by_doc[only].extend(no_src)
-            for doc, doc_tasks in by_doc.items():
+            split = (year >= _DAY_SPLIT_FROM and _split_by_day(vt, by_doc)) or by_doc
+            for doc, doc_tasks in split.items():
                 groups.setdefault((year, rnd, doc), {}).setdefault(grade, []).extend(doc_tasks)
     return groups
 
@@ -459,7 +504,7 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
     tasks = _load_catalog(slug)
     if not tasks:
         return []
-    groups = _grouped_variants(tasks)
+    groups = _grouped_variants(tasks, slug)
     _include_shared_papers(slug, groups)
     if not groups:
         return []
@@ -487,7 +532,7 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
         if _file_slug(slug) == 'phystech':
             vt = sorted(vt, key=lambda t: _as_int(_ticket(slug, t)) or 0)
         for task in vt:
-            task_doc, label = doc, ''
+            task_doc, label = ('', doc) if re.fullmatch(r'день \d+|вариант .+', doc) else (doc, '')
             if _file_slug(slug) == 'rosatom':
                 num, _, label = str(task.get('num') or '').strip().partition(' ')
                 task = dict(task, num=num)
@@ -498,6 +543,8 @@ def ordered_variants(slug: str, grade: Optional[int]) -> List[Dict[str, Any]]:
         for (task_doc, label), tasks_in_variant in variants.items():
             if not usable_variant(slug, year, rnd, target, tasks_in_variant, task_doc):
                 continue
+            if label.startswith('вариант ') and '1' not in {str(t.get('num')) for t in tasks_in_variant}:
+                continue  # начало параллельного варианта не найдено
             out.append({'year': year, 'round': rnd, 'grade': target,
                         'tasks': tasks_in_variant, 'doc': task_doc, 'label': label})
     return out

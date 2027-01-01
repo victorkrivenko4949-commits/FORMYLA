@@ -6,7 +6,7 @@
 {% set task_url = url_for('olymp_catalog.task', slug=slug, uid=short) %}
 <div class="oc-task" id="{{ short }}" data-grade="{{ t.grade }}" data-year="{{ t.year }}">
   <div class="hdr">
-    {% if link %}<a class="ttl" href="{{ task_url }}">Задача {{ t.num }} — {{ t.grade }} класс <span class="arr">→</span></a>{% else %}<span class="ttl">Задача {{ t.num }} — {{ t.grade }} класс</span>{% endif %}
+    {% if link %}<a class="ttl" href="{{ task_url }}">Задача {{ t.num }}{% if t.variant %}, вариант {{ t.variant }}{% endif %} — {{ t.grade }} класс <span class="arr">→</span></a>{% else %}<span class="ttl">Задача {{ t.num }}{% if t.variant %}, вариант {{ t.variant }}{% endif %} — {{ t.grade }} класс</span>{% endif %}
     {% set status = t|olymp_solution_status %}
     <span class="oc-badge {{ status_class(status) }}">{{ labels.get(status, status) }}</span>
     {% if t.day %}<span class="oc-badge">День {{ t.day }}</span>{% endif %}

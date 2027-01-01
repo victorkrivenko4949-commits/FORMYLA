@@ -30,6 +30,16 @@ OUT = os.path.join(ROOT, 'data', 'olympiad_topic_profiles.json')
 SKIP_FILES = {'_index.json', 'quarantine.json', 'collision_survivors.json',
               'rawtex_leftovers.json', 'other.json'}
 
+# Здесь разобраны вручную все задачи прежнего каталога. Порядок тем в плане
+# считается только по ним: автоматическое определение темы у новых карточек
+# не меняет сверенный план, пока их не разметит редакция.
+FULLY_REVIEWED = {('kurchatov', 9), ('kurchatov', 10), ('kurchatov', 11), ('rosatom', 10)}
+
+# Задачи есть в каталоге, но для плана на день редакция ещё не подобрала
+# примеры из архива. Класс откроется, когда появятся записи в
+# data/daily_archive_links.json.
+CATALOG_ONLY = {('vysshaya-proba', 7)}
+
 # Понятие → (регулярки по условию, регулярка по названию темы реестра).
 # Порядок — приоритет при равных очках.
 CONCEPTS = [
@@ -232,8 +242,12 @@ def build() -> Dict:
                 continue
             text = t.get('text') or ''
             for g in _grades_of(t.get('grade')):
-                totals[g] += 1
+                if (slug, g) in CATALOG_ONLY:
+                    continue
                 record = by_grade.get(str(g), {}).get(t.get('uid'))
+                if record is None and (slug, g) in FULLY_REVIEWED:
+                    continue
+                totals[g] += 1
                 if record is None:
                     tid = classify(text, g, titles)
                 else:

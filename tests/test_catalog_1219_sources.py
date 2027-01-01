@@ -28,9 +28,10 @@ def test_sources_and_quarantine():
     for row in PAPERS["kurchatov"]:
         if row["grade"] in ("9", "10", "11"):
             assert re.search(r"\.pdf#page=[1-9]\d*$", source_link(row)), row["uid"]
-    papers = [r for r in PAPERS["rosatom"]
-              if (r["year"] == 2022 and r["grade"] in ("9", "10"))
-              or (r["year"] == 2023 and r["grade"] == "10")]
+    # Задачи, добавленные с официального сайта, сразу хранят ссылку на страницу.
+    papers = [r for r in PAPERS["rosatom"] if not r["source"].startswith("https://olymp.mephi.ru/")
+              and ((r["year"] == 2022 and r["grade"] in ("9", "10"))
+                   or (r["year"] == 2023 and r["grade"] == "10"))]
     assert len(papers) == 125
     for row in papers:
         file = row["source"].split("__")[-1].removesuffix(".pdf")

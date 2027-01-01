@@ -121,7 +121,10 @@ def test_new_revision_does_not_replace_old_assignment(tickets, change):
 
 
 def test_unmarked_codes_and_unrelated_review_remain_unchanged():
-    assert "real-phystech-2016-qual9x73tp-g10" in dict(rp.variant_codes("fiztekh", 10))
+    # Год и этап этой работы исправлены. Прежняя ссылка ведёт на новый код.
+    prior = rp._prior_variants()["real-phystech-2016-qual9x73tp-g10"]
+    current = dict(rp.variant_codes("fiztekh", 10))[prior["current"]]
+    assert set(prior["tasks"].values()) <= {t["uid"] for t in current["tasks"]}
     row = next(t for t in rp._load_catalog("phystech") if t["uid"].startswith("642d9e1b"))
     assert row["status"] == "needs_review" and row["qa"]
     assert not any(row["uid"] == t["uid"] for _, v in rp.variant_codes("phystech", 9)

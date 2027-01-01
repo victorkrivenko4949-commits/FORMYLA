@@ -735,12 +735,12 @@ _EXTRA_PAPERS = REVIEWED_CODES | frozenset({
     'real-kurchatov-2025-qual9x7551-g11',
     'real-kurchatov-2022-qual9x7sep-g8', 'real-kurchatov-2024-qual9x7rwd-g8',
     'real-kurchatov-2025-qual9x7d3k-g8',
-    'real-vysshaya-proba-2015-finalpg9wzo-g8', 'real-vysshaya-proba-2016-finalpg9y8n-g9',
-    'real-phystech-2021-final14xibrlv-g9', 'real-phystech-2021-final15zjosyy-g9',
-    'real-phystech-2021-final16gxxn05-g9', 'real-phystech-2016-finalpg9-v5-766cdd1d0c-g10',
-    'real-phystech-2016-finalpg9-v6-676690dc83-g10', 'real-phystech-2020-final5v5bw9t-g11',
-    'real-formula-unity-2024-qual9x7ayi-g7', 'real-formula-unity-2021-qual9x7hgn-g7',
-    'real-formula-unity-2023-qual9x7zn0-g8', 'real-formula-unity-2021-qual9x751f-g8',
+    'real-vysshaya-proba-2015-finalpg9mxz-g8', 'real-vysshaya-proba-2016-finalpg9y8n-g9',
+    'real-phystech-2021-finalpg9-v14-1b55c97c47-g9', 'real-phystech-2021-finalpg9-v15-fe8f8943ea-g9',
+    'real-phystech-2021-finalpg9-v16-3f480a626b-g9', 'real-phystech-2016-finalpg9-v5-766cdd1d0c-g10',
+    'real-phystech-2016-finalpg9-v6-676690dc83-g10', 'real-phystech-2020-finalpg9-v5-b625d9dc80-g11',
+    'real-formula-unity-2024-qual9x7uap-g7', 'real-formula-unity-2021-qual9x7hgn-g7',
+    'real-formula-unity-2023-qual9x7eux-g8', 'real-formula-unity-2021-qual9x751f-g8',
 })
 
 

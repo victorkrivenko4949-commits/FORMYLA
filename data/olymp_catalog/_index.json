@@ -2,61 +2,61 @@
  {
   "slug": "euler",
   "name": "Олимпиада им. Леонарда Эйлера",
-  "count": 163,
-  "with_figs": 19,
+  "count": 611,
+  "with_figs": 44,
   "years": [
-   2010,
-   2025
+   2009,
+   2027
   ]
  },
  {
   "slug": "formula-unity",
   "name": "«Формула Единства» / «Третье тысячелетие»",
-  "count": 206,
-  "with_figs": 38,
+  "count": 1140,
+  "with_figs": 357,
   "years": [
-   2016,
-   2025
+   2014,
+   2026
   ]
  },
  {
   "slug": "kurchatov",
   "name": "Олимпиада «Курчатов»",
-  "count": 364,
-  "with_figs": 31,
+  "count": 655,
+  "with_figs": 61,
   "years": [
-   2015,
-   2025
+   2014,
+   2026
   ]
  },
  {
   "slug": "lomonosov",
   "name": "Олимпиада «Ломоносов»",
-  "count": 176,
-  "with_figs": 19,
+  "count": 890,
+  "with_figs": 82,
   "years": [
-   2010,
-   2025
+   2011,
+   2026
   ]
  },
  {
   "slug": "matprazdnik",
   "name": "Математический праздник",
-  "count": 45,
-  "with_figs": 10,
+  "count": 264,
+  "with_figs": 131,
   "years": [
    2010,
-   2019
+   2026
   ]
  },
  {
   "slug": "mmo",
   "name": "Московская математическая олимпиада",
-  "count": 1540,
-  "with_figs": 69,
+  "count": 1696,
+  "with_figs": 77,
   "years": [
    1935,
-   2025
+   2026
   ]
  },
  {
@@ -72,51 +72,51 @@
  {
   "slug": "phystech",
   "name": "Олимпиада «Физтех»",
-  "count": 98,
-  "with_figs": 2,
+  "count": 424,
+  "with_figs": 3,
   "years": [
    2015,
-   2024
+   2027
   ]
  },
  {
   "slug": "spbgu",
   "name": "Олимпиада школьников СПбГУ",
-  "count": 136,
-  "with_figs": 13,
+  "count": 1526,
+  "with_figs": 62,
   "years": [
-   2016,
-   2025
+   2015,
+   2026
   ]
  },
  {
   "slug": "vsosh",
   "name": "Всероссийская олимпиада школьников (ВсОШ)",
-  "count": 1381,
-  "with_figs": 125,
+  "count": 2180,
+  "with_figs": 347,
   "years": [
    2010,
-   2025
+   2026
   ]
  },
  {
   "slug": "vysshaya-proba",
   "name": "«Высшая проба»",
-  "count": 79,
-  "with_figs": 8,
+  "count": 447,
+  "with_figs": 86,
   "years": [
-   2014,
-   2025
+   2012,
+   2026
   ]
  },
  {
   "slug": "rosatom",
   "name": "Олимпиада «Росатом»",
-  "count": 2794,
-  "with_figs": 273,
+  "count": 3139,
+  "with_figs": 277,
   "years": [
    2010,
-   2025
+   2026
   ]
  }
 ]

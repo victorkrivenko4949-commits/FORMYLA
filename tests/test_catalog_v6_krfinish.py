@@ -257,12 +257,13 @@ def test_grade_eleven_paper_picker_includes_all_text_only_final():
 
     choices = [item for item in practice_variants("kurchatov", 11)
                if item["variant"]["round"] == "Заключительный этап"]
-    assert len(choices) == 11 and {c["year"] for c in choices} == set(range(2015, 2026))
+    assert len(choices) == 13 and {c["year"] for c in choices} == set(range(2014, 2027))
     assert all(c["count"] == 6 for c in choices)
     assert len({c["code"] for c in choices}) == len(choices)
     rows = [r for c in choices for r in c["variant"]["tasks"]]
-    assert len({r["uid"] for r in rows}) == 66
-    assert {(r["year"], r["num"]) for r in rows if not r["answer"]} == {
+    assert len({r["uid"] for r in rows}) == 78
+    assert all(r["answer"] for r in rows)
+    assert {(r["year"], r["num"]) for r in rows if r["answer"] == "ч.т.д."} >= {
         (2021, "3"), (2021, "4"), (2021, "6")
     }
     assert all(r["source"] and r["solution"] for r in rows)

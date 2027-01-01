@@ -81,7 +81,8 @@ def test_final_2020_grade_11_sets():
             for number in range(1, 7):
                 row = task(2020, 11, f"{label}{i}", number)
                 assert row["status"] == "AI_verified"
-                assert "18474177-tasks-math-11-final-20-21" in row["source"]
+                assert re.search(r"18474177-tasks-math-11-final-20-21|"
+                                 r"olymp\.mephi\.ru/.*/rosatom_2020-21_math_11_\d\.pdf#page=\d+$", row["source"])
 
 
 def test_phone_suffixes_against_10000_pairs():

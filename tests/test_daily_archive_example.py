@@ -57,8 +57,9 @@ def test_reviewed_kurchatov_pool_keeps_required_diagrams(grade, count, diagrams)
     pool = daily_olympiad._reviewed_by_uid('kurchatov', grade)
     assert len(pool) == count
     if grade == 11:
-        # All 66 finals and the complete shared qualifiers for grades 10–11.
-        finals = {uid for uid, t in tasks.items() if t['round'] == 'Заключительный этап'}
+        # All 66 reviewed finals and the complete shared qualifiers for grades 10–11.
+        finals = {uid for uid, t in tasks.items() if t['round'] == 'Заключительный этап'
+                  and 2015 <= t['year'] <= 2025}
         shared = {uid for uid, t in tasks.items() if t['round'] == 'Отборочный этап'}
         assert len(finals) == 66
         assert len(shared) == 18
