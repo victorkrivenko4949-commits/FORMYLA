@@ -60,6 +60,38 @@ def embedded(html, name):
     return match, json.loads(match.group(2))
 
 
+def simplify_height_example(example):
+    """Keep the original problem. Replace only the old circle-first explanation."""
+    condition, _, explanation = example["body"].partition("\n\n")
+    if "вместо утомительного подсчёта углов" not in explanation:
+        return
+    title = "Задача 3. Угол между высотами"
+    example.update(
+        title=title, display_title=title, index_title=title,
+        body=condition + r"""
+
+**Как думать:** Найди на рисунке четырёхугольник $CA_1HB_1$. Какие три его угла уже известны?
+
+**Решение:** Высоты перпендикулярны сторонам треугольника, поэтому углы при $A_1$ и $B_1$ прямые. Вместе они дают $180^\circ$. Прибавим угол при $C$ и получим $180^\circ + 70^\circ = 250^\circ$.
+
+Сумма углов четырёхугольника равна $360^\circ$. Значит, на угол при $H$ остаётся
+$$360^\circ - 250^\circ = 110^\circ.$$
+
+**Ответ:** $110^\circ$.
+
+**Что было главным:** Для ответа достаточно трёх известных углов.
+
+**Второй способ через окружность.** Из точек $A_1$ и $B_1$ отрезок $CH$ виден под прямым углом. Значит, обе точки лежат на окружности с диаметром $CH$. У вписанного четырёхугольника противоположные углы в сумме дают $180^\circ$, поэтому угол при $H$ равен $180^\circ - 70^\circ = 110^\circ$.""",
+        visual_type="orthocenter_quadrilateral",
+        visual_spec="Квадратики у оснований высот обозначают прямые углы.",
+        stage_notes={
+            "condition": "Высоты AA₁ и BB₁ пересекаются в H.",
+            "construction": "Выделим четырёхугольник CA₁HB₁.",
+            "result": "Вычтем три известных угла из 360°.",
+        },
+    )
+
+
 def clean(path, check=False):
     original = path.read_text(encoding="utf-8")
     html = original
@@ -79,6 +111,8 @@ def clean(path, check=False):
     for method in methods:
         for example in method.get("examples", []):
             example_count += 1
+            if method["method_code"] == "F2" and example.get("visual_id") == "f2-3":
+                simplify_height_example(example)
             if (method["section"] == "F" and example.get("visual_id")
                     and example["visual_id"] not in NON_GEOMETRY_VISUALS):
                 keep.add(example["visual_id"])
