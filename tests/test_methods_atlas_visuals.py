@@ -3,7 +3,7 @@
 import sys
 import unittest
 import xml.etree.ElementTree as ET
-from math import hypot
+from math import acos, degrees, hypot
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +37,21 @@ class MethodsAtlasVisualsTest(unittest.TestCase):
                         self.assertEqual(ET.fromstring(visuals[key]).tag,
                                          "{http://www.w3.org/2000/svg}svg")
                 clean(file, check=True)
+
+    def test_f2_heights_use_three_known_angles_before_circle(self):
+        for file in FILES:
+            with self.subTest(file=file.name):
+                html = file.read_text(encoding="utf-8")
+                _, methods = embedded(html, "methods-data")
+                f2 = next(m for m in methods if m["method_code"] == "F2")
+                example = f2["examples"][2]
+                self.assertEqual(example["visual_id"], "f2-3")
+                body = example["body"]
+                main, extra = body.split("**Ответ:**")
+                self.assertIn(r"360^\circ", main)
+                self.assertIn(r"110^\circ", main)
+                self.assertNotIn("окружност", main.lower())
+                self.assertIn("диаметром $CH$", extra)
 
     def test_fixed_diagrams_show_problem_constraints(self):
         _, visuals = embedded(FILES[0].read_text(encoding="utf-8"), "visuals-data")
@@ -85,6 +100,15 @@ class MethodsAtlasVisualsTest(unittest.TestCase):
 
         def distance(a, b):
             return hypot(a[0]-b[0], a[1]-b[1])
+
+        points, circles, _ = components("f2-3")
+        self.assertEqual(circles, [])
+        for p, q, r, wanted in (("B₁", "C", "A₁", 70), ("C", "A₁", "H", 90),
+                                ("C", "B₁", "H", 90), ("A₁", "H", "B₁", 110)):
+            a, b, c = points[p], points[q], points[r]
+            u, v, w = distance(a, b), distance(b, c), distance(a, c)
+            actual = degrees(acos((u*u + v*v - w*w)/(2*u*v)))
+            self.assertAlmostEqual(actual, wanted, delta=.02)
 
         points, circles, _ = components("f4b-3")
         a, b, c, d, p = (points[k] for k in "ABCDP")

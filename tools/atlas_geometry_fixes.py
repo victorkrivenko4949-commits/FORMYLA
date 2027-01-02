@@ -5,7 +5,7 @@ not copies of the old diagrams. Every stage shares the same geometry.
 """
 
 from html import escape
-from math import cos, radians, sin, hypot
+from math import cos, radians, sin, hypot, tan
 
 
 def num(value):
@@ -382,6 +382,42 @@ def incircle(a, b, c):
     return center, area/(perimeter/2)
 
 
+def angle_between_altitudes(stage):
+    """F2.3: the two sides at C make angles of 40° and 30° with the vertical."""
+    c = (335, 52)
+    height = 336
+    a = (c[0]-height*tan(radians(40)), c[1]+height)
+    b = (c[0]+height*tan(radians(30)), c[1]+height)
+    a1, b1 = foot(a, b, c), foot(b, a, c)
+    h = crossing(a, a1, b, b1)
+    teal, orange = "#176a73", "#ab4826"
+    parts = [line(a, b), line(b, c), line(c, a),
+             line(a, a1, "#6b7c8a", 2), line(b, b1, "#6b7c8a", 2)]
+    if stage != "condition":
+        points = " ".join(f"{num(x)},{num(y)}" for x, y in (c, a1, h, b1))
+        parts.append(f'<polygon points="{points}" fill="{teal}" fill-opacity=".11" '
+                     f'stroke="{teal}" stroke-width="3"/>')
+    parts += [right_angle(p, unit(p, c), unit(p, h), size=16, color=teal)
+              for p in (a1, b1)]
+
+    def mark_angle(p, start, end, label, color, offset):
+        u, v = unit(p, start), unit(p, end)
+        x, y = p
+        return (f'<path d="M {num(x+30*u[0])} {num(y+30*u[1])} A 30 30 0 0 1 '
+                f'{num(x+30*v[0])} {num(y+30*v[1])}" fill="none" stroke="{color}" stroke-width="3"/>'
+                f'<text x="{num(x-5)}" y="{num(y+offset)}" text-anchor="middle" '
+                f'font-size="21" font-weight="600" fill="{color}">{label}</text>')
+
+    result = stage == "result"
+    parts += [mark_angle(c, a1, b1, "70°", teal, 62),
+              mark_angle(h, b1, a1, "110°" if result else "?", orange, -43),
+              dot("A", a, -21, 24), dot("B", b, 9, 24), dot("C", c, -6, -14),
+              dot("A₁", a1, 12, -3), dot("B₁", b1, -33, -2), dot("H", h, -6, 28)]
+    if result:
+        parts.append(caption("∠A₁HB₁ = 360° − 90° − 90° − 70° = 110°"))
+    return svg("Высоты AA₁ и BB₁ пересекаются в H. Угол C равен 70°.", parts)
+
+
 def right_triangle_altitude(stage):
     """lavrik-bugs #9 (F6, задача 1): высота к гипотенузе из вершины прямого угла A."""
     a, b, c = (150, 370), (150, 120), (480, 370)
@@ -460,6 +496,7 @@ def gergonne(stage):
 
 FIXES = {
     "f2-2": tangent,
+    "f2-3": angle_between_altitudes,
     "f3-2": chords,
     "f4a-1": reflection,
     "f4b-3": intersecting_circles,
