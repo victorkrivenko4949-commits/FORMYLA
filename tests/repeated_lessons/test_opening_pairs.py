@@ -196,8 +196,8 @@ def test_hse_2014_grade_eleven_questions_and_source_boundaries():
 def test_spbgu_independent_counts_and_square_sums():
     def task(grade, year, num):
         return next(t for t in papers._load_catalog("spbgu")
-                    if t["year"] == year and t["grade"] == str(grade) and t["num"] == str(num)
-                    and ("тбор" if year == 2023 else "аключ") in t["round"])
+                    if t["year"] == year + 1 and t["grade"] == str(grade) and t["num"] == str(num)
+                    and ("тбор" if grade < 10 else "аключ") in t["round"])
 
     rules = [(3, 1), (3, 2), (4, 2), (4, 3)]
     def total(order):
@@ -212,7 +212,7 @@ def test_spbgu_independent_counts_and_square_sums():
     count = sum("3" in str(n) and n % 5 == 4 and n % 3 == 2 for n in range(100, 1000))
     assert count == int(task(7, 2023, 4)["answer"].rstrip("."))
     for grade in (10, 11):
-        row = task(grade, 2024, 4)
+        row = task(grade, 2023, 4)
         assert "2023^n" in row["text"] and row["paper_revision"] == "content"
         assert source_link(row).endswith("final-23-24.pdf#page=3")
     for n, result in [(0, (1, 9)), (1, (56, 84))]:

@@ -14,10 +14,13 @@ def _write(path, data):
 
 
 def _catalog_nine():
+    # Новые карточки каталога не меняют план, пока их метод не разобран вручную.
     path = Path(profiles.CATALOG) / "kurchatov.json"
+    reviewed = _kurchatov()
     return [
         item for item in json.loads(path.read_bytes())
         if 9 in profiles._grades_of(item["grade"])
+        and item["uid"] in reviewed
         and not item.get("garbled")
         and item.get("status") != "needs_review"
         and (item.get("text") or "").strip()

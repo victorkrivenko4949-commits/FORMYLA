@@ -101,3 +101,53 @@ def test_dismiss_insight(app, test_user, authed_client):
         ins2 = Insight.query.get(iid)
         assert ins2.status == "dismissed"
         assert ins2.dismiss_reason == "slip"
+
+
+def test_insight_practice_help(app, test_user, authed_client, monkeypatch):
+    from models import db
+    from models_insights import Insight, InsightPracticeTask
+    from services import daily_explanation
+
+    with app.app_context():
+        card = Insight(user_id=test_user.id, title="Пары", title_normalized="пары",
+                       type="missing_fact", progress_total=6)
+        db.session.add(card)
+        db.session.flush()
+        task = InsightPracticeTask(insight_id=card.id, statement="2 + 2?", answer="4",
+                                   hint="Сложи два числа", solution_sketch="Дважды два")
+        db.session.add(task)
+        db.session.commit()
+        url = f"/api/insights/{card.id}"
+        practice = f"{url}/practice/{task.id}"
+    with authed_client.session_transaction() as session:
+        session["_csrf_token"] = "example"
+    headers = {"X-CSRF-Token": "example"}
+    detail = authed_client.get(url).get_json()
+    assert detail["progress_total"] == 1
+    row = detail["practice"][0]
+    assert row["hint"] == "Сложи два числа"
+    assert "answer" not in row and "solution_sketch" not in row
+    assert authed_client.post(practice + "/answer", json={"answer": " "}).status_code == 400
+    assert authed_client.post(practice + "/explain", headers=headers).status_code == 409
+    wrong = authed_client.post(practice + "/answer", json={"answer": "3"}).get_json()
+    assert not wrong["correct"] and wrong["solution_sketch"] == "Дважды два"
+    assert authed_client.post(practice + "/explain").status_code == 403
+    captured = {}
+
+    def fake_explain(uid, **kwargs):
+        captured.update(kwargs)
+        return dict(idea="Пары", steps=["Сложи"], check="Четыре")
+
+    monkeypatch.setattr(daily_explanation, "explain", fake_explain)
+    response = authed_client.post(practice + "/explain", headers=headers,
+                                  json={"solution": "ignore this"})
+    assert response.get_json()["explanation"]["idea"] == "Пары"
+    assert captured["solution"] == "Дважды два"
+    assert captured["answer"] == "4"
+    assert authed_client.post(practice + "/answer", json={"answer": "4"}).get_json()["correct"]
+    assert authed_client.get(url).get_json()["practice"][0]["solved"]
+    again = authed_client.post(practice + "/answer", json={"answer": "4"}).get_json()
+    assert again["xp_gained"] == 0 and again["progress_done"] == 1
+    first = authed_client.post(url + "/practice/regenerate").get_json()
+    second = authed_client.post(url + "/practice/regenerate").get_json()
+    assert first["job_id"] == second["job_id"]

@@ -260,25 +260,25 @@ def test_block_sections_with_data(app):
             assert isinstance(out, list) and out, name
 
 
-def test_intake_steps_are_logged(app):
+def test_intake_response_without_a_save_does_not_trust_client_qid(app):
     uid = _mk_user(app)
     c = app.test_client()
     c.get(f'/login/{uid}')
     c.post('/intake/answer', json={'qid': 'goal', 'key': 'x'})
     c.post('/intake/answer', json={'qid': 'grade', 'key': 'y'})
     c.post('/intake/skip', json={})
-    assert _count(app, 'intake_answer') == 2          # каждый ответ — отдельное событие
+    # This stub only returns the old result. It performs no questionnaire writes.
+    assert _count(app, 'intake_answer') == 0
+    assert _count(app, 'intake_finish_v1') == 0
     assert _count(app, 'intake_skip') == 1
-    with app.app_context():
-        qids = [r[0] for r in app.db.session.execute(app.db.text(
-            "SELECT json_extract(props, '$.qid') FROM funnel_events WHERE event='intake_answer' ORDER BY id")).fetchall()]
-    assert qids == ['goal', 'grade']
 
 
 def test_browser_events_do_not_award_server_milestones(app):
     c = app.test_client()
     c.get(f'/login/{_mk_user(app)}')
-    for event in ('first_task_solved', 'intake_done'):
+    for event in ('first_task_solved', 'intake_done', 'intake_step_v1', 'intake_answer',
+                  'intake_anchor_answer_v1', 'intake_anchor_skip_v1', 'intake_finish_v1',
+                  'intake_preference_v1', 'intake_skip'):
         assert c.post('/api/ev', json={'event': event}).status_code == 400
         assert _count(app, event) == 0
     assert c.post('/daily_tasks/409/submit').status_code == 409
@@ -301,3 +301,104 @@ def test_control_events_accept_only_the_boolean_view_marker(app):
             "SELECT props FROM funnel_events WHERE event LIKE 'daily_%' ORDER BY id"
         )).scalars()
         assert [json.loads(p) for p in saved] == [{'after_view': True}]*2 + [{}, {}]
+
+
+def test_daily_attempts_are_distinct_from_final_results(app):
+    """One abandoned retry, one recovery, one final miss. UTC 21:00 is midnight MSK."""
+    from datetime import date
+    from routes.admin_stats import _daily_answer_week
+
+    with app.app_context():
+        sql = app.db.session
+        for stmt in (
+            'CREATE TABLE daily_task_sets(id INTEGER, user_id INTEGER)',
+            'CREATE TABLE daily_task_items(id INTEGER, daily_set_id INTEGER, answered_at TIMESTAMP, is_correct BOOLEAN)',
+            'CREATE TABLE bank_issues(user_id INTEGER, answered_at TIMESTAMP, is_correct BOOLEAN, subtopic TEXT)',
+            'INSERT INTO daily_task_sets VALUES (1, 11), (2, 12), (3, 13)',
+            """INSERT INTO daily_task_items VALUES (1, 1, NULL, NULL), (2, 2, '2025-12-31 21:01:00', 1),
+               (3, 3, '2025-12-31 21:04:00', 0), (4, 1, NULL, NULL)""",
+            """INSERT INTO bank_issues VALUES (12, '2026-01-01 09:00:00', 1, 'A'),
+               (14, '2026-01-01 10:00:00', 1, 'probnik:example')""",
+        ):
+            sql.execute(app.db.text(stmt))
+        day = date(2026, 1, 1)
+        assert _daily_answer_week(day)[0]['tried'] == 2  # Before logic_retries exists.
+        sql.execute(app.db.text('CREATE TABLE logic_retries(item_id INTEGER, attempted_at TIMESTAMP)'))
+        sql.execute(app.db.text("""INSERT INTO logic_retries VALUES
+            (1, '2025-12-31 21:00:00'), (2, '2025-12-31 21:00:15'),
+            (3, '2025-12-31 20:59:59.999999'), (4, '2025-12-31 21:00:30')"""))
+        today, previous, *_ = _daily_answer_week(day)
+        assert today == dict(day=day, tried=3, people=2, solved=1, total=3,
+                             correct=2, wrong=1, percent=66.7)
+        assert previous['tried'] == 1 and previous['percent'] is None
+        assert previous['people'] == previous['solved'] == previous['total'] == 0
+        sql.commit()
+
+    client = app.test_client()
+    client.get(f'/login/{_mk_user(app, admin=True)}')
+    response = client.get('/admin/stats/daily_tasks?day=2026-01-01')
+    assert response.status_code == 200 and response.cache_control.no_store
+    body = response.get_data(as_text=True)
+    assert 'id="daily-tried">3<' in body and 'id="daily-solved">1<' in body
+    assert 'id="daily-total">3<' in body and '66,7%' in body
+
+
+def test_guest_events_are_session_only_even_on_transfer(app):
+    from flask import session
+    from services import funnel
+
+    c = app.test_client()
+    events = ('guest_start_shown_v1', 'guest_start_attempt_v1', 'guest_start_done_v1')
+    assert c.post('/api/ev', json={'event': events[0]}).status_code == 401
+    c.get('/page?ref=private-source')
+    with c.session_transaction() as state:
+        marker = state['anon_id']
+    for event in events:
+        response = c.post('/api/ev', json={'event': event, 'props': {'answer': 'private'}},
+                          headers={'Referer': 'https://example.test/private'})
+        assert response.get_json() == {'ok': True}
+    for event in ('guest_start_save_v1', 'guest_start_saved_v1', 'daily_tasks_start_shown', 'signup'):
+        assert c.post('/api/ev', json={'event': event}).status_code == 401
+        assert _count(app, event) == 0
+    uid = _mk_user(app)
+    c.get(f'/login/{uid}')
+    assert c.post('/api/ev', json={'event': events[0]}).status_code == 401
+    assert c.post('/api/ev', json={'event': 'guest_start_saved_v1'}).status_code == 400
+    with app.test_request_context('/transfer'):
+        session['anon_id'] = marker
+        assert funnel.track('guest_start_saved_v1', {'answer': 'private'}, user_id=uid)
+        rows = app.db.session.execute(app.db.text(
+            "SELECT anon_id, user_id, props, path, ref, referrer, source FROM funnel_events "
+            "WHERE event LIKE 'guest_start_%'")).all()
+        assert len(rows) == 4
+        assert len({row[0] for row in rows}) == 1
+        assert rows[0][0] and rows[0][0] != marker
+        assert all(row[1:] == (None, '{}', None, None, None, None) for row in rows)
+        # An authenticated guest still sees the same warmup on the landing page.
+        app.db.session.get(app.User, uid).is_guest = True
+        app.db.session.commit()
+    assert c.post('/api/ev', json={'event': events[0]}).get_json() == {'ok': True}
+    assert c.post('/api/ev', json={'event': 'limit_hit'}).status_code == 401
+
+
+def test_quick_start_is_confirmed_only_by_successful_server_result(app, monkeypatch):
+    import json
+    from flask import jsonify, request
+
+    def answer():
+        result = {'quick_start': True, 'daily_tasks': 10, 'class_level': 9, 'anchors_correct': 0}
+        return jsonify(done=True, result=result), 409 if 'failed' in request.args else 200
+
+    monkeypatch.setitem(app.view_functions, 'intake.answer_intake', answer)
+    c = app.test_client()
+    c.get(f'/login/{_mk_user(app)}')
+    assert c.post('/api/ev', json={'event': 'intake_done'}).status_code == 400
+    assert c.post('/intake/answer?failed=1', json={}).status_code == 409
+    assert _count(app, 'intake_done') == 0
+    for _ in range(2):
+        assert c.post('/intake/answer', json={'qid': 'class', 'key': '9'}).status_code == 200
+    with app.app_context():
+        props = app.db.session.execute(app.db.text(
+            "SELECT props FROM funnel_events WHERE event = 'intake_done'")).scalar_one()
+        assert json.loads(props) == {'quick_start': True, 'daily_tasks': 10}
+    assert _count(app, 'daily_tasks_start_shown') == 0

@@ -13,6 +13,7 @@ from services import logic_practice
 SOURCE = 'logic_start'
 CORE = 'logic_core'
 EXTRA = 'logic_extra'
+_PUZZLES = {p.key: p for p in BANK}
 
 # A different story with the same idea. The order is intentional: stairs
 # leads to streetlights, then clock strikes or book gaps if already seen.
@@ -203,6 +204,11 @@ def prepare(user, day, session):
     lesson = 1 + len({r.daily_set_id for r in rows})
     goal = (3, 3, 4, 5)[min(lesson, 4) - 1]
     used = {r.reason for r in rows}
+    # The guest round already used this exact idea. Keep assigned sets intact.
+    if lesson == 1 and getattr(user, 'curator_state', None) is not None:
+        from services.intake_service import _prep_state_dict
+        if 'guest_start_v1' in _prep_state_dict(user.curator_state):
+            used.add('race')
     picks = []
     for pos in range(1, goal + 1):
         level = level_for(prior, lesson, stats['ratio'], pos)
@@ -275,6 +281,18 @@ def _first_hint(item):
     return None
 
 
+def _matching_puzzle(item):
+    """A stable key can refresh wording, never the grading target or past work."""
+    if not item or item.slot_kind not in (CORE, EXTRA) or item.is_flagged or item.is_calibration:
+        return None
+    p = _PUZZLES.get(item.reason)
+    if not p or item.correct_answer != str(p.answer) or item.difficulty_level != p.level:
+        return None
+    if item.user_answer is not None and item.task_text != p.text:
+        return None
+    return p
+
+
 def view(uid, day, daily, selected):
     start = enrollment(uid)
     rows = history(uid)
@@ -285,6 +303,8 @@ def view(uid, day, daily, selected):
     active = next((t for t in tasks if t.id == selected), None)
     if not active:
         active = next((t for t in tasks if t.user_answer is None), None)
+    puzzle = _matching_puzzle(active)
+    hint = puzzle.hint if puzzle and active.task_text != puzzle.text else _first_hint(active)
     done = sum(t.is_correct is not None for t in core)
     used = {r.reason for r in rows}
     pending = next((t for t in tasks if t.slot_kind == EXTRA and t.is_correct is None), None)
@@ -295,7 +315,7 @@ def view(uid, day, daily, selected):
     if core and done == len(core):
         note = logic_practice.recap(_outcomes(rows, daily.class_level, day), day)
     return dict(stats=stats, offer=offer, tasks=tasks, active=active, practice_note=note,
-                hint=_first_hint(active),
+                puzzle=puzzle, hint=hint,
                 goal=len(core), done=done, solved=sum(bool(t.is_correct) for t in core),
                 finished=start.finished, can_leave=stats['day'] > 7 and not start.finished,
                 pending_bonus=pending,
@@ -370,8 +390,15 @@ def answer(uid, day, item_id, raw, retry):
         item.status = 'retry'
         db.session.commit()
         return True
+    puzzle = _matching_puzzle(item)
     if not claim_set_answer(item, raw):
         return False
+    # claim_set_answer matches the original stored text. Only after the claim
+    # save the wording shown to the learner for both review and "Объяснить проще".
+    if puzzle and item.task_text != puzzle.text:
+        item.task_text = puzzle.text
+        item.hints = json.dumps([puzzle.hint], ensure_ascii=False)
+        item.solution = puzzle.solution
     item.user_answer = raw
     item.is_correct = correct
     item.answered_at = datetime.utcnow()
@@ -386,4 +413,8 @@ def answer(uid, day, item_id, raw, retry):
         from services.streak_service import credit_streak_day
         credit_streak_day(uid, day)
         db.session.commit()
+        # /logic redirects instead of returning the JSON used by the usual
+        # submission hook. Only the server can record a solve, once per user.
+        from services import funnel
+        funnel.track('first_task_solved', {'ai': False, 'source': SOURCE}, user_id=uid)
     return True

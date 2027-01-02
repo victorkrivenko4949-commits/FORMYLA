@@ -74,6 +74,22 @@ def _week(conn, now, end, *, returns):
         for day in ('d1', 'd7'):
             result['answer_' + day] = _counts(data['answer_returns_among_d0_answerers_msk'][day])
             result['activity_' + day] = _counts(data['returns_among_d0_active_msk'][day])
+    else:
+        guests = data.get('guest_sessions_v1')
+        result['guests'] = {key: int(guests[key]) for key in (
+            'shown', 'attempt', 'done', 'save', 'saved')} if guests else None
+        quick = activation.get('quick_start_24h_v1')
+        result['quick'] = {key: _counts(quick[key]) for key in (
+            'selected_class', 'issued', 'answered', 'solved')} if quick else None
+        mail = activation.get('email_code_24h_v1')
+        result['email'] = {key: _counts(mail[key]) for key in (
+            'requested', 'provider_accepted', 'had_send_failure', 'viewed_in_sending_session',
+            'signed_in_after_view', 'signed_in_among_requesters')} if mail else None
+        if mail:
+            result['missing_marker'] = int(mail['missing_session_marker'])
+            if mail['provider_accepted']['n'] and not mail['viewed_in_sending_session']['eligible']:
+                result['email']['viewed_in_sending_session'] = None
+                result['email']['signed_in_after_view'] = None
     return result
 
 

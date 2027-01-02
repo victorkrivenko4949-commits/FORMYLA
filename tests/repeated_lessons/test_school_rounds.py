@@ -48,9 +48,11 @@ def test_required_illustrations_are_not_optional(monkeypatch, grade):
     *(("vsosh", g, n) for g, n in enumerate((5, 5, 5, 4), 5)),
 ])
 def test_individual_examples_never_open_a_paper(slug, grade, count):
-    assert not daily.practice_options(slug, grade)
-    assert not papers.variant_codes(slug, grade)
-    options = daily.practice_variants(slug, grade, include_individual=True)
+    codes = dict(papers.variant_codes(slug, grade))
+    assert {o["code"] for o in daily.practice_options(slug, grade)} <= set(codes)
+    assert not any(t.get("archive_only") for v in codes.values() for t in v["tasks"])
+    options = [o for o in daily.practice_variants(slug, grade, include_individual=True)
+               if o["code"] not in codes]
     assert len(options) == len(daily._reviewed_by_uid(slug, grade)) == count
     original = json.loads((ROOT / "data/practice_examples_school.json").read_bytes())
     assert set(original[slug][str(grade)]) <= set(daily._reviewed_by_uid(slug, grade))

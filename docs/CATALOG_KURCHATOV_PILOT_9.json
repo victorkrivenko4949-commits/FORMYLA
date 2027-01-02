@@ -673,7 +673,7 @@
     "answer": "61.",
     "math_check": "Период делит НОД(2019,9)=3. По условию 100−19−20=61.",
     "text_sha256": "b8115077c71c3e24876ce37e9d99c9d8f35551a9ec4966149d44474fdb7b23ea",
-    "solution_sha256": "82c783d1a9d830e0c904851320244ba5969c7c47b9b552984c66158715a818a5",
+    "solution_sha256": "42303d436920cf427d0d436cc9a3c4c8b3c440f9aaef441974fb5cdfcdb99720",
     "changes": [
       "source"
     ]
@@ -980,8 +980,8 @@
     "source": "https://rsr-olymp.ru/upload/files/tasks/389/2015/7122068-ans-math-9-final-15-6.pdf#page=1",
     "answer": "Нет, например, числа 1/3 и -2/3 дают одинаковую сумму 4/27.",
     "math_check": "Числа 1/3 и −2/3 дают одну сумму 4/27.",
-    "text_sha256": "cc4d093311967b4ac9858fc2eaaeb9ec220a497763ce27e495214e63bda6c3e3",
-    "solution_sha256": "a6f90a3eaa857781efe2f5865c2f58644edb009f1aafc82671bffbf7265678fe",
+    "text_sha256": "425e5e21c27ffa6a31853f6641d9e0d1c2e124c0d3901f5925d63c737b9a82b2",
+    "solution_sha256": "af4bc2edaeb1c0724ca04e3061f57db264958aa69fa10da4371ba3856cfea805",
     "changes": [
       "source"
     ]

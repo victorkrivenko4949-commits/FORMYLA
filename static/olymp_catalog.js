@@ -98,7 +98,15 @@
   const msgs = $('#oc-msgs'), ta = $('#oc-input'), send = $('#oc-send'), status = $('#oc-status'), briefWrap = $('#oc-brief'), briefBody = $('#oc-brief-body');
   let history = [];
   try { history = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { history = []; }
-  let ready = false, busy = false;
+  history = Array.isArray(history) ? history.filter(m => m && typeof m.content === 'string' &&
+    ['user','assistant'].includes(m.role)).slice(-40) : [];
+  let ready = false, busy = false, preparing = false;
+  const quick = $$('[data-quick]', tutor);
+  function updateControls() {
+    send.disabled = busy;
+    msgs.setAttribute('aria-busy', String(busy));
+    quick.forEach(b => { b.disabled = busy; });
+  }
 
   function setStatus(kind, text) { status.className = 'oc-status ' + kind; status.innerHTML = '<i></i>' + text; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(history.slice(-40))); } catch (e) {} }
@@ -116,10 +124,22 @@
   else addMsg('sys', 'Тьютор получает условие и эталонное решение задачи и готовится к вашим вопросам…');
 
   async function api(path, body) {
-    const r = await fetch(apiBase + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
-    let data = null; try { data = await r.json(); } catch (e) {}
-    if (!r.ok || !data || !data.ok) { const err = new Error((data && (data.detail || data.error)) || ('HTTP ' + r.status)); err.code = data && data.error; err.status = r.status; throw err; }
-    return data;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 75000);
+    try {
+      const r = await fetch(apiBase + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin', signal: controller.signal });
+      if (r.redirected || r.status === 401) throw Error('Войди в аккаунт и попробуй снова.');
+      let data = null; try { data = await r.json(); } catch (e) {}
+      if (!r.ok || !data || !data.ok) { const err = new Error((data && (data.detail || data.error)) || ('HTTP ' + r.status)); err.code = data && data.error; err.status = r.status; throw err; }
+      if (path === '/api/tutor/chat' && (typeof data.reply !== 'string' || !data.reply.trim())) {
+        throw Error('Тьютор не прислал ответ.');
+      }
+      return data;
+    } catch (err) {
+      if (err.name === 'AbortError') throw Error('Время ожидания истекло.');
+      if (err instanceof TypeError) throw Error('Проверь подключение к интернету.');
+      throw err;
+    } finally { clearTimeout(timer); }
   }
 
   /* FREE_TIER_UPSELL: 402 от paywall → предложение Premium в чате тьютора */
@@ -132,8 +152,9 @@
   }
 
   async function prepare(force) {
+    if (preparing || busy) return;
+    preparing = true;
     setStatus('prep', force ? 'Перечитывает задачу…' : 'Изучает задачу…');
-    send.disabled = true;
     const t0 = Date.now();
     try {
       const d = await api('/api/tutor/prepare', { slug, uid, force: !!force });
@@ -141,21 +162,22 @@
       const secs = d.cached ? 'из кэша' : ((Date.now() - t0) / 1000).toFixed(0) + ' с';
       setStatus('ready', 'Готов · ' + model + ' · ' + secs);
       if (d.brief) { briefBody.innerHTML = renderMd(d.brief); typeset(briefBody); briefWrap.style.display = ''; }
-      if (!history.length) { msgs.innerHTML = ''; addMsg('sys', 'Тьютор разобрал задачу и готов отвечать. Спросите что угодно: подсказку, идею, разбор шага или проверьте своё решение.'); }
-      send.disabled = false;
+      if (!history.length && msgs.childElementCount === 1) { msgs.innerHTML = ''; addMsg('sys', 'Тьютор разобрал задачу и готов отвечать. Спросите что угодно: подсказку, идею, разбор шага или проверьте своё решение.'); }
     } catch (e) {
+      if (ready && !force) return;
       ready = false;
-      if (paywallMsg(e)) { setStatus('err', 'Premium'); send.disabled = false; return; }
+      if (paywallMsg(e)) { setStatus('err', 'Premium'); return; }
       setStatus('err', 'Не удалось подготовиться');
       addMsg('err', 'Ошибка подготовки: ' + e.message + '. Можно всё равно задать вопрос — тьютор разберёт задачу по ходу.');
-      send.disabled = false;
-    }
+    } finally { preparing = false; updateControls(); }
   }
 
-  async function ask(text) {
+  async function ask(text, fromInput = false) {
     text = (text || '').trim();
     if (!text || busy) return;
-    busy = true; send.disabled = true; ta.value = ''; autosize();
+    busy = true;
+    updateControls();
+    if (fromInput) { ta.value = ''; autosize(); }
     addMsg('u', text); history.push({ role: 'user', content: text }); save();
     const typing = addTyping();
     try {
@@ -166,15 +188,27 @@
     } catch (e) {
       typing.remove();
       history.pop(); save();
-      if (!paywallMsg(e)) addMsg('err', 'Ошибка: ' + e.message);
-    } finally { busy = false; send.disabled = false; ta.focus(); }
+      if (!paywallMsg(e)) {
+        const notice = addMsg('err', e.message + ' ');
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Повторить вопрос';
+        retry.addEventListener('click', () => {
+          if (busy) return;
+          notice.remove();
+          ask(text);
+        });
+        notice.append(retry);
+        scroll();
+      }
+    } finally { busy = false; updateControls(); }
   }
 
-  send.addEventListener('click', () => ask(ta.value));
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(ta.value); } });
+  send.addEventListener('click', () => ask(ta.value, true));
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(ta.value, true); } });
   ta.addEventListener('input', autosize);
   $$('[data-quick]', tutor).forEach(b => b.addEventListener('click', () => ask(b.getAttribute('data-quick'))));
-  const clr = $('#oc-clear'); if (clr) clr.addEventListener('click', () => { history = []; save(); msgs.innerHTML = ''; addMsg('sys', 'Диалог очищен. Тьютор по-прежнему помнит разбор задачи.'); });
+  const clr = $('#oc-clear'); if (clr) clr.addEventListener('click', () => { if (busy) { toast('Дождись ответа тьютора'); return; } history = []; save(); msgs.innerHTML = ''; addMsg('sys', 'Диалог очищен. Тьютор по-прежнему помнит разбор задачи.'); });
   const re = $('#oc-reprep'); if (re) re.addEventListener('click', () => prepare(true));
   const cp = $('#oc-copychat'); if (cp) cp.addEventListener('click', () => copyText(history.map(m => (m.role === 'user' ? 'Я: ' : 'Тьютор: ') + m.content).join('\n\n')));
 

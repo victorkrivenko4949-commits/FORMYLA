@@ -20,7 +20,7 @@ def test_lomonosov_final_only_for_the_exact_class():
         assert not daily.practice_options(LOMO, grade)
     option, qualifier = daily.practice_options(LOMO, 9)
     assert option["code"] == CODE and option["count"] == 8
-    assert qualifier["year"] == 2010 and qualifier["count"] == 10
+    assert qualifier["year"] == 2011 and qualifier["count"] == 10
     (code, paper), (other, second) = papers.variant_codes(LOMO, 9)
     assert other == qualifier["code"] and second["round"] == "Отборочный этап"
     assert code == CODE

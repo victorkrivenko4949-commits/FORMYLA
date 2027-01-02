@@ -10,8 +10,9 @@ METHODS = '/olympiads/methods'
 
 
 @pytest.fixture
-def client():
-    real_app.config['TESTING'] = True
+def client(monkeypatch):
+    monkeypatch.setitem(real_app.config, 'TESTING', True)
+    monkeypatch.setattr('services.email_service.queue_welcome_email', lambda *_: None)
     from models import OAuthAccount, User, db
 
     def clean():
@@ -41,15 +42,62 @@ def _enter_code(client, code):
     return client.post('/verify-code', data={'code': code})
 
 
-def test_email_code_returns_to_methods(client):
-    c, code = client
-    assert c.get('/login?next=' + METHODS).status_code == 200
-    assert _enter_code(c, code).headers['Location'] == METHODS
+@pytest.mark.parametrize('path', [METHODS, METHODS + '/M01', '/static/methods/index.html'])
+def test_methods_prompt_on_login(client, path):
+    c, _ = client
+    response = c.get(path, follow_redirects=True)
+    assert response.status_code == 200
+    assert response.request.path == '/login'
+    page = response.get_data(as_text=True)
+    assert '102 метода олимпиадной математики' in page
+    assert 'Раздел недоступен без регистрации.' in page
+    assert 'id="login-form"' in page
+    assert 'Страница не найдена' not in page
+
+
+def test_guest_sees_registration_before_subscription(client, monkeypatch):
+    from models import User, db
+
+    c, _ = client
+    monkeypatch.setenv('PAYWALL_ENABLED', '1')
+    monkeypatch.setattr('method_week.paywall.user_has_paid_access', lambda user: False)
+    with real_app.app_context():
+        user = User.query.filter_by(email=EMAIL).one()
+        user.is_guest = True
+        db.session.commit()
+        uid = str(user.id)
+    with c.session_transaction() as state:
+        state['_user_id'] = uid
+    response = c.get(METHODS, follow_redirects=True)
+    assert response.request.path == '/login'
+    assert 'Раздел недоступен без регистрации.' in response.get_data(as_text=True)
+
+
+def test_email_code_returns_to_methods(client, monkeypatch):
+    c, _ = client
+    sent = []
+    monkeypatch.setattr('utils.mail.is_configured', lambda: True)
+    monkeypatch.setattr('app.send_auth_email', lambda address, code: sent.append(code))
+    login = c.get(METHODS, follow_redirects=True).get_data(as_text=True)
+    assert login.count('action="/login?next=' + METHODS + '"') == 2
+    assert 'action="/verify-code?next=' + METHODS + '"' in login
+    # Параллельный ответ со старой cookie не должен сбросить цель входа.
+    with c.session_transaction() as state:
+        state.pop('login_next')
+    verify = c.post('/login?next=' + METHODS, data={'email': EMAIL}, follow_redirects=True)
+    assert 'action="/verify-code?next=' + METHODS + '"' in verify.get_data(as_text=True)
+    response = c.post('/verify-code?next=' + METHODS, data={'code': sent[0]})
+    assert response.location == METHODS
+    with c.session_transaction() as state:
+        assert 'login_next' not in state
 
 
 def test_without_next_keeps_old_redirect(client):
     c, code = client
-    c.get('/login')
+    c.get(METHODS, follow_redirects=True)
+    page = c.get('/login').get_data(as_text=True)
+    assert 'Вход в Формулу' in page
+    assert 'Раздел недоступен без регистрации.' not in page
     assert _enter_code(c, code).headers['Location'].rstrip('/') == '/intake'
 
 

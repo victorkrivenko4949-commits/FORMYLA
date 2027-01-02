@@ -3,10 +3,32 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/logic_start.css') }}?v={{ asset_version }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/daily_explanation.css') }}?v={{ asset_version }}">
+<style>
+body.page-daily-tasks .ls .ls-result p, body.page-daily-tasks .ls .ls-clue p { color:var(--ink) !important; }
+@media (max-height:640px) {
+  .ls .ls-result { margin-bottom:10px; }
+  .ls .ls-result p { margin-bottom:0; }
+}
+</style>
 {% endblock %}
 {% macro fields(action) %}
 <input type="hidden" name="csrf_token" value="{{ token }}">
 <input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% macro glasses(full) %}
+<div class="ls-glasses" aria-hidden="true">
+  {% for n in range(1, 7) %}
+  <span>
+    <svg viewBox="0 0 32 38" width="32" height="38" focusable="false">
+      {% if n in full %}
+      <path d="M3 7 Q9 5 16 7 T29 7 L26 33 Q26 36 23 36 H9 Q6 36 6 33Z" fill="var(--blue)"/>
+      {% endif %}
+      <path d="M2 2 L6 33 Q6 36 9 36 H23 Q26 36 26 33 L30 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    {{ n }}
+  </span>
+  {% endfor %}
+</div>
 {% endmacro %}
 {% set post = url_for('daily_tasks.logic_action') %}
 {% set home = url_for('daily_tasks.get_daily_tasks') %}
@@ -24,6 +46,9 @@
     <h1 id="ls-title">Задачи дня</h1>
     {% include 'daily_tasks/theme_switch.html' %}
   </header>
+  {% if warmup_just_saved %}
+  <p class="warmup-saved" role="status">Первая разминка сохранена. <a href="/profile#first-warmup">Мой результат</a></p>
+  {% endif %}
   {% if offer %}
     <section class="ls-panel ls-summary">
       <span class="ls-tag">Итоги разминки</span>
@@ -72,7 +97,15 @@
           <div class="ls-content">
             {% if active.slot_kind == 'logic_extra' %}<h2>Бонус по желанию</h2>
             {% elif done == goal %}<h2>Задача {{ active.position }}</h2>{% endif %}
-            <p class="ls-question">{{ active.task_text }}</p>
+            {% if active.slot_kind == 'logic_core' and active.position == 1 and not done
+                  and not tasks|selectattr('status', 'equalto', 'retry')|list
+                  and not tasks|rejectattr('user_answer', 'none')|list %}
+              <p class="ls-start-note" data-practice-start="{{ 'first' if not stats.count else 'daily' }}" hidden></p>
+              <script defer src="{{ url_for('static', filename='js/practice_note.js') }}?v={{ asset_version }}"></script>
+            {% endif %}
+            {% set pouring = puzzle and puzzle.key == 'cups' %}
+            {% if pouring %}{{ glasses([1, 2, 3]) }}{% endif %}
+            <p class="ls-question">{{ puzzle.text if puzzle else active.task_text }}</p>
             {% if active.user_answer is none %}
               {% if active.status == 'retry' %}
               <div class="ls-clue">
@@ -88,18 +121,21 @@
                 {{ fields('answer') }}
                 <input type="hidden" name="item" value="{{ active.id }}">
                 <input type="hidden" name="retry" value="{{ 1 if active.status == 'retry' else 0 }}">
-                <input aria-label="Ответ числом" placeholder="Введи число" type="text" name="answer" required pattern="[0-9]{1,6}" maxlength="6" title="Целое число от 0 до 999999" inputmode="numeric" autocomplete="off">
+                <input aria-label="{{ 'Номер стакана, который опустеет' if pouring else 'Ответ числом' }}"
+                       placeholder="{{ 'Номер стакана' if pouring else 'Введи число' }}" type="text" name="answer"
+                       required pattern="[0-9]{1,6}" maxlength="6" title="Целое число от 0 до 999999" inputmode="numeric" autocomplete="off">
                 <button class="ls-btn">Проверить</button>
               </form>
             {% else %}
               <section class="ls-result {{ 'ls-review' if not active.is_correct }}" role="status">
                 <strong>{{ 'Верно!' if active.is_correct else 'Разберём вместе' }} Ответ · {{ active.correct_answer }}</strong>
                 <p>{{ active.solution }}</p>
+                {% if pouring %}{{ glasses([1, 3, 5]) }}{% endif %}
               </section>
+              {% if done < goal %}<a class="ls-btn" href="{{ home }}">{{ 'Вернуться к разминке' if active.slot_kind == 'logic_extra' else 'Следующая задача →' }}</a>{% endif %}
               {% if active.solution and active.solution.strip() %}
                 <div class="dt-review-actions" data-logic-review="{{ active.id }}" data-csrf="{{ token }}"></div>
               {% endif %}
-              {% if done < goal %}<a class="ls-btn" href="{{ home }}">{{ 'Вернуться к разминке' if active.slot_kind == 'logic_extra' else 'Следующая задача →' }}</a>{% endif %}
             {% endif %}
           </div>
         {% endif %}
@@ -131,6 +167,9 @@
           {% endfor %}
         </nav>
         <p>Верно за разминку · <strong>{{ stats.correct }}</strong></p>
+        {% if done == goal and next_preference %}
+          <a class="ls-link" href="/intake/preferences?step={{ next_preference }}">Настроить подготовку по желанию</a>
+        {% endif %}
         {% if can_leave %}<form method="post" action="{{ post }}">{{ fields('leave') }}<button class="ls-link">К основному плану со следующего занятия</button></form>{% endif %}
         {% if probe and done > 0 and not finished %}<a class="ls-link" href="/prep/probe">Пройти тест по теме</a>{% endif %}
       </aside>
@@ -140,7 +179,24 @@
 </section>
 {% endblock %}
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/daily_explanation.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='js/daily_explanation.js') }}?v={{ asset_version }}-help2"></script>
+{% if active and done < goal and (active.user_answer is not none or active.status == 'retry') %}
+<script>
+  // Keep the feedback in view when the next action would fall under the phone toolbar.
+  (() => {
+    if (location.hash || window.scrollY) return;
+    const feedback = document.querySelector('.ls-content .ls-result, .ls-content .ls-note');
+    const action = document.querySelector('.ls-content .ls-btn');
+    if (!feedback || !action) return;
+    const bar = document.getElementById('mobileBottomNav')?.getBoundingClientRect();
+    const edge = bar?.height ? bar.top : window.innerHeight;
+    const top = document.querySelector('header.header')?.getBoundingClientRect().bottom || 0;
+    const offset = Math.min(action.getBoundingClientRect().bottom + 10 - edge,
+                            feedback.getBoundingClientRect().top - top - 10);
+    if (offset > 0) window.scrollBy({top: offset, behavior: 'instant'});
+  })();
+</script>
+{% endif %}
 {% if offer %}
 <script>
   const promotion = document.getElementById('ls-offer');

@@ -269,3 +269,87 @@ def test_intro_comparison_uses_complete_post_launch_week(app):
         before, after = lesson.first_lesson(app.engine)['change']
         assert before['dates'].startswith((today-timedelta(days=22)).strftime('%d.%m.%Y'))
         assert after['dates'].startswith((today-timedelta(days=14)).strftime('%d.%m.%Y'))
+
+
+def test_first_steps_show_independent_counts_and_only_cache_aggregates(app):
+    seed(app)
+    with app.engine.begin() as conn:
+        conn.exec_driver_sql("""
+            INSERT INTO funnel_events (user_id, event, created_at, props, anon_id) VALUES
+                (NULL, 'guest_start_shown_v1', '2025-12-24 21:00:00', '{}', 'private-guest'),
+                (NULL, 'guest_start_saved_v1', '2025-12-31 20:59:59', '{}', 'private-guest'),
+                (987654321, 'login_code_request_v1', '2025-12-24 21:00:01', '{}', 'private-mail'),
+                (987654321, 'login_code_accepted_v1', '2025-12-24 21:00:02', '{}', 'private-mail'),
+                (987654321, 'login_code_view_v1', '2025-12-24 21:00:03', '{}', 'private-mail'),
+                (987654321, 'login_code_success_v1', '2025-12-24 21:00:04', '{}', 'private-mail'),
+                (5, 'login_code_request_v1', '2025-12-31 00:02:00', '{}', 'private-failed'),
+                (5, 'login_code_failed_v1', '2025-12-31 00:02:01', '{}', 'private-failed'),
+                (3, 'intake_done', '2025-12-31 21:00:00', '{"quick_start":true}', 'private-quick')
+        """)
+    response = client_for(app, 'admin').get(URL)
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200 and response.cache_control.no_store
+    assert 'Разминка без входа' in html and 'Почтовый сервис принял письмо' in html
+    assert 'Быстрый старт после выбора класса' in html and 'автоматически' in html
+    assert 'private-' not in html and 'private-' not in repr(app.extensions['admin_first_lesson'])
+    with app.app_context():
+        recent = lesson.first_lesson(app.engine)['recent']
+    assert recent['guests'] == dict(shown=1, attempt=0, done=0, save=0, saved=1)
+    assert recent['email'] == dict(requested=(2, 3), provider_accepted=(1, 2), had_send_failure=(1, 2),
+                                   viewed_in_sending_session=(1, 1), signed_in_after_view=(1, 1),
+                                   signed_in_among_requesters=(1, 2))
+    assert recent['quick'] == dict(selected_class=(1, 2), issued=(1, 1), answered=(0, 1), solved=(0, 0))
+    assert recent['clicked'] == (1, 1)
+
+
+def test_missing_mail_marker_is_unknown_and_missing_guest_events_are_not_zero(app):
+    seed(app)
+    with app.engine.begin() as conn:
+        conn.exec_driver_sql("""
+            INSERT INTO funnel_events (user_id, event, created_at) VALUES
+                (5, 'login_code_request_v1', '2025-12-31 00:02:00'),
+                (5, 'login_code_accepted_v1', '2025-12-31 00:02:01')
+        """)
+    html = client_for(app, 'admin').get(URL).get_data(as_text=True)
+    assert 'Нет данных о гостевой разминке' in html and 'Нет данных о быстром старте' in html
+    assert 'Аккаунтов без метки сеанса — 1' in html
+    with app.app_context():
+        recent = lesson.first_lesson(app.engine)['recent']
+    assert recent['guests'] is recent['quick'] is None
+    assert recent['email']['viewed_in_sending_session'] is recent['email']['signed_in_after_view'] is None
+    assert recent['email']['signed_in_among_requesters'] == (0, 1)
+
+
+def test_intake_admin_calendar_privacy_and_nav(app, monkeypatch):
+    from datetime import date
+    monkeypatch.setattr(admin_stats, 'msk_today', lambda: date(2026, 1, 2))
+    seed(app)
+    with app.engine.begin() as conn:
+        conn.exec_driver_sql("""INSERT INTO funnel_events VALUES
+            (3, 987654321, 'intake_answer', '2025-12-29 05:00:00', '{"qid":"class"}', 'hidden'),
+            (4, 987654321, 'intake_answer', '2025-12-29 05:01:00', '{"qid":"goal"}', 'hidden'),
+            (5, 987654321, 'intake_step_v1', '2025-12-29 05:01:00', '{"step":"experience"}', 'hidden')
+        """)
+    path = '/admin/stats/intake'
+    for role, code in ((None, 401), ('student', 403)):
+        assert client_for(app, role).get(path).status_code == code
+    admin = client_for(app, 'admin')
+    response = admin.get(path)
+    assert response.status_code == 200 and response.cache_control.no_store and response.cache_control.private
+    body = response.get_data(as_text=True)
+    assert '29.12.2025 — 02.01.2026' in body
+    assert 'Остановились до ответа' in body and 'Опыт участия' in body
+    assert 'private@example.test' not in body and '987654321' not in body and 'hidden-session' not in body
+    assert '22.12.2025 — 28.12.2025' in admin.get(path + '?p=last_week').get_data(as_text=True)
+    assert '27.12.2025 — 02.01.2026' in admin.get(path + '?p=7').get_data(as_text=True)
+    assert 'Анкета по вопросам за эту неделю' in admin.get(URL).get_data(as_text=True)
+
+
+def test_intake_admin_failure_hides_internal_details(app, monkeypatch, caplog):
+    from services import admin_intake
+    def fail(*args):
+        raise RuntimeError('private-db-record')
+    monkeypatch.setattr(admin_intake, 'intake_report', fail)
+    response = client_for(app, 'admin').get('/admin/stats/intake')
+    assert response.status_code == 503 and response.cache_control.no_store
+    assert 'private-db-record' not in response.get_data(as_text=True) + caplog.text

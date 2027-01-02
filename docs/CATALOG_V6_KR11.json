@@ -19,7 +19,7 @@
       "solution",
       "check_note"
     ],
-    "text_sha256": "74e1131dd21fb9ff21d8a8ac8500c4f58dfd8a6ad24e2be6790940cd52d80b99",
+    "text_sha256": "04c3951e2ffdae3166c4421962c3c16dfefce386597be97e2356a23338e68122",
     "solution_sha256": "ee9f6944f198cf6b40dedd7ef775359b6a05120bb8d405c7d9fc4c201e045129",
     "after_sha256": "e1261c68bc182b5a7bb7ad7deb26c71406b5489893493579f9c948ee98d7c9c1"
   },
@@ -75,7 +75,7 @@
       "check_note",
       "statement_image"
     ],
-    "text_sha256": "1f36ff83e00899bfff057c3e230c3796efd68c73ebb7933f8e8d6f6ebc5ab3ce",
+    "text_sha256": "cf22c2e439c1d6c849c4d27f536b4aab4a24c78e3916a45bfee0fe36192fbe4c",
     "solution_sha256": "0861ffd4021ac1487782689b52a2e9dc0c9a64fb014ec2f81cd2a7b1fe33db87",
     "after_sha256": "9a863a29b6cde2147fd2af89f8769f46996c45d5e537e0a1ce03e5c11fab8622",
     "shared_with": [
@@ -132,7 +132,7 @@
       "check_note",
       "statement_image"
     ],
-    "text_sha256": "a612a2a505fcdc8b7519dcee602c579246c881d472efbc233a0b91455dcc4698",
+    "text_sha256": "1b6a5eec2a884960d9bfc1b31ae402952ffe64bfab155b501d91345876d1f793",
     "solution_sha256": "5e1ab36b6e93f66c9295456538ddb23f5acd65640c6cc20d66501933338e374d",
     "after_sha256": "469e53eae23ab1305e3bb6edc12061e0ea4740e5164876cd5aaa50f7f4bba05b",
     "shared_with": [
@@ -187,7 +187,7 @@
       "solution",
       "check_note"
     ],
-    "text_sha256": "6ac686bb793834204f86a740574a7d2aa0b25cb9326e28a2a27462d6db02b678",
+    "text_sha256": "5c8d49d87cb87d52550b3916107b864daa0db807cc1a3f0bfcb6d7eb5a4a084d",
     "solution_sha256": "a01e304cf32e28c28df42cea0dafcb5990bb5fc50cda02abd4bbe1449e98524d",
     "after_sha256": "ff363556da684a1a7dab579dd01ae61416d56c2f078ab8cc36acb26e26ec2f01"
   },
@@ -257,7 +257,7 @@
       "check_note",
       "statement_image"
     ],
-    "text_sha256": "ca90808a2e0834e9851a1624480575419feb17540049a25cd745a282be2551a3",
+    "text_sha256": "6f33421aae75579a651463f7242f13b70777c1e5f05e8920f42cf7a2ff2fc00e",
     "solution_sha256": "a6da1c38adfc86b382fdac58b8574d1734ee0b185e1ba125c26695b5cd8c2a19",
     "after_sha256": "d0c2877b40aa2e06747500171b11a7cd3eb38e138c95835bf200ddc17f596e24"
   },

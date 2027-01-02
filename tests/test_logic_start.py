@@ -43,6 +43,51 @@ def test_bank_and_ramp():
     assert logic.level_for(4, 4, 1, 2) == 3
 
 
+@pytest.mark.parametrize('second_answer', ['2', '5'])
+def test_open_cups_card_uses_new_wording_without_resetting_attempts(student, second_answer):
+    user, client = student
+    page(client)
+    item = logic.history(user.id)[0]
+    cups = next(p for p in BANK if p.key == 'cups')
+    old = 'В ряд стоят 3 полных стакана, затем 3 пустых. Стаканы не двигай.'
+    item.reason, item.difficulty_level, item.correct_answer = cups.key, cups.level, '2'
+    item.task_text, item.hints, item.solution = old, '["Старая подсказка"]', 'Старое решение'
+    db.session.commit()
+    before = page(client)
+    assert cups.text in before and cups.hint in before and old not in before
+    assert before.count('class="ls-glasses"') == 1 and cups.solution not in before
+    assert item.task_text == old  # Opening the page does not change the saved assignment.
+    send(client, 'answer', item=item.id, answer='5')
+    retry = page(client)
+    assert cups.hint in retry and 'Попробуй ещё раз' in retry and cups.solution not in retry
+    assert retry.count('class="ls-glasses"') == 1
+    response = send(client, 'answer', item=item.id, answer=second_answer, retry=1)
+    result = client.get(response.location).get_data(as_text=True)
+    assert result.count('class="ls-glasses"') == 2 and cups.solution in result
+    assert item.task_text == cups.text and item.solution == cups.solution
+    assert item.is_correct == (second_answer == '2')
+    send(client, 'answer', item=item.id, answer='2', retry=1)
+    assert item.user_answer == second_answer
+    assert user.experience_points == (5 if second_answer == '2' else 0)
+
+
+def test_saved_variant_and_completed_work_keep_their_own_text(student):
+    user, client = student
+    page(client)
+    item = logic.history(user.id)[0]
+    item.reason, item.difficulty_level, item.correct_answer = 'cups', 2, '5'
+    item.task_text = 'В какой стакан налили воду?'
+    db.session.commit()
+    body = page(client)
+    assert item.task_text in body and 'class="ls-glasses"' not in body
+    item.correct_answer = item.user_answer = '2'
+    item.task_text = 'Уже решённая задача'
+    item.status, item.is_correct = 'answered', True
+    db.session.commit()
+    body = client.get(f'/daily_tasks/?task={item.id}').get_data(as_text=True)
+    assert item.task_text in body and 'class="ls-glasses"' not in body
+
+
 def test_intro(student):
     user, client = student
     body = page(client)
@@ -72,6 +117,35 @@ def test_intro(student):
     assert session_plan._lessons(user.id)[0]['status'] == 'completed'
     assert rows[-1].user_answer is None
     assert not any(x.debt_status == 'active' for x in rows)
+
+
+def test_intro_counts_only_one_server_confirmed_solve(student, monkeypatch):
+    from services import funnel
+
+    monkeypatch.setattr(funnel, 'ENABLED', True)
+    monkeypatch.setattr(funnel, '_tables_ready', False)
+    funnel.ensure_tables()
+    user, client = student
+
+    def solves():
+        return db.session.execute(db.text(
+            "SELECT COUNT(*) FROM funnel_events WHERE user_id=:uid AND event='first_task_solved'"
+        ), {'uid': user.id}).scalar()
+
+    assert 'data-practice-start="first"' in page(client)
+    first, second, third = logic.history(user.id)
+    wrong = str(int(first.correct_answer) + 1)
+    send(client, 'answer', item=first.id, answer=wrong)
+    assert 'data-practice-start' not in page(client)
+    send(client, 'answer', item=first.id, answer=wrong, retry=1)
+    assert solves() == 0
+    send(client, 'answer', item=second.id, answer=str(int(second.correct_answer) + 1))
+    assert solves() == 0
+    send(client, 'answer', item=second.id, answer=second.correct_answer, retry=1)
+    assert solves() == 1
+    send(client, 'answer', item=second.id, answer=second.correct_answer, retry=1)
+    send(client, 'answer', item=third.id, answer=third.correct_answer)
+    assert solves() == 1
 
 
 def move_day(monkeypatch, day):

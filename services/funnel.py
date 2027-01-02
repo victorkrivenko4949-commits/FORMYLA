@@ -9,7 +9,7 @@
     для остальных способов входа — действующая проверка возраста аккаунта.
     Источник первого визита копируется в users.acq_source/acq_ref;
   * серверные обёртки существующих view-функций (без правки шаблонов):
-      intake.answer_intake / intake.submit_intake_anchor → `intake_done`,
+      шаги анкеты из ответа сервера, подтверждения записей из intake_service,
       /daily_tasks/<id>/submit и /submit_ai → `first_task_solved`;
   * POST /api/ev — клиентские события из белого списка;
   * window.track(name, props) — вставляется в HTML after_request'ом (как
@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 
 from flask import Blueprint, current_app, g, jsonify, make_response, request, session
 from flask_login import current_user, user_logged_in
+from itsdangerous import Signer
 from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,9 @@ UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term
 ONCE_EVENTS = ('signup', 'intake_done', 'first_task_solved')
 # Только успешные ответы сервера. Повторы сводятся по ученику в отчёте.
 DAILY_SERVER_EVENTS = ('daily_olympiad_saved_v1', 'daily_probe_completed_v1')
-# события, которые можно присылать с клиента через /api/ev
+# Anonymous browser events. Only the server can confirm a save or a transfer.
+GUEST_CLIENT_EVENTS = ('guest_start_shown_v1', 'guest_start_attempt_v1', 'guest_start_done_v1')
+# События зарегистрированных пользователей, доступные через /api/ev
 DAILY_CONTROL_EVENTS = tuple(
     f'daily_{action}_v1_{stage}'
     for action in ('next', 'review', 'week', 'archive', 'card')
@@ -220,19 +223,32 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
         rf = (ref or acq.get('ref') or '')[:80]
         path = (request.path if request else '')[:200]
         referrer = ((request.referrer if request else '') or '')[:300]
+        if event.startswith('intake_'):
+            # The referring URL and campaign tag can contain arbitrary input.
+            referrer = rf = None
         # Auth events may arrive with sensitive input or referral links.
         if event.startswith("login_code_"):
             props, referrer, rf = {}, None, None
             # Autofill or a cached login form may submit before the first
             # tracked GET. Give that request and its redirect one marker.
-            if event == "login_code_request_v1" and request and not session.get("anon_id"):
+            if event in ("login_code_request_v1", "login_code_browser_v1") and request and not session.get("anon_id"):
                 session["anon_id"] = str(uuid.uuid4())
+        anon_id = session.get('anon_id') if session else None
+        if event.startswith('guest_start_'):
+            # A guest-specific marker groups the steps, including the final
+            # transfer, without reusing the login or signup key in the table.
+            if not anon_id:
+                return False
+            signer = Signer(current_app.secret_key, salt='guest-start-v1')
+            anon_id = signer.get_signature(anon_id).decode('ascii')[:36]
+            uid = src = rf = path = referrer = None
+            props = {}
         payload = json.dumps(props or {}, ensure_ascii=False)
         # Ответы сохраняются в UTC с микросекундами. SQLite обрезает
         # CURRENT_TIMESTAMP до секунды, а PostgreSQL NOW() берёт начало
         # транзакции. Для этапов занятия используем одни часы с ответами.
         stamp = None
-        if event.startswith(("daily_", "login_code_")) or event in ("intake_done", "first_task_solved"):
+        if event.startswith(("daily_", "login_code_", "guest_start_", "intake_")) or event == "first_task_solved":
             stamp = datetime.utcnow().isoformat(" ", timespec="microseconds")
         if _is_pg():
             stamp_sql = 'CAST(:stamp AS TIMESTAMP)' if stamp else 'DEFAULT'
@@ -242,7 +258,7 @@ def track(event: str, props: dict | None = None, user_id: int | None = None,
             sql = ('INSERT OR IGNORE INTO funnel_events (user_id, anon_id, event, props, source, ref, path, referrer, created_at) '
                    'VALUES (:u, :a, :e, :p, :s, :r, :path, :rr, COALESCE(:stamp, CURRENT_TIMESTAMP))')
         res = db.session.execute(text(sql), {
-            'u': uid, 'a': (session.get('anon_id') if session else None),
+            'u': uid, 'a': anon_id,
             'e': str(event)[:40], 'p': payload, 's': (src or None),
             'r': (rf or None), 'path': path, 'rr': referrer or None,
             'stamp': stamp,
@@ -416,8 +432,23 @@ def _json_of(resp):
         return None
 
 
+def _issued_intake_step(data):
+    """Only a server-issued question or diagnostic position, never a request field."""
+    if data.get('done') is not False or data.get('error'):
+        return None
+    qid = (data.get('question') or {}).get('id')
+    if qid in ('class', 'goal', 'experience', 'weak_sections'):
+        quick = qid == 'class' and data.get('total_questions') == 1
+        return {'step': qid, 'track': 'quick' if quick else 'full'}
+    index = (data.get('anchor') or {}).get('anchor_idx')
+    if type(index) is int and 1 <= index <= 5:
+        return {'step': f'anchor_{index}', 'track': 'full'}
+    return None
+
+
 def _wrap_intake(app):
-    for ep in ('intake.answer_intake', 'intake.submit_intake_anchor', 'intake.skip_intake'):
+    for ep in ('intake.start_intake', 'intake.intake_back', 'intake.answer_intake',
+               'intake.submit_intake_anchor', 'intake.skip_intake', 'intake.preferences'):
         orig = app.view_functions.get(ep)
         if orig is None or getattr(orig, '_funnel_wrapped', False):
             continue
@@ -426,19 +457,36 @@ def _wrap_intake(app):
             def wrapper(*a, **kw):
                 resp = o(*a, **kw)
                 try:
+                    if request.method != 'POST' or _user_id_or_none() is None:
+                        return resp
+                    # A retry can return the next question or a stored result with HTTP 200.
+                    # Only a fresh commit supplies these events (including a 303 preference).
+                    commits = request.environ.pop('formyla.intake_commits', ())
+                    for event, props in commits:
+                        track(event, props)
+                    if not 200 <= make_response(resp).status_code < 300:
+                        return resp
                     data = _json_of(resp)
-                    # PAGE_VIEWS_V1: шаг анкеты — видно, на каком вопросе бросают
-                    if request.endpoint == 'intake.answer_intake' and data and not data.get('error'):
-                        qid = str((request.get_json(silent=True) or {}).get('qid') or '')[:40]
-                        if qid:
-                            track('intake_answer', {'qid': qid})
+                    if not isinstance(data, dict) or data.get('error'):
+                        return resp
                     if request.endpoint == 'intake.skip_intake':
                         track('intake_skip')
                         return resp
-                    if data and data.get('done') and data.get('result'):
+                    step = _issued_intake_step(data)
+                    if step:
+                        track('intake_step_v1', step)
+                    # Keep the legacy once-per-user event. Merely reopening a completed
+                    # questionnaire via /start is not a completion.
+                    if (data.get('done') and data.get('result')
+                            and (request.endpoint in ('intake.answer_intake', 'intake.submit_intake_anchor')
+                                 or any(name == 'intake_finish_v1' for name, _ in commits))):
                         res = data.get('result') or {}
-                        track('intake_done', {'anchors_correct': res.get('anchors_correct'),
-                                              'daily_tasks': res.get('daily_tasks')})
+                        props = {'daily_tasks': res.get('daily_tasks')}
+                        if res.get('quick_start') is True:
+                            props['quick_start'] = True
+                        else:
+                            props['anchors_correct'] = res.get('anchors_correct')
+                        track('intake_done', props)
                 except Exception as e:
                     logger.debug('funnel intake wrapper: %r', e)
                 return resp
@@ -523,12 +571,14 @@ def _daily_milestones(resp):
 # ──────────────────────────── API ────────────────────────────
 @bp.route('/api/ev', methods=['POST'])
 def api_event():
+    data = request.get_json(silent=True)
+    ev = data.get('event') if isinstance(data, dict) else None
+    if ev in GUEST_CLIENT_EVENTS:
+        if not session.get('anon_id') or _user_id_or_none() is not None:
+            return jsonify(ok=False), 401
+        return jsonify(ok=track(ev))
     if _user_id_or_none() is None:
         return jsonify(ok=False), 401
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify(ok=False, error='event_not_allowed'), 400
-    ev = str(data.get('event') or '')[:40]
     if ev not in CLIENT_EVENTS:
         return jsonify(ok=False, error='event_not_allowed'), 400
     props = data.get('props') if isinstance(data.get('props'), dict) else {}

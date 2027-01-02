@@ -1,5 +1,6 @@
 """Guest exercise, facts on the landing page and optional offline Chromium coverage."""
 import json
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -47,7 +48,7 @@ def test_feature_links_resolve_for_guests_and_students(monkeypatch):
                 login_user(User(id=424242, role='student', nickname='student-example'))
             html = render_template('about.html')
             links = re.findall(r'class="toc__row reveal" href="([^"]+)"', html)
-            assert len(links) == 7
+            assert len(links) == 8 and links[-1] == '/geometry/draw/'
             for link in links:
                 routes.match(urlsplit(link).path, method='GET')
             assert routes.match(links[0])[0] == 'daily_tasks.get_daily_tasks'
@@ -85,7 +86,7 @@ def test_practice_as_guest(monkeypatch):
         return route.abort()
 
     with pw.sync_playwright() as driver:
-        exe = next((p for p in (driver.chromium.executable_path,
+        exe = os.getenv('CHROMIUM') or next((p for p in (driver.chromium.executable_path,
                     'C:/Program Files/Google/Chrome/Application/chrome.exe',
                     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe') if Path(p).exists()), None)
         if not exe:
@@ -97,10 +98,10 @@ def test_practice_as_guest(monkeypatch):
             page.route('**/*', serve)
             page.goto('https://formyla.invalid/about')
             game = page.locator('#warmup')
-            game.locator('.warmup__game').wait_for()
+            game.locator('.guest-choices').wait_for()
 
             def fits(width):
-                page.set_viewport_size({'width': width, 'height': 820})
+                page.set_viewport_size({'width': width, 'height': 568 if width == 320 else 820})
                 box = game.bounding_box()
                 assert 0 <= box['x'] < box['x'] + box['width'] <= width
                 assert game.evaluate('el => el.scrollWidth <= el.clientWidth')
@@ -108,14 +109,44 @@ def test_practice_as_guest(monkeypatch):
 
             for width in (1280, 1181, 1024, 901, 769, 768, 390, 360, 320):
                 fits(width)
+                buttons = game.locator('[data-guest-choice]')
+                assert buttons.count() == 3
+                for button in buttons.all():
+                    box = button.bounding_box()
+                    assert box['height'] >= 44
+                    assert 60 < box['y'] < box['y'] + box['height'] < page.viewport_size['height'] - 60
                 assert page.locator('.hero__cta-row a[href="/login"]').is_visible()
                 if width > 768:
                     cta = page.locator('header.header a[href="/login"]').first.bounding_box()
                     assert cta and cta['x'] + cta['width'] <= width
+            game.locator('[data-guest-choice][value="1"]').click()
+            assert game.locator('.guest-clue p').is_visible()
+            page.reload()
+            assert game.locator('.guest-clue p').is_visible()
+            assert game.locator('[data-guest-choice][value="1"]').is_disabled()
+            game.locator('[data-guest-choice][value="2"]').press('Enter')
+            assert 'Со второй попытки получилось' in game.locator('.guest-review').inner_text()
+            game.locator('#guest-next').click()
+            game.locator('[data-guest-choice][value="4"]').click()
+            game.locator('#guest-next').click()
+            game.locator('[data-guest-choice][value="6"]').click()
+            assert game.locator('#guest-score').inner_text() == 'Верно 3 из 3'
+            assert game.locator('.guest-finish [name=answers]').input_value() == '[[1,2],[4],[6]]'
+            assert game.locator('.guest-finish [name=csrf_token]').input_value()
+            save = game.locator('.guest-finish button').bounding_box()
+            toolbar = page.locator('#mobileBottomNav').bounding_box()
+            assert save['y'] + save['height'] <= toolbar['y']
+            page.reload()
+            page.locator('.hero__cta-row a[href="#warmup"]').click()
+            assert game.locator('.guest-finish button').evaluate('el => el === document.activeElement')
+            game.locator('#guest-reset').click()
+            assert game.locator('.guest-finish').is_hidden()
+            assert page.locator('.hero__cta-row a[href="/login"]').is_visible()
+            game.locator('[href="#number-game"]').click()
+            game.locator('.warmup__game').wait_for()
+            assert page.url.endswith('#number-game')
             assert game.locator('[aria-current=true]').evaluate(
                 'el => getComputedStyle(el).color') != 'rgb(255, 255, 255)'
-            page.locator('.hero__try').click()
-            assert page.url.endswith('#warmup')
             game.locator('.warmup__hint summary').click()
             assert game.locator('.warmup__hint p').is_visible()
             assert not game.locator('.warmup__solution p').is_visible()
@@ -139,6 +170,9 @@ def test_practice_as_guest(monkeypatch):
                 fits(width)
             page.reload()
             assert game.locator('.warmup__found').is_hidden()
+            game.locator('.guest-back').click()
+            assert page.url.endswith('#warmup')
+            game.locator('.guest-choices').wait_for()
 
             offline = browser.new_page(java_script_enabled=False)
             offline.route('**/*', serve)

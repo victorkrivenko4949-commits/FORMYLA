@@ -1,0 +1,44 @@
+<div id="warmup" class="guest-start" tabindex="-1">
+  <section class="guest-round" aria-labelledby="guest-question" hidden>
+    <p class="guest-save-alert" role="alert" hidden></p>
+    <div class="guest-heading">
+      <span>Разминка без входа</span>
+      <span id="guest-step"></span>
+    </div>
+    <div class="guest-progress" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h2 id="guest-question" tabindex="-1"></h2>
+    <div class="guest-choices" role="group" aria-labelledby="guest-question">
+      {% for _ in range(3) %}<button type="button" data-guest-choice></button>{% endfor %}
+    </div>
+    <details class="guest-clue">
+      <summary>Подсказка</summary>
+      <p></p>
+    </details>
+    <div role="status" aria-atomic="true">
+      <p class="guest-retry" hidden>Попробуй ещё раз с подсказкой.</p>
+      <div class="guest-review" hidden>
+        <strong></strong>
+        <p></p>
+        <p class="guest-note" hidden></p>
+      </div>
+    </div>
+    <button class="guest-primary" id="guest-next" type="button" hidden>Давай ещё одну →</button>
+    <form class="guest-finish" method="post" action="/intake/guest-save" hidden>
+      <input type="hidden" name="csrf_token" value="{{ get_csrf_token() if get_csrf_token is defined else '' }}">
+      <input type="hidden" name="answers">
+      <h3 id="guest-score"></h3>
+      <p>Войди по коду из письма, чтобы сохранить разминку. Дальше выбери класс и переходи к задачам дня.</p>
+      <button class="guest-primary" type="submit">Сохранить и продолжить →</button>
+    </form>
+    <div class="guest-alternatives">
+      <button id="guest-reset" type="button" hidden>Начать заново</button>
+      <a href="#number-game">Задача с цифрами</a>
+    </div>
+  </section>
+  <div class="guest-numbers">
+    <a href="#warmup" class="guest-back" hidden>← К трём задачам</a>
+    {% include 'partials/about_practice.html' %}
+  </div>
+</div>
+<script defer src="{{ url_for('static', filename='js/practice_note.js') }}?v={{ asset_version }}"></script>
+<script defer src="{{ url_for('static', filename='js/guest_start.js') }}?v={{ asset_version }}"></script>

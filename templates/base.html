@@ -17,15 +17,24 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}?v={{ asset_version }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_features.css') }}?v={{ asset_version }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/errors.css') }}?v={{ asset_version }}">
+    {% set email_entry = request.path in ('/login', '/verify-code') %}
+    {% if email_entry %}
+    {# Формы должны открываться, даже если внешний шрифт и библиотеки для задач недоступны. #}
+    <style>body { font-family: system-ui, -apple-system, sans-serif; }</style>
+    {% else %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/formyla_dark.css') }}?v={{ asset_version }}">
+    {% endif %}
     <!-- Светлые переопределения цветов из CSS страниц (генерируется скриптом) -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-compat.css') }}?v={{ asset_version }}">
     <!-- Тёмная тема по умолчанию и стили для светлой -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v={{ asset_version }}">
+    {% if not email_entry %}
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    {% endif %}
     {% block extra_css %}{% endblock %}
-    
+
+    {% if not email_entry %}
     <!-- KaTeX for math rendering — синхронная загрузка + скрытие до рендера,
          чтобы не было «вспышки» сырого $LaTeX$ перед заменой на формулы. -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -133,6 +142,7 @@
     
     <!-- Marked.js for Markdown rendering -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    {% endif %}
 
     {% if config.PLAUSIBLE_DOMAIN %}
     <!-- Plausible Analytics (cookieless, GDPR-friendly) -->
@@ -199,6 +209,7 @@
                плюс свой раздел «Мои ученики». PARENT_ONLY_V1 (08.11.2026):
                родитель — ТОЛЬКО родительский кабинет (без разделов ученика). #}
             {% set parent_only = current_user.is_authenticated and current_user.role == 'parent' %}
+            {% set visitor = not current_user.is_authenticated or current_user.is_guest %}
             {% if current_user.is_authenticated and current_user.role == 'teacher' %}
             <a href="/teacher" class="nav-item">👨‍🏫 Мои ученики</a>
             {% if not free_access %}<a href="/tariffs/teacher" class="nav-item">💳 Тарифы</a>{% endif %}
@@ -222,7 +233,7 @@
             </div>
 
             <!-- 2. Задачи дня + Куратор (чат, Premium-тарифу). Статистика — в «Прочее». -->
-            <a href="{{ url_for('daily_tasks.get_daily_tasks') }}" class="nav-item">📅 Задачи дня</a>
+            <a href="{{ '/about#warmup' if visitor else url_for('daily_tasks.get_daily_tasks') }}" class="nav-item">📅 {{ 'Разминка' if visitor else 'Задачи дня' }}</a>
             <a href="/curator" class="nav-item nav-curator">💬 Куратор</a>
             <a href="/olympiad-start" class="nav-item"{% if request.endpoint == 'olympiad_start' %} aria-current="page"{% endif %}><span aria-hidden="true">📖</span> С чего начать</a>
 
@@ -286,7 +297,7 @@
                    style="padding: 10px 24px; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent-1) 100%); color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; transition: transform 0.2s; box-shadow: 0 2px 8px rgba(56, 189, 248, 0.3);"
                    onmouseover="this.style.transform='translateY(-2px)'"
                    onmouseout="this.style.transform='translateY(0)'">
-                    🚀 Начать
+                    Войти
                 </a>
             {% endif %}
         </div>
@@ -364,9 +375,9 @@
             <div class="drawer-divider"></div>
             {% endif %}
             {% if not parent_only %}
-            <a href="{{ url_for('daily_tasks.get_daily_tasks') }}" class="drawer-link">
+            <a href="{{ '/about#warmup' if visitor else url_for('daily_tasks.get_daily_tasks') }}" class="drawer-link">
                 <span class="drawer-link-icon">🔥</span>
-                Задачи дня
+                {{ 'Разминка' if visitor else 'Задачи дня' }}
                 {% if current_user.is_authenticated %}
                 {% set dq = current_user.today_quest() %}
                 {% if dq and dq.completed_count >= dq.total_count %}
@@ -447,9 +458,9 @@
         </a>
         {% endif %}
         {% if not parent_only %}
-        <a href="{{ url_for('daily_tasks.get_daily_tasks') }}" class="bottom-nav-item" data-path="/daily*">
+        <a href="{{ '/about#warmup' if visitor else url_for('daily_tasks.get_daily_tasks') }}" class="bottom-nav-item" data-path="/daily*">
             <span class="bottom-nav-icon">🔥</span>
-            <span class="bottom-nav-label">Задачи дня</span>
+            <span class="bottom-nav-label">{{ 'Разминка' if visitor else 'Задачи дня' }}</span>
             {% if current_user.is_authenticated %}
             {% set dq_bottom = current_user.today_quest() %}
             {% if dq_bottom and dq_bottom.completed_count >= dq_bottom.total_count %}

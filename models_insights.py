@@ -15,6 +15,7 @@
 from datetime import datetime
 
 from models import db
+from services.insight_math import insight_math
 
 # ─── Допустимые значения ────────────────────────────────────────────────
 
@@ -152,12 +153,12 @@ class Insight(db.Model):
     def to_dict(self):
         return {
             "id": self.id,
-            "title": self.title,
+            "title": insight_math(self.title),
             "type": self.type,
             "severity": self.severity,
-            "what_went_wrong": self.what_went_wrong,
-            "better_way": self.better_way,
-            "canonical_fact": self.canonical_fact,
+            "what_went_wrong": insight_math(self.what_went_wrong),
+            "better_way": insight_math(self.better_way),
+            "canonical_fact": insight_math(self.canonical_fact),
             "time_lost_estimate_min": self.time_lost_estimate_min,
             "tags": _parse_tags(self.tags),
             "status": self.status,
@@ -220,7 +221,7 @@ class InsightPracticeTask(db.Model):
         d = {
             "id": self.id,
             "position": self.position,
-            "statement": self.statement,
+            "statement": insight_math(self.statement),
             "difficulty": self.difficulty,
             "visibility": self.visibility,
             "source": self.source,
@@ -228,11 +229,11 @@ class InsightPracticeTask(db.Model):
             "solved_at": self.solved_at.isoformat() if self.solved_at else None,
         }
         if reveal:
-            d["answer"] = self.answer
-            d["hint"] = self.hint
-            d["solution_sketch"] = self.solution_sketch
-            d["why_this_task"] = self.why_this_task
-            d["naive_path_cost"] = self.naive_path_cost
+            d["answer"] = insight_math(self.answer, answer=True)
+            d["hint"] = insight_math(self.hint)
+            d["solution_sketch"] = insight_math(self.solution_sketch)
+            d["why_this_task"] = insight_math(self.why_this_task)
+            d["naive_path_cost"] = insight_math(self.naive_path_cost)
         return d
 
     def __repr__(self):

@@ -880,6 +880,7 @@ function submitAnswer(itemId) {
             btn.disabled = false;
             btn.textContent = '✓ Проверить';
         }
+        var hintBtn = document.getElementById('dt-btn-hint');
         if (hintBtn) hintBtn.disabled = false;
     });
 }

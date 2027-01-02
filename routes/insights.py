@@ -5,6 +5,7 @@ Endpoints:
   GET  /api/insights?status=&type=&tag=      — список неточностей.
   GET  /api/insights/:id                     — деталь с задачами.
   POST /api/insights/:id/practice/:taskId/answer — проверка ответа.
+  POST /api/insights/:id/practice/:taskId/explain — объяснение после попытки.
   POST /api/insights/:id/practice/regenerate — ещё 3 задачи (в фоне).
   POST /api/insights/:id/dismiss             — «описка» / «не моя ошибка».
   GET  /api/insights/notifications/pending   — pending, suppressed при срезе.
@@ -25,7 +26,9 @@ from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
 
 from models import db
+from services.insight_math import insight_math
 from models_insights import (
+    InsightJob,
     Insight,
     InsightNotification,
     InsightPracticeTask,
@@ -91,7 +94,40 @@ def api_insights_list():
         q = q.order_by(Insight.created_at.desc())
 
     rows = q.all()
-    return jsonify([r.to_dict() for r in rows])
+    # Old cards can include three placeholder slots in progress_total.
+    counts = (db.session.query(InsightPracticeTask.insight_id, db.func.count(InsightPracticeTask.id),
+                               db.func.count(db.case((_solved(), 1))))
+              .join(Insight, Insight.id == InsightPracticeTask.insight_id)
+              .filter(Insight.user_id == current_user.id)
+              .group_by(InsightPracticeTask.insight_id))
+    progress = {key: (total, done) for key, total, done in counts}
+    result = []
+    for row in rows:
+        data = row.to_dict()
+        data["progress_total"], data["progress_done"] = progress.get(row.id, (0, 0))
+        result.append(data)
+    return jsonify(result)
+
+
+def _solved():
+    return db.or_(InsightPracticeTask.is_correct.is_(True), InsightPracticeTask.solved_at.isnot(None))
+
+
+def _regeneration(insight):
+    return (InsightJob.query.filter_by(user_id=current_user.id, source="regenerate",
+                                       source_task_id=insight.id)
+            .order_by(InsightJob.id.desc()).first())
+
+
+def _practice_data(task):
+    data = task.to_dict(reveal=True)
+    data["solved"] = bool(task.is_correct or task.solved_at)
+    data["attempted"] = data["solved"] or bool((task.user_answer or "").strip())
+    data["can_check"] = bool((task.answer or "").strip())
+    if not data["attempted"] and data["can_check"]:
+        data.pop("answer", None)
+        data.pop("solution_sketch", None)
+    return data
 
 
 # ─── Деталь с задачами ───────────────────────────────────────────────────
@@ -101,7 +137,12 @@ def api_insights_list():
 def api_insight_detail(insight_id: int):
     insight = _own_or_404(insight_id)
     data = insight.to_dict()
-    data["practice"] = [p.to_dict(reveal=True) for p in insight.practice_tasks]
+    tasks = insight.practice_tasks.order_by(None).order_by(InsightPracticeTask.id).all()
+    data["practice"] = [_practice_data(p) for p in tasks]
+    data["progress_total"] = len(tasks)
+    data["progress_done"] = sum(p["solved"] for p in data["practice"])
+    job = _regeneration(insight)
+    data["regeneration"] = job.status if job else None
     return jsonify(data)
 
 
@@ -119,8 +160,14 @@ def api_practice_answer(insight_id: int, task_id: int):
     ).first_or_404()
 
     data = request.get_json(silent=True) or {}
-    user_answer = (data.get("answer") or "").strip()
-    correct = compare_math_answers(user_answer, task.answer or "")
+    raw = data.get("answer") if isinstance(data, dict) else None
+    if not isinstance(raw, str) or not raw.strip() or len(raw) > 1000:
+        return jsonify(message="Введи ответ длиной от 1 до 1000 символов."), 400
+    if not (task.answer or "").strip():
+        return jsonify(message="Для этой задачи доступна только самопроверка."), 422
+    user_answer = raw.strip()
+    expected = insight_math(task.answer, answer=True)
+    correct = compare_math_answers(user_answer, expected or "")
 
     was_correct = bool(task.is_correct)
     # Строки, испорченные старым обработчиком: is_correct стирался повторным
@@ -142,13 +189,15 @@ def api_practice_answer(insight_id: int, task_id: int):
         task.solved_at = datetime.utcnow()
 
     # Обновить прогресс неточности.
-    solved = insight.practice_tasks.filter_by(is_correct=True).count()
+    solved = insight.practice_tasks.filter(_solved()).count()
     total = insight.practice_tasks.count() or insight.progress_total or 3
+    insight.progress_total = total
     insight.progress_done = solved
-    if solved >= 3:
-        insight.status = "mastered"
-    elif solved > 0:
-        insight.status = "in_progress"
+    if insight.status != "dismissed":
+        if solved >= 3:
+            insight.status = "mastered"
+        elif solved > 0:
+            insight.status = "in_progress"
 
     # ── XP за отработку (связь с лидербордом), одна транзакция ─────
     # +5 XP за каждую верно решённую задачу на отработку (один раз
@@ -172,12 +221,41 @@ def api_practice_answer(insight_id: int, task_id: int):
 
     return jsonify({
         "correct": bool(correct),
-        "correct_answer": task.answer,
+        "correct_answer": expected,
+        "solution_sketch": insight_math(task.solution_sketch),
         "progress_done": insight.progress_done,
         "progress_total": total,
         "xp_gained": xp_gained,
         "status": insight.status,
     })
+
+
+@insights_bp.post("/api/insights/<int:insight_id>/practice/<int:task_id>/explain")
+@login_required
+def api_explain_practice(insight_id: int, task_id: int):
+    from services.security import validate_csrf
+    if not validate_csrf(request.headers.get("X-CSRF-Token")):
+        return jsonify(message="Обнови страницу и попробуй снова."), 403
+    insight = _own_or_404(insight_id)
+    task = InsightPracticeTask.query.filter_by(id=task_id, insight_id=insight.id).first_or_404()
+    material = _practice_data(task)
+    if material["can_check"] and not material["attempted"]:
+        return jsonify(message="Сначала отправь свой ответ."), 409
+    if not (material["solution_sketch"] or "").strip():
+        return jsonify(message="Для этой задачи пока нет готового разбора."), 422
+
+    from services import daily_explanation, limits
+    from services.daily_olympiad import user_cycle_grade
+    uid = current_user.id
+    context = dict(grade=user_cycle_grade(uid), topic=insight_math(insight.title),
+                   statement=material["statement"], solution=material["solution_sketch"],
+                   answer=material["answer"], limited=limits.limits_active(current_user))
+    db.session.rollback()
+    try:
+        explanation = daily_explanation.explain(uid, **context)
+    except daily_explanation.ExplanationError as exc:
+        return jsonify(message=str(exc)), exc.status
+    return jsonify(explanation=explanation)
 
 
 # ─── Ещё 3 задачи (в фоне) ───────────────────────────────────────────────
@@ -189,6 +267,9 @@ def api_practice_regenerate(insight_id: int):
     insight = _own_or_404(insight_id)
     from services.insight_queue import enqueue_regenerate
 
+    job = _regeneration(insight)
+    if job and job.status in ("queued", "processing"):
+        return jsonify(status=job.status, job_id=job.id)
     job_id = enqueue_regenerate(insight)
     return jsonify({"status": "queued", "job_id": job_id})
 
@@ -348,4 +429,5 @@ def insights_page():
         analyzed_count = InsightJob.query.filter_by(user_id=current_user.id).count()
     except Exception:  # noqa: BLE001
         pass
-    return render_template("insights.html", analyzed_count=analyzed_count)
+    from services.security import get_csrf_token
+    return render_template("insights.html", analyzed_count=analyzed_count, help_csrf=get_csrf_token())

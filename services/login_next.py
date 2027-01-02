@@ -22,10 +22,13 @@ def safe_path(value):
 
 
 def remember():
-    """Запомнить next из адреса страницы входа."""
+    """Новый GET начинает вход, POST формы без next сохраняет выбранный путь."""
     path = safe_path(request.args.get('next'))
     if path:
         session[_KEY] = path
+    elif request.method == 'GET' or 'next' in request.args:
+        session.pop(_KEY, None)
+    return session.get(_KEY)
 
 
 def take():

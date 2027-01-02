@@ -40,18 +40,18 @@
     "year": 2024,
     "round": "Отборочный этап",
     "grade": 9,
-    "size": 5,
-    "code": "real-formula-unity-2024-qual9x7o52-g9",
-    "digest": "89d06b1badadc21e487197a6435d705b5c6adf42234a71c91c34ce26eec6206d"
+    "size": 7,
+    "code": "real-formula-unity-2024-qual9x70q0-g9",
+    "digest": "97605627b2da171b75207eac70d179723fddabc5e3db3548d5483bfeacacf5c3"
   },
   {
     "slug": "lomonosov",
-    "year": 2010,
+    "year": 2011,
     "round": "Отборочный этап",
     "grade": 9,
     "size": 10,
-    "code": "real-lomonosov-2010-qual9x7jay-g9",
-    "digest": "4eef4d50193eddbc8e3394ae2315cd302a6042f918afb3b7d55fae6b01829b23"
+    "code": "real-lomonosov-2011-qual9x7jay-g9",
+    "digest": "d31a6b13464f86631d6ea6a17355facaebe9ca698f4d9ae35d4cc6a65b6340e3"
   },
   {
     "slug": "lomonosov",
@@ -69,7 +69,7 @@
     "grade": 11,
     "size": 8,
     "code": "real-lomonosov-2012-finalpg9f4z-g11",
-    "digest": "3a14c5a7b027192bd0e553b8ce202a171a40a62cef14793fd94431d509be3253"
+    "digest": "6460ef1db875a3a90bdecc1452230bc7254c6ee4eadf83011dab9e16bb62bc1e"
   },
   {
     "slug": "lomonosov",
@@ -87,7 +87,7 @@
     "grade": 7,
     "size": 7,
     "code": "real-lomonosov-2019-finalpg9r49-g7",
-    "digest": "40abdd982db40cb17d40a2b2f41a707cea4a5448487dcaecc8c6a932b4dfccdb",
+    "digest": "4f879b1900b3f141f762c2926e75425e7facbd5f795221808075d9b2879b616b",
     "document": "14287916-tasksans-math-7-8-final-18-19.pdf"
   },
   {
@@ -97,7 +97,7 @@
     "grade": 8,
     "size": 7,
     "code": "real-lomonosov-2019-finalpg9bnz-g8",
-    "digest": "c3bc14339e50b0082d3072f840481bb263fe851d4bc31b78a27f8c191fe999e2",
+    "digest": "116ac0a8eeb54b02d0878b434d088a65d4793472019c7a9afbd5cc6c8c099c51",
     "document": "14287916-tasksans-math-7-8-final-18-19.pdf"
   },
   {
@@ -154,7 +154,7 @@
     "grade": 9,
     "size": 8,
     "code": "real-lomonosov-2025-finalpg9wiv-g9",
-    "digest": "524ee8bdd372a04477c2a862f6e31c76243a8ef8982b5f4cd75ec5ae5815af16",
+    "digest": "5d4e0f4580e2782bce6ce9e8831a1ea9edc7bd0694b95e146ac83bab3ccb4ff2",
     "document": "348-sol-math-9-final-24-25.pdf"
   },
   {
@@ -164,7 +164,7 @@
     "grade": 10,
     "size": 8,
     "code": "real-lomonosov-2025-finalpg9y8a-g10",
-    "digest": "6e14e0520510c1f9bd72b82cab9acdebec968d29729f6e1dfb538cfecd05790b",
+    "digest": "57ea84294462b4ff9317b3c57a43f6f4761965d7813006c1fb1c626a4bd9ef3e",
     "document": "348-sol-math-10-final-24-25.pdf"
   },
   {
@@ -174,7 +174,7 @@
     "grade": 11,
     "size": 8,
     "code": "real-lomonosov-2025-finalpg9azn-g11",
-    "digest": "c64d9d976d31b8e566d458341c826ee1fefd9d3e02b630a008e7896fc9b371a6",
+    "digest": "9a6b2607de88c551283549ad0674de45d3eb577a76c4be2099a0bc45f57d7c33",
     "document": "11-.pdf"
   },
   {
@@ -184,7 +184,7 @@
     "grade": 6,
     "size": 6,
     "code": "real-matprazdnik-2011-finalpg9gsf-g6",
-    "digest": "73f4dc05d7731a529bce1daa2e563f1a5a671b451d54d3d01ce6ae6954a0b974"
+    "digest": "e9b923331d4a802da5d388638c81cf15893f67c1004fc4881e868fca46e4681b"
   },
   {
     "slug": "matprazdnik",
@@ -220,7 +220,7 @@
     "grade": 8,
     "size": 6,
     "code": "real-spbgu-2024-finalpg9cht-g8",
-    "digest": "00486feaf9d2bd2bcf6cbbd7a25f35ecf949170e8289081bdfdabe0ca5612737"
+    "digest": "83effccc9345bd2f8ee7dedc38bae0d8e526f5eaac8ebcd091adeb9d9e216919"
   },
   {
     "slug": "spbgu",
@@ -229,7 +229,7 @@
     "grade": 9,
     "size": 6,
     "code": "real-spbgu-2024-finalpg9mbv-g9",
-    "digest": "28709efd89a2ec57db7b10613b162d677cc37e23f925061b1671446d56481b6d"
+    "digest": "e35afb60825a93028afe543b468379bcd2230411a1175bcbdec58a1448656558"
   },
   {
     "slug": "vsosh",
@@ -264,8 +264,8 @@
     "round": "Заключительный этап",
     "grade": 9,
     "size": 6,
-    "code": "real-vysshaya-proba-2015-finalpg9f2n-g9",
-    "digest": "ebf077470d2f8d9e331227cd5b08c6f391a0672bbf673c5a154d4264e5618969"
+    "code": "real-vysshaya-proba-2015-finalpg9nx5-g9",
+    "digest": "f8ba719cbb8e32a37e21bb9433aa9a6089333f405274fd646eb674e91d5d7d32"
   },
   {
     "slug": "vysshaya-proba",

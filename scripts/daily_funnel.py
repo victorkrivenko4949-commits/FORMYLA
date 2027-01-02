@@ -7,7 +7,10 @@ python scripts/daily_funnel.py --postgres --start 2026-12-01 --end 2026-12-15
 Из student исключаем гостей и ID 1. Строка users может появиться до ввода
 кода. Активацию считаем у тех, для кого на момент снимка заполнен last_login.
 Окно 24 ч отсчитываем от создания аккаунта, время первого входа неизвестно.
-У каждого показателя n учеников из eligible, pct = null при пустом знаменателе.
+guest_sessions_v1 считает отдельно сеансы с каждым гостевым событием за даты
+отчёта по Москве, без привязки к регистрации или идентификатору ученика.
+quick_start_24h_v1 отслеживает учеников от быстрого выбора класса до решения.
+Для долей указываем n учеников из eligible, pct = null при пустом знаменателе.
 Первая попытка здесь означает наличие сохранённого ответа, даже неверного.
 first_answer_v1 отделяет первый результат от последующего успеха за 24 часа.
 При отсутствии оценки или конфликте одновременных результатов он неизвестен.
@@ -89,14 +92,35 @@ def _rate(n, eligible):
     return {'n': n, 'eligible': eligible, 'pct': round(100 * n / eligible, 2) if eligible else None}
 
 
-def _after_view(props):
-    """JSONB may already be decoded. Old events have no view marker."""
+def _flag(props, key):
+    """JSONB may already be decoded. Only an explicit boolean is a marker."""
     if isinstance(props, str):
         try:
             props = json.loads(props)
         except ValueError:
             return False
-    return isinstance(props, dict) and props.get("after_view") is True
+    return isinstance(props, dict) and props.get(key) is True
+
+
+def _after_view(props):
+    return _flag(props, 'after_view')
+
+
+def _guest_sessions(conn, params):
+    # Count each observed step independently. Browser requests can arrive out of
+    # order or straddle the date boundary. Do not infer a missing client event.
+    counts = dict(conn.execute(text("""
+        SELECT event, COUNT(DISTINCT anon_id) FROM funnel_events
+         WHERE created_at >= :lo AND created_at < :hi
+           AND anon_id IS NOT NULL AND anon_id <> '' AND user_id IS NULL
+           AND event IN ('guest_start_shown_v1', 'guest_start_attempt_v1',
+                         'guest_start_done_v1', 'guest_start_save_v1', 'guest_start_saved_v1')
+         GROUP BY event
+    """), params).all())
+    if not counts:
+        return None
+    return {step: counts.get(f'guest_start_{step}_v1', 0)
+            for step in ('shown', 'attempt', 'done', 'save', 'saved')}
 
 
 def _first_results(verdicts, solved):
@@ -111,11 +135,16 @@ def _first_results(verdicts, solved):
     }
 
 
-def _cta_path(yes, already_issued, issued, first_answer, solved):
+def _path_steps(started, issued, first_answer):
     """Student-level sequence. A task may already have been generated in the background."""
-    assigned = yes.keys() & issued.keys()
+    assigned = started.keys() & issued.keys()
     attempts = {uid for uid in assigned if uid in first_answer
-                and first_answer[uid] > yes[uid] and first_answer[uid] >= issued[uid]}
+                and first_answer[uid] > started[uid] and first_answer[uid] >= issued[uid]}
+    return assigned, attempts
+
+
+def _cta_path(yes, already_issued, issued, first_answer, solved):
+    assigned, attempts = _path_steps(yes, issued, first_answer)
     return {
         'issued_among_yes': _rate(len(assigned), len(yes)),
         'already_issued_among_issued': _rate(len(already_issued), len(assigned)),
@@ -153,7 +182,10 @@ def _observed_paths(events, accounts, now):
     logged_in = {uid for uid, _, login in accounts if login}
     requests, accepted, errors, cooldown = set(), set(), set(), set()
     viewed, entered, after_view = set(), set(), set()
-    accepted_sessions, viewed_sessions = set(), set()
+    measurable = set()
+    # Cumulative account totals and the current delivery are different.
+    # A failed resend can lead to a GET of the error page in the same session.
+    pending, active = set(), {}
     no_session = set()
     help_users = {'daily_hint_open_v1': set(), 'daily_solution_open_v1': set()}
     shown, opened, reviewed = set(), set(), set()
@@ -161,28 +193,41 @@ def _observed_paths(events, accounts, now):
         if uid not in eligible or not eligible[uid] <= _utc(stamp) < eligible[uid] + DAY:
             continue
         if name.startswith('login_code_'):
-            key = (uid, session_id)
+            key = (uid, session_id or None)
             if name == 'login_code_request_v1':
                 requests.add(uid)
+                pending.add(key)
                 if not session_id:
                     no_session.add(uid)
             elif name == 'login_code_accepted_v1':
+                active.pop(key, None)
+                if key not in pending:
+                    continue
+                pending.remove(key)
                 accepted.add(uid)
-                if session_id:
-                    accepted_sessions.add(key)
-                else:
+                if not session_id:
                     no_session.add(uid)
+                    continue
+                measurable.add(uid)
+                active[key] = 'accepted'
             elif name in ('login_code_unavailable_v1', 'login_code_failed_v1'):
-                errors.add(uid)
+                active.pop(key, None)
+                if key in pending:
+                    pending.remove(key)
+                    errors.add(uid)
             elif name == 'login_code_cooldown_v1':
-                cooldown.add(uid)
-            elif name == 'login_code_view_v1' and key in accepted_sessions:
+                # No new letter was sent. The previously accepted code still works.
+                if key in pending:
+                    pending.remove(key)
+                    cooldown.add(uid)
+            elif name == 'login_code_view_v1' and key in active and key not in pending:
                 viewed.add(uid)
-                viewed_sessions.add(key)
-            elif name == 'login_code_success_v1' and uid in logged_in:
+                active[key] = 'viewed'
+            elif name == 'login_code_success_v1' and uid in logged_in and uid in requests:
                 entered.add(uid)
-                if key in viewed_sessions:
+                if active.pop(key, None) == 'viewed' and key not in pending:
                     after_view.add(uid)
+                pending.discard(key)
             continue
         if uid not in logged_in:
             continue
@@ -210,16 +255,15 @@ def _observed_paths(events, accounts, now):
             reviewed.add(exercise)
     result = {}
     if requests:
-        measurable = requests & {uid for uid, _ in accepted_sessions}
         result['email_code_24h_v1'] = {
             'requested': _rate(len(requests), len(eligible)),
-            'provider_accepted': _rate(len(accepted & requests), len(requests)),
-            'had_send_failure': _rate(len(errors & requests), len(requests)),
-            'had_cooldown': _rate(len(cooldown & requests), len(requests)),
+            'provider_accepted': _rate(len(accepted), len(requests)),
+            'had_send_failure': _rate(len(errors), len(requests)),
+            'had_cooldown': _rate(len(cooldown), len(requests)),
             'missing_session_marker': len(no_session),
-            'viewed_in_sending_session': _rate(len(viewed & requests), len(measurable)),
-            'signed_in_after_view': _rate(len(after_view & requests), len(viewed & requests)),
-            'signed_in_among_requesters': _rate(len(entered & requests), len(requests)),
+            'viewed_in_sending_session': _rate(len(viewed), len(measurable)),
+            'signed_in_after_view': _rate(len(after_view), len(viewed)),
+            'signed_in_among_requesters': _rate(len(entered), len(requests)),
         }
     if shown or any(help_users.values()):
         count = lambda records: len({row[0] for row in records})
@@ -352,12 +396,16 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         """) if uid in covered and in_window(uid, ts)}
         metrics['daily_page_opened'] = _rate(len(opened), len(covered))
 
+    guest_sessions = None
     if 'funnel_events' in tables and conn.execute(text('SELECT 1 FROM funnel_events LIMIT 1')).first():
         done, shown, later = set(), set(), set()
         yes, already_issued = {}, set()
+        quick = {}
         controls = {key: (set(), {}) for key in ('next', 'review', 'week', 'archive', 'card')}
         # Legacy offline snapshots can omit the props column.
         columns = {col["name"] for col in inspect(conn).get_columns("funnel_events")}
+        if 'anon_id' in columns:
+            guest_sessions = _guest_sessions(conn, params)
         payload = "f.props" if "props" in columns else "NULL"
         marker = "f.anon_id" if "anon_id" in columns else "NULL"
         observations = rows(f"""
@@ -402,6 +450,8 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
                 continue
             if event == 'intake_done':
                 done.add(uid)
+                if _flag(props, 'quick_start'):
+                    _record_first(quick, uid, ts)
             elif event == 'daily_tasks_start_shown':
                 shown.add(uid)
             else:
@@ -418,6 +468,14 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
         # The presence of unrelated funnel events does not imply CTA tracking.
         if done:
             metrics['intake_done'] = among_mature(done)
+        if quick:
+            assigned, attempts = _path_steps(quick, first_issue, first_answer)
+            metrics['quick_start_24h_v1'] = {
+                'selected_class': among_mature(quick),
+                'issued': _rate(len(assigned), len(quick)),
+                'answered': _rate(len(attempts), len(assigned)),
+                'solved': _rate(len(attempts & correct), len(attempts)),
+            }
         if shown:
             metrics['cta_path_24h_v1'] = _cta_path(yes, already_issued, first_issue, first_answer, correct)
             metrics.update(cta_shown=among_mature(shown),
@@ -459,6 +517,7 @@ def report(conn, start, end, *, as_of=None, exclude_ids=()):
             retention = return_rates(active)
 
     return {'start_msk': str(start), 'end_msk': str(end), 'as_of_utc': now.isoformat() + 'Z',
+            'guest_sessions_v1': guest_sessions,
             'created_student_accounts': len(accounts), 'with_recorded_login': len(signup),
             'activation_24h': metrics, 'returns_among_d0_active_msk': retention,
             'optional_steps_24h_v1': _optional_steps(first_answer, saved, completed, len(mature)),
@@ -491,6 +550,15 @@ def weekly_summary(conn, start, end, *, exclude_ids=(), as_of=None):
         yield (f"  answered {fraction(a['answered'])}  solved {fraction(a['solved'])}"
                f"  first correct {fraction(a['first_answer_v1']['correct_among_known'])}")
         yield f"  answered again D1 {fraction(r['d1'])}  D7 {fraction(r['d7'])}"
+        guests = data['guest_sessions_v1']
+        if guests:
+            yield (f"  guest sessions by event date | shown {guests['shown']}  tried {guests['attempt']}"
+                   f"  done {guests['done']}")
+            yield f"  guest save requests {guests['save']}  saved {guests['saved']}"
+        quick = a.get('quick_start_24h_v1')
+        if quick:
+            yield (f"  quick start {fraction(quick['selected_class'])}  issued {fraction(quick['issued'])}"
+                   f"  answered {fraction(quick['answered'])}  solved {fraction(quick['solved'])}")
         login = a.get('email_code_24h_v1')
         if login:
             yield (f"  mail requested {fraction(login['requested'])}"

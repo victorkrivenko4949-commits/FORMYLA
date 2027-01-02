@@ -66,6 +66,7 @@ SECTIONS = [
     dict(slug='person', title='Путь человека', group='Главное', kind='view', ready=True,
          note='Всё об одном человеке: откуда пришёл, как входит, что делал и почему, скорее всего, ушёл.'),
     # Где теряем людей
+    dict(slug='intake', title='Анкета по вопросам', group='Где теряем людей', kind='view', ready=True),
     dict(slug='journey', title='Путь после регистрации', group='Где теряем людей', kind='view', ready=True,
          note='Сколько новых людей дошли до анкеты, первой задачи, возврата и оплаты — и кто где остановился.'),
     dict(slug='lost_users', title='Ушли и не вернулись', group='Где теряем людей', kind='view', ready=True,
@@ -100,7 +101,8 @@ SECTIONS = [
     dict(slug='founders', title='Основатели', group='Деньги', kind='view', ready=True,
          note='Предложение для основателей: клики, годовые оплаты, дни до конца акции.'),
     # Продукт
-    dict(slug='daily_tasks', title='Задачи дня', group='Продукт', kind='embed', target='/admin/daily_tasks/dashboard', ready=True),
+    dict(slug='daily_tasks', title='Задачи дня', group='Продукт', kind='view', ready=True),
+    dict(slug='daily_generation', title='Генерация задач дня', group='Продукт', kind='embed', target='/admin/daily_tasks/dashboard', ready=True),
     dict(slug='daily_pool', title='Запас задач дня', group='Продукт', kind='embed', target='/admin/daily_pool', ready=True),
     dict(slug='sections', title='Время по разделам сайта', group='Продукт', kind='embed', target='/admin/users/sections', ready=True),
     dict(slug='streaks', title='Серии дней подряд', group='Продукт', kind='view', ready=True,
@@ -116,7 +118,7 @@ SECTIONS = [
 GROUP_ORDER = ('Главное', 'Где теряем людей', 'Люди и опросы', 'Откуда приходят', 'Деньги', 'Продукт', 'Система')
 _BY_SLUG = {s['slug']: s for s in SECTIONS}
 # Управление и настройки сервера — только полному админу, не сотруднику поддержки.
-FULL_ADMIN_ONLY = frozenset({'daily_tasks', 'daily_pool', 'env_flags'})
+FULL_ADMIN_ONLY = frozenset({'daily_tasks', 'daily_generation', 'daily_pool', 'env_flags'})
 
 # старые адреса → новые разделы. Включено по умолчанию (05.11.2026); старая страница — по ?embed=1.
 # Выключить: ADMIN_STATS_REDIRECTS=0.
@@ -157,6 +159,12 @@ def period_from_request():
     """(date_from, date_to, label) в МСК. ?p=today|7|30|custom&from=&to=."""
     p = (request.args.get('p') or '7').strip()
     today = msk_today()
+    if (request.view_args or {}).get('slug') == 'intake':
+        monday = today - timedelta(days=today.weekday())
+        if 'p' not in request.args or p == 'week':
+            return monday, today, 'week'
+        if p == 'last_week':
+            return monday - timedelta(days=7), monday - timedelta(days=1), 'last_week'
     if p == 'today':
         return today, today, 'today'
     if p == '30':
@@ -506,6 +514,76 @@ def _delta(cur, prev):
     return (f'{pct:+d}%', 'up' if pct > 0 else ('down' if pct < 0 else 'flat'))
 
 
+def _daily_answer_week(day):
+    """Count people who tried, people with final answers and people who solved.
+
+    A first miss in the intro has its own timestamp and no final grade.
+    """
+    from sqlalchemy import inspect
+    from services.probnik_daily import PROBNIK_BANK_PREFIX
+
+    days = [day - timedelta(days=i) for i in range(7)]
+    start, end = _utc_bounds(days[-1], day)
+    stamp = _day_expr('answered_at')
+    retries = """
+            UNION ALL
+            SELECT s.user_id, r.attempted_at, NULL
+              FROM logic_retries r JOIN daily_task_items i ON i.id = r.item_id
+              JOIN daily_task_sets s ON s.id = i.daily_set_id
+             WHERE r.attempted_at >= :start AND r.attempted_at < :end
+    """ if inspect(_db().session.connection()).has_table('logic_retries') else ''
+    result = _db().session.execute(text(f"""
+        SELECT {stamp} AS answer_day, COUNT(DISTINCT user_id),
+               COUNT(DISTINCT CASE WHEN is_correct IS NOT NULL THEN user_id END),
+               COUNT(DISTINCT CASE WHEN is_correct THEN user_id END),
+               COUNT(is_correct),
+               SUM(CASE WHEN is_correct THEN 1 ELSE 0 END)
+        FROM (
+            SELECT s.user_id, i.answered_at, i.is_correct
+              FROM daily_task_items i JOIN daily_task_sets s ON s.id = i.daily_set_id
+             WHERE i.answered_at >= :start AND i.answered_at < :end
+               AND i.is_correct IS NOT NULL
+            UNION ALL
+            SELECT user_id, answered_at, is_correct FROM bank_issues
+             WHERE answered_at >= :start AND answered_at < :end
+               AND is_correct IS NOT NULL AND COALESCE(subtopic,'') NOT LIKE :paper
+            {retries}
+        ) AS answers GROUP BY 1
+    """), dict(start=start, end=end, paper=PROBNIK_BANK_PREFIX + '%'))
+    counts = {str(d): values for d, *values in result}
+    rows = []
+    for d in days:
+        tried, people, solved, total, correct = counts.get(d.isoformat(), (0, 0, 0, 0, 0))
+        rows.append(dict(day=d, tried=tried, people=people, solved=solved,
+                         total=total, correct=correct,
+                         wrong=total - correct,
+                         percent=round(100 * correct / total, 1) if total else None))
+    return rows
+
+
+def view_daily_tasks(s):
+    today = msk_today()
+    try:
+        day = date.fromisoformat(request.args.get('day', ''))
+        if not date(2000, 1, 1) <= day <= today:
+            day = today
+    except ValueError:
+        day = today
+    try:
+        rows = _daily_answer_week(day)
+    except Exception as exc:
+        _db().session.rollback()
+        logger.warning('Daily answers unavailable (%s)', type(exc).__name__)
+        rows = None
+    response = Response(_render(
+        s, 'admin/stats_daily_answers.html', rows=rows, day=day, today=today,
+        previous=day - timedelta(days=1), following=day + timedelta(days=1),
+    ))
+    response.cache_control.no_store = True
+    response.cache_control.private = True
+    return response
+
+
 def view_overview(s):
     d_from, d_to, _ = period_from_request()
     today = msk_today()
@@ -543,6 +621,25 @@ def view_overview(s):
         rev_delta=_delta(rev_p, rev_prev), prev_from=prev_from, prev_to=prev_to,
         yesterday=yesterday, today=today, premium=premium_users(), app_users=app_users(), solves=solves,
     ))
+    response.cache_control.no_store = True
+    response.cache_control.private = True
+    return response
+
+
+def view_intake(s):
+    from services.admin_intake import intake_report
+
+    failed = False
+    report = None
+    try:
+        start, end, _ = period_from_request()
+        lo, hi = _utc_bounds(start, end)
+        report = intake_report(_db().engine, lo, hi, datetime.utcnow())
+    except Exception as exc:
+        logger.warning('Intake report unavailable (%s)', type(exc).__name__)
+        failed = True
+    response = Response(_render(s, 'admin/stats_intake.html', report=report, failed=failed),
+                        status=503 if failed else 200)
     response.cache_control.no_store = True
     response.cache_control.private = True
     return response

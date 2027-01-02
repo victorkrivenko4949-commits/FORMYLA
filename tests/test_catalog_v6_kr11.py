@@ -191,7 +191,7 @@ def test_previously_issued_grade_11_papers_keep_numbers_and_uids():
     live = dict(real.variant_codes("kurchatov", 11))
     history = {old: h for old, h in real._prior_variants().items()
                if old.startswith("real-kurchatov-") and old.endswith("-g11")}
-    assert len(history) == 7
+    assert len(history) == 10
     for old, data in history.items():
         new = data["current"]
         assert old not in live and new in live
@@ -200,6 +200,6 @@ def test_previously_issued_grade_11_papers_keep_numbers_and_uids():
         previous = real.figures_for_variant(old)
         current = real.figures_for_variant(new)
         numbers = {row["uid"]: n for n, row in real._variant_task_numbers(live[new]["tasks"])}
-        assert set(previous) == set(data["tasks"]) == set("12345")
+        assert set(previous) == set(data["tasks"]) >= set("12345")
         for n, uid in data["tasks"].items():
             assert previous[n] == current[numbers[uid]]

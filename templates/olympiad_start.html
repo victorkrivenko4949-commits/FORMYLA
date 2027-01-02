@@ -6,7 +6,7 @@
 {% block content %}
 {% set ready = guide_student and not need_intake %}
 {% set visitor = not current_user.is_authenticated or current_user.is_guest %}
-{% set initial = 3 if ready and guide_focus else 2 if ready else 1 %}
+{% set initial = 3 if ready else 1 %}
 <div class="start-guide{% if landing_olympiad %} sg-olympiad{% endif %}">
   <div class="sg-intro">
     <div class="sg-lead">
@@ -14,28 +14,25 @@
       <h1>{% if landing_olympiad %}{{ landing_olympiad.title }}{% else %}С чего начать<span>.</span>{% endif %}</h1>
       {% if landing_olympiad %}
         <p class="sg-focus">{{ landing_olympiad.grades }}</p>
-        <p>Попробуй несколько задач. По твоим ответам куратор подберёт сложность и предложит темы для подготовки.</p>
-        <a class="sg-action" data-track="cta" href="{{ '/login' if visitor else '/intake/' }}">{{ 'Войти и начать подготовку' if visitor else 'Пройти анкету' }} <span aria-hidden="true">→</span></a>
-        <a class="sg-alt" href="/about#warmup">Попробовать разминку без входа</a>
-      {% elif visitor %}
-        <p>Попробуй одну задачу с подсказкой. Для разминки вход не нужен. Когда захочешь сохранить прогресс, войди и укажи свой класс.</p>
+      {% endif %}
+      {% if visitor %}
+        <p>Начни с трёх коротких задач. Подсказки можно открывать сразу. Чтобы сохранить разминку, войди и выбери класс.</p>
         <a class="sg-action" data-track="cta" href="/about#warmup">Попробовать без входа <span aria-hidden="true">→</span></a>
         <a class="sg-alt" href="/login">Войти и начать подготовку</a>
       {% elif need_intake %}
-        <p>Расскажи о себе и попробуй решить несколько задач. По ответам куратор подберёт начальную сложность.</p>
-        <a class="sg-action" data-track="cta" href="/intake/">Пройти анкету <span aria-hidden="true">→</span></a>
-        <a class="sg-alt" href="/about#warmup">Сначала попробовать разминку</a>
+        <p>Выбери свой класс, и откроются задачи дня. Цель и темы можно настроить позже.</p>
+        <a class="sg-action" data-track="cta" href="/intake/">Выбрать класс <span aria-hidden="true">→</span></a>
       {% elif ready and guide_focus %}
         <p class="sg-focus">{{ guide_focus.name }} · {{ guide_focus.grade }} класс</p>
         <p>В «Задачах дня» посмотри план на сегодня. Если занятие уже началось, там же можно продолжить.</p>
         <a class="sg-action" data-track="cta" href="/daily_tasks/">Открыть задачи дня <span aria-hidden="true">→</span></a>
         <a class="sg-alt" href="/curator">Изменить олимпиаду у куратора</a>
       {% elif ready %}
-        <p>Выбери с куратором олимпиаду для своего класса. Пока не определился? Можно начать с общей подготовки.</p>
-        <a class="sg-action" data-track="cta" href="/curator">Выбрать олимпиаду <span aria-hidden="true">→</span></a>
-        <a class="sg-alt" href="/daily_tasks/">Начать без выбора</a>
+        <p>Начни с задач дня. Когда определишься с олимпиадой, сможешь выбрать её у куратора.</p>
+        <a class="sg-action" data-track="cta" href="/daily_tasks/">Открыть задачи дня <span aria-hidden="true">→</span></a>
+        <a class="sg-alt" href="/curator">Выбрать олимпиаду</a>
       {% else %}
-        <p>Здесь собраны шаги, которые проходит ученик от первой анкеты до разбора задачи прошлых лет.</p>
+        <p>Здесь собраны шаги, которые проходит ученик от разминки до разбора задачи прошлых лет.</p>
         <a class="sg-action" href="/about#warmup">Посмотреть разминку <span aria-hidden="true">→</span></a>
       {% endif %}
     </div>
@@ -43,16 +40,16 @@
     <section class="sg-steps" aria-labelledby="sg-steps-title">
       <h2 id="sg-steps-title">Как проходит подготовка</h2>
       <details name="lesson-guide"{% if initial == 1 %} open{% endif %}>
-        <summary><span class="sg-num">1</span>Анкета и первые задачи</summary>
+        <summary><span class="sg-num">1</span>Разминка и выбор класса</summary>
         <div>
-          <p>Ответь на пять вопросов, затем попробуй решить до пяти задач. Можно ошибаться. Так мы узнаем, с чего начать.</p>
-          {% if ready %}<p class="sg-done">Анкета пройдена</p>{% endif %}
+          <p>До входа можно попробовать три задачи с подсказками. После входа выбери свой класс, чтобы получить первую подборку.</p>
+          {% if ready %}<p class="sg-done">Класс выбран</p>{% endif %}
         </div>
       </details>
       <details name="lesson-guide"{% if initial == 2 %} open{% endif %}>
         <summary><span class="sg-num">2</span>Олимпиада и цель</summary>
         <div>
-          <p>В конце анкеты или у куратора выбери олимпиаду. Она влияет на темы. В разделе «Личная цель» укажи, чего хочешь добиться, например стать призёром.</p>
+          <p>По желанию выбери олимпиаду у куратора. Она влияет на темы. В разделе «Личная цель» укажи, чего хочешь добиться, например стать призёром.</p>
           {% if ready %}<a href="/curator#personal-goal">Настроить цель и дату</a>{% endif %}
         </div>
       </details>
@@ -77,8 +74,8 @@
     <section aria-labelledby="sg-help">
       <h2 id="sg-help">Вопросы о занятиях</h2>
       <details>
-        <summary>Зачем ещё один тест после анкеты?</summary>
-        <div><p>Анкета даёт общую оценку. Перед новой темой пять задач помогают подобрать сложность именно для неё. Например, в геометрии и алгебре она может отличаться. На тест отведи около 15 минут.</p></div>
+        <summary>Зачем нужен тест по теме?</summary>
+        <div><p>Перед новой темой пять задач помогают подобрать сложность именно для неё. Например, в геометрии и алгебре она может отличаться. На тест отведи около 15 минут.</p></div>
       </details>
       <details>
         <summary>Что делать, если застрял?</summary>

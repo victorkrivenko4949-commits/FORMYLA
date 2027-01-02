@@ -105,7 +105,7 @@
   .about2 .hero__cta-note{margin:0 auto;text-align:center}
 }
 
-.about2 .hero__try{display:none}
+.about2 #warmup:target{outline:2px solid var(--gold);outline-offset:3px}
 .about2 .hero__guide{
   display:inline-flex;align-items:center;min-height:44px;color:var(--gold);
   text-underline-offset:4px;text-decoration:underline;font-size:var(--text-sm);
@@ -138,19 +138,24 @@
 .about2 .warmup__path{font:600 1.6rem/1.3 var(--font-mono);color:var(--gold);letter-spacing:.08em}
 .about2 .warmup__message{margin-top:5px}
 .about2 .warmup__found{font:500 .9rem/1.65 var(--font-mono);color:#a7f3d0;margin-bottom:12px}
+#warmup{scroll-margin-top:90px}
 .about2 .warmup details{border-top:1px solid var(--hair)}
+.about2 .warmup details[open]{background:rgba(100,148,255,.09);border-radius:10px;padding:0 10px 1px}
+.about2 .warmup summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.about2 .warmup__reset{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--hair);background:transparent;color:inherit;cursor:pointer;font:inherit}
+.about2 .warmup__next{padding:12px 14px;border:1px solid currentColor;border-radius:10px;text-align:center}
 .about2 .warmup summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--gold);min-height:44px}
 .about2 .warmup details p,.about2 .warmup details a{display:block;margin:0 0 12px}
 .about2 .warmup a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
 .about2 .warmup__source{color:#acbad1;font-size:var(--text-xs);margin-top:6px}
-.about2 .warmup__next{display:block;margin-top:16px;font-weight:600}
-html[data-theme="light"] .about2 #warmup{
+.about2 .warmup__next{display:block;margin:12px 0;font-weight:600}
+html[data-theme="light"] .about2 .warmup{
   background:linear-gradient(150deg,#fff,#edf4ff);border-color:#b9c9e2;
   box-shadow:0 10px 24px #244a8214;color:#142744;
 }
-html[data-theme="light"] #warmup :is(p,.warmup__source){color:#344968!important}
-html[data-theme="light"] #warmup :is(.warmup__label,.warmup__path,summary,a),
-html[data-theme="light"] .about2 :is(.hero__guide,.hero__try){color:#104c9e!important}
+html[data-theme="light"] .about2 .warmup :is(p,.warmup__source){color:#344968!important}
+html[data-theme="light"] .about2 .warmup :is(.warmup__label,.warmup__path,summary,a),
+html[data-theme="light"] .about2 .hero__guide{color:#104c9e!important}
 html[data-theme="light"] #warmup .warmup__keys [data-digit]{
   color:#566682!important;background:#f2f5fb;border-color:#cdd7e6;
 }
@@ -165,7 +170,6 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
 @media (max-width:900px){
   .about2 .hero__in{grid-template-columns:minmax(0,1fr);padding-block:1.25rem}
   .about2 .hero__in>div:first-child{padding-top:0}
-  .about2 .hero__try{display:inline-block;color:var(--gold);text-underline-offset:4px;padding-block:10px;font-size:var(--text-sm)}
   .about2 .hero__title{font-size:clamp(2rem,10vw,4.5rem);margin:0 0 10px}
   .about2 .hero__cta-row{justify-content:center;gap:4px 18px}
   .about2 .hero__proof{display:none}
@@ -546,6 +550,9 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
 
 
 </style>
+{% if not current_user.is_authenticated or current_user.is_guest %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/guest_start.css') }}?v={{ asset_version }}">
+{% endif %}
 {% endblock %}
 {% block content %}
 <script>
@@ -584,23 +591,22 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
   <!-- ═══════════ HERO ═══════════ -->
   <section class="hero">
 
-    <div class="hero__in">
-      <div>
+    {% set guest_start = not current_user.is_authenticated or current_user.is_guest %}
+    <div class="hero__in"{% if guest_start %} data-guest-hero{% endif %}>
+      <div class="hero__intro">
         <p class="hero__eyebrow">Математика · 5–11 классы</p>
         <h1 class="hero__title">FORMYLA<span class="tld">.net</span></h1>
-        <p class="hero__subtitle">Персональная подготовка к олимпиадам по математике.</p>
-        <p class="hero__desc">Выбери олимпиаду вместе с куратором. Задачи дня подстроятся под твой класс, цель и результаты.</p>
-        {% if need_intake %}
+        <p class="hero__subtitle">Готовься к олимпиадам по математике в своём темпе.</p>
+        {% if guest_start %}
+        <p class="hero__desc">Начни с одной задачи на логику. Если застрянешь, открой подсказку. После ответа можно свериться с разбором.</p>
         <div class="hero__cta-row">
-          <a class="a2btn a2btn--primary" data-track="cta" href="/intake/">Пройти анкету</a>
-          <p class="hero__cta-note">Сначала 5 вопросов, затем до 5 задач для подбора сложности.</p>
-          <a class="hero__guide" href="/olympiad-start">Как проходит первое занятие</a>
+          <a class="hero__guide" href="/login">Войти по коду из письма</a>
         </div>
-        {% elif not current_user.is_authenticated %}
+        {% elif need_intake %}
         <div class="hero__cta-row">
-          <a class="a2btn a2btn--primary" href="/login">Начать подготовку</a>
-          <p class="hero__cta-note">Войди по коду из письма, чтобы сохранить свой прогресс.</p>
-          <a class="hero__try" href="#warmup">Попробовать без входа ↓</a>
+          <a class="a2btn a2btn--primary" data-track="cta" href="/intake/">Выбрать класс</a>
+          <p class="hero__cta-note">После выбора класса можно сразу перейти к задачам дня.</p>
+          <a class="hero__guide" href="/olympiad-start">Как проходит первое занятие</a>
         </div>
         {% elif current_user.role == 'student' %}
         <div class="hero__cta-row">
@@ -615,7 +621,11 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
         </ul>
       </div>
 
-      {% include 'partials/about_practice.html' %}
+      {% if guest_start %}
+        {% include 'partials/guest_start.html' %}
+      {% else %}
+        {% include 'partials/about_practice.html' %}
+      {% endif %}
     </div>
   </section>
 
@@ -629,22 +639,22 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
       <article class="step reveal">
         <div class="step__num">01<small>ШАГ</small></div>
         <div>
-          <h3>Анкета</h3>
-          <p>Ответь на пять вопросов о классе, цели, опыте и привычках. По ним куратор оценит, с чего начать.</p>
+          <h3>Попробуй без входа</h3>
+          <p>В разминке три короткие задачи на логику. У каждой есть подсказка, вторая попытка и разбор.</p>
         </div>
       </article>
       <article class="step reveal">
         <div class="step__num">02<small>ШАГ</small></div>
         <div>
-          <h3>Первые задачи</h3>
-          <p>Попробуй решить <strong>до пяти задач</strong>. Если какая-то пока не даётся, это тоже поможет подобрать подходящую сложность.</p>
+          <h3>Выбери класс</h3>
+          <p>Чтобы сохранить результат, нажми «Сохранить и продолжить» и войди по коду из письма. Для первого занятия достаточно указать класс.</p>
         </div>
       </article>
       <article class="step reveal">
         <div class="step__num">03<small>ШАГ</small></div>
         <div>
           <h3>Задачи дня</h3>
-          <p>Выбери олимпиаду или начни с общей подготовки. Если видишь тест по теме, пройди его перед тренировкой. Если в архиве есть подходящий пример, увидишь, как этот приём встречается на олимпиаде.</p>
+          <p>Сразу переходи к тренировке. Сложность будет меняться по твоим результатам. Если захочешь готовиться к конкретной олимпиаде, её можно выбрать позже.</p>
         </div>
       </article>
     </div>
@@ -662,7 +672,6 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
         <div class="rule-entry__term"><h3>Уровень</h3><span class="sym">1–10</span></div>
         <p>В профиле <strong>10 уровней</strong>. Каждые <strong>100 XP</strong> поднимают тебя на один уровень, пока ты не достигнешь десятого.</p>
         <div class="ledger">
-          <div><span>Первое прохождение анкеты</span><b>+20 XP</b></div>
           <div><span>Тематический срез</span><b>+20 XP</b></div>
           <div><span>Правильно решённая задача дня</span><b>+5 XP</b></div>
         </div>
@@ -775,7 +784,7 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
   <!-- ═══════════ отличия ═══════════ -->
   <section class="section">
     <div class="traits">
-      <div class="trait reveal"><span class="trait__n">i</span><div><h3>Тренировка по теме</h3><p>Например, в комбинаторике можно научиться считать варианты, разбивая их на группы, как в разминке выше.</p></div></div>
+      <div class="trait reveal"><span class="trait__n">i</span><div><h3>Тренировка по теме</h3><p>Например, в комбинаторике можно научиться считать варианты, разбивая их на группы, как в задаче с цифрами.</p></div></div>
       <div class="trait reveal"><span class="trait__n">ii</span><div><h3>Подготовка к выбранной олимпиаде</h3><p>Куратор учитывает выбранную цель. Для разных классов и этапов одной олимпиады темы подготовки могут отличаться.</p></div></div>
       <div class="trait reveal"><span class="trait__n">iii</span><div><h3>Адаптивная сложность</h3><p>У задач дня четыре уровня сложности. По мере занятий система пересматривает уровень по результатам твоих решений.</p></div></div>
       <div class="trait reveal"><span class="trait__n">iv</span><div><h3>Прямо в браузере</h3><p>Открой сайт на телефоне или компьютере. Вход по коду из письма поможет продолжить занятия с другого устройства.</p></div></div>
@@ -843,7 +852,7 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
         <span class="plan-cell__tag">Старт</span>
         <h3>Бесплатный</h3>
         <div class="plan-cell__price">0 ₽</div>
-        <p>1 задача дня в сутки, анкета и чат с куратором по математике и по сайту.</p>
+        <p>1 задача дня в сутки и чат с куратором по математике и по сайту.</p>
       </article>
       <article class="plan-cell">
         <span class="plan-cell__tag">1 занятие / нед</span>
@@ -880,7 +889,7 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
     <div class="faq reveal">
       <div class="faq__item">
         <button class="faq__q" type="button">Для какого класса подходит FORMYLA.net? <span class="pm">+</span></button>
-        <div class="faq__a"><div><p>Для учеников 5–11 классов. Начальную сложность помогают подобрать анкета и первые задачи. В дальнейшем она зависит от результатов.</p></div></div>
+        <div class="faq__a"><div><p>Для учеников 5–11 классов. Начальную сложность помогают подобрать класс и первые задачи. В дальнейшем она зависит от результатов.</p></div></div>
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Как определяется уровень? <span class="pm">+</span></button>
@@ -892,7 +901,7 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Можно попробовать до регистрации? <span class="pm">+</span></button>
-        <div class="faq__a"><div><p>Да. <a href="#warmup">Открой разминку</a> и попробуй собрать все числа. Результат останется только на этой странице. Чтобы получать персональные задания, войди по коду из письма.</p></div></div>
+        <div class="faq__a"><div><p>Да. {% if guest_start %}<a href="#warmup">Реши три задачи</a> и нажми «Сохранить и продолжить», если хочешь сохранить результат в профиле ученика.{% else %}На главной странице до входа доступны три задачи на логику.{% endif %} Разминка не влияет на XP и статистику задач дня. В задачу с цифрами можно поиграть отдельно.</p></div></div>
       </div>
       <div class="faq__item">
         <button class="faq__q" type="button">Зачем выбирать олимпиаду? <span class="pm">+</span></button>
@@ -933,13 +942,13 @@ html[data-theme="light"] #warmup .warmup__keys :focus-visible{outline:3px solid 
   {% if not current_user.is_authenticated %}
   <section class="cta" id="start">
     <h2 class="reveal">Готов начать?</h2>
-    <p class="reveal">Ответь на пять вопросов и попробуй первые задачи. Куратор поможет выбрать цель и составить план.</p>
-    <a class="a2btn a2btn--primary reveal" href="/login">Войти в FORMYLA.net →</a>
+    <p class="reveal">Попробуй три задачи без входа. Чтобы перейти к задачам дня, войди и выбери класс.</p>
+    <a class="a2btn a2btn--primary reveal" href="#warmup">К разминке →</a>
   </section>
   {% elif need_intake or current_user.role == 'student' %}
   <section class="cta" id="start">
     <h2 class="reveal">Что дальше?</h2>
-    <a class="a2btn a2btn--primary reveal" href="{{ '/intake/' if need_intake else '/daily_tasks/' }}">{{ 'Начать с анкеты' if need_intake else 'Перейти к занятию' }} →</a>
+    <a class="a2btn a2btn--primary reveal" href="{{ '/intake/' if need_intake else '/daily_tasks/' }}">{{ 'Выбрать класс' if need_intake else 'Перейти к занятию' }} →</a>
   </section>
   {% endif %}
 

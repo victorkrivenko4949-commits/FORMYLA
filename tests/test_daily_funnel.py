@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from scripts.daily_funnel import read_only, report
+from scripts.daily_funnel import read_only, report, weekly_summary
 
 
 @pytest.fixture
@@ -77,6 +77,37 @@ def stats(snapshot, **kwargs):
     with read_only(snapshot) as conn:
         return report(conn, date(2026, 12, 1), date(2026, 12, 8),
                       as_of=datetime(2026, 12, 9, 6, tzinfo=timezone.utc), **kwargs)
+
+
+@pytest.mark.parametrize('steps,expected', [
+    ('accepted view request', (0, 0, 0, 0, 0, 0)),
+    ('success request accepted view', (1, 1, 0, 0, 0, 0)),
+    ('request accepted request failed view', (1, 0, 0, 0, 1, 0)),
+    ('request accepted request unavailable view', (1, 0, 0, 0, 1, 0)),
+    ('request accepted request view', (1, 0, 0, 0, 0, 0)),
+    ('request accepted request cooldown view success', (1, 1, 1, 1, 0, 1)),
+    ('request failed view request accepted view success', (1, 1, 1, 1, 1, 0)),
+    ('request accepted view request accepted success', (1, 1, 0, 1, 0, 0)),
+    ('request accepted view:other success:other', (1, 0, 0, 1, 0, 0)),
+    ('request accepted request:other failed:other view success', (1, 1, 1, 1, 1, 0)),
+    ('request cooldown view', (0, 0, 0, 0, 0, 1)),
+])
+def test_mail_request_outcomes_and_same_session_order(snapshot, steps, expected):
+    with sqlite3.connect(snapshot) as db:
+        db.execute('ALTER TABLE funnel_events ADD COLUMN anon_id TEXT')
+        for item in steps.split():
+            name, _, marker = item.partition(':')
+            # Equal timestamps use insertion order (event id).
+            db.execute("INSERT INTO funnel_events(user_id,event,created_at,anon_id) "
+                       "VALUES (2,?,'2026-11-30 22:00:00',?)",
+                       (f'login_code_{name}_v1', marker or 'main'))
+    mail = stats(snapshot)['activation_24h']['email_code_24h_v1']
+    assert mail['requested']['n'] == 1
+    assert tuple(mail[k]['n'] for k in (
+        'provider_accepted', 'viewed_in_sending_session', 'signed_in_after_view',
+        'signed_in_among_requesters', 'had_send_failure', 'had_cooldown')) == expected
+    assert mail['viewed_in_sending_session']['eligible'] == expected[0]
+    assert mail['signed_in_after_view']['eligible'] == expected[1]
 
 
 def test_unrelated_site_activity_does_not_confirm_tracking(snapshot):
@@ -365,7 +396,6 @@ def test_a_background_issue_after_the_answer_does_not_confirm_the_path(snapshot)
 
 
 def test_console_summary_keeps_small_cohorts_and_unknown_events(snapshot):
-    from scripts.daily_funnel import weekly_summary
     with read_only(snapshot) as conn:
         lines = list(weekly_summary(conn, date(2026, 12, 1), date(2026, 12, 8),
                                     as_of=datetime(2026, 12, 17, tzinfo=timezone.utc)))
@@ -388,3 +418,55 @@ def test_logic_retry_preserves_first_miss_and_later_solution(snapshot):
     first = stats(snapshot)['activation_24h']['first_answer_v1']
     assert first['correct_among_known']['n'] == 0
     assert first['solved_after_incorrect']['n'] == 1
+
+
+def test_guest_sessions_are_distinct_per_step_and_separate_from_students(snapshot):
+    before = stats(snapshot)
+    assert before['guest_sessions_v1'] is None
+    with sqlite3.connect(snapshot) as db:
+        db.executescript("""
+            ALTER TABLE funnel_events ADD COLUMN anon_id TEXT;
+            INSERT INTO funnel_events (user_id, anon_id, event, created_at) VALUES
+                (NULL, 'outside', 'guest_start_shown_v1', '2026-11-30 20:59:59'),
+                (NULL, 'a', 'guest_start_shown_v1', '2026-11-30 21:00:00'),
+                (NULL, 'b', 'guest_start_shown_v1', '2026-12-01 15:00:00'),
+                (NULL, 'a', 'guest_start_attempt_v1', '2026-12-01 12:00:00'),
+                (NULL, 'a', 'guest_start_attempt_v1', '2026-12-02 13:10:00'),
+                (NULL, '', 'guest_start_done_v1', '2026-12-02 13:20:00'),
+                (2, 'x', 'guest_start_done_v1', '2026-12-02 13:20:00'),
+                (NULL, 'a', 'guest_start_save_v1', '2026-12-08 20:59:59.999999'),
+                (NULL, 'a', 'guest_start_saved_v1', '2026-12-08 21:00:00');
+        """)
+    result = stats(snapshot)
+    assert result['guest_sessions_v1'] == {'shown': 2, 'attempt': 1, 'done': 0, 'save': 1, 'saved': 0}
+    assert result['activation_24h'] == before['activation_24h']
+    assert stats(snapshot, exclude_ids=[2, 3, 4])['guest_sessions_v1'] == result['guest_sessions_v1']
+    with read_only(snapshot) as conn:
+        lines = list(weekly_summary(conn, date(2026, 12, 1), date(2026, 12, 8),
+                                    as_of=datetime(2026, 12, 9, 6)))
+    assert any('shown 2  tried 1  done 0' in line for line in lines)
+    assert any('guest save requests 1  saved 0' in line for line in lines)
+
+
+def test_quick_start_does_not_assume_click_or_count_answers_before_selection(snapshot):
+    with sqlite3.connect(snapshot) as db:
+        db.executescript("""
+            DELETE FROM funnel_events;
+            ALTER TABLE funnel_events ADD COLUMN props TEXT;
+            INSERT INTO funnel_events (user_id, event, created_at, props) VALUES
+                (2, 'intake_done', '2026-11-30 22:10:00', '{"quick_start":true}'),
+                (3, 'intake_done', '2026-12-02 00:02:00', '{"quick_start":true}'),
+                (3, 'intake_done', '2026-12-02 01:08:00', '{"quick_start":true}'),
+                (4, 'intake_done', '2026-12-07 23:00:00', '{"quick_start":"true"}'),
+                (5, 'intake_done', '2026-12-08 19:00:00', '{"quick_start":true}');
+        """)
+    metrics = stats(snapshot)['activation_24h']
+    assert metrics['cta_shown'] is metrics['cta_path_24h_v1'] is None
+    assert metrics['intake_done']['n'] == 3
+    assert metrics['quick_start_24h_v1'] == {
+        'selected_class': {'n': 2, 'eligible': 3, 'pct': 66.67},
+        'issued': {'n': 2, 'eligible': 2, 'pct': 100.0},
+        'answered': {'n': 1, 'eligible': 2, 'pct': 50.0},
+        'solved': {'n': 1, 'eligible': 1, 'pct': 100.0},
+    }
+    assert 'quick_start_24h_v1' not in stats(snapshot, exclude_ids=[2, 3])['activation_24h']

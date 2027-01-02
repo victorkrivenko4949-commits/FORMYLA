@@ -17,7 +17,7 @@ _FIGURES = Path(__file__).resolve().parents[1] / "static" / "olymp_figures"
 
 def _figure_url(file):
     if not isinstance(file, str) or not re.fullmatch(
-        r"(?:FINAL_FIGURES|figures_all)/[A-Za-z0-9_-]+\.(?:png|svg)", file
+        r"(?:FINAL_FIGURES|figures_all)/[A-Za-z0-9_-]+\.(?:png|svg)|restored/[A-Za-z0-9_-]+\.png", file
     ):
         return None
     if (_FIGURES / file).is_file():

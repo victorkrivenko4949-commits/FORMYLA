@@ -559,6 +559,9 @@
     .page-daily-tasks #dt-task-grid { margin-left: -1rem; margin-right: -1rem; }
   }
 
+  #dt-practice-hint details { margin: 0 0 14px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: rgba(76,125,255,.08); overflow-wrap: anywhere; }
+  #dt-practice-hint summary { min-height: 44px; font-weight: 600; box-sizing: border-box; }
+  #dt-practice-hint summary:focus-visible { outline: 2px solid currentColor; }
   #dt-modal #dt-answer-input { min-width: 0; }
   #dt-photo-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 8px; }
   #dt-photo-btn { justify-self: start; min-height: 44px; }
@@ -919,6 +922,9 @@
     {% include 'daily_tasks/theme_switch.html' %}
     {% if data.session and data.session.intro_passed %}<span>Уровень 2 · Основной план</span>{% endif %}
   </header>
+  {% if warmup_just_saved %}
+  <p class="warmup-saved" role="status">Первая разминка сохранена. <a href="/profile#first-warmup">Мой результат</a></p>
+  {% endif %}
   {% if data.session and data.session.intro_transition and data.session.intro_passed %}
   <details class="dt-schedule" open>
     <summary>Первый приём · считай промежутки</summary>
@@ -932,6 +938,9 @@
   {% if data and data.status in ('ready', 'partial') and data.get('items') and not data.assignment and not data.probnik_code and not data.parent_children and (current_user is not defined or current_user.role == 'student') %}
     {% set total = data.get('items')|length %}
     {% set done = data.get('items')|selectattr('is_answered')|list|length %}
+    {% if next_preference and done == total and total %}
+    <p class="warmup-saved"><a href="/intake/preferences?step={{ next_preference }}">Настроить подготовку по желанию</a></p>
+    {% endif %}
     <div class="dt-ready-header" id="dt-lesson">
       <div class="dt-lesson-info">
         <div class="dt-ready-title">Тренировка<span id="dt-date"></span></div>
@@ -941,6 +950,10 @@
         </div>
         <progress id="dt-lesson-progress" aria-label="Сколько задач уже с ответом" max="{{ total }}" value="{{ done }}"></progress>
         <div id="dt-today-brief" aria-live="polite"></div>
+        {% if not done and current_user is defined and current_user.role == 'student' and not current_user.is_guest %}
+        <p id="dt-start-note" data-practice-start="{{ 'yesterday' if daily_activity and daily_activity.days and daily_activity.days[-1].answered else 'daily' }}" hidden></p>
+        <script defer src="{{ url_for('static', filename='js/practice_note.js') }}?v={{ asset_version }}"></script>
+        {% endif %}
         {% if archive_example %}
         <p id="dt-archive-note"{% if done == total %} hidden{% endif %}>После всех ответов откроется задача прошлых лет{% if archive_ticket %} с разбором{% endif %}.</p>
         {% endif %}
@@ -1552,9 +1565,9 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/daily_tasks.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='js/daily_tasks.js') }}?v={{ asset_version }}-help2"></script>
 <script src="{{ url_for('static', filename='js/daily_tasks_modal.js') }}?v={{ asset_version }}"></script>
-<script src="{{ url_for('static', filename='js/daily_explanation.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='js/daily_explanation.js') }}?v={{ asset_version }}-help2"></script>
 <script src="{{ url_for('static', filename='js/streak_how.js') }}?v={{ asset_version }}"></script>
 
 <script>
@@ -2110,6 +2123,8 @@
     if (!items.length || (data.status !== 'ready' && data.status !== 'partial')) return;
 
     var answered = items.filter(function(it) { return it.is_answered; });
+    var startNote = $('dt-start-note');
+    if (startNote && (answered.length || pendingChecks.size || failedChecks.size)) startNote.remove();
     var correct = answered.filter(function(it) { return it.is_correct === true; });
     if (brief && answered.length === items.length && answered.every(function(it) {
       return typeof it.is_correct === 'boolean';
@@ -2621,17 +2636,41 @@
     details.dataset.taskId = item.id;
   }
 
+  // A first move when no editorial hint exists. Use only the visible statement.
+  function firstMove(item) {
+    var text = String(item.task_text || item.text || '').toLowerCase();
+    if (/остаток от деления|остатк.{0,4} при делении|делится на|кратно числу|делимост/.test(text))
+      return 'На какое число нужно делить? Выпиши возможные остатки. Какие из них подходят под условие?';
+    if (/треуголь|окружност|четыр[её]хуголь|биссектрис/.test(text))
+      return 'Сделай чертёж. Отметь равные отрезки и углы из условия. Выбери два треугольника и проверь, что у них общего.';
+    if (/процент|%/.test(text))
+      return 'Что здесь принято за 100%? Обозначь эту величину буквой и запиши каждую долю от неё.';
+    if (/сколько способ|сколькими способ|сколько различ|сколько разн/.test(text))
+      return 'Зафиксируй первый выбор и выпиши возможные продолжения. Как разбить варианты на группы без повторов?';
+    if (/вероятност/.test(text))
+      return 'Выпиши возможные исходы. Равновероятны ли они? Отметь те, при которых происходит нужное событие.';
+    if (/наибольш|наименьш|максималь|минималь/.test(text))
+      return 'Найди один допустимый пример. Что можно изменить, чтобы улучшить результат? Какое условие этому мешает?';
+    if (/уравнени|неравенств/.test(text))
+      return 'Запиши ограничения на неизвестные. Перенеси всё в одну сторону и проверь, можно ли вынести общий множитель.';
+    return 'Запиши отдельно, что дано и что нужно найти. Начни с одного условия и запиши, что из него следует. Как это связано с целью задачи?';
+  }
+
   function preparePracticeHint(item) {
     var slot = $('dt-practice-hint');
     slot.replaceChildren();
-    if (item.is_answered || !item.practice_hint) return;
+    if (item.is_answered) return;
+    var clue = typeof item.practice_hint === 'string' && item.practice_hint.trim();
     var hint = document.createElement('details');
     hint.innerHTML = '<summary style="cursor:pointer;padding:12px 0;color:var(--accent-hi);">Подсказка к первому шагу</summary>' +
       '<p style="line-height:1.5;margin:0 0 16px;"></p>';
-    hint.querySelector('p').textContent = item.practice_hint;
-    markHelp(hint, item, 'daily_hint_open_v1');
+    hint.querySelector('p').textContent = clue || firstMove(item);
+    if (!clue) hint.querySelector('summary').textContent = 'Подсказка · с чего начать';
+    hint.addEventListener('toggle', function() {
+      if (hint.open && typeof reRenderMath === 'function') reRenderMath(hint);
+    }, {once:true});
+    if (clue) markHelp(hint, item, 'daily_hint_open_v1');
     slot.appendChild(hint);
-    if (typeof reRenderMath === 'function') reRenderMath(hint);
   }
 
   function openTask(it) {

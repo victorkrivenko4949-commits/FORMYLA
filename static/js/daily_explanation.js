@@ -12,9 +12,16 @@
         headers: {'Accept': 'application/json', 'X-CSRF-Token': csrf}
       });
       if (response.redirected) return {message: 'Обнови страницу и войди в аккаунт.', retry: false};
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
+      if (response.status === 401) return {message: 'Войди в аккаунт и открой разбор снова.', retry: false};
+      if (!data) return {message: 'Сервер не прислал объяснение. Попробуй ещё раз.'};
       if (!response.ok) return {message: data.message, retry: response.status >= 500 || response.status === 429};
-      return data || {};
+      const e = data.explanation;
+      if (!e || !Array.isArray(e.steps) || !e.steps.length ||
+          ![e.idea, ...e.steps, e.check].every(s => typeof s === 'string' && s.trim())) {
+        return {message: 'Пришёл неполный разбор. Попробуй ещё раз.'};
+      }
+      return data;
     } finally {
       clearTimeout(timer);
     }
@@ -37,12 +44,16 @@
     conclusion.textContent = 'Итог';
     check.append(conclusion, explanation.check);
     panel.replaceChildren(idea, steps, check);
-    if (window.reRenderMath) window.reRenderMath(panel);
+    try { if (window.reRenderMath) window.reRenderMath(panel); }
+    catch (_) { /* The text is still readable without math typesetting. */ }
   }
 
-  window.dtAddExplanation = function (actions, source, id, csrf) {
-    if (!actions || !csrf || !['set', 'bank'].includes(source)) return;
-    const url = '/daily_tasks/' + id + '/explain?source=' + source;
+  window.dtAddExplanation = function (actions, source, id, csrf, insightId) {
+    if (!actions || !csrf) return;
+    const practice = source === 'insight' && Number.isInteger(insightId) && insightId > 0;
+    if (!practice && !['set', 'bank'].includes(source)) return;
+    const url = practice ? '/api/insights/' + insightId + '/practice/' + id + '/explain'
+                         : '/daily_tasks/' + id + '/explain?source=' + source;
     const panel = document.createElement('div');
     panel.id = 'dt-explanation-' + source + '-' + id;
     panel.className = 'dt-explanation';
@@ -70,15 +81,20 @@
         label.textContent = panel.hidden ? 'Объяснить проще' : 'Скрыть объяснение';
         return;
       }
+      if (button.disabled) return;
       button.disabled = true;
+      panel.setAttribute('aria-busy', 'true');
       label.textContent = 'Готовлю объяснение…';
       button.setAttribute('aria-expanded', 'true');
       panel.hidden = false;
       panel.textContent = 'Разбираю решение по шагам…';
+      panel.scrollIntoView({block: 'nearest'});
       // Reopening a card joins its pending request or uses the completed one.
       // A late response can only write to its own panel, never the next card.
       if (!requests.has(url)) {
-        const request = load(url, csrf).catch(() => ({})).then(data => {
+        const request = load(url, csrf).catch(err => ({
+          message: err.name === 'AbortError' ? 'Ответ занял слишком много времени. Попробуй ещё раз.' : ''
+        })).then(data => {
           if (!data.explanation) requests.delete(url);
           return data;
         });
@@ -86,6 +102,7 @@
       }
       const data = await requests.get(url);
       if (!panel.isConnected) return;
+      panel.removeAttribute('aria-busy');
       button.disabled = false;
       if (data.explanation) {
         ready = true;

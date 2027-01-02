@@ -1,0 +1,60 @@
+{% extends "admin/stats_base.html" %}
+{% block extra_css %}
+{{ super() }}
+<style>
+.da-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 18px;color-scheme:dark}
+.da-filter a,.da-filter button,.da-filter input{font:inherit;font-size:14px;padding:10px;border-radius:9px;border:1px solid #475569;background:#15233a;color:#e2e8f0;cursor:pointer;text-decoration:none}
+.da-filter button{background:#bfdbfe;color:#102039!important;font-weight:600}
+.da-filter a:hover,.da-filter button:hover{border-color:#5eead4}
+.da-active{background:#19334c}
+.da-good{color:#5eead4}
+.da-miss{color:#fda4af}
+.da-track{height:6px;background:#fb7185;border-radius:4px;overflow:hidden;margin-top:10px}
+.da-track span{display:block;height:100%;background:#2dd4bf}
+</style>
+{% endblock %}
+{% block stats_content %}
+{% macro rate(row) %}{{ (row.percent|string|replace('.', ',') ~ '%') if row.total else '—' }}{% endmacro %}
+<form class="da-filter" method="get">
+  {% if previous.year >= 2000 %}<a href="?day={{ previous }}" aria-label="Предыдущий день">←</a>{% endif %}
+  <input type="date" name="day" aria-label="День по Москве" min="2000-01-01" max="{{ today }}" value="{{ day }}" required>
+  {% if day < today %}<a href="?day={{ following }}" aria-label="Следующий день">→</a>{% endif %}
+  <button type="submit">Показать</button>
+  {% if day < today %}<a href="?day={{ today }}">Сегодня</a>{% endif %}
+</form>
+{% if rows is none %}
+  <p class="st-note" role="alert">Не удалось загрузить ответы. Обновите страницу позже.</p>
+{% else %}
+  {% set current = rows[0] %}
+  <h2>Ответы за {{ day.strftime('%d.%m.%Y') }} · МСК</h2>
+  <div class="st-cards">
+    <div class="st-card"><div class="t">Пробовали, чел.</div><div class="v" id="daily-tried">{{ current.tried }}</div></div>
+    <div class="st-card"><div class="t">С итогом, чел.</div><div class="v">{{ current.people }}</div></div>
+    <div class="st-card"><div class="t">Решили верно, чел.</div><div class="v" id="daily-solved">{{ current.solved }}</div></div>
+    <div class="st-card"><div class="t">Итоговых ответов</div><div class="v" id="daily-total">{{ current.total }}</div></div>
+    <div class="st-card"><div class="t">Верных</div><div class="v"><span class="da-good">{{ current.correct }}</span></div></div>
+    <div class="st-card"><div class="t">Неверных</div><div class="v"><span class="da-miss">{{ current.wrong }}</span></div></div>
+    <div class="st-card"><div class="t">Доля верных</div><div class="v">{{ rate(current) }}</div>
+      {% if current.total %}<div class="da-track" aria-hidden="true"><span style="width:{{ current.percent }}%"></span></div>{% endif %}
+    </div>
+  </div>
+  <p class="st-muted">В первых трёх показателях каждый ученик учтён один раз за день. Первая ошибка до подсказки уже считается попыткой. В итог попадают проверенные ответы, по ним же считаем долю верных. Пробники и разминку без входа не учитываем.</p>
+  <h2>По дням за неделю</h2>
+  <div class="st-table-scroll">
+    <table class="st st-m" aria-label="Ответы за семь дней">
+      <thead><tr><th>Дата</th><th>Пробовали</th><th>С итогом</th><th>Решили верно</th><th>Ответов</th><th>Верных</th><th>Неверных</th><th>Доля верных</th></tr></thead>
+      <tbody>
+      {% for row in rows if row.day.year >= 2000 %}
+        <tr{% if row.day == day %} class="da-active"{% endif %}>
+          <td><a href="?day={{ row.day }}"{% if row.day == day %} aria-current="date"{% endif %}>{{ row.day.strftime('%d.%m.%Y') }}</a></td>
+          <td data-label="Пробовали">{{ row.tried }}</td><td data-label="С итогом">{{ row.people }}</td>
+          <td data-label="Решили верно">{{ row.solved }}</td><td data-label="Ответов">{{ row.total }}</td>
+          <td data-label="Верных">{{ row.correct }}</td><td data-label="Неверных">{{ row.wrong }}</td>
+          <td data-label="Доля верных">{{ rate(row) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

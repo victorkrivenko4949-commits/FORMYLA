@@ -1,34 +1,84 @@
 {% extends "base.html" %}
 
-{% block title %}Вход - FORMYLA.net{% endblock %}
+{% block title %}{% if methods_login %}102 метода · {% endif %}Вход - FORMYLA.net{% endblock %}
+
+{% block extra_css %}
+{% include "partials/login_code_style.html" %}
+<style>
+.login-shell { max-width:500px; margin:clamp(24px,6vh,70px) auto; padding:0 16px; overflow-wrap:anywhere; }
+.login-intro { text-align:center; margin-bottom:40px; }
+.login-intro h1 { margin:0 0 10px; line-height:1.25; color:var(--text-main); font-size:clamp(24px,6vw,34px); }
+.login-intro p { margin:0; line-height:1.45; color:var(--text-soft); font-size:1.1em; }
+.login-methods { text-wrap:balance; margin-bottom:24px; }
+.login-methods strong { display:block; color:var(--text-main); margin-bottom:4px; }
+.login-email { margin-bottom:30px; }
+.login-shell label { min-width:0; }
+.login-shell #submit-btn { min-height:46px; }
+.login-shell :is(input,button,a) { scroll-margin-block:80px; }
+.login-warmup { margin:14px 0 0; text-align:center; }
+.login-warmup a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:3px; color:var(--accent-2); }
+html[data-theme="light"] .login-warmup a { color:#104c9e; }
+html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
+.login-shell :is(button,a):focus-visible { outline:3px solid var(--accent-2); outline-offset:3px; }
+@media(max-height:720px) {
+    .login-shell { margin-block:8px 20px; padding-inline:12px; }
+    .login-intro { margin-bottom:14px; }
+    .login-intro h1 { margin-bottom:6px; }
+    .login-intro p { font-size:1em; }
+    .login-email { margin-bottom:14px; }
+    .login-warmup { margin-top:8px; }
+}
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width: 500px; margin: clamp(24px, 6vh, 70px) auto; padding: 0 16px;">
+{# Передаём путь и в формах. При быстрой навигации параллельный ответ
+   может перезаписать cookie сессии после загрузки страницы входа. #}
+{% set login_target = session.get('login_next') %}
+<div class="login-shell">
     
-    <div style="text-align: center; margin-bottom: 40px;">
-        <h1 style="font-size: clamp(24px,6vw,34px); color: var(--text-main); margin-bottom: 10px;">
-            Вход в Формулу
-        </h1>
-        <p style="font-size: 1.1em; color: var(--text-soft);">
-            Получите код на почту, чтобы сохранить свой прогресс.
+    {% if methods_login %}
+    <div class="login-intro login-methods">
+        <h1>102 метода олимпиадной математики</h1>
+        <p><strong>Раздел недоступен без регистрации.</strong>
+            Войди или создай аккаунт по коду из письма.
         </p>
     </div>
+    {% else %}
+    <div class="login-intro">
+        <h1>
+            Вход в Формулу
+        </h1>
+        <p>
+            {% if pending_warmup %}
+            {% if pending_warmup.solved %}Верно {{ pending_warmup.solved }} из 3.{% else %}Разобраны все три задачи.{% endif %}
+            Войди, чтобы сохранить первую разминку в профиле ученика.
+            {% else %}
+            Пришлём на почту 6 цифр для входа. Пароль не нужен.
+            {% endif %}
+        </p>
+    </div>
+    {% endif %}
 
     <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: clamp(18px, 5vw, 36px); border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);">
         
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div style="padding: 12px 15px; margin-bottom: 20px; border-radius: var(--radius-sm); {% if category == 'error' %}background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; color: var(--text-main);{% else %}background: rgba(34, 197, 94, 0.1); border-left: 4px solid #22c55e; color: var(--text-main);{% endif %}">
+                    <div role="{{ 'alert' if category == 'error' else 'status' }}" style="padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius-sm); {% if category == 'error' %}background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; color: var(--text-main);{% else %}background: rgba(34, 197, 94, 0.1); border-left: 4px solid #22c55e; color: var(--text-main);{% endif %}">
                         {{ message }}
                     </div>
                 {% endfor %}
             {% endif %}
         {% endwith %}
 
-        <form method="POST" action="{{ url_for('login') }}" id="login-form" onsubmit="return handleLoginSubmit(event)">
+        {% if can_resume %}
+        <p class="login-warmup" style="margin:0 0 10px"><a href="{{ url_for('verify_code', next=login_target) }}">Вернуться к вводу кода</a></p>
+        {% endif %}
+        <p role="alert" id="login-error" hidden style="margin:0 0 12px;line-height:1.5"></p>
+        <form method="POST" action="{{ url_for('login', next=login_target) }}" id="login-form">
             
-            <div style="margin-bottom: 30px;">
+            <div class="login-email">
                 <label for="email" style="display: block; color: var(--text-soft); margin-bottom: 8px; font-weight: 500; font-size: 1.1em;">
                     Электронная почта
                 </label>
@@ -38,8 +88,8 @@
                     id="email"
                     name="email"
                     required
-                    placeholder="your@email.com"
-                    autofocus
+                    placeholder="name@example.com"
+                    {% if not methods_login %}autofocus{% endif %}
                     style="width: 100%; box-sizing: border-box; padding: 15px; background: transparent; border: 1px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 18px; color: var(--text-main); caret-color: var(--accent-2); transition: all 0.3s;"
                     onfocus="this.style.borderColor='var(--accent-2)'; this.style.boxShadow='0 0 0 3px rgba(56, 189, 248, 0.1)'"
                     onblur="this.style.borderColor='var(--border-mid)'; this.style.boxShadow='none'"
@@ -49,15 +99,25 @@
             <button
                 type="submit"
                 id="submit-btn"
-                style="width: 100%; background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent-1) 100%); color: white; border: none; padding: 16px; font-size: 18px; border-radius: var(--radius-sm); cursor: pointer; transition: all 0.3s; font-weight: 600; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3); display: flex; align-items: center; justify-content: center; gap: 10px;"
+                style="width: 100%; background: linear-gradient(135deg, #145cb8, #5341be); color: white; border: none; padding: 16px; font-size: 18px; border-radius: var(--radius-sm); cursor: pointer; transition: transform 0.3s, opacity 0.3s; font-weight: 600; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3); display: flex; align-items: center; justify-content: center; gap: 10px;"
                 onmouseover="if(!this.disabled) { this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(56, 189, 248, 0.4)'; }"
                 onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(56, 189, 248, 0.3)'"
             >
                 <span id="btn-text"> Получить код</span>
-                <span id="btn-spinner" style="display: none; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
             </button>
 
+            <button type="submit" name="intent" value="continue" id="resume-code" hidden
+                    style="width:100%;min-height:44px;border:0;background:none;color:var(--text-main);text-decoration:underline;cursor:pointer">У меня уже есть код</button>
         </form>
+        {% if pending_warmup %}
+        <script>
+          try { sessionStorage.removeItem('formyla.guestStart.v1'); } catch (_) {}
+        </script>
+        {% else %}
+        <p class="login-warmup">
+            <a href="/about#warmup">Решить три задачи без входа</a>
+        </p>
+        {% endif %}
 
         {% if config.YANDEX_CLIENT_ID %}
         <div style="text-align: center; margin: 25px 0; color: var(--text-muted);">или</div>
@@ -103,42 +163,14 @@ input::placeholder {
 }
 </style>
 
+{% with delivery={}, email='', server_time=0, pending=true %}
+<template id="inline-code">{% include "partials/login_code_card.html" %}</template>
+{% endwith %}
+<script src="{{ url_for('static', filename='js/login_code.js') }}?v={{ asset_version }}" async></script>
 {% if config.YANDEX_CLIENT_ID %}
 <script defer src="https://yastatic.net/s3/passport-sdk/autofill/v1/sdk-suggest-with-polyfills-latest.js"></script>
 {% endif %}
 <script>
-// Защита от двойного клика на кнопке "Получить код"
-let isSubmitting = false;
-
-function handleLoginSubmit(event) {
-    if (isSubmitting) {
-        event.preventDefault();
-        return false;
-    }
-    
-    isSubmitting = true;
-    const btn = document.getElementById('submit-btn');
-    const btnText = document.getElementById('btn-text');
-    const btnSpinner = document.getElementById('btn-spinner');
-    
-    btn.disabled = true;
-    btn.style.opacity = '0.7';
-    btn.style.cursor = 'not-allowed';
-    btnText.textContent = 'Отправка...';
-    btnSpinner.style.display = 'inline-block';
-    
-    return true;
-}
-
-window.addEventListener('pageshow', () => {
-    isSubmitting = false;
-    const btn = document.getElementById('submit-btn');
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.style.cursor = 'pointer';
-    document.getElementById('btn-text').textContent = 'Получить код';
-    document.getElementById('btn-spinner').style.display = 'none';
-});
 {% if config.YANDEX_CLIENT_ID %}
 window.addEventListener('DOMContentLoaded', () => {
     const loading = document.getElementById('yandex-loading');
@@ -173,7 +205,7 @@ window.addEventListener('DOMContentLoaded', () => {
         return result.handler();
     })
     .then(data => {
-        return fetch('/auth/yandex/login', {
+        return fetch({{ url_for('yandex_login', next=login_target)|tojson }}, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({access_token: data.access_token})

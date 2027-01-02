@@ -1,6 +1,7 @@
 import re
 import markdown as md_lib
 from flask import Flask, render_template, request, abort, redirect, session, jsonify, url_for, flash, send_from_directory
+from services import login_next, methods_auth_gate
 from services.free_access import FREE_NOTICE, free_access_enabled
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user, user_logged_in
 from flask_mail import Mail, Message
@@ -1690,6 +1691,9 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message = 'Пожалуйста, войдите для доступа к этой странице'
 
+# Гостю сначала объясняем, зачем войти, до проверки подписки.
+methods_auth_gate.register(app)
+
 mail = Mail(app)
 
 # ── REGISTER BLUEPRINTS ───────────────────────────────────────────
@@ -2308,7 +2312,7 @@ except Exception as _e:
     print(f"[BP] curator_bp NOT registered: {_e}")
     print(_tb.format_exc())
 
-# /intake/* — P9 Intake: новая анкета входа (5 вопросов + 5 якорей).
+# /intake/* — выбор класса, необязательные настройки и диагностика.
 try:
     from routes.intake import intake_bp
     app.register_blueprint(intake_bp)
@@ -2317,6 +2321,9 @@ except Exception as _e:
     import traceback as _tb
     print(f"[BP] intake_bp NOT registered: {_e}")
     print(_tb.format_exc())
+
+from services.guest_start import install as install_guest_start
+install_guest_start(app)
 
 # ── T10: parent/teacher blueprint ──
 try:
@@ -3347,6 +3354,16 @@ def require_registration():
     if request.endpoint in _PUBLIC_OLYMPIAD_ENDPOINTS:
         return
     path = request.path
+
+    if request.method == 'POST' and path in ('/intake/guest-save', '/api/ev'):
+        return
+    if (request.method == 'GET' and path in ('/daily_tasks', '/daily_tasks/')
+            and not request.is_json
+            and (not current_user.is_authenticated or getattr(current_user, 'is_guest', False))):
+        from services.guest_start import landing_url
+        target = landing_url(daily=True)
+        if target:
+            return redirect(target)
 
     # Публичные пути — доступны всем
     for _p in _PUBLIC_PATHS:
@@ -4675,15 +4692,11 @@ except Exception as _e_sig:
 
 @app.route("/welcome")
 def welcome():
-    """Маркетинговая посадка для холодного трафика.
-
-    WELCOME_REDIRECT_V1: раньше тут был лендинг с CTA — теперь по требованию
-    владельца клик по рекламе сразу ведёт на регистрацию (/login), а после
-    входа новый пользователь автоматически попадает на анкету (/intake)
-    через next=/intake и встроенный редирект "onboarded_at is None -> /intake".
-    Логику логина после регистрации НЕ трогаем — у залогиненных всё как было.
-    """
-    return redirect('/login?next=/intake')
+    """Дать попробовать задачу до регистрации, сохранив атрибуцию визита."""
+    if current_user.is_authenticated and not getattr(current_user, 'is_guest', False):
+        return redirect('/')
+    from services.guest_start import landing_url
+    return redirect(landing_url())
 
 
 @app.route("/")
@@ -4693,11 +4706,12 @@ def index():
     # у ученика (задачи дня, куратор, олимпиады, профиль), а их собственный
     # раздел («Мои ученики» / «Мои гении») доступен из навигации. Раньше их
     # сразу редиректило в /teacher или /parent — теперь главная общая.
-    if current_user.is_authenticated:
+    if current_user.is_authenticated and not getattr(current_user, 'is_guest', False):
         return redirect(url_for('prep.coach'))
     # Гость приходит по ссылке/объявлению — сначала показываем страницу
     # «О проекте», а не сразу страницу входа.
-    return redirect('/about')
+    from services.guest_start import landing_url
+    return redirect(landing_url(warmup=False))
 
 
 @app.route("/leaderboard")
@@ -6040,47 +6054,29 @@ def send_auth_email(recipient_email, code):
     Gmail SMTP больше не используется (после 2026-05 Google отклоняет
     App Passwords для этой учётки — см. инцидент SMTPAuthenticationError 535).
     """
+    subject = 'Код для входа в Формулу · FORMYLA.net'
+    instructions = 'Вернитесь во вкладку Формулы и введите шесть цифр из письма.'
+    safety = ('Код действует 10 минут с момента создания. При повторном запросе он может остаться прежним. '
+              'Никому не сообщайте код. Если вы его не запрашивали, просто удалите письмо.')
+    plain = f"FORMYLA.net\n\nКод для входа\n{code}\n\n{instructions}\n\n{safety}"
     html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; background: #ffffff; border-radius: 10px;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #4F46E5; margin: 0;">FORMYLA.net</h1>
-            <p style="color: #666; font-size: 14px; margin-top: 5px;">Образовательная платформа по математике</p>
-        </div>
-        
-        <p style="color: #333; font-size: 16px; line-height: 1.6;">
-            Здравствуйте!<br><br>
-            Вы запросили код для входа на образовательную платформу FORMYLA.net.
-        </p>
-        
-        <div style="text-align: center; margin: 30px 0;">
-            <p style="color: #666; font-size: 14px; margin-bottom: 10px;">Ваш проверочный код:</p>
-            <div style="font-size: 36px; font-weight: bold; letter-spacing: 10px; color: #4F46E5; padding: 20px; background: #F3F4F6; border-radius: 10px; display: inline-block;">
-                {code}
-            </div>
-        </div>
-        
-        <p style="color: #666; font-size: 14px; line-height: 1.6; margin-top: 30px;">
-            Код действует 10 минут с момента создания. Повторное письмо может содержать тот же код. Никому его не сообщайте.
-        </p>
-        
-        <p style="color: #999; font-size: 13px; line-height: 1.6; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            Если вы не запрашивали этот код, просто проигнорируйте это письмо. Ваш аккаунт в безопасности.
-        </p>
-        
-        <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            <p style="color: #666; font-size: 14px; margin: 0;">С уважением,</p>
-            <p style="color: #4F46E5; font-size: 16px; font-weight: 600; margin: 5px 0;">Команда FORMYLA.net</p>
-        </div>
+    <div lang="ru" style="max-width:440px;margin:0 auto;padding:20px;background:#fff;color:#172342;
+                          font:16px/1.5 Arial,sans-serif">
+      <div style="font-size:14px;font-weight:bold;color:#4f46bd">FORMYLA.net</div>
+      <h1 style="font-size:22px;margin:12px 0">Код для входа</h1>
+      <div dir="ltr" style="padding:12px 0;text-align:center;border-radius:12px;background:#f0f1ff;
+                            font:bold 32px/1.4 monospace;color:#3323ad;letter-spacing:5px;
+                            white-space:nowrap;user-select:all">{code}</div>
+      <p>{instructions}</p>
+      <p style="font-size:14px;color:#495574">{safety}</p>
     </div>
     """
-
-    subject = 'Код подтверждения для доступа к платформе FORMYLA.net'
 
     # ─── Path 1: Resend HTTP API ────────────────────────────────────────
     from utils.mail import send_email as resend_send, is_configured as resend_ready
     if resend_ready():
         try:
-            result = resend_send(recipient_email, subject, html)
+            result = resend_send(recipient_email, subject, html, text=plain)
             # ``utils.mail.send_email`` now guarantees that a returned dict
             # contains ``id`` (it raises otherwise). Still gate explicitly so
             # this function never returns truthy on a hidden failure.
@@ -6126,6 +6122,7 @@ def send_auth_email(recipient_email, code):
         msg['Subject'] = Header(subject, 'utf-8')
         msg['From'] = sender
         msg['To'] = recipient_email
+        msg.attach(MIMEText(plain, 'plain', 'utf-8'))
         msg.attach(MIMEText(html, 'html', 'utf-8'))
 
         server.sendmail(sender, [recipient_email], msg.as_bytes())
@@ -6203,23 +6200,25 @@ def login():
     Если в поле email введён секрет SUPPORT_LOGIN_SECRET (даже когда уже залогинен
     под другим аккаунтом) — сначала разлогиниваемся, затем логиним Лаврика.
     """
-    from services import login_next
-    login_next.remember()
-
+    next_page = login_next.remember()
+    methods_login = methods_auth_gate.is_methods_path(next_page)
+    inline = request.headers.get('X-Formyla-Login') == 'inline-v1'
     if request.method == "POST":
         email = request.form.get('email', '').strip().lower()
 
         if not email:
             flash('Email обязателен', 'error')
-            return render_template('login.html')
+            return render_template('login.html', methods_login=methods_login)
 
         # SECURITY: per-IP лимит на запросы кода — защита от молотка
         # (перебор email'ов, спам запросами). per-email cooldown ниже.
         if not _auth_rate_ok(request.remote_addr or 'unknown', 'login'):
             app.logger.warning(
                 f"[RATE LIMIT] POST /login отклонён для IP {request.remote_addr}")
+            if inline:
+                return jsonify(error='limit'), 429
             flash('Слишком много запросов кода. Подождите немного и попробуйте снова.', 'error')
-            return render_template('login.html'), 429
+            return render_template('login.html', methods_login=methods_login), 429
 
         # ── Постоянный тестовый аккаунт покупателя для модерации ЮKassa ──
         # SECURITY FIX: email и код берутся из env (YOOKASSA_TEST_EMAIL /
@@ -6331,8 +6330,10 @@ def login():
         # вида «501 Bad recipient address syntax».
         import re as _re
         if not _re.fullmatch(r'[^@\sа-яА-Я]+@[^@\sа-яА-Я]+\.[^@\sа-яА-Я]+', email):
+            if inline:
+                return jsonify(error='address'), 400
             flash('Проверьте адрес почты: похоже, в нём опечатка', 'error')
-            return render_template('login.html')
+            return render_template('login.html', methods_login=methods_login)
 
         # Проверяем или создаем пользователя.
         # Passwordless-вход = passwordless-регистрация: если email ещё не
@@ -6361,8 +6362,10 @@ def login():
         # атаке это громкий шум, а легитимный пользователь сразу
         # разблокируется).
         _blocked = int(getattr(user, 'failed_code_attempts', 0) or 0) >= 5
+        resume = request.form.get('intent') == 'continue'
+        margin = _td(0) if resume and user.code_sent_at else _td(minutes=1)
         _reused = False
-        if _existing and _expires and _expires > _dt.utcnow() + _td(minutes=1) and not _blocked:
+        if _existing and _expires and _expires > _dt.utcnow() + margin and not _blocked:
             code = _existing
             _reused = True
         else:
@@ -6378,11 +6381,16 @@ def login():
         from utils.mail import is_configured as resend_ready
 
         uid = user.id
+        if inline:
+            # Identifies the enhanced form, not proof that the user saw a screen.
+            _record_login_step('browser', uid)
         _record_login_step('request', uid)
         sent_at = user.code_sent_at
         expires = user.code_expires
         ready = resend_ready() or (app.config.get('MAIL_USERNAME') and app.config.get('MAIL_PASSWORD'))
-        if _reused and sent_at and (_dt.utcnow() - sent_at).total_seconds() < 60:
+        # A browser that lost the response can continue with the same
+        # accepted code, without extending its lifetime or sending twice.
+        if _reused and sent_at and (resume or (_dt.utcnow() - sent_at).total_seconds() < 60):
             outcome = 'cooldown'
         elif not ready:
             outcome = 'unavailable'
@@ -6413,7 +6421,11 @@ def login():
         session['code_attempts'] = 0
         return redirect(url_for('verify_code'))
     
-    return render_template('login.html')
+    from time import time
+    delivery = session.get('login_delivery') or {}
+    can_resume = (session.get('verify_email') and delivery.get('until', 0) > time()
+                  and delivery.get('state') in ('accepted', 'cooldown'))
+    return render_template('login.html', methods_login=methods_login, can_resume=bool(can_resume))
 
 
 @app.route("/verify-code", methods=["GET", "POST"])
@@ -6422,8 +6434,11 @@ def verify_code():
     if current_user.is_authenticated and not current_user.is_guest:
         return redirect('/daily_tasks')
     
+    inline = request.method == 'GET' and request.headers.get('X-Formyla-Login') == 'inline-v1'
     email = session.get('verify_email')
     if not email:
+        if inline:
+            return jsonify(error='session'), 409
         flash('Сначала введите email', 'error')
         return redirect(url_for('login'))
     
@@ -6436,8 +6451,19 @@ def verify_code():
     uid = delivery.get('uid')
     if request.method == 'GET' and uid:
         _record_login_step('view', uid)
+        if inline:
+            # Only answer after the browser returned the session cookie on
+            # the redirected GET. Do not expose uid or verification data.
+            from time import time
+            return jsonify(state=delivery['state'], until=delivery['until'],
+                           resend_at=delivery['resend_at'], server_time=int(time()))
 
     if request.method == "POST":
+        # Another tab may have started a different login. The address is
+        # only a consistency check. Verification always uses the session.
+        if 'for_email' in request.form and request.form['for_email'].strip().lower() != email:
+            flash('В другой вкладке изменился адрес. Укажи почту, на которую пришёл код.', 'error')
+            return redirect(url_for('login'))
         code = request.form.get('code', '').strip()
 
         if not code:
@@ -6467,6 +6493,7 @@ def verify_code():
 
         _server_attempts = int(getattr(user, 'failed_code_attempts', 0) or 0)
         if _server_attempts >= 5:
+            session.pop('login_delivery', None)
             flash('Слишком много неверных попыток для этого email. Запросите новый код.', 'error')
             return redirect(url_for('login'))
 
@@ -6493,12 +6520,8 @@ def verify_code():
             # Welcome email через Brevo для первого входа
             if _is_new_user:
                 try:
-                    from services.email_service import send_welcome_email
-                    threading.Thread(
-                        target=send_welcome_email,
-                        args=(user,),
-                        daemon=True,
-                    ).start()
+                    from services.email_service import queue_welcome_email
+                    queue_welcome_email(user)
                 except Exception as _we_err:
                     app.logger.warning(f"Welcome email failed: {_we_err}")
 
@@ -6519,16 +6542,20 @@ def verify_code():
             # Редирект:
             #   1) если есть next — туда (SECURITY FIX: только относительный
             #      путь — защита от open redirect на внешние сайты)
-            #   2) если пользователь ещё не прошёл онбординг — /intake
-            #   3) иначе — "О сайте"
-            from services import login_next
+            #   2) учащийся без законченной анкеты выбирает класс
+            #   3) после разминки открываем занятие
             next_page = login_next.take()
             if next_page:
                 return redirect(next_page)
             if is_yookassa_test:
                 return redirect('/profile')
-            if getattr(user, 'onboarded_at', None) is None:
+            # onboarded_at also records a visit to /about after deferring the survey.
+            if _user_needs_intake():
                 return redirect(url_for('intake.intake_page'))
+            if user.role in ('teacher', 'parent'):
+                return redirect('/' + user.role)
+            if session.get('guest_start_v1'):
+                return redirect('/daily_tasks/')
             return redirect('/about')
         
         # SECURITY FIX: неверная попытка — инкремент СЕРВЕРНОГО счётчика
@@ -6540,6 +6567,7 @@ def verify_code():
         if _left > 0:
             flash(f'Неверный или просроченный код. Осталось попыток: {_left}', 'error')
         else:
+            session.pop('login_delivery', None)
             flash('Слишком много неверных попыток. Запросите новый код.', 'error')
             return redirect(url_for('login'))
         return verification_form()
@@ -6732,12 +6760,8 @@ def yandex_login():
         # Welcome email через Brevo — только для впервые созданных пользователей
         if _yandex_is_new_user:
             try:
-                from services.email_service import send_welcome_email
-                threading.Thread(
-                    target=send_welcome_email,
-                    args=(user,),
-                    daemon=True,
-                ).start()
+                from services.email_service import queue_welcome_email
+                queue_welcome_email(user)
             except Exception as _we_err:
                 app.logger.warning(f"Welcome email failed (yandex): {_we_err}")
         
@@ -6745,14 +6769,13 @@ def yandex_login():
         session.permanent = True  # Делаем сессию постоянной (30 дней)
         login_user(user, remember=True)
 
-        # Редирект: сначала туда, куда человек шёл до входа (?next=),
-        # иначе новым пользователям (onboarded_at IS NULL) — на /intake
-        from services import login_next
         next_page = login_next.take()
         if next_page:
             redirect_url = next_page
-        elif getattr(user, 'onboarded_at', None) is None:
+        elif _user_needs_intake():
             redirect_url = url_for('intake.intake_page')
+        elif user.role in ('teacher', 'parent'):
+            redirect_url = '/' + user.role
         else:
             redirect_url = '/daily_tasks'
 
