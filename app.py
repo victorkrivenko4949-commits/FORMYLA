@@ -1,6 +1,7 @@
 import re
 import markdown as md_lib
 from flask import Flask, render_template, request, abort, redirect, session, jsonify, url_for, flash, send_from_directory
+from services import login_next, methods_auth_gate
 from services.free_access import FREE_NOTICE, free_access_enabled
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user, user_logged_in
 from flask_mail import Mail, Message
@@ -1689,6 +1690,9 @@ login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message = 'Пожалуйста, войдите для доступа к этой странице'
+
+# Гостю сначала объясняем, зачем войти, до проверки подписки.
+methods_auth_gate.register(app)
 
 mail = Mail(app)
 
@@ -6196,13 +6200,15 @@ def login():
     Если в поле email введён секрет SUPPORT_LOGIN_SECRET (даже когда уже залогинен
     под другим аккаунтом) — сначала разлогиниваемся, затем логиним Лаврика.
     """
+    next_page = login_next.remember()
+    methods_login = methods_auth_gate.is_methods_path(next_page)
     inline = request.headers.get('X-Formyla-Login') == 'inline-v1'
     if request.method == "POST":
         email = request.form.get('email', '').strip().lower()
 
         if not email:
             flash('Email обязателен', 'error')
-            return render_template('login.html')
+            return render_template('login.html', methods_login=methods_login)
 
         # SECURITY: per-IP лимит на запросы кода — защита от молотка
         # (перебор email'ов, спам запросами). per-email cooldown ниже.
@@ -6212,7 +6218,7 @@ def login():
             if inline:
                 return jsonify(error='limit'), 429
             flash('Слишком много запросов кода. Подождите немного и попробуйте снова.', 'error')
-            return render_template('login.html'), 429
+            return render_template('login.html', methods_login=methods_login), 429
 
         # ── Постоянный тестовый аккаунт покупателя для модерации ЮKassa ──
         # SECURITY FIX: email и код берутся из env (YOOKASSA_TEST_EMAIL /
@@ -6327,7 +6333,7 @@ def login():
             if inline:
                 return jsonify(error='address'), 400
             flash('Проверьте адрес почты: похоже, в нём опечатка', 'error')
-            return render_template('login.html')
+            return render_template('login.html', methods_login=methods_login)
 
         # Проверяем или создаем пользователя.
         # Passwordless-вход = passwordless-регистрация: если email ещё не
@@ -6419,7 +6425,7 @@ def login():
     delivery = session.get('login_delivery') or {}
     can_resume = (session.get('verify_email') and delivery.get('until', 0) > time()
                   and delivery.get('state') in ('accepted', 'cooldown'))
-    return render_template('login.html', can_resume=bool(can_resume))
+    return render_template('login.html', methods_login=methods_login, can_resume=bool(can_resume))
 
 
 @app.route("/verify-code", methods=["GET", "POST"])
@@ -6538,8 +6544,8 @@ def verify_code():
             #      путь — защита от open redirect на внешние сайты)
             #   2) учащийся без законченной анкеты выбирает класс
             #   3) после разминки открываем занятие
-            next_page = request.args.get('next') or ''
-            if next_page.startswith('/') and not next_page.startswith('//'):
+            next_page = login_next.take()
+            if next_page:
                 return redirect(next_page)
             if is_yookassa_test:
                 return redirect('/profile')
@@ -6763,8 +6769,10 @@ def yandex_login():
         session.permanent = True  # Делаем сессию постоянной (30 дней)
         login_user(user, remember=True)
 
-        # Use the same completion check for both sign-in methods.
-        if _user_needs_intake():
+        next_page = login_next.take()
+        if next_page:
+            redirect_url = next_page
+        elif _user_needs_intake():
             redirect_url = url_for('intake.intake_page')
         elif user.role in ('teacher', 'parent'):
             redirect_url = '/' + user.role

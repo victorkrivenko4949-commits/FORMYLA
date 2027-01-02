@@ -189,6 +189,12 @@ def telegram_callback():
         except Exception as exc:
             log.warning("Welcome email failed (telegram): %s", exc)
 
+    # Сначала — туда, куда человек шёл до входа (/login?next=...)
+    from services import login_next
+    next_page = login_next.take()
+    if next_page:
+        return redirect(next_page)
+
     # Редирект для нового пользователя — на /intake
     if getattr(user, "onboarded_at", None) is None:
         return redirect(url_for("intake.intake_page"))

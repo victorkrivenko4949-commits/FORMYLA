@@ -2,29 +2,26 @@
 """METHODS_AUTH_GATE_V1 (15.11.2026) — раздел «102 метода» только для зарегистрированных.
 
 Аноним или гостевой аккаунт (is_guest) при заходе в раздел получает редирект
-на страницу регистрации /register?next=<куда шёл>. Закрыты:
+на страницу входа и регистрации /login?next=<куда шёл>. Закрыты:
   • /olympiads/methods            — страница-обёртка с атласом;
   • /olympiads/methods/atlas.html — сам атлас (iframe);
   • /olympiads/methods/<код>, /olympiads/methods/section/…, /olympiads/methods/task/…;
   • /static/methods/…             — прямые ссылки на файл атласа в обход раздела.
 
-Подключение — из gunicorn.conf.py (post_worker_init), app.py и routes/olympiad.py
-не правятся. Отключение без деплоя кода: env METHODS_GATE_DISABLED=1.
+Подключается в app.py до проверки подписки. Отключение: METHODS_GATE_DISABLED=1.
 """
 import os
 import logging
-from urllib.parse import quote
 
-from flask import request, redirect, jsonify
+from flask import request, redirect, jsonify, url_for
 
 _log = logging.getLogger(__name__)
 
-REGISTER_URL = '/register'
 METHODS_URL = '/olympiads/methods'
-_PREFIXES = ('/olympiads/methods', '/static/methods')
+_PREFIXES = (METHODS_URL, '/static/methods')
 
 
-def _is_methods_path(path):
+def is_methods_path(path):
     path = (path or '').rstrip('/')
     for prefix in _PREFIXES:
         if path == prefix or path.startswith(prefix + '/'):
@@ -44,22 +41,23 @@ def _is_registered_user():
 
 def _next_url():
     """Куда вернуть после регистрации: файл атласа всегда меняем на страницу раздела."""
-    path = request.path or METHODS_URL
+    path = request.path.rstrip('/') or METHODS_URL
     if path.startswith('/static/methods') or path.endswith('/atlas.html'):
         return METHODS_URL
     return path
 
 
 def _methods_auth_gate():
-    if not _is_methods_path(request.path):
+    if not is_methods_path(request.path):
         return None
     if _is_registered_user():
         return None
+    login_url = url_for('login', next=_next_url())
     if (request.method not in ('GET', 'HEAD')
             or request.headers.get('X-Requested-With') == 'XMLHttpRequest'):
-        return jsonify(error='Зарегистрируйтесь, чтобы открыть раздел «102 метода».',
-                       register_url=REGISTER_URL), 401
-    return redirect(REGISTER_URL + '?next=' + quote(_next_url(), safe='/'))
+        return jsonify(error='Раздел «102 метода» недоступен без регистрации.',
+                       register_url=login_url), 401
+    return redirect(login_url)
 
 
 def register(app):

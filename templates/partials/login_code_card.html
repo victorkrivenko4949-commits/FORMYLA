@@ -1,4 +1,5 @@
 {% set failed = delivery.state in ['failed', 'unavailable'] %}
+{% set login_target = session.get('login_next') %}
 <div class="code-shell" data-server="{{ server_time|int }}" data-until="{{ delivery.get('until', 0)|int }}"
      data-resend="{{ delivery.get('resend_at', 0)|int }}" data-state="{{ delivery.get('state','') }}">
   <section class="code-card" aria-labelledby="code-title">
@@ -13,7 +14,7 @@
       {% endfor %}
     {% endif %}
     <p class="error" id="code-error" role="alert" hidden></p>
-    <form method="post" id="verify-form" action="{{ url_for('verify_code') }}">
+    <form method="post" id="verify-form" action="{{ url_for('verify_code', next=login_target) }}">
       <input type="hidden" name="for_email" value="{{ email }}">
       <label for="code">6 цифр из письма</label>
       <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
@@ -23,11 +24,11 @@
     </form>
     <p class="help" id="code-help">{% if failed %}Если письмо всё же пришло, код можно ввести здесь.{% elif delivery %}Нет письма? Проверьте «Спам».{% endif %}</p>
     {% if delivery or pending %}
-    <form method="post" id="resend-form" action="{{ url_for('login') }}" {% if pending %}hidden{% endif %}>
+    <form method="post" id="resend-form" action="{{ url_for('login', next=login_target) }}" {% if pending %}hidden{% endif %}>
       <input type="hidden" name="email" value="{{ email }}">
       <button id="send-again" type="submit">{{ 'Повторить отправку' if failed else 'Отправить код ещё раз' }}</button>
     </form>
     {% endif %}
-    <a href="{{ url_for('login') }}" id="change-email">Указать другую почту</a>
+    <a href="{{ url_for('login', next=login_target) }}" id="change-email">Указать другую почту</a>
   </section>
 </div>

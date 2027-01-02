@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Вход - FORMYLA.net{% endblock %}
+{% block title %}{% if methods_login %}102 метода · {% endif %}Вход - FORMYLA.net{% endblock %}
 
 {% block extra_css %}
 {% include "partials/login_code_style.html" %}
@@ -9,6 +9,8 @@
 .login-intro { text-align:center; margin-bottom:40px; }
 .login-intro h1 { margin:0 0 10px; line-height:1.25; color:var(--text-main); font-size:clamp(24px,6vw,34px); }
 .login-intro p { margin:0; line-height:1.45; color:var(--text-soft); font-size:1.1em; }
+.login-methods { text-wrap:balance; margin-bottom:24px; }
+.login-methods strong { display:block; color:var(--text-main); margin-bottom:4px; }
 .login-email { margin-bottom:30px; }
 .login-shell label { min-width:0; }
 .login-shell #submit-btn { min-height:46px; }
@@ -30,8 +32,19 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
 {% endblock %}
 
 {% block content %}
+{# Передаём путь и в формах. При быстрой навигации параллельный ответ
+   может перезаписать cookie сессии после загрузки страницы входа. #}
+{% set login_target = session.get('login_next') %}
 <div class="login-shell">
     
+    {% if methods_login %}
+    <div class="login-intro login-methods">
+        <h1>102 метода олимпиадной математики</h1>
+        <p><strong>Раздел недоступен без регистрации.</strong>
+            Войди или создай аккаунт по коду из письма.
+        </p>
+    </div>
+    {% else %}
     <div class="login-intro">
         <h1>
             Вход в Формулу
@@ -45,6 +58,7 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
             {% endif %}
         </p>
     </div>
+    {% endif %}
 
     <div style="background: var(--bg-card); backdrop-filter: blur(12px); padding: clamp(18px, 5vw, 36px); border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);">
         
@@ -59,10 +73,10 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
         {% endwith %}
 
         {% if can_resume %}
-        <p class="login-warmup" style="margin:0 0 10px"><a href="{{ url_for('verify_code') }}">Вернуться к вводу кода</a></p>
+        <p class="login-warmup" style="margin:0 0 10px"><a href="{{ url_for('verify_code', next=login_target) }}">Вернуться к вводу кода</a></p>
         {% endif %}
         <p role="alert" id="login-error" hidden style="margin:0 0 12px;line-height:1.5"></p>
-        <form method="POST" action="{{ url_for('login') }}" id="login-form">
+        <form method="POST" action="{{ url_for('login', next=login_target) }}" id="login-form">
             
             <div class="login-email">
                 <label for="email" style="display: block; color: var(--text-soft); margin-bottom: 8px; font-weight: 500; font-size: 1.1em;">
@@ -75,7 +89,7 @@ html[data-theme="light"] .login-intro p { color:var(--text-soft) !important; }
                     name="email"
                     required
                     placeholder="name@example.com"
-                    autofocus
+                    {% if not methods_login %}autofocus{% endif %}
                     style="width: 100%; box-sizing: border-box; padding: 15px; background: transparent; border: 1px solid var(--border-mid); border-radius: var(--radius-sm); font-size: 18px; color: var(--text-main); caret-color: var(--accent-2); transition: all 0.3s;"
                     onfocus="this.style.borderColor='var(--accent-2)'; this.style.boxShadow='0 0 0 3px rgba(56, 189, 248, 0.1)'"
                     onblur="this.style.borderColor='var(--border-mid)'; this.style.boxShadow='none'"
@@ -191,7 +205,7 @@ window.addEventListener('DOMContentLoaded', () => {
         return result.handler();
     })
     .then(data => {
-        return fetch('/auth/yandex/login', {
+        return fetch({{ url_for('yandex_login', next=login_target)|tojson }}, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({access_token: data.access_token})

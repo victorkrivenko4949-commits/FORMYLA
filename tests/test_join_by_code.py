@@ -43,6 +43,7 @@ class TestJoinPage:
             _login(c, test_user)
             r = c.get('/join', follow_redirects=False)
             assert r.status_code in (301, 302), 'Guest must be redirected'
+            assert r.headers['Location'] == '/login'
 
 
 class TestJoinTeacherGroup:
